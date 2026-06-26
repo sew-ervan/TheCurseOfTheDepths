@@ -1,0 +1,45 @@
+# ============================================================
+#  The Curse of the Depths — .gitignore
+# ============================================================
+
+# --- Artefacts de compilation (C++ / MinGW) ---
+obj/
+*.o
+*.obj
+*.a
+*.exe
+*.dll
+
+# Anciens binaires de versions (sans extension)
+ForsakenDepthsV0.8
+ForsakenDepthsV0.9
+ForsakenDepthsV1
+
+# Outils compilés (les sources .cpp dans tools/ restent versionnées)
+tools/*.exe
+
+# Dossier temporaire de compilation
+.tmp/
+
+# --- Sorties générées / distribution ---
+release/
+*.zip
+icon_256.png
+.preview/
+
+# --- Sauvegardes / fichiers runtime du jeu ---
+save.txt
+settings.txt
+meta_save.txt
+
+# --- Config locale d'outils & IDE ---
+.claude/
+.vscode/
+.vs/
+*.user
+*.code-workspace
+
+# --- Système d'exploitation ---
+Thumbs.db
+desktop.ini
+.DS_Store

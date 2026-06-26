@@ -1,0 +1,87 @@
+================================================================
+                  THE CURSE OF THE DEPTHS
+================================================================
+
+  Un jeu d'action rogue-lite en vue de dessus.
+
+  Conception, programmation & game design ...... Ervan34
+  Direction artistique & integration ........... Ervan34
+  Moteur ....................................... C++ 17 / SFML 2.6
+
+  (c) 2026 Ervan34 - Tous droits reserves sur le code et le
+  contenu original du jeu.
+
+----------------------------------------------------------------
+  RESSOURCES EXTERNES (sous licences libres)
+----------------------------------------------------------------
+
+Les ressources ci-dessous proviennent de la communaute OpenGameArt
+et sont utilisees conformement a leurs licences (CC0 / CC-BY 3.0).
+
+Heros — Classes (player_knight = guerrier, player_assassin = voleur, player_mage = sorcier)
+  Auteur  : Calciumtrice
+  Sources : "Animated Warrior", "Animated Rogue", "Animated Wizard" — OpenGameArt.org
+  URLs    : https://opengameart.org/content/animated-warrior
+            https://opengameart.org/content/animated-rogue
+            https://opengameart.org/content/animated-wizard
+  Licence : CC-BY 3.0 (attribution requise)
+
+Monstres — Slime (walker.png = slime vert)
+  Auteur  : Calciumtrice
+  Source  : "Animated Slime" — OpenGameArt.org
+  URL     : https://opengameart.org/content/animated-slime
+  Licence : CC-BY 3.0 (attribution requise)
+
+Monstres — Squelette (chaser.png)
+  Auteur  : Calciumtrice
+  Source  : "Animated Skeleton" — OpenGameArt.org
+  URL     : https://opengameart.org/content/animated-skeleton
+  Licence : CC-BY 3.0 (attribution requise)
+
+Monstres — Sorcier (shooter.png)
+  Auteur  : Calciumtrice
+  Source  : "Animated Wizard" — OpenGameArt.org
+  URL     : https://opengameart.org/content/animated-wizard
+  Licence : CC-BY 3.0 (attribution requise)
+
+  Note : strips de marche (10 frames de 32x32) extraits des planches via tools/spritecut.cpp.
+         walker.png / chaser.png / shooter.png alimentent plusieurs types d'ennemis,
+         différenciés par teinte/échelle dans le code (slimes, kamikaze, nécromancien, sorcier...).
+
+Coffre (chest.png = coffre en bois, frames ferme + ouvert 32x32)
+  Auteurs : Blarumyrran (original) ; modifie par Gaurav
+  Source  : "Modified 32x32 Treasure chest" — OpenGameArt.org
+  URL     : https://opengameart.org/content/modified-32x32-treasure-chest
+  Licence : CC0 (domaine public, aucune attribution requise)
+  Note    : fond uni rendu transparent au chargement (createMaskFromColor noir).
+
+Marchand / Boutique (merchant.png)
+  Auteur  : pablopirata
+  Source  : "Shopkeeper" — OpenGameArt.org
+  URL     : https://opengameart.org/content/shopkeeper
+  Licence : CC0 (domaine public, aucune attribution requise)
+  Note    : fond uni rendu transparent au chargement (createMaskFromColor noir).
+
+Boss 3-6 — Dragons (Reine Demoniaque, Roi Golem, Aetherax, Le Createur)
+  Source  : "RPG enemies - Dragons" (DAGRONS5_0.png) — OpenGameArt.org
+  URL     : https://opengameart.org/content/rpg-enemies-9-dragons
+  Auteurs : Stephen "Redshrike" Challener, MrBeast, Surt, Blarumyrran, Sharm, Zabin
+  Licence : CC-BY 3.0 (attribution requise)
+  Note    : dragons individuels découpés de la planche via tools/spritecut.cpp.
+
+Musique de fond (CC0 - domaine public, aucune attribution requise)
+  music_1.ogg : "Spooky Dungeon" par Memoraphile
+                https://opengameart.org/content/spooky-dungeon
+  music_2.ogg : "Loopable Dungeon Ambience"
+                https://opengameart.org/content/loopable-dungeon-ambience
+  music_boss.ogg : "Hard Boss Battle 1"
+                https://opengameart.org/content/hard-boss-battle-1
+  (Mondes 1-3 : music_1 ; Mondes 4-6 : music_2 ; salles de boss : music_boss.
+   Volume reglable dans Options > Audio.)
+
+Police : assets/fonts/arial.ttf (fournie par le projet).
+
+----------------------------------------------------------------
+Attribution CC-BY 3.0 : "Animated Slime" et "Animated Wizard" par Calciumtrice
+(https://opengameart.org/users/calciumtrice), sous licence Creative Commons
+Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).

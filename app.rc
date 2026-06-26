@@ -1,0 +1,29 @@
+#include <windows.h>
+
+/* Icone de l'application (remplacer assets/icon.ico par votre logo puis recompiler). */
+1 ICON "assets/icon.ico"
+
+/* Metadonnees de l'exe : on garde juste le nom, sans numero de version affiche. */
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904E4"
+    BEGIN
+      VALUE "FileDescription",  "The Curse of the Depths"
+      VALUE "FileVersion",      " "
+      VALUE "ProductName",      "The Curse of the Depths"
+      VALUE "ProductVersion",   " "
+      VALUE "OriginalFilename", "The Curse of the Depths.exe"
+      VALUE "LegalCopyright",   "The Curse of the Depths"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 0x04E4
+  END
+END
