@@ -425,8 +425,10 @@ func _spawn_enemy(is_elite: bool = false) -> void:
 	e.died.connect(func(p):
 		GameData.stat_add("kills")
 		GameData.register_kill()          # combo de kills
+		GameData.meta_add("total_kills")  # compteur persistant (succès)
 		if make_elite:
 			GameData.stat_add("elites")
+			GameData.meta_add("total_elite_kills")
 		_drop_loot(p, false, make_elite))
 	add_child(e)
 
@@ -444,6 +446,7 @@ func _spawn_boss() -> void:
 	b.active = false                 # dormant : le joueur doit le DÉFIER (E) pour lancer le combat
 	b.died.connect(func(p):
 		_drop_loot(p, true)
+		GameData.register_boss_beaten(GameData.current_world(), GameData.boss_no_hit)  # succès boss
 		if not NetManager.active:    # slow-mo cinématique à la chute du boss (solo ; time_scale global)
 			GameData.do_hit_stop(0.25, 0.55))
 	add_child(b)
@@ -463,6 +466,7 @@ func get_active_boss() -> Node:
 func activate_boss() -> bool:
 	if boss_dormant():
 		_boss.active = true
+		GameData.boss_no_hit = true      # réinitialise le suivi « sans dégât » pour ce combat
 		if _boss.has_method("start_intro"):
 			_boss.start_intro()          # cinématique d'éveil (boss invulnérable le temps de l'anim)
 		return true
@@ -885,7 +889,7 @@ func interact(pos: Vector2) -> Dictionary:
 		if not ch.opened and pos.distance_to(ch.pos) < 90.0:
 			ch.opened = true
 			ch.node.frame = 1          # affiche le sprite « coffre ouvert »
-			return {"type": "chest", "pos": ch.pos}
+			return {"type": "chest", "pos": ch.pos, "rare": ch.get("rare", false)}
 	if not _pedestal.is_empty() and not _pedestal.used and not _pedestal.get("locked", false) \
 			and pos.distance_to(_pedestal.center) < 95.0:
 		_pedestal.used = true

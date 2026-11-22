@@ -25,30 +25,54 @@ func _ready() -> void:
 	_show_menu()
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
+## Notification de déblocage : panneau doré qui descend (slide-in), tient, puis remonte.
+## Son d'obtention + affichage du titre-récompense éventuel.
 func _on_achievement_unlocked(id: String) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var W := 520.0
 	var panel := ColorRect.new()
-	panel.color = Color(0.1, 0.09, 0.14, 0.92)
+	panel.color = Color(0.1, 0.09, 0.14, 0.95)
 	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	panel.custom_minimum_size = Vector2(480, 74)
-	panel.size = Vector2(480, 74)
-	panel.position = Vector2(-240, 24)
+	panel.custom_minimum_size = Vector2(W, 82)
+	panel.size = Vector2(W, 82)
+	panel.position = Vector2(-W * 0.5, -96)          # hors écran (en haut)
 	layer.add_child(panel)
-	var lbl := Label.new()
-	lbl.text = "🏆 %s\n%s" % [GameData.L("ach_unlocked_toast"), GameData.ach_name(id)]
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 22)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45))
-	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	panel.add_child(lbl)
+	var accent := ColorRect.new()                    # liseré doré supérieur (identité UI)
+	accent.color = Color(0.95, 0.78, 0.35)
+	accent.size = Vector2(W, 4)
+	panel.add_child(accent)
+	var left := ColorRect.new()                      # pastille or (indicateur de succès)
+	left.color = Color(0.95, 0.75, 0.25)
+	left.size = Vector2(10, 60); left.position = Vector2(14, 11)
+	panel.add_child(left)
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(40, 10); vb.size = Vector2(W - 54, 62)
+	panel.add_child(vb)
+	var head := Label.new()
+	head.text = GameData.L("ach_unlocked_toast")
+	head.add_theme_font_size_override("font_size", 15)
+	head.add_theme_color_override("font_color", Color(0.72, 0.8, 0.95))
+	vb.add_child(head)
+	var nm := Label.new()
+	nm.text = GameData.ach_name(id)
+	nm.add_theme_font_size_override("font_size", 23)
+	nm.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45))
+	vb.add_child(nm)
+	var tt := GameData.title_text(id)
+	if tt != "":
+		var tl := Label.new()
+		tl.text = ("Title: %s" if GameData.language == GameData.Language.EN else "Titre : %s") % tt
+		tl.add_theme_font_size_override("font_size", 14)
+		tl.add_theme_color_override("font_color", Color(0.8, 0.7, 0.95))
+		vb.add_child(tl)
 	add_child(layer)
-	GameData.play_sfx("collect")
-	var tw := layer.create_tween()
-	tw.tween_interval(2.6)
-	tw.tween_property(panel, "modulate:a", 0.0, 0.8)
+	GameData.play_sfx("sfx_powerup", 1.0)            # son d'obtention
+	var tw := layer.create_tween()                   # descend → tient → remonte
+	tw.tween_property(panel, "position:y", 22, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(3.0)
+	tw.tween_property(panel, "position:y", -110, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(layer.queue_free)
 
 # ------------------------------------------------------------------ transitions
@@ -78,7 +102,7 @@ func _show_menu() -> void:
 	opts.append({"text": GameData.L("settings"), "cb": _show_settings})
 	opts.append({"text": GameData.L("credits"), "cb": _show_credits})
 	opts.append({"text": GameData.L("quit"), "cb": _confirm_quit})
-	_ui = _make_screen("THE CURSE OF THE DEPTHS", opts, true)
+	_ui = _make_screen("THE CURSE OF THE DEPTHS", opts, true, UI.BG, [], "res://assets/textures/menu_bg.png")
 	var sub := Label.new()
 	sub.text = "%s : %d      %s : %d" % [GameData.L("acc_gold"), GameData.meta_gold, GameData.L("max_loop_lbl"), GameData.max_loop]
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -154,6 +178,12 @@ func _on_died() -> void:
 	_state = State.GAMEOVER
 	GameData.nightmare_mode = false     # une mort met fin à l'affrontement nocturne
 	_bank_run()
+	# Fin de run (succès) : run jouée, morts, salles cumulées, quotidien éventuel.
+	GameData.meta_add("deaths")
+	GameData.meta_add("runs_completed")
+	GameData.meta_add("rooms_total", int(GameData.run_stats.get("rooms", 0)))
+	if GameData.daily_mode:
+		GameData.meta_add("daily_completed")
 	GameData.check_achievements()
 	GameData.clear_loadout()      # run terminée : le stuff hérité est perdu
 	GameData.clear_run()          # partie terminée : plus de reprise
@@ -477,20 +507,130 @@ func _show_friends() -> void:
 			v.add_child(h)
 	_ui = panel.layer
 
-## Écran des succès : liste débloqués/verrouillés avec description.
-func _show_achievements() -> void:
-	var lines: Array = []
+const ACH_CAT_LABELS := {
+	"progression": {"fr": "Progression", "en": "Progression"},
+	"combat": {"fr": "Combat", "en": "Combat"},
+	"boss": {"fr": "Boss", "en": "Bosses"},
+	"classes": {"fr": "Classes", "en": "Classes"},
+	"exploration": {"fr": "Exploration", "en": "Exploration"},
+	"collection": {"fr": "Collection", "en": "Collection"},
+	"challenge": {"fr": "Défis", "en": "Challenges"},
+	"secret": {"fr": "Secrets", "en": "Secrets"},
+}
+
+## Écran des succès : défilable, par catégorie, avec progression, cachés et titres.
+## `return_cb` : cible du bouton Retour (menu principal par défaut, ou menu pause).
+func _show_achievements(return_cb: Callable = Callable()) -> void:
+	var layer := _overlay()
+	var v := layer.get_node("Back/V") as VBoxContainer
 	var n_done := 0
-	for id in GameData.ACHIEVEMENTS:
+	for id in GameData.ach_order:
 		if GameData.has_achievement(id):
 			n_done += 1
-			lines.append("🏆 %s — %s" % [GameData.ach_name(id), GameData.ach_desc(id)])
-		else:
-			lines.append("🔒 %s — %s" % [GameData.L("ach_locked"), GameData.ach_desc(id)])
-	var title := "%s  (%d/%d)" % [GameData.L("achievements"), n_done, GameData.ACHIEVEMENTS.size()]
-	_ui = _make_screen(title, [
-		{"text": GameData.L("back"), "cb": _show_menu},
-	], false, Color(0.06, 0.05, 0.08, 0.96), lines)
+	var title := Label.new()
+	title.text = "%s   %d / %d" % [GameData.L("achievements"), n_done, GameData.ach_order.size()]
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", GameData.fs(34))
+	title.add_theme_color_override("font_color", Color(0.95, 0.82, 0.45))
+	v.add_child(title)
+	# liste défilable
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(GameData.fs(900), GameData.fs(540))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", GameData.fs(4))
+	list.custom_minimum_size = Vector2(GameData.fs(900), 0)
+	scroll.add_child(list)
+	# regroupement par catégorie (ordre fixe)
+	var by_cat := {}
+	for id in GameData.ach_order:
+		var c: String = GameData.ach_category(id)
+		if not by_cat.has(c):
+			by_cat[c] = []
+		by_cat[c].append(id)
+	var lang_en: bool = GameData.language == GameData.Language.EN
+	for c in ACH_CAT_LABELS:
+		if not by_cat.has(c):
+			continue
+		var done_c := 0
+		for id in by_cat[c]:
+			if GameData.has_achievement(id):
+				done_c += 1
+		var hdr := Label.new()
+		hdr.text = "  %s   (%d/%d)" % [ACH_CAT_LABELS[c]["en" if lang_en else "fr"], done_c, by_cat[c].size()]
+		hdr.add_theme_font_size_override("font_size", GameData.fs(21))
+		hdr.add_theme_color_override("font_color", Color(0.6, 0.78, 0.95))
+		list.add_child(hdr)
+		for id in by_cat[c]:
+			list.add_child(_ach_row(id))
+	v.add_child(scroll)
+	var back := Button.new()
+	back.text = GameData.L("back")
+	back.custom_minimum_size = Vector2(GameData.fs(360), GameData.fs(46))
+	back.add_theme_font_size_override("font_size", GameData.fs(22))
+	_style_menu_button(back)
+	back.pressed.connect(return_cb if return_cb.is_valid() else Callable(self, "_show_menu"))
+	v.add_child(back)
+	_ui = layer
+	back.grab_focus()
+
+## Une ligne de succès : état (débloqué/verrouillé/caché), nom, progression, titre-récompense.
+func _ach_row(id: String) -> Control:
+	var done: bool = GameData.has_achievement(id)
+	var hidden: bool = GameData.ach_is_hidden(id) and not done
+	var row := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.14, 0.12, 0.08, 0.9) if done else Color(0.10, 0.10, 0.13, 0.75)
+	sb.border_color = Color(0.85, 0.68, 0.3, 0.9) if done else Color(0.3, 0.3, 0.36, 0.5)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 10; sb.content_margin_right = 10
+	sb.content_margin_top = 5; sb.content_margin_bottom = 5
+	row.add_theme_stylebox_override("panel", sb)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	# Indicateur d'état : pastille colorée (fiable, indépendante de la police) — or/violet/gris.
+	var dot := ColorRect.new()
+	dot.custom_minimum_size = Vector2(GameData.fs(14), GameData.fs(14))
+	dot.color = Color(0.95, 0.75, 0.25) if done else (Color(0.55, 0.4, 0.75) if hidden else Color(0.35, 0.35, 0.42))
+	var dotc := CenterContainer.new()
+	dotc.add_child(dot)
+	hb.add_child(dotc)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 1)
+	var name_l := Label.new()
+	var nm: String = ("???" if hidden else GameData.ach_name(id))
+	var t: String = GameData.title_text(id)
+	if done and t != "":
+		nm += "   ★ " + t                       # titre-récompense obtenu
+	name_l.text = nm
+	name_l.add_theme_font_size_override("font_size", GameData.fs(18))
+	name_l.add_theme_color_override("font_color", Color(0.98, 0.88, 0.55) if done else Color(0.85, 0.85, 0.9))
+	col.add_child(name_l)
+	var desc_l := Label.new()
+	desc_l.text = ("Succès caché" if hidden else GameData.ach_desc(id))
+	desc_l.add_theme_font_size_override("font_size", GameData.fs(14))
+	desc_l.add_theme_color_override("font_color", Color(0.65, 0.65, 0.72))
+	col.add_child(desc_l)
+	# barre de progression (si verrouillé et non caché)
+	if not done and not hidden:
+		var pr: Array = GameData.ach_progress(id)
+		if int(pr[1]) > 1:
+			var bar := ProgressBar.new()
+			bar.max_value = pr[1]
+			bar.value = pr[0]
+			bar.show_percentage = false
+			bar.custom_minimum_size = Vector2(0, GameData.fs(10))
+			col.add_child(bar)
+			var frac := Label.new()
+			frac.text = "%d / %d" % [pr[0], pr[1]]
+			frac.add_theme_font_size_override("font_size", GameData.fs(12))
+			frac.add_theme_color_override("font_color", Color(0.6, 0.6, 0.68))
+			col.add_child(frac)
+	hb.add_child(col)
+	row.add_child(hb)
+	return row
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _state == State.PLAYING and event.is_action_pressed("pause"):
@@ -514,17 +654,43 @@ func _resume_from_pause() -> void:
 ## Construit le menu pause (réutilisé au retour depuis les Réglages).
 func _open_pause_menu() -> void:
 	var coop := NetManager.active
-	var quit_cb: Callable = _end_coop if coop else _show_menu
 	var title := GameData.L("pause") + ("  (coop)" if coop else "")
 	var opts: Array = [
 		{"text": GameData.L("resume"), "cb": _resume_from_pause},
+		{"text": GameData.L("achievements"), "cb": func(): _show_achievements(_open_pause_menu)},
 		{"text": GameData.L("settings"), "cb": func(): _show_settings(_open_pause_menu)},
 	]
 	# Recommencer la run (solo uniquement : repart au campement de la même difficulté).
 	if not coop and not GameData.daily_mode:
 		opts.append({"text": GameData.L("restart_run"), "cb": func(): _clear_ui(); get_tree().paused = false; _start_hub(GameData.difficulty)})
-	opts.append({"text": GameData.L("main_menu"), "cb": quit_cb})
-	_ui = _make_screen(title, opts, false, Color(0, 0, 0, 0.55 if coop else 0.7))
+	# Retour au menu principal AVEC CONFIRMATION (coop : quitte la session).
+	if coop:
+		opts.append({"text": GameData.L("main_menu"), "cb": _end_coop})
+	else:
+		opts.append({"text": GameData.L("main_menu"), "cb": _confirm_leave_menu})
+	_ui = _make_screen(title, opts, false, Color(0, 0, 0, 0.55 if coop else 0.72))
+	# Fondu d'ouverture + rappel des touches en pied.
+	for ch in _ui.get_children():
+		if ch is CenterContainer:
+			ch.modulate.a = 0.0
+			var tw := _ui.create_tween()
+			tw.tween_property(ch, "modulate:a", 1.0, 0.18)
+			break
+	var hint := Label.new()
+	hint.text = GameData.L("pause_hint") % GameData.prompt_key("pause")
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", GameData.fs(16))
+	hint.add_theme_color_override("font_color", UI.TEXT_DIM)
+	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.offset_top = -40; hint.offset_bottom = -14
+	_ui.add_child(hint)
+
+## Confirmation avant de quitter la run vers le menu principal (action importante).
+func _confirm_leave_menu() -> void:
+	_ui = _make_screen(GameData.L("confirm_leave"), [
+		{"text": GameData.L("yes"), "cb": func(): get_tree().paused = false; _show_menu()},
+		{"text": GameData.L("back"), "cb": _open_pause_menu},
+	], false, Color(0, 0, 0, 0.82))
 
 ## Onboarding : rappel des commandes. Depuis le jeu (return_cb vide) → met en pause
 ## et reprend à la fermeture ; depuis les Réglages → revient à l'écran fourni.
@@ -766,8 +932,17 @@ func _show_lobby() -> void:
 ## L'AnimatedSprite2D est enfant d'un Control dimensionné → placé par le HBox (emplacement
 ## propre, espacement régulier), et libéré avec l'UI (pas de résidu au refresh/changement).
 func _lobby_skin_slot(class_idx: int, pname: String, ready: bool) -> Control:
+	# Emplacement = panneau bordé (design system) ; bordure VERTE si prêt → lecture de groupe claire.
+	var panel := PanelContainer.new()
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.11, 0.10, 0.15, 0.92)
+	psb.border_color = UI.OK_GREEN if ready else Color(0.42, 0.4, 0.32, 0.7)
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(8)
+	psb.set_content_margin_all(GameData.fs(8))
+	panel.add_theme_stylebox_override("panel", psb)
 	var slot := VBoxContainer.new()
-	slot.custom_minimum_size = Vector2(150, 168)
+	slot.custom_minimum_size = Vector2(150, 172)
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(150, 118)
 	var set_name := GameData.class_char_set(class_idx)
@@ -794,17 +969,26 @@ func _lobby_skin_slot(class_idx: int, pname: String, ready: bool) -> Control:
 			box.add_child(a)
 	slot.add_child(box)
 	var nl := Label.new()
-	nl.text = "%s%s" % [pname, (" ✔" if ready else " …")]
+	nl.text = pname
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nl.add_theme_font_size_override("font_size", 18)
+	nl.add_theme_font_size_override("font_size", GameData.fs(18))
+	nl.add_theme_color_override("font_color", UI.TEXT)
 	slot.add_child(nl)
 	var cl := Label.new()
 	cl.text = GameData.class_display(class_idx)
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cl.add_theme_font_size_override("font_size", 15)
-	cl.add_theme_color_override("font_color", Color(0.75, 0.72, 0.6))
+	cl.add_theme_font_size_override("font_size", GameData.fs(15))
+	cl.add_theme_color_override("font_color", UI.AMBER)
 	slot.add_child(cl)
-	return slot
+	# État prêt / en attente (indicateur fiable, coloré).
+	var st := Label.new()
+	st.text = GameData.L("ready") if ready else GameData.L("not_ready")
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	st.add_theme_font_size_override("font_size", GameData.fs(13))
+	st.add_theme_color_override("font_color", UI.OK_GREEN if ready else UI.TEXT_DIM)
+	slot.add_child(st)
+	panel.add_child(slot)
+	return panel
 
 func _on_players_changed() -> void:
 	if _state == State.LOBBY:
@@ -879,8 +1063,8 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 10)
-	var tab_names := [GameData.L("tab_video"), GameData.L("tab_audio"), GameData.L("tab_gameplay")]
-	for i in 3:
+	var tab_names := [GameData.L("tab_video"), GameData.L("tab_audio"), GameData.L("tab_gameplay"), GameData.L("tab_interface")]
+	for i in 4:
 		var tb := Button.new()
 		tb.text = ("● " if i == _settings_tab else "") + tab_names[i]
 		tb.custom_minimum_size = Vector2(160, 44)
@@ -894,6 +1078,8 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 
 	match _settings_tab:
 		1:   # ---------------- AUDIO ----------------
+			v.add_child(_slider_row(GameData.L("opt_master"), GameData.master_volume,
+				func(val): GameData.master_volume = val; GameData.apply_audio_volumes()))
 			v.add_child(_slider_row(GameData.L("music"), GameData.music_volume,
 				func(val): GameData.music_volume = val; GameData.apply_audio_volumes()))
 			v.add_child(_slider_row(GameData.L("sfx"), GameData.sfx_volume,
@@ -910,16 +1096,24 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(): GameData.footprints = not GameData.footprints))
 			v.add_child(_opt_toggle(GameData.L("opt_rumble"), GameData.rumble_enabled,
 				func(): GameData.rumble_enabled = not GameData.rumble_enabled; GameData.rumble(0.4, 0.6, 0.2)))
-			# --- Accessibilité ---
-			v.add_child(_opt_dropdown(GameData.L("opt_textsize"), ["85 %", "100 %", "120 %", "140 %"],
+			v.add_child(_menu_action(GameData.L("controls"), _show_controls))
+			v.add_child(_menu_action(GameData.L("tuto_show"), func(): _show_tutorial(func(): _show_settings())))
+		3:   # ---------------- INTERFACE ----------------
+			# Taille de l'interface / lisibilité.
+			v.add_child(_opt_dropdown(GameData.L("opt_ui_scale"), ["85 %", "100 %", "120 %", "140 %"],
 				GameData.TEXT_SCALES.find(GameData.text_scale),
 				func(idx): GameData.text_scale = GameData.TEXT_SCALES[idx]; call_deferred("_show_settings")))
 			v.add_child(_opt_dropdown(GameData.L("opt_colorblind"),
 				[GameData.L("cb_off"), GameData.L("cb_prot"), GameData.L("cb_deut"), GameData.L("cb_trit")],
 				GameData.colorblind,
 				func(idx): GameData.colorblind = idx; GameData.apply_colorblind()))
-			v.add_child(_menu_action(GameData.L("controls"), _show_controls))
-			v.add_child(_menu_action(GameData.L("tuto_show"), func(): _show_tutorial(func(): _show_settings())))
+			# Éléments du HUD.
+			v.add_child(_opt_toggle(GameData.L("opt_damage_numbers"), GameData.damage_numbers,
+				func(): GameData.damage_numbers = not GameData.damage_numbers))
+			v.add_child(_opt_toggle(GameData.L("opt_minimap"), GameData.show_minimap,
+				func(): GameData.show_minimap = not GameData.show_minimap))
+			v.add_child(_opt_toggle(GameData.L("opt_hdchars"), GameData.hd_characters,
+				func(): GameData.hd_characters = not GameData.hd_characters))
 		_:   # ---------------- VIDÉO ----------------
 			v.add_child(_opt_dropdown(GameData.L("opt_window_mode"),
 				[GameData.L("win_windowed"), GameData.L("win_borderless"), GameData.L("win_fullscreen")],
@@ -1038,6 +1232,14 @@ func _show_controls() -> void:
 	var panel := GameData.build_menu_panel(self, GameData.L("controls"), GameData.REBINDABLE.size() + 1, 620.0)
 	var layer: CanvasLayer = panel.layer
 	var v: VBoxContainer = panel.body
+	# Périphérique manette connecté (détection automatique).
+	var pad_name := GameData.connected_gamepad_name()
+	var dev := Label.new()
+	dev.text = (GameData.L("pad_connected") % pad_name) if pad_name != "" else GameData.L("pad_none")
+	dev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dev.add_theme_font_size_override("font_size", GameData.fs(17))
+	dev.add_theme_color_override("font_color", UI.OK_GREEN if pad_name != "" else UI.TEXT_DIM)
+	v.add_child(dev)
 	# Ligne d'entête : Action | Clavier | Manette
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", GameData.fs(16))
@@ -1074,20 +1276,35 @@ func _show_controls() -> void:
 		_control_btns[action] = b
 		if first_btn == null:
 			first_btn = b
-		# Colonne manette.
+		# Colonne manette (ICÔNE du bouton si disponible, sinon texte).
 		var jb := Button.new()
-		jb.text = GameData.current_joy_name(action)
-		jb.custom_minimum_size = Vector2(GameData.fs(160), GameData.fs(40))
+		jb.custom_minimum_size = Vector2(GameData.fs(160), GameData.fs(46))
 		jb.add_theme_font_size_override("font_size", GameData.fs(19))
+		_set_joy_visual(jb, action)
 		_style_menu_button(jb)
 		var ajoy: String = action
 		jb.pressed.connect(func():
 			_rebinding_joy = ajoy
 			_rebinding = ""
+			jb.icon = null
 			jb.text = GameData.L("press_button"))
 		h.add_child(jb)
 		_control_joy_btns[action] = jb
 		v.add_child(h)
+	# --- Souris (actions fixes, affichées pour information) ---
+	var mouse_l := Label.new()
+	mouse_l.text = GameData.L("mouse_binds")
+	mouse_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mouse_l.add_theme_font_size_override("font_size", GameData.fs(16))
+	mouse_l.add_theme_color_override("font_color", UI.TEXT_DIM)
+	v.add_child(mouse_l)
+	# --- Zone morte des sticks (manette) ---
+	v.add_child(_slider_row(GameData.L("opt_deadzone"), GameData.stick_deadzone * 100.0,
+		func(val): GameData.stick_deadzone = val / 100.0; GameData.apply_deadzone(); GameData.save_settings()))
+	# --- Restaurer les commandes par défaut ---
+	var reset_btn := UI.make_button(GameData.L("reset_controls"), 360, 44, 20)
+	reset_btn.pressed.connect(func(): GameData.reset_controls(); _show_controls())
+	v.add_child(reset_btn)
 	panel.close.text = GameData.L("back")
 	panel.close.pressed.connect(_show_settings)
 	_ui = layer
@@ -1100,7 +1317,16 @@ func _input(event: InputEvent) -> void:
 		var a := _rebinding
 		_rebinding = ""
 		if event.keycode != KEY_ESCAPE:          # Échap = annuler
-			GameData.rebind(a, event.keycode)
+			var conflict := GameData.key_conflict(a, event.keycode)
+			if conflict != "":                   # touche déjà utilisée → refus + flash rouge
+				GameData.play_sfx("hit", -6.0)
+				if _control_btns.has(a):
+					var bb: Button = _control_btns[a]
+					bb.modulate = Color(1.0, 0.4, 0.4)
+					var tw := bb.create_tween()
+					tw.tween_property(bb, "modulate", Color.WHITE, 0.6)
+			else:
+				GameData.rebind(a, event.keycode)
 		if _control_btns.has(a):
 			_control_btns[a].text = GameData.current_key_name(a)
 		get_viewport().set_input_as_handled()
@@ -1111,27 +1337,38 @@ func _input(event: InputEvent) -> void:
 		_rebinding_joy = ""
 		GameData.rebind_joy(a, event.button_index)
 		if _control_joy_btns.has(a):
-			_control_joy_btns[a].text = GameData.current_joy_name(a)
+			_set_joy_visual(_control_joy_btns[a], a)
 		get_viewport().set_input_as_handled()
 
-func _slider_row(text: String, value: float, cb: Callable) -> Control:
+func _slider_row(text: String, value: float, cb: Callable, suffix := "%") -> Control:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 20)
+	h.add_theme_constant_override("separation", 16)
 	var l := Label.new()
 	l.text = text
-	l.custom_minimum_size = Vector2(220, 0)
-	l.add_theme_font_size_override("font_size", 24)
+	l.custom_minimum_size = Vector2(GameData.fs(220), 0)
+	l.add_theme_font_size_override("font_size", GameData.fs(24))
 	h.add_child(l)
 	var s := HSlider.new()
 	s.min_value = 0; s.max_value = 100; s.value = value
-	s.custom_minimum_size = Vector2(320, 30)
-	s.value_changed.connect(cb)
+	s.custom_minimum_size = Vector2(GameData.fs(300), GameData.fs(30))
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(s)
+	# Indication NUMÉRIQUE live du volume (mise à jour au glissement).
+	var vlabel := Label.new()
+	vlabel.text = "%d%s" % [int(value), suffix]
+	vlabel.custom_minimum_size = Vector2(GameData.fs(64), 0)
+	vlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	vlabel.add_theme_font_size_override("font_size", GameData.fs(22))
+	vlabel.add_theme_color_override("font_color", UI.AMBER)
+	s.value_changed.connect(func(v):
+		cb.call(v)
+		vlabel.text = "%d%s" % [int(v), suffix])
+	h.add_child(vlabel)
 	return h
 
 # ------------------------------------------------------------------ UI en code
 ## Construit un écran plein cadre : fond, titre, et une pile de boutons.
-func _make_screen(title: String, options: Array, is_title := false, bg := Color(0.06, 0.05, 0.08, 1.0), stat_lines: Array = []) -> CanvasLayer:
+func _make_screen(title: String, options: Array, is_title := false, bg := Color(0.06, 0.05, 0.08, 1.0), stat_lines: Array = [], bg_tex := "") -> CanvasLayer:
 	_clear_ui()
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -1140,6 +1377,14 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(back)
+	# Fond illustré optionnel (ex. menu principal) : couvre l'écran par-dessus la couleur unie.
+	if bg_tex != "" and ResourceLoader.exists(bg_tex):
+		var tr := TextureRect.new()
+		tr.texture = load(bg_tex)
+		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(tr)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1154,7 +1399,18 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 	lbl.text = title
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", GameData.fs(56 if is_title else 40))
+	lbl.add_theme_color_override("font_color", UI.GOLD_L)               # titre doré (design system)
+	lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	lbl.add_theme_constant_override("shadow_offset_x", 2)
+	lbl.add_theme_constant_override("shadow_offset_y", 3)
 	vbox.add_child(lbl)
+	if is_title:                                                        # tagline sous le titre
+		var tag := Label.new()
+		tag.text = GameData.L("menu_tagline")
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_font_size_override("font_size", GameData.fs(20))
+		tag.add_theme_color_override("font_color", Color(0.72, 0.66, 0.58))
+		vbox.add_child(tag)
 
 	# Bloc de statistiques optionnel (écran de fin de run).
 	for line in stat_lines:
@@ -1199,15 +1455,18 @@ func _focus_first(node: Node) -> void:
 			return
 
 ## Applique un retour visuel de focus (manette/clavier) sur un bouton de menu.
+## Style de bouton = design system centralisé (UI.style_button : StyleBox normal/survol/pressé/
+## focus/désactivé + tick + pop au focus + survol souris = focus). Un seul endroit → cohérence.
 func _style_menu_button(btn: Button) -> void:
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.focus_entered.connect(func():
-		btn.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
-		btn.add_theme_color_override("font_focus_color", Color(1.0, 0.9, 0.4))
-		btn.modulate = Color(1.15, 1.15, 1.15)
-		GameData.play_ui())                     # tick de navigation
-	btn.focus_exited.connect(func():
-		btn.remove_theme_color_override("font_color")
-		btn.remove_theme_color_override("font_focus_color")
-		btn.modulate = Color.WHITE)
-	btn.mouse_entered.connect(btn.grab_focus)   # survol souris = focus (cohérence)
+	UI.style_button(btn)
+
+## Affiche un bouton de remap manette : ICÔNE du bouton (A/B/X/Y/LB…) si dispo, sinon le texte.
+func _set_joy_visual(jb: Button, action: String) -> void:
+	var tex := GameData.joy_button_icon(GameData.current_joy_button(action))
+	if tex != null:
+		jb.icon = tex
+		jb.text = ""
+		jb.expand_icon = false
+	else:
+		jb.icon = null
+		jb.text = GameData.current_joy_name(action)

@@ -35,6 +35,11 @@ var _map_layer: CanvasLayer
 
 func _ready() -> void:
 	add_to_group("world")          # pour le hot-swap des réglages vidéo
+	_world_start_ms = Time.get_ticks_msec()                   # chrono du monde (succès Sprinteur)
+	GameData.register_class_played(GameData.selected_class)   # succès classes
+	GameData.register_world_reached(GameData.current_world()) # succès progression/exploration
+	if GameData.is_curse_cycle():
+		GameData.meta_mark("curse_cycle_seen")               # succès secret « La malédiction »
 	_build_hud()
 	if GameData.nightmare_mode:
 		_world = _nightmare_map()      # arène nocturne unique : Le Reflet
@@ -331,6 +336,7 @@ func _build_hud() -> void:
 	_minimap.anchor_left = 1.0; _minimap.anchor_right = 1.0
 	_minimap.offset_left = -230; _minimap.offset_top = 20
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap.visible = GameData.show_minimap     # option Interface : affichage de la mini-carte
 	layer.add_child(_minimap)
 	# Fondu de transition (par-dessus tout), joué à chaque changement de salle.
 	_fade = ColorRect.new()
@@ -462,6 +468,7 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 		return
 	_grid = grid
 	data["visited"] = true
+	_room_no_dmg = true            # nouvelle salle : suivi « sans dégât » réarmé
 	_apply_room_ambient(data)
 	if _room and is_instance_valid(_room):
 		_room.queue_free()
@@ -650,6 +657,8 @@ func _set_camera_limits() -> void:
 
 func _on_room_cleared(data: Dictionary) -> void:
 	GameData.stat_add("rooms")
+	if _room_no_dmg:
+		GameData.stat_add("flawless_rooms")   # salle nettoyée sans subir de dégât (succès)
 	_update_objective()   # progression (salles nettoyées) mise à jour
 	if data.get("type", -1) == WorldGenerator.RoomType.BOSS:
 		# Boss vaincu : un PORTAIL apparaît. Le joueur doit s'y rendre et appuyer sur E
@@ -673,8 +682,12 @@ func _on_door_entered(direction: String) -> void:
 	if not _find_room(new_grid).is_empty():
 		_load_room(new_grid, spawn)
 
+var _room_no_dmg: bool = true     # vrai tant que le joueur n'a pas été touché dans la salle courante
+var _world_start_ms: int = 0      # horodatage d'entrée dans le monde (succès « Sprinteur »)
 var _last_hp: int = -1
 func _on_health_changed(hp: int, max_hp: int) -> void:
+	if _last_hp >= 0 and hp < _last_hp:
+		_room_no_dmg = false      # dégât subi : la salle n'est plus « sans dégât »
 	# Comptage des dégâts subis (pour l'écran de fin de run).
 	if _last_hp >= 0 and hp < _last_hp:
 		GameData.stat_add("damage", _last_hp - hp)
@@ -745,12 +758,15 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("interact"):
 		var res: Dictionary = _room.interact(_player.global_position)
 		match res.get("type", ""):
-			"chest": _open_chest()
+			"chest": _open_chest(res)
 			"merchant": _open_shop()
 			"relic": _grant_free_relic()
 			"devil": _devil_pact()
 			"casino": _play_casino()
-			"portal": completed.emit()      # boss vaincu : descendre au monde suivant
+			"portal":
+				if Time.get_ticks_msec() - _world_start_ms < 240000:
+					GameData.meta_mark("fastest_world_ok")   # monde bouclé < 4 min (succès Sprinteur)
+				completed.emit()      # boss vaincu : descendre au monde suivant
 			"boss_start":                   # défier le Gardien : réveille le boss + intro
 				if _room.activate_boss():
 					_player.shake(13.0)
@@ -821,6 +837,7 @@ func _play_casino() -> void:
 		GameData.spawn_floating_text(self, pos, GameData.L("casino_nothing"), Color(0.8, 0.8, 0.8))
 	elif r < 85:
 		_player.add_gold(30)
+		GameData.meta_add("jackpots")              # succès secret « Flambeur »
 		GameData.spawn_floating_text(self, pos, GameData.L("casino_jackpot"), Color(1, 0.9, 0.2))
 	else:
 		_player.heal(30)
@@ -893,8 +910,12 @@ func _devil_pact() -> void:
 	_toast(GameData.L("devil_done"))
 	_refresh_hud()
 
-func _open_chest() -> void:
+func _open_chest(info: Dictionary = {}) -> void:
+	GameData.meta_add("chests_opened")                      # succès exploration
 	_player.add_gold(randi_range(10, 30))
+	if info.get("rare", false):
+		GameData.meta_add("gold_chests_opened")
+		_player.add_gold(randi_range(10, 20))              # coffre rare : butin un peu meilleur
 	var r := randi() % 100
 	if r < 45:                                   # relique passive (build)
 		var relic := GameData.random_relic()

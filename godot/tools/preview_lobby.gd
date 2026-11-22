@@ -7,7 +7,10 @@ var _frames := 0
 var _out := "user://preview_lobby.png"
 
 func _slot(root, gd, class_idx: int, pname: String, ready: bool, x: float) -> void:
-	var box := ColorRect.new(); box.color = Color(1,1,1,0.05)
+	# panneau bordé (vert si prêt)
+	var pan := ColorRect.new(); pan.color = Color(0.11,0.10,0.15,0.92); pan.position = Vector2(x-6, 172); pan.size = Vector2(162, 206); root.add_child(pan)
+	var bd := ColorRect.new(); bd.color = (Color(0.45,0.85,0.5) if ready else Color(0.42,0.4,0.32)); bd.position = Vector2(x-6,172); bd.size = Vector2(162,3); root.add_child(bd)
+	var box := ColorRect.new(); box.color = Color(1,1,1,0.04)
 	box.position = Vector2(x, 180); box.size = Vector2(150, 150); root.add_child(box)
 	var set_name = gd.class_char_set(class_idx)
 	if gd.has_char_set(set_name):
@@ -26,10 +29,9 @@ func _slot(root, gd, class_idx: int, pname: String, ready: bool, x: float) -> vo
 					x + 75.0 - (float(used.position.x) + float(used.size.x) * 0.5) * sc,
 					180 + 112.0 - float(used.position.y + used.size.y) * sc)
 			root.add_child(a)
-	var nl := Label.new(); nl.text = "%s%s" % [pname, (" OK" if ready else " ...")]
-	nl.position = Vector2(x + 10, 334); root.add_child(nl)
-	var cl := Label.new(); cl.text = gd.class_display(class_idx)
-	cl.position = Vector2(x + 10, 356); root.add_child(cl)
+	var nl := Label.new(); nl.text = pname; nl.position = Vector2(x + 50, 334); root.add_child(nl)
+	var cl := Label.new(); cl.text = gd.class_display(class_idx); cl.add_theme_color_override("font_color", Color(0.95,0.78,0.35)); cl.position = Vector2(x + 44, 354); root.add_child(cl)
+	var st := Label.new(); st.text = ("Prêt" if ready else "Pas prêt"); st.add_theme_color_override("font_color", (Color(0.45,0.85,0.5) if ready else Color(0.62,0.62,0.7))); st.position = Vector2(x + 52, 376); root.add_child(st)
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()

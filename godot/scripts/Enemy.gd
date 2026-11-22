@@ -637,10 +637,12 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	velocity += knockback
 	if crit:
 		GameData.play_sfx("hit", 3.0)   # coup critique : plus fort
-		GameData.spawn_floating_text(get_parent(), global_position, str(dmg) + " !", Color(1.0, 0.55, 0.15), 34)
+		if GameData.damage_numbers:
+			GameData.spawn_floating_text(get_parent(), global_position, str(dmg) + " !", Color(1.0, 0.55, 0.15), 34)
 	else:
 		GameData.play_sfx("hit")
-		GameData.spawn_floating_text(get_parent(), global_position, str(dmg), Color(1.0, 0.85, 0.3))
+		if GameData.damage_numbers:
+			GameData.spawn_floating_text(get_parent(), global_position, str(dmg), Color(1.0, 0.85, 0.3))
 	# Coop : le nombre de dégâts (host-autoritaire) est répliqué chez les clients pour
 	# qu'ils voient aussi le feedback (ils n'exécutent pas take_damage).
 	if _coop and is_multiplayer_authority():

@@ -133,8 +133,12 @@ var meta_gold: int = 0
 var meta_armor_bonus: int = 0
 
 # --- Réglages audio (0..100 comme le C++) ---
+var master_volume: float = 80.0   # volume général (bus Master)
 var music_volume: float = 50.0
 var sfx_volume: float = 50.0
+# --- Interface / affichage ---
+var damage_numbers: bool = true   # nombres de dégâts flottants au-dessus des ennemis
+var show_minimap: bool = true     # affichage de la mini-carte dans le HUD
 var fullscreen: bool = false
 
 # --- Réglages VIDÉO (modèle moderne : mode fenêtré + résolution séparés) ---
@@ -203,17 +207,17 @@ const NGPLUS_MODS := [
 
 # --- #10 : Succès locaux (Steam plus tard, cf. STEAM_INTEGRATION.md) ---
 signal achievement_unlocked(id)
-var achievements: Dictionary = {}   # id -> true
-const ACHIEVEMENTS := {
-	"first_blood":  {"fr": "Premier sang", "en": "First Blood", "dfr": "Tuer 10 ennemis en une run", "den": "Kill 10 enemies in a run"},
-	"boss_slayer":  {"fr": "Tueur de Gardien", "en": "Guardian Slayer", "dfr": "Vaincre un boss", "den": "Defeat a boss"},
-	"deep_diver":   {"fr": "Plongeur des abysses", "en": "Deep Diver", "dfr": "Atteindre le monde 4", "den": "Reach world 4"},
-	"eternal":      {"fr": "Éternel retour", "en": "Eternal Return", "dfr": "Entrer en New Game+", "den": "Enter New Game+"},
-	"collector":    {"fr": "Collectionneur", "en": "Collector", "dfr": "Débloquer 3 perks au forgeron", "den": "Unlock 3 blacksmith perks"},
-	"daily_warrior":{"fr": "Habitué du donjon", "en": "Daily Regular", "dfr": "Terminer une run quotidienne", "den": "Finish a daily run"},
-	"tycoon":       {"fr": "Fortune", "en": "Tycoon", "dfr": "Amasser 500 or méta", "den": "Bank 500 meta gold"},
-	"companion":    {"fr": "Jamais seul", "en": "Never Alone", "dfr": "Débloquer un familier", "den": "Unlock a familiar"},
-}
+var achievements: Dictionary = {}   # id -> true (débloqués)
+## Catalogue de succès (chargé de assets/data/achievements.json, GÉNÉRÉ par tools/achievements [Go]).
+## Conditions ÉVALUÉES génériquement (stat >= need) contre _eval_stats() (méta + run).
+var ach_catalog: Dictionary = {}    # id -> entrée {cat, hidden, name_fr/en, desc_fr/en, stat, need, goal, title_fr/en}
+var ach_order: Array = []           # ids dans l'ordre du catalogue
+## Compteurs PERSISTANTS (lifetime) alimentés par les hooks de jeu — base des conditions de succès.
+var meta_stats: Dictionary = {}     # total_kills, chests_opened, boss_w0..6, class_0..5, world_0..6, ...
+## Titres cosmétiques débloqués par certains succès (AUCUN impact gameplay).
+var earned_titles: Array = []       # [id, ...]
+var active_title: String = ""       # id du titre actif (profil / lobby)
+var boss_no_hit: bool = false       # vrai tant que le joueur n'a pas été touché pendant le combat de boss courant
 
 # Remap clavier : action -> keycode (remplace les défauts ZQSD pour ces actions).
 var key_binds: Dictionary = {}
@@ -258,6 +262,7 @@ func register_kill() -> void:
 	_combo_t = COMBO_WINDOW
 	if combo > int(run_stats.get("max_combo", 0)):
 		run_stats["max_combo"] = combo
+		meta_max("max_combo_ever", combo)   # record de combo persistant (succès)
 	if combo % 10 == 0:             # palier atteint : petit bonus + feedback (géré par World)
 		combo_milestone.emit(combo)
 
@@ -284,12 +289,15 @@ var _current_music := ""
 
 func _ready() -> void:
 	_setup_input_map()
+	load_ach_catalog()          # catalogue de succès (généré par tools/achievements)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
 	_setup_audio_buses()
 	_setup_sfx()
 	load_settings()
+	apply_deadzone()            # zone morte des sticks (défaut si pas de sauvegarde)
 	load_meta()
+	check_achievements()        # rattrape les succès déjà remplis au lancement
 	apply_audio_volumes()
 	apply_video()
 	apply_colorblind()
@@ -370,6 +378,7 @@ func play_ui() -> void:
 func apply_audio_volumes() -> void:
 	var mi := AudioServer.get_bus_index("Music")
 	var si := AudioServer.get_bus_index("SFX")
+	AudioServer.set_bus_volume_db(0, linear_to_db(clampf(master_volume / 100.0, 0.0001, 1.0)))  # Master
 	if mi >= 0:
 		AudioServer.set_bus_volume_db(mi, linear_to_db(clampf(music_volume / 100.0, 0.0001, 1.0)))
 	if si >= 0:
@@ -1207,8 +1216,11 @@ func do_hit_stop(strength := 0.06, duration := 0.05) -> void:
 # ------------------------------------------------------------------ sauvegarde
 func save_settings() -> void:
 	var c := ConfigFile.new()
+	c.set_value("audio", "master", master_volume)
 	c.set_value("audio", "music", music_volume)
 	c.set_value("audio", "sfx", sfx_volume)
+	c.set_value("interface", "damage_numbers", damage_numbers)
+	c.set_value("interface", "minimap", show_minimap)
 	c.set_value("video", "window_mode", window_mode)
 	c.set_value("video", "resolution_idx", resolution_idx)
 	c.set_value("video", "vsync", vsync)
@@ -1227,6 +1239,7 @@ func save_settings() -> void:
 	c.set_value("game", "language", int(language))
 	c.set_value("controls", "binds", key_binds)
 	c.set_value("controls", "joy_binds", joy_binds)
+	c.set_value("controls", "deadzone", stick_deadzone)
 	c.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -1234,8 +1247,11 @@ func load_settings() -> void:
 	if c.load(SETTINGS_PATH) == OK:
 		# Coercition + bornes : un fichier corrompu ou édité à la main ne doit pas
 		# planter le jeu (surtout les champs qui servent d'index de tableau).
+		master_volume = clampf(float(c.get_value("audio", "master", 80.0)), 0.0, 100.0)
 		music_volume = clampf(float(c.get_value("audio", "music", 50.0)), 0.0, 100.0)
 		sfx_volume = clampf(float(c.get_value("audio", "sfx", 50.0)), 0.0, 100.0)
+		damage_numbers = bool(c.get_value("interface", "damage_numbers", true))
+		show_minimap = bool(c.get_value("interface", "minimap", true))
 		# Migration : ancien « display_mode » combiné (0-2 = tailles fenêtrées, 3 = plein écran)
 		# → nouveau modèle (window_mode + resolution_idx). On lit les deux, les neufs priment.
 		var legacy_dm := int(c.get_value("video", "display_mode", -1))
@@ -1265,6 +1281,8 @@ func load_settings() -> void:
 		joy_binds = jb if jb is Dictionary else {}
 		for action in joy_binds:
 			_apply_joy_bind(action, joy_binds[action])
+		stick_deadzone = clampf(float(c.get_value("controls", "deadzone", 0.2)), 0.05, 0.6)
+		apply_deadzone()
 
 func save_meta() -> void:
 	var c := ConfigFile.new()
@@ -1274,6 +1292,9 @@ func save_meta() -> void:
 	c.set_value("meta", "unlocks", unlocks)
 	c.set_value("meta", "daily_scores", daily_scores)
 	c.set_value("meta", "achievements", achievements)
+	c.set_value("meta", "meta_stats", meta_stats)
+	c.set_value("meta", "earned_titles", earned_titles)
+	c.set_value("meta", "active_title", active_title)
 	for k in meta_upgrades:
 		c.set_value("upgrades", k, meta_upgrades[k])
 	c.save(META_PATH)
@@ -1292,6 +1313,11 @@ func load_meta() -> void:
 		daily_scores = ds if ds is Dictionary else {}
 		var ac = c.get_value("meta", "achievements", {})
 		achievements = ac if ac is Dictionary else {}
+		var ms = c.get_value("meta", "meta_stats", {})
+		meta_stats = ms if ms is Dictionary else {}
+		var et = c.get_value("meta", "earned_titles", [])
+		earned_titles = et if et is Array else []
+		active_title = String(c.get_value("meta", "active_title", ""))
 		for k in meta_upgrades:
 			meta_upgrades[k] = maxi(0, int(c.get_value("upgrades", k, 0)))
 
@@ -1432,38 +1458,126 @@ func ng_mod_label(id: String) -> String:
 	return id
 
 # ------------------------------------------------------------------ #10 succès
+## Charge le catalogue généré par Go (tools/achievements -> assets/data/achievements.json).
+func load_ach_catalog() -> void:
+	var path := "res://assets/data/achievements.json"
+	if not FileAccess.file_exists(path):
+		push_warning("[GameData] achievements.json absent")
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or not data.has("achievements"):
+		push_warning("[GameData] achievements.json illisible")
+		return
+	ach_catalog.clear(); ach_order.clear()
+	for e in data["achievements"]:
+		ach_catalog[e["id"]] = e
+		ach_order.append(e["id"])
+
 func has_achievement(id: String) -> bool:
 	return achievements.get(id, false)
 
 func ach_name(id: String) -> String:
-	var d: Dictionary = ACHIEVEMENTS.get(id, {})
-	return d.get("en" if language == Language.EN else "fr", id)
+	var d: Dictionary = ach_catalog.get(id, {})
+	return String(d.get("name_en" if language == Language.EN else "name_fr", id))
 
 func ach_desc(id: String) -> String:
-	var d: Dictionary = ACHIEVEMENTS.get(id, {})
-	return d.get("den" if language == Language.EN else "dfr", "")
+	var d: Dictionary = ach_catalog.get(id, {})
+	return String(d.get("desc_en" if language == Language.EN else "desc_fr", ""))
 
-## Débloque un succès (idempotent). Émet le signal pour le toast. Steam plus tard.
+func ach_is_hidden(id: String) -> bool:
+	return bool(ach_catalog.get(id, {}).get("hidden", false))
+
+func ach_category(id: String) -> String:
+	return String(ach_catalog.get(id, {}).get("cat", ""))
+
+## Progression courante d'un succès : [valeur, objectif] (pour la barre de progression).
+func ach_progress(id: String) -> Array:
+	var d: Dictionary = ach_catalog.get(id, {})
+	if d.is_empty():
+		return [0, 1]
+	var goal: int = int(d.get("goal", d.get("need", 1)))
+	var cur: int = int(_eval_stats().get(String(d.get("stat", "")), 0))
+	return [mini(cur, goal), maxi(1, goal)]
+
+# --- Compteurs persistants (meta_stats) ---------------------------------------
+func meta_add(key: String, n: int = 1) -> void:
+	meta_stats[key] = int(meta_stats.get(key, 0)) + n
+	check_achievements()
+func meta_max(key: String, v: int) -> void:
+	meta_stats[key] = maxi(int(meta_stats.get(key, 0)), v)
+	check_achievements()
+func meta_mark(key: String) -> void:    # pose un drapeau 0/1 (événement unique)
+	if int(meta_stats.get(key, 0)) < 1:
+		meta_stats[key] = 1
+		check_achievements()
+
+## Hooks de jeu dédiés (appelés aux sites d'événements) ------------------------
+func register_boss_beaten(world_idx: int, no_hit: bool) -> void:
+	meta_mark("boss_w%d" % clampi(world_idx, 0, 6))
+	var n := 0
+	for w in range(7):
+		n += int(meta_stats.get("boss_w%d" % w, 0))
+	meta_stats["bosses_beaten"] = n
+	if no_hit:
+		meta_add("no_hit_bosses")
+	if nightmare_mode:
+		meta_mark("reflection_beaten")
+	check_achievements()
+func register_class_played(class_idx: int) -> void:
+	meta_mark("class_%d" % clampi(class_idx, 0, 5))
+	var n := 0
+	for c in range(6):
+		n += int(meta_stats.get("class_%d" % c, 0))
+	meta_stats["classes_played"] = n
+	check_achievements()
+func register_world_reached(world_idx: int) -> void:
+	meta_mark("world_%d" % clampi(world_idx, 0, 6))
+	meta_max("max_world", world_idx)
+
+## Table de stats APLATIE (méta persistantes + run courante + dérivées) évaluée par les conditions.
+func _eval_stats() -> Dictionary:
+	var s := meta_stats.duplicate(true)
+	s["max_loop"] = max_loop
+	s["gold_total"] = int(meta_stats.get("gold_total", 0))
+	s["perks_unlocked"] = unlocks.size()
+	s["familiars_unlocked"] = 1 if unlocks.has("familiar") else 0
+	# run courante (préfixe run_)
+	s["run_kills"] = int(run_stats.get("kills", 0))
+	s["run_elites"] = int(run_stats.get("elites", 0))
+	s["run_gold"] = int(run_stats.get("gold", 0))
+	s["run_damage"] = int(run_stats.get("damage", 0))
+	s["run_max_combo"] = int(run_stats.get("max_combo", 0))
+	s["run_flawless_rooms"] = int(run_stats.get("flawless_rooms", 0))
+	return s
+
+## Débloque un succès (idempotent). Émet le signal (toast) + accorde le titre éventuel.
 func unlock_achievement(id: String) -> void:
-	if not ACHIEVEMENTS.has(id) or achievements.get(id, false):
+	if not ach_catalog.has(id) or achievements.get(id, false):
 		return
 	achievements[id] = true
+	var e: Dictionary = ach_catalog[id]
+	if String(e.get("title_fr", "")) != "" and not earned_titles.has(id):
+		earned_titles.append(id)               # titre cosmétique débloqué
 	save_meta()
 	achievement_unlocked.emit(id)
-	# TODO Steam: si NetManager.steam_available() → Steam.setAchievement(id) (voir STEAM_INTEGRATION.md)
+	# TODO Steam: si NetManager.steam_available() → Steam.setAchievement(id)
 
-## Vérifie les succès basés sur des seuils (appelé aux moments clés).
+## Titre lisible (langue courante) associé à un id de succès (pour l'affichage du profil/lobby).
+func title_text(id: String) -> String:
+	var e: Dictionary = ach_catalog.get(id, {})
+	return String(e.get("title_en" if language == Language.EN else "title_fr", ""))
+
+## Évalue TOUT le catalogue : débloque chaque succès dont la condition (stat >= need) est remplie.
 func check_achievements() -> void:
-	if int(run_stats.get("kills", 0)) >= 10:
-		unlock_achievement("first_blood")
-	if current_world() >= 3:
-		unlock_achievement("deep_diver")
-	if loop_count >= WORLD_COUNT:
-		unlock_achievement("eternal")
-	if unlocks.size() >= 3:
-		unlock_achievement("collector")
-	if meta_gold >= 500:
-		unlock_achievement("tycoon")
+	if ach_catalog.is_empty():
+		return
+	var s := _eval_stats()
+	for id in ach_order:
+		if achievements.get(id, false):
+			continue
+		var e: Dictionary = ach_catalog[id]
+		if int(s.get(String(e.get("stat", "")), 0)) >= int(e.get("need", 1)):
+			unlock_achievement(id)
 
 # ------------------------------------------------------------------ remap clavier
 func _apply_bind(action: String, keycode: int) -> void:
@@ -1520,6 +1634,31 @@ const JOY_BUTTON_NAMES := {
 func joy_button_name(button: int) -> String:
 	return JOY_BUTTON_NAMES.get(button, "B%d" % button)
 
+## Icône (fichier) d'un bouton de manette → affichage graphique au lieu du texte.
+const JOY_BUTTON_ICON := {
+	JOY_BUTTON_A: "btn_a", JOY_BUTTON_B: "btn_b", JOY_BUTTON_X: "btn_x", JOY_BUTTON_Y: "btn_y",
+	JOY_BUTTON_LEFT_SHOULDER: "btn_lb", JOY_BUTTON_RIGHT_SHOULDER: "btn_rb",
+	JOY_BUTTON_LEFT_STICK: "btn_l3", JOY_BUTTON_RIGHT_STICK: "btn_r3",
+	JOY_BUTTON_BACK: "btn_back", JOY_BUTTON_START: "btn_start", JOY_BUTTON_GUIDE: "btn_guide",
+	JOY_BUTTON_DPAD_UP: "dpad_up", JOY_BUTTON_DPAD_DOWN: "dpad_down",
+	JOY_BUTTON_DPAD_LEFT: "dpad_left", JOY_BUTTON_DPAD_RIGHT: "dpad_right",
+}
+func joy_button_icon(button: int) -> Texture2D:
+	var n: String = JOY_BUTTON_ICON.get(button, "")
+	if n == "":
+		return null
+	var p := "res://assets/ui/gamepad/%s.png" % n
+	return load(p) if ResourceLoader.exists(p) else null
+
+## Index du bouton de manette associé à une action (bind courant ou défaut), -1 si aucun.
+func current_joy_button(action: String) -> int:
+	if joy_binds.has(action):
+		return int(joy_binds[action])
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton:
+			return ev.button_index
+	return -1
+
 func current_joy_name(action: String) -> String:
 	if joy_binds.has(action):
 		return joy_button_name(joy_binds[action])
@@ -1528,6 +1667,44 @@ func current_joy_name(action: String) -> String:
 		if ev is InputEventJoypadButton:
 			return joy_button_name(ev.button_index)
 	return "—"
+
+## Détection de CONFLIT : renvoie l'action qui utilise déjà cette touche (hors `action`), ou "".
+func key_conflict(action: String, keycode: int) -> String:
+	for other in InputMap.get_actions():
+		if other == action or String(other).begins_with("ui_"):
+			continue
+		for ev in InputMap.action_get_events(other):
+			if ev is InputEventKey and ev.keycode == keycode:
+				return other
+	return ""
+
+## Restaure TOUTES les commandes par défaut (clavier + manette + souris + zone morte).
+func reset_controls() -> void:
+	key_binds.clear()
+	joy_binds.clear()
+	for a in InputMap.get_actions():
+		if String(a).begins_with("ui_"):
+			continue
+		for ev in InputMap.action_get_events(a):
+			InputMap.action_erase_event(a, ev)
+	_setup_input_map()                 # réinjecte les événements par défaut
+	stick_deadzone = 0.2
+	apply_deadzone()
+	save_settings()
+
+## Zone morte des sticks (manette) : appliquée aux actions de déplacement.
+var stick_deadzone: float = 0.2
+func apply_deadzone() -> void:
+	for a in ["move_up", "move_down", "move_left", "move_right"]:
+		if InputMap.has_action(a):
+			InputMap.action_set_deadzone(a, clampf(stick_deadzone, 0.05, 0.6))
+
+## Manette connectée : nom lisible, ou "" si aucune.
+func connected_gamepad_name() -> String:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return ""
+	return Input.get_joy_name(pads[0])
 
 # Périphérique actif : bascule au dernier type d'entrée utilisé (pour afficher la bonne
 # touche dans les prompts). Mis à jour par _input (l'autoload reçoit tous les événements).
@@ -1556,6 +1733,9 @@ const STRINGS := {
 	"normal": {"fr": "Normal", "en": "Normal"},
 	"hard": {"fr": "Difficile", "en": "Hard"},
 	"back": {"fr": "Retour", "en": "Back"},
+	"yes": {"fr": "Oui", "en": "Yes"},
+	"confirm_leave": {"fr": "Quitter la partie ?\nLa progression de cette run sera perdue.", "en": "Leave the run?\nThis run's progress will be lost."},
+	"pause_hint": {"fr": "%s : Reprendre", "en": "%s: Resume"},
 	"music": {"fr": "Musique", "en": "Music"},
 	"sfx": {"fr": "Effets (SFX)", "en": "Effects (SFX)"},
 	"fullscreen": {"fr": "Plein écran", "en": "Fullscreen"},
@@ -1713,6 +1893,18 @@ const STRINGS := {
 	# --- Boutique ---
 	"shop_full_heal": {"fr": "Soin complet", "en": "Full heal"},
 	"shop_maxhp": {"fr": "+30 PV max", "en": "+30 max HP"},
+	"menu_tagline": {"fr": "Brise la malédiction. Encore. Et encore.", "en": "Break the curse. Again. And again."},
+	"tab_interface": {"fr": "Interface", "en": "Interface"},
+	"opt_master": {"fr": "Volume général", "en": "Master volume"},
+	"opt_ambience": {"fr": "Ambiance", "en": "Ambience"},
+	"opt_ui_scale": {"fr": "Taille de l'interface", "en": "UI scale"},
+	"opt_damage_numbers": {"fr": "Nombres de dégâts", "en": "Damage numbers"},
+	"opt_minimap": {"fr": "Mini-carte", "en": "Minimap"},
+	"opt_deadzone": {"fr": "Zone morte (sticks)", "en": "Stick deadzone"},
+	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
+	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
+	"mouse_binds": {"fr": "Souris — Attaque : Clic gauche   ·   Tir : Clic droit", "en": "Mouse — Attack: Left click   ·   Shoot: Right click"},
+	"reset_controls": {"fr": "Restaurer les défauts", "en": "Restore defaults"},
 	"shop_weapon": {"fr": "Arme : ", "en": "Weapon: "},
 	"shop_item": {"fr": "Objet : ", "en": "Item: "},
 	"shop_bombs": {"fr": "+3 Bombes (F pour poser)", "en": "+3 Bombs (F to place)"},
@@ -2013,20 +2205,24 @@ func build_inventory_panel(player: Node, on_close: Callable) -> CanvasLayer:
 	if idesc != "":
 		v.add_child(_inv_desc("✦ " + idesc))
 	v.add_child(HSeparator.new())
-	v.add_child(_inv_header(L("inv_relics")))
-	var relics_txt := L("inv_none")
-	if not player.relics.is_empty():
-		var names: Array = []
+	v.add_child(_inv_header("%s  (%d)" % [L("inv_relics"), player.relics.size()]))
+	if player.relics.is_empty():
+		v.add_child(_inv_line(L("inv_none"), Color(0.6, 0.6, 0.68)))
+	else:
+		# Collection de reliques : une CARTE par relique unique, avec la QUANTITÉ (doublons empilés).
+		var counts := {}
+		var order := []
 		for r in player.relics:
-			names.append(relic_name(r))
-		relics_txt = "  ·  ".join(names)
-	var rl := Label.new()
-	rl.text = relics_txt
-	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rl.custom_minimum_size = Vector2(fs(676), 0)
-	rl.add_theme_font_size_override("font_size", fs(20))
-	rl.add_theme_color_override("font_color", Color(0.85, 0.78, 0.95) if not player.relics.is_empty() else Color(0.6, 0.6, 0.68))
-	v.add_child(rl)
+			if not counts.has(r):
+				counts[r] = 0; order.append(r)
+			counts[r] += 1
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", fs(8))
+		flow.add_theme_constant_override("v_separation", fs(8))
+		flow.custom_minimum_size = Vector2(fs(676), 0)
+		for r in order:
+			flow.add_child(_relic_chip(relic_name(r), counts[r]))
+		v.add_child(flow)
 	var hint := Label.new()
 	hint.text = L("inv_hint")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2038,6 +2234,7 @@ func build_inventory_panel(player: Node, on_close: Callable) -> CanvasLayer:
 	close.custom_minimum_size = Vector2(fs(300), fs(46))
 	close.add_theme_font_size_override("font_size", fs(22))
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UI.style_button(close)                       # design system (cohérence)
 	close.pressed.connect(on_close)
 	var sc := Shortcut.new()
 	var ea1 := InputEventAction.new(); ea1.action = "inventory"
@@ -2100,6 +2297,24 @@ func _inv_desc(txt: String) -> Label:
 	l.add_theme_color_override("font_color", Color(0.72, 0.78, 0.7))
 	return l
 
+## Carte d'une relique (collection) : fond violet « rareté », nom + quantité si empilée.
+func _relic_chip(rname: String, count: int) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.13, 0.22, 0.95)
+	sb.border_color = Color(0.62, 0.45, 0.85, 0.85)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = fs(10); sb.content_margin_right = fs(10)
+	sb.content_margin_top = fs(5); sb.content_margin_bottom = fs(5)
+	p.add_theme_stylebox_override("panel", sb)
+	var l := Label.new()
+	l.text = rname + ("   ×%d" % count if count > 1 else "")
+	l.add_theme_font_size_override("font_size", fs(16))
+	l.add_theme_color_override("font_color", Color(0.9, 0.85, 0.98))
+	p.add_child(l)
+	return p
+
 func L(key: String) -> String:
 	var lang := "en" if language == Language.EN else "fr"
 	if STRINGS.has(key):
@@ -2137,9 +2352,8 @@ func clear_run() -> void:
 func add_run_result(run_gold: int, loop: int) -> void:
 	meta_gold += run_gold
 	max_loop = maxi(max_loop, loop)
+	meta_add("gold_total", maxi(0, run_gold))   # or cumulé (succès collection) + check
 	save_meta()
-	if meta_gold >= 500:
-		unlock_achievement("tycoon")
 
 # ------------------------------------------------------------------ textures procédurales
 # Générées une fois puis mises en cache (le C++ faisait un sol procédural par tuile).

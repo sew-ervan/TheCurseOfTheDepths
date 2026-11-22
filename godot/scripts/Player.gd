@@ -657,6 +657,7 @@ func set_active_item(t: int) -> void:
 ## Reçoit une relique passive : effet appliqué immédiatement (les stats se cumulent).
 func grant_relic(id: String) -> void:
 	relics.append(id)
+	GameData.meta_add("relics_collected")    # succès collection
 	GameData.play_sfx("sfx_powerup", -3.0)   # SFX d'obtention de relique (généré)
 	match id:
 		"speed": speed += 40.0
@@ -805,6 +806,7 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 		shake(9.0)
 		GameData.rumble(0.3, 0.6, 0.22)      # vibration manette sur dégât
 		GameData.break_combo()               # se faire toucher casse le combo de kills
+		GameData.boss_no_hit = false         # dégât subi → le combat de boss n'est plus « sans dégât »
 		GameData.spawn_floating_text(get_parent(), global_position, "-%d" % final_dmg, Color(1.0, 0.35, 0.3), 26)
 		_hurt_anim_t = 0.3                   # déclenche l'anim "hurt" dessinée
 	_invincible_t = 1.0
