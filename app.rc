@@ -18,7 +18,7 @@ BEGIN
       VALUE "FileVersion",      " "
       VALUE "ProductName",      "The Curse of the Depths"
       VALUE "ProductVersion",   " "
-      VALUE "OriginalFilename", "The Curse of the Depths.exe"
+      VALUE "OriginalFilename", "TheCurseOfTheDepths.exe"
       VALUE "LegalCopyright",   "The Curse of the Depths"
     END
   END

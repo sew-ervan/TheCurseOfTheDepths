@@ -1,0 +1,971 @@
+extends Node2D
+## Le donjon jouable (une "run"). Extrait de l'ancien Main.gd.
+## Génère la carte, gère joueur/salles/portes, et signale mort ou victoire (boss vaincu).
+
+signal died
+signal completed
+
+const PLAYER_SCENE := preload("res://scenes/Player.tscn")
+const ROOM_SCENE := preload("res://scenes/Room.tscn")
+
+var _gen := WorldGenerator.new()
+var _world: Array = []
+var _grid := Vector2i(0, 0)
+var _player: Node2D
+var _room: Node2D
+var _hp_label: Label
+var _room_label: Label
+var _intro_label: Label
+var _toast_label: Label
+var _hud_layer: CanvasLayer
+var _minimap: Control
+var _obj_label: Label
+var _item_label: Label
+var _combo_label: Label
+var _fade: ColorRect
+var _boss_bar: Control
+var _boss_bar_fill: ColorRect
+var _boss_bar_label: Label
+var _lowhp: TextureRect
+var _lowhp_t := 0.0
+var _hurt_flash_t := 0.0        # flash rouge bref à chaque dégât subi
+var _shop_open := false
+var _inventory_layer: CanvasLayer
+var _map_layer: CanvasLayer
+
+func _ready() -> void:
+	add_to_group("world")          # pour le hot-swap des réglages vidéo
+	_build_hud()
+	if GameData.nightmare_mode:
+		_world = _nightmare_map()      # arène nocturne unique : Le Reflet
+	else:
+		_world = _gen.generate_world(GameData.current_world(), GameData.difficulty, GameData.run_seed)
+	_player = PLAYER_SCENE.instantiate()
+	add_child(_player)
+	_player.health_changed.connect(_on_health_changed)
+	_player.died.connect(func(): died.emit())
+	if not GameData.combo_milestone.is_connected(_on_combo_milestone):
+		GameData.combo_milestone.connect(_on_combo_milestone)
+	_setup_lighting()
+	var _biome := 6 if GameData.nightmare_mode else GameData.current_world()
+	if GameData.shaders_enabled:
+		_post_layer = GameData.build_post_layer(_biome)
+		add_child(_post_layer)
+		_fog_layer = GameData.build_fog_layer(_biome)
+		add_child(_fog_layer)
+	if GameData.high_particles:
+		add_child(GameData.build_ambient_particles(_biome))   # ambiance vivante par biome
+	if not GameData.pending_run.is_empty():
+		_apply_run(GameData.pending_run)
+		GameData.pending_run = {}
+	else:
+		_load_room(Vector2i(0, 0), GameData.ROOM_SIZE * 0.5)
+	_on_health_changed(_player.health, _player.max_health)
+	if GameData.nightmare_mode:
+		_enter_nightmare()
+	elif GameData.is_curse_cycle():
+		_show_curse_intro()
+
+# ------------------------------------------------------------------ « Le Reflet » (monde nocturne)
+## Carte du monde nocturne : une unique arène de boss (Le Reflet), pas de donjon à explorer.
+func _nightmare_map() -> Array:
+	return [{
+		"gx": 0, "gy": 0, "type": WorldGenerator.RoomType.BOSS,
+		"name": GameData.reflet_name(), "cleared": false, "visited": true,
+		"north": false, "south": false, "east": false, "west": false,
+	}]
+
+## Entrée dans le monde nocturne : ambiance froide + dialogue ouvert + répliques de phase.
+func _enter_nightmare() -> void:
+	_amb_base = Color(0.26, 0.28, 0.5)         # nuit sans étoiles
+	if _amb:
+		_amb.color = _amb_base
+	var boss = _room.get_active_boss() if (_room and _room.has_method("get_active_boss")) else null
+	if boss and boss.has_signal("phase_changed") and not boss.phase_changed.is_connected(_on_reflet_phase):
+		boss.phase_changed.connect(_on_reflet_phase)
+	_show_reflet_dialogue()
+
+func _on_reflet_phase(phase: int) -> void:
+	_toast(GameData.reflet_taunt(phase))
+
+var _dlg_layer: CanvasLayer
+var _dlg_lines: Array = []
+var _dlg_idx := 0
+
+## Dialogue OUVERT d'avant-combat (pause le jeu ; avance au clic/entrée ; choix libres).
+var _dlg_letterbox: CanvasLayer
+func _show_reflet_dialogue() -> void:
+	_dlg_lines = GameData.reflet_dialogue()
+	_dlg_idx = 0
+	get_tree().paused = true
+	_dlg_letterbox = GameData.show_letterbox(self, 0.13)   # bandes ciné pendant le dialogue
+	_dlg_layer = CanvasLayer.new()
+	_dlg_layer.layer = 30
+	_dlg_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_dlg_layer)
+	_dlg_show_current()
+
+func _dlg_advance() -> void:
+	_dlg_idx += 1
+	_dlg_show_current()
+
+func _dlg_show_current() -> void:
+	if _dlg_layer == null or not is_instance_valid(_dlg_layer):
+		return
+	for c in _dlg_layer.get_children():
+		c.queue_free()
+	if _dlg_idx >= _dlg_lines.size():
+		_dlg_layer.queue_free()
+		_dlg_layer = null
+		GameData.hide_letterbox(_dlg_letterbox)
+		_dlg_letterbox = null
+		get_tree().paused = false
+		return
+	var line: Dictionary = _dlg_lines[_dlg_idx]
+	var back := ColorRect.new()
+	back.color = Color(0.02, 0.02, 0.06, 0.55)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dlg_layer.add_child(back)
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.08; panel.anchor_right = 0.92
+	panel.anchor_top = 0.62; panel.anchor_bottom = 0.93
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.05, 0.11, 0.98)
+	sb.border_color = Color(0.55, 0.35, 0.85)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(GameData.fs(22))
+	panel.add_theme_stylebox_override("panel", sb)
+	_dlg_layer.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", GameData.fs(12))
+	panel.add_child(v)
+	if line.get("who", "") == "choice":
+		var q := Label.new()
+		q.text = "…"
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.add_theme_font_size_override("font_size", GameData.fs(20))
+		q.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8))
+		v.add_child(q)
+		var first_btn: Button = null
+		for choice in line.get("choices", []):
+			var b := Button.new()
+			b.text = choice
+			b.add_theme_font_size_override("font_size", GameData.fs(21))
+			b.pressed.connect(_dlg_advance)
+			v.add_child(b)
+			if first_btn == null:
+				first_btn = b
+		if first_btn:
+			first_btn.grab_focus()
+	else:
+		var who := Label.new()
+		who.text = str(line.get("who", ""))
+		who.add_theme_font_size_override("font_size", GameData.fs(20))
+		who.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
+		v.add_child(who)
+		var txt := Label.new()
+		txt.text = str(line.get("text", ""))
+		txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		txt.custom_minimum_size = Vector2(GameData.fs(680), 0)
+		txt.add_theme_font_size_override("font_size", GameData.fs(22))
+		txt.add_theme_color_override("font_color", Color(0.92, 0.9, 0.96))
+		v.add_child(txt)
+		var cont := Button.new()
+		cont.text = "▶"
+		cont.custom_minimum_size = Vector2(GameData.fs(120), GameData.fs(42))
+		cont.size_flags_horizontal = Control.SIZE_SHRINK_END
+		cont.pressed.connect(_dlg_advance)
+		var sc := Shortcut.new()
+		var ea := InputEventAction.new(); ea.action = "interact"
+		sc.events = [ea]
+		cont.shortcut = sc
+		v.add_child(cont)
+		cont.grab_focus()
+
+## #11 — Révélation du twist à l'entrée du donjon (dernier cycle).
+func _show_curse_intro() -> void:
+	if _intro_label == null:
+		return
+	_intro_label.text = "%s\n%s" % [GameData.L("curse_reveal"), GameData.L("curse_sub")]
+	_intro_label.add_theme_color_override("font_color", Color(0.8, 0.4, 1.0))
+	_intro_label.visible = true
+	await get_tree().create_timer(6.0).timeout
+	if is_instance_valid(_intro_label):
+		_intro_label.visible = false
+		_intro_label.remove_theme_color_override("font_color")
+
+## Restaure une partie sauvegardée (le monde est déjà régénéré via la même graine).
+func _apply_run(d: Dictionary) -> void:
+	var cleared: Array = d.get("cleared", [])
+	var visited: Array = d.get("visited", [])
+	for r in _world:
+		var key := "%d,%d" % [r.gx, r.gy]
+		r.cleared = key in cleared
+		r.visited = key in visited
+	_player.health = d.get("player_hp", _player.health)
+	_player.gold = d.get("player_gold", 0)
+	_player.keys = d.get("player_keys", 0)
+	var w: int = d.get("player_weapon", 0)
+	if w != 0:
+		_player.set_weapon_type(w)
+	_player.set_active_item(d.get("player_item", 0))
+	_load_room(Vector2i(d.get("grid_x", 0), d.get("grid_y", 0)), GameData.ROOM_SIZE * 0.5)
+
+func _save_run() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	var cleared: Array = []
+	var visited: Array = []
+	for r in _world:
+		var key := "%d,%d" % [r.gx, r.gy]
+		if r.get("cleared", false): cleared.append(key)
+		if r.get("visited", false): visited.append(key)
+	GameData.save_run({
+		"loop": GameData.loop_count, "difficulty": int(GameData.difficulty),
+		"class": int(GameData.selected_class), "seed": GameData.run_seed,
+		"grid_x": _grid.x, "grid_y": _grid.y,
+		"cleared": cleared, "visited": visited,
+		"player_hp": _player.health, "player_gold": _player.gold, "player_keys": _player.keys,
+		"player_weapon": _player.weapon_type, "player_item": _player.active_item,
+	})
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5           # AU-DESSUS du post (3) et de la brume (2) : HUD net, non étalonné
+	add_child(layer)
+	_hud_layer = layer
+	# Vignette (ambiance) sous les textes du HUD.
+	var vig := TextureRect.new()
+	vig.texture = GameData.vignette(0.5)
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(vig)
+	_room_label = Label.new()
+	_room_label.position = Vector2(20, 14)
+	_room_label.add_theme_font_size_override("font_size", GameData.fs(26))
+	layer.add_child(_room_label)
+	_hp_label = Label.new()
+	_hp_label.position = Vector2(20, 50)
+	_hp_label.add_theme_font_size_override("font_size", GameData.fs(22))
+	layer.add_child(_hp_label)
+	# Compteur de combo de kills (centre-haut, apparaît à partir de x3).
+	_combo_label = Label.new()
+	_combo_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_combo_label.offset_top = 70
+	_combo_label.offset_left = -200
+	_combo_label.offset_right = 200
+	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo_label.add_theme_constant_override("outline_size", 6)
+	_combo_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_combo_label.visible = false
+	layer.add_child(_combo_label)
+	# Panneau d'objectif (sous les PV).
+	_obj_label = Label.new()
+	_obj_label.position = Vector2(20, 82)
+	_obj_label.add_theme_font_size_override("font_size", GameData.fs(20))
+	_obj_label.add_theme_color_override("font_color", Color(1, 0.9, 0.55))
+	layer.add_child(_obj_label)
+	# Indicateur d'objet actif équipé (touche R) + état (prêt / recharge).
+	_item_label = Label.new()
+	_item_label.position = Vector2(20, 112)
+	_item_label.add_theme_font_size_override("font_size", GameData.fs(20))
+	layer.add_child(_item_label)
+	# Bandeau d'intro de boss (bas de l'écran, disparaît tout seul).
+	_intro_label = Label.new()
+	_intro_label.anchor_left = 0.08; _intro_label.anchor_right = 0.92
+	_intro_label.anchor_top = 0.72; _intro_label.anchor_bottom = 0.95
+	_intro_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intro_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_intro_label.add_theme_font_size_override("font_size", 24)
+	_intro_label.add_theme_color_override("font_color", Color(1, 0.85, 0.6))
+	_intro_label.visible = false
+	layer.add_child(_intro_label)
+	# Bandeau de message court (butin, achats).
+	_toast_label = Label.new()
+	_toast_label.anchor_left = 0.2; _toast_label.anchor_right = 0.8
+	_toast_label.anchor_top = 0.12; _toast_label.anchor_bottom = 0.18
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.add_theme_font_size_override("font_size", 24)
+	_toast_label.add_theme_color_override("font_color", Color(0.8, 1, 0.8))
+	_toast_label.visible = false
+	layer.add_child(_toast_label)
+	# Barre de vie de BOSS (haut-centre, visible seulement pendant un combat de boss).
+	_boss_bar = Control.new()
+	_boss_bar.anchor_left = 0.5; _boss_bar.anchor_right = 0.5
+	_boss_bar.offset_left = -320; _boss_bar.offset_right = 320
+	_boss_bar.offset_top = 24; _boss_bar.offset_bottom = 58
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.visible = false
+	var bbg := ColorRect.new()
+	bbg.color = Color(0.08, 0.04, 0.05, 0.85)
+	bbg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.add_child(bbg)
+	_boss_bar_fill = ColorRect.new()
+	_boss_bar_fill.color = Color(0.85, 0.2, 0.22)
+	_boss_bar_fill.anchor_bottom = 1.0
+	_boss_bar_fill.anchor_right = 1.0
+	_boss_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.add_child(_boss_bar_fill)
+	_boss_bar_label = Label.new()
+	_boss_bar_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_boss_bar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_bar_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_boss_bar_label.add_theme_font_size_override("font_size", GameData.fs(18))
+	_boss_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.add_child(_boss_bar_label)
+	layer.add_child(_boss_bar)
+	# Vignette rouge « PV bas » (pulsante, cachée par défaut).
+	_lowhp = TextureRect.new()
+	_lowhp.texture = GameData.red_vignette()
+	_lowhp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_lowhp.stretch_mode = TextureRect.STRETCH_SCALE
+	_lowhp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lowhp.modulate = Color(1, 1, 1, 0.0)
+	layer.add_child(_lowhp)
+	# Minimap (haut-droite) : reconstruite à chaque changement de salle.
+	_minimap = Control.new()
+	_minimap.anchor_left = 1.0; _minimap.anchor_right = 1.0
+	_minimap.offset_left = -230; _minimap.offset_top = 20
+	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_minimap)
+	# Fondu de transition (par-dessus tout), joué à chaque changement de salle.
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.z_index = 20
+	layer.add_child(_fade)
+
+func _refresh_minimap() -> void:
+	if _minimap == null:
+		return
+	for c in _minimap.get_children():
+		c.queue_free()
+	if _world.is_empty():
+		return
+	var minx := 999; var miny := 999
+	for r in _world:
+		minx = mini(minx, r.gx); miny = mini(miny, r.gy)
+	var cell := 14.0; var gap := 3.0
+	for r in _world:
+		var rc := ColorRect.new()
+		rc.size = Vector2(cell, cell)
+		rc.position = Vector2((r.gx - minx) * (cell + gap), (r.gy - miny) * (cell + gap))
+		rc.color = _map_color(r)
+		_minimap.add_child(rc)
+
+## Couleur d'une salle sur la carte/minimap (actuelle / type visité / brouillard).
+func _map_color(r: Dictionary) -> Color:
+	if r.gx == _grid.x and r.gy == _grid.y:
+		return Color.WHITE                                   # salle actuelle
+	if r.get("visited", false):
+		match r.get("type", -1):
+			WorldGenerator.RoomType.BOSS: return Color(0.85, 0.3, 0.3)
+			WorldGenerator.RoomType.SHOP: return Color(0.9, 0.8, 0.3)
+			WorldGenerator.RoomType.TREASURE: return Color(0.95, 0.75, 0.2)
+			WorldGenerator.RoomType.DEVIL_DEAL: return Color(0.6, 0.15, 0.3)
+			WorldGenerator.RoomType.CURSED: return Color(0.55, 0.3, 0.7)
+			_: return Color(0.6, 0.6, 0.65)
+	return Color(0.18, 0.18, 0.22)                           # non visitée (brouillard)
+
+## Carte plein écran (M) : vue d'ensemble du donjon exploré. Met le jeu en pause.
+func _toggle_map() -> void:
+	if _map_layer and is_instance_valid(_map_layer):
+		_map_layer.queue_free()
+		_map_layer = null
+		get_tree().paused = false
+		return
+	if _world.is_empty():
+		return
+	get_tree().paused = true
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var back := ColorRect.new()
+	back.color = Color(0.04, 0.04, 0.08, 0.94)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(back)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.09, 0.14, 0.98)
+	sb.border_color = Color(0.82, 0.66, 0.32)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(GameData.fs(22))
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", GameData.fs(12))
+	panel.add_child(v)
+	var title := Label.new()
+	title.text = GameData.L("map_title")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", GameData.fs(34))
+	title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.55))
+	v.add_child(title)
+	# Grille de salles (brouillard : seules les visitées sont colorées).
+	var minx := 999; var miny := 999; var maxx := -999; var maxy := -999
+	for r in _world:
+		minx = mini(minx, r.gx); miny = mini(miny, r.gy)
+		maxx = maxi(maxx, r.gx); maxy = maxi(maxy, r.gy)
+	var cell := GameData.fs(40); var gap := GameData.fs(8)
+	var grid := Control.new()
+	grid.custom_minimum_size = Vector2((maxx - minx + 1) * (cell + gap), (maxy - miny + 1) * (cell + gap))
+	for r in _world:
+		var rc := ColorRect.new()
+		rc.size = Vector2(cell, cell)
+		rc.position = Vector2((r.gx - minx) * (cell + gap), (r.gy - miny) * (cell + gap))
+		rc.color = _map_color(r)
+		grid.add_child(rc)
+	var holder := CenterContainer.new()
+	holder.custom_minimum_size = Vector2(GameData.fs(560), grid.custom_minimum_size.y)
+	holder.add_child(grid)
+	v.add_child(holder)
+	var legend := Label.new()
+	legend.text = GameData.L("map_legend")
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	legend.add_theme_font_size_override("font_size", GameData.fs(15))
+	legend.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
+	v.add_child(legend)
+	var close := Button.new()
+	close.text = GameData.L("close")
+	close.custom_minimum_size = Vector2(GameData.fs(300), GameData.fs(46))
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(_toggle_map)
+	var sc := Shortcut.new()
+	var e1 := InputEventAction.new(); e1.action = "map"
+	var e2 := InputEventAction.new(); e2.action = "pause"
+	sc.events = [e1, e2]
+	close.shortcut = sc
+	close.shortcut_in_tooltip = false
+	v.add_child(close)
+	add_child(layer)
+	_map_layer = layer
+	close.grab_focus()
+
+func _find_room(grid: Vector2i) -> Dictionary:
+	for r in _world:
+		if r.gx == grid.x and r.gy == grid.y:
+			return r
+	return {}
+
+func _load_room(grid: Vector2i, spawn: Vector2) -> void:
+	var data := _find_room(grid)
+	if data.is_empty():
+		return
+	_grid = grid
+	data["visited"] = true
+	_apply_room_ambient(data)
+	if _room and is_instance_valid(_room):
+		_room.queue_free()
+	_room = ROOM_SCENE.instantiate()
+	_room.setup(data, _player)
+	add_child(_room)
+	_room.door_entered.connect(_on_door_entered)
+	_room.room_cleared.connect(_on_room_cleared.bind(data))
+	_player.global_position = spawn
+	_player.projectile_parent = _room.get_node("Projectiles")
+	_set_camera_limits()
+	# Affiche le MONDE courant (numéro + biome) et le nom de la salle.
+	var wi := GameData.current_world()
+	var tier := int(GameData.loop_count / GameData.WORLD_COUNT)
+	var wtxt := "%s %d/%d — %s" % [GameData.L("world_lbl"), wi + 1, GameData.WORLD_COUNT, GameData.biome_name(wi)]
+	if tier > 0:
+		wtxt += " (%s %d)" % [GameData.L("ngplus"), tier]
+	_room_label.text = "%s   ·   %s" % [wtxt, str(data.name)]
+	_refresh_minimap()
+	var is_boss: bool = data.get("type", -1) == WorldGenerator.RoomType.BOSS
+	if is_boss:
+		GameData.play_music(GameData.boss_music(GameData.current_world()), "res://assets/sounds/music_boss.ogg")
+	else:
+		GameData.play_music(GameData.biome_music(GameData.current_world()), "res://assets/sounds/music_world.ogg")
+	# Le boss est DORMANT à l'entrée : l'intro et le combat se lancent quand le joueur
+	# le défie (E), pas automatiquement. (cf. dispatch d'interaction "boss_start").
+	_update_objective()
+	_fade_in()
+	_save_run()   # auto-sauvegarde à chaque salle (reprise possible)
+
+## Fondu depuis le noir (transition douce à l'entrée d'une salle).
+func _fade_in() -> void:
+	if _fade == null or not is_instance_valid(_fade):
+		return
+	_fade.color = Color(0, 0, 0, 1)
+	var tw := _fade.create_tween()
+	tw.tween_property(_fade, "color:a", 0.0, 0.25)
+
+## Objectif dynamique : explorer -> trouver l'antre -> vaincre le Gardien.
+func _update_objective() -> void:
+	if _obj_label == null:
+		return
+	var total := 0
+	var cleared := 0
+	var boss_visited := false
+	for r in _world:
+		if r.get("type", -1) == WorldGenerator.RoomType.BOSS:
+			if r.get("visited", false):
+				boss_visited = true
+			continue
+		if r.get("type", -1) == WorldGenerator.RoomType.START:
+			continue
+		total += 1
+		if r.get("cleared", false):
+			cleared += 1
+	var in_boss: bool = _find_room(_grid).get("type", -1) == WorldGenerator.RoomType.BOSS
+	var line := ""
+	if in_boss and _room and _room.has_method("boss_dormant") and _room.boss_dormant():
+		line = GameData.L("obj_challenge") % GameData.prompt_key("interact")   # défie-le (E/X)
+	elif in_boss:
+		line = GameData.L("obj_fight_boss")
+	elif boss_visited:
+		line = GameData.L("obj_find_boss")
+	else:
+		line = "%s  (%s %d/%d)" % [GameData.L("obj_explore"), GameData.L("obj_rooms"), cleared, total]
+	_obj_label.text = "▶ " + GameData.L("objective") + " : " + line
+
+func get_run_gold() -> int:
+	return _player.gold if (_player and is_instance_valid(_player)) else 0
+
+## Capture le stuff du joueur pour le conserver au monde suivant (même run).
+func capture_loadout() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	GameData.carried_loadout = {
+		"relics": _player.relics.duplicate(),
+		"weapon": _player.weapon_type,
+		"item": _player.active_item,
+		"bombs": _player.bombs,
+		"gold": _player.gold,
+	}
+
+## Ambiance sombre (la torche est portée par le joueur lui-même, cf. Player).
+## Réglage « Éclairage » : Sombre (assombri, torche) vs Complet (aucun assombrissement).
+var _amb: CanvasModulate
+var _glow_env: WorldEnvironment
+var _amb_base := Color.WHITE
+var _post_layer: CanvasLayer          # couche de post-traitement (shaders) — null si désactivé
+var _fog_layer: CanvasLayer           # couche de brume volumétrique (shaders)
+func _setup_lighting() -> void:
+	_amb = CanvasModulate.new()
+	_amb_base = Color(0.68, 0.68, 0.78) if GameData.dark_lighting else Color.WHITE
+	_amb.color = _amb_base
+	add_child(_amb)
+	if GameData.shaders_enabled:
+		_glow_env = GameData.build_glow_env()
+		add_child(_glow_env)
+		if get_viewport(): get_viewport().use_hdr_2d = true
+
+## Modificateur « salle obscure » : certaines salles normales (monde 3+) sont assombries
+## (atmosphère + légère difficulté, la torche du joueur prend son importance). Déterministe.
+func _apply_room_ambient(data: Dictionary) -> void:
+	if _amb == null:
+		return
+	var dark := false
+	var fog := false
+	if data.get("type", -1) == WorldGenerator.RoomType.NORMAL and GameData.current_world() >= 1:
+		if not data.has("dark"):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(data.get("gx", 0)) * 73856093 ^ int(data.get("gy", 0)) * 19349663 ^ (GameData.current_world() + 1)
+			# Salle obscure (monde 3+) OU embrumée (monde 2+), mutuellement exclusives.
+			var roll := rng.randf()
+			data["dark"] = GameData.current_world() >= 2 and roll < 0.22
+			data["fog"] = not data["dark"] and GameData.current_world() >= 1 and roll >= 0.80
+		dark = data.get("dark", false)
+		fog = data.get("fog", false)
+	_amb.color = _amb_base.darkened(0.5) if dark else _amb_base
+	_set_fog(fog)
+	if dark:
+		_toast(GameData.L("room_dark"))
+	elif fog:
+		_toast(GameData.L("room_fog"))
+
+## Voile de brouillard (écran) : baisse le contraste et l'horizon visuel. Déterministe,
+## exclusif avec « salle obscure ». Nettoyé/rétabli à chaque changement de salle.
+var _fog: CanvasLayer
+func _set_fog(on: bool) -> void:
+	if on and _fog == null:
+		_fog = CanvasLayer.new()
+		_fog.layer = 8
+		var rect := ColorRect.new()
+		rect.color = Color(0.72, 0.75, 0.82, 0.0)
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fog.add_child(rect)
+		add_child(_fog)
+		# Estompe doucement le voile pour l'installer, puis léger va-et-vient d'ambiance.
+		var tw := rect.create_tween().set_loops()
+		tw.tween_property(rect, "color:a", 0.22, 2.2)
+		tw.tween_property(rect, "color:a", 0.15, 2.2)
+	elif not on and _fog != null:
+		_fog.queue_free()
+		_fog = null
+
+## Ré-applique en direct Éclairage + Shaders (hot-swap depuis les Réglages en pause).
+func apply_video_settings() -> void:
+	if _amb:
+		_amb.color = Color(0.68, 0.68, 0.78) if GameData.dark_lighting else Color.WHITE
+	if GameData.shaders_enabled and _glow_env == null:
+		_glow_env = GameData.build_glow_env()
+		add_child(_glow_env)
+		if get_viewport(): get_viewport().use_hdr_2d = true
+	elif not GameData.shaders_enabled and _glow_env != null:
+		_glow_env.queue_free()
+		_glow_env = null
+	# Couche de post-traitement : apparaît/disparaît avec le réglage Shaders.
+	if GameData.shaders_enabled and _post_layer == null:
+		var biome := 6 if GameData.nightmare_mode else GameData.current_world()
+		_post_layer = GameData.build_post_layer(biome)
+		add_child(_post_layer)
+		_fog_layer = GameData.build_fog_layer(biome)
+		add_child(_fog_layer)
+	elif not GameData.shaders_enabled and _post_layer != null:
+		_post_layer.queue_free()
+		_post_layer = null
+		if _fog_layer != null:
+			_fog_layer.queue_free()
+			_fog_layer = null
+
+func _show_boss_intro() -> void:
+	# La "boucle" NG+ = nombre de cycles complets (pas l'index de monde) : ainsi chaque boss
+	# montre son intro UNIQUE à la 1re descente, puis les répliques NG+ aux cycles suivants.
+	_intro_label.text = GameData.get_boss_intro(GameData.current_world(), int(GameData.loop_count / GameData.WORLD_COUNT))
+	_intro_label.visible = true
+	await get_tree().create_timer(7.0).timeout
+	if is_instance_valid(_intro_label):
+		_intro_label.visible = false
+
+func _set_camera_limits() -> void:
+	var cam := _player.get_node("Camera2D") as Camera2D
+	var s := GameData.ROOM_SIZE
+	cam.limit_left = 0
+	cam.limit_top = 0
+	cam.limit_right = int(s.x)
+	cam.limit_bottom = int(s.y)
+
+func _on_room_cleared(data: Dictionary) -> void:
+	GameData.stat_add("rooms")
+	_update_objective()   # progression (salles nettoyées) mise à jour
+	if data.get("type", -1) == WorldGenerator.RoomType.BOSS:
+		# Boss vaincu : un PORTAIL apparaît. Le joueur doit s'y rendre et appuyer sur E
+		# pour descendre au monde suivant (plus d'enchaînement automatique).
+		if _obj_label:
+			_obj_label.text = "▶ " + GameData.L("objective") + " : " + GameData.L("obj_portal") % GameData.prompt_key("interact")
+	else:
+		# Feedback de salle nettoyée (les portes passent au vert en +).
+		GameData.play_sfx("collect", -3.0)
+		_toast(GameData.L("room_cleared_toast"))
+
+func _on_door_entered(direction: String) -> void:
+	var s := GameData.ROOM_SIZE
+	var new_grid := _grid
+	var spawn := _player.global_position
+	match direction:
+		"north": new_grid.y -= 1; spawn = Vector2(s.x * 0.5, s.y - 220)
+		"south": new_grid.y += 1; spawn = Vector2(s.x * 0.5, 220)
+		"east": new_grid.x += 1; spawn = Vector2(220, s.y * 0.5)
+		"west": new_grid.x -= 1; spawn = Vector2(s.x - 220, s.y * 0.5)
+	if not _find_room(new_grid).is_empty():
+		_load_room(new_grid, spawn)
+
+var _last_hp: int = -1
+func _on_health_changed(hp: int, max_hp: int) -> void:
+	# Comptage des dégâts subis (pour l'écran de fin de run).
+	if _last_hp >= 0 and hp < _last_hp:
+		GameData.stat_add("damage", _last_hp - hp)
+		_hurt_flash_t = 0.35            # flash rouge à l'écran sur dégât
+	_last_hp = hp
+	_refresh_hud()
+
+## Compteur de combo (apparaît à x3, grossit et vire à l'orange/rouge avec la valeur).
+func _update_combo_label() -> void:
+	if _combo_label == null:
+		return
+	if GameData.combo < 3:
+		_combo_label.visible = false
+		return
+	_combo_label.visible = true
+	_combo_label.text = "COMBO x%d" % GameData.combo
+	var t: float = clampf((GameData.combo - 3) / 12.0, 0.0, 1.0)
+	_combo_label.add_theme_font_size_override("font_size", GameData.fs(int(lerp(26.0, 46.0, t))))
+	_combo_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.35).lerp(Color(1.0, 0.35, 0.2), t))
+
+## Palier de combo (tous les 10 kills enchaînés) : petit soin bonus + son + pulsation du
+## label. Récompense l'agressivité maîtrisée sans trivialiser (soin modeste, perdu si touché).
+func _on_combo_milestone(n: int) -> void:
+	GameData.play_sfx("collect", 5.0)
+	if _player and is_instance_valid(_player) and _player.has_method("heal"):
+		_player.heal(4)
+	_toast("COMBO x%d !" % n)
+	if _combo_label and _combo_label.visible:
+		var tw := _combo_label.create_tween()
+		tw.tween_property(_combo_label, "scale", Vector2(1.4, 1.4), 0.12)
+		tw.tween_property(_combo_label, "scale", Vector2(1.0, 1.0), 0.18)
+
+func _refresh_hud() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	_hp_label.text = "%s %d/%d   %s %d   %s %d   %s %d   %s %d" % [
+		GameData.L("hp_short"), _player.health, _player.max_health,
+		GameData.L("gold"), _player.gold,
+		GameData.L("keys_short"), _player.keys,
+		GameData.L("bombs_short"), _player.bombs,
+		GameData.L("relics_short"), _player.relics.size()]
+	_update_combo_label()
+	# Objet actif équipé : nom + touche adaptée (R / Y) + état (✓ prêt / recharge).
+	if _item_label:
+		var ik := GameData.prompt_key("active_item")
+		if _player.active_item == Player.ActiveItem.NONE:
+			_item_label.text = ""
+		elif _player.active_item_ready():
+			_item_label.text = "%s (%s) : %s  ✓" % [GameData.L("inv_item"), ik, GameData.item_name(_player.active_item)]
+			_item_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.55))
+		else:
+			_item_label.text = "%s (%s) : %s  (%ds)" % [GameData.L("inv_item"), ik, GameData.item_name(_player.active_item), _player.active_item_cooldown()]
+			_item_label.add_theme_color_override("font_color", Color(0.65, 0.65, 0.72))
+
+func _process(_delta: float) -> void:
+	# Inventaire (TAB) : ouvre/ferme un panneau récapitulatif (met le jeu en pause).
+	if Input.is_action_just_pressed("inventory") and not _shop_open:
+		_toggle_inventory()
+		return
+	if Input.is_action_just_pressed("map") and not _shop_open:
+		_toggle_map()
+		return
+	if _shop_open or _room == null or not is_instance_valid(_room):
+		return
+	_refresh_hud()
+	_update_boss_bar()
+	_update_lowhp(_delta)
+	if Input.is_action_just_pressed("interact"):
+		var res: Dictionary = _room.interact(_player.global_position)
+		match res.get("type", ""):
+			"chest": _open_chest()
+			"merchant": _open_shop()
+			"relic": _grant_free_relic()
+			"devil": _devil_pact()
+			"casino": _play_casino()
+			"portal": completed.emit()      # boss vaincu : descendre au monde suivant
+			"boss_start":                   # défier le Gardien : réveille le boss + intro
+				if _room.activate_boss():
+					_player.shake(13.0)
+					GameData.rumble(0.5, 0.9, 0.5)
+					GameData.play_sfx("hit")
+					_show_boss_intro()
+					_update_objective()
+
+## Inventaire (TAB) : panneau récapitulatif du stuff du joueur ; met le jeu en pause.
+func _toggle_inventory() -> void:
+	if _inventory_layer and is_instance_valid(_inventory_layer):
+		_inventory_layer.queue_free()
+		_inventory_layer = null
+		get_tree().paused = false
+		return
+	if _player == null or not is_instance_valid(_player):
+		return
+	get_tree().paused = true
+	# Source unique partagée avec le coop (GameData) → inventaire identique solo/multi.
+	var layer := GameData.build_inventory_panel(_player, _toggle_inventory)
+	add_child(layer)
+	_inventory_layer = layer
+	var btn = layer.get_meta("close_button", null)
+	if btn and is_instance_valid(btn):
+		btn.grab_focus()
+
+## Barre de vie du boss (visible pendant le combat).
+func _update_boss_bar() -> void:
+	if _boss_bar == null:
+		return
+	var boss = _room.get_active_boss() if _room.has_method("get_active_boss") else null
+	if boss and is_instance_valid(boss):
+		_boss_bar.visible = true
+		_boss_bar_fill.anchor_right = clampf(float(boss.health) / maxf(1.0, boss.max_health), 0.0, 1.0)
+		_boss_bar_label.text = boss.boss_name
+	else:
+		_boss_bar.visible = false
+
+## Vignette rouge pulsante quand les PV sont critiques (< 25%).
+func _update_lowhp(delta: float) -> void:
+	if _lowhp == null or _player == null or not is_instance_valid(_player):
+		return
+	var frac := float(_player.health) / maxf(1.0, _player.max_health)
+	var base := 0.0
+	if frac < 0.25 and _player.health > 0:
+		_lowhp_t += delta
+		base = 0.22 + 0.22 * absf(sin(_lowhp_t * 4.5))
+	if _hurt_flash_t > 0.0:
+		_hurt_flash_t -= delta
+		var flash: float = clampf(_hurt_flash_t / 0.35, 0.0, 1.0) * 0.5
+		_lowhp.modulate.a = maxf(base, flash)
+	else:
+		_lowhp.modulate.a = move_toward(_lowhp.modulate.a, base, delta * 3.0)
+
+## Bandit manchot (port SFML) : parier 10 or → aléatoire (dégât / rien / jackpot / soin).
+func _play_casino() -> void:
+	if _player.gold < 10:
+		_toast(GameData.L("not_enough"))
+		return
+	_player.add_gold(-10)
+	GameData.play_sfx("collect")
+	var r := randi() % 100
+	var pos := _player.global_position
+	if r < 25:
+		_player.take_damage(20, Vector2.ZERO)
+		GameData.spawn_floating_text(self, pos, GameData.L("casino_ouch"), Color(1, 0.3, 0.3))
+	elif r < 50:
+		GameData.spawn_floating_text(self, pos, GameData.L("casino_nothing"), Color(0.8, 0.8, 0.8))
+	elif r < 85:
+		_player.add_gold(30)
+		GameData.spawn_floating_text(self, pos, GameData.L("casino_jackpot"), Color(1, 0.9, 0.2))
+	else:
+		_player.heal(30)
+		GameData.spawn_floating_text(self, pos, GameData.L("casino_heal"), Color(0.4, 1, 0.5))
+	_refresh_hud()
+
+func _toast(msg: String) -> void:
+	_toast_label.text = msg
+	_toast_label.visible = true
+	await get_tree().create_timer(2.2).timeout
+	if is_instance_valid(_toast_label):
+		_toast_label.visible = false
+
+func _grant_free_relic() -> void:
+	var relic := GameData.random_relic()
+	_player.grant_relic(relic)
+	_relic_popup(relic)
+	_refresh_hud()
+
+## Carte de relique acquise (par-dessus le jeu, s'estompe toute seule).
+func _relic_popup(id: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 25
+	add_child(layer)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	center.offset_top = GameData.fs(120)
+	center.offset_left = -400; center.offset_right = 400
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.08, 0.15, 0.96)
+	sb.border_color = Color(0.7, 0.5, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(GameData.fs(18))
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", GameData.fs(6))
+	panel.add_child(v)
+	var head := Label.new()
+	head.text = "✦ " + GameData.L("relic_new") + " ✦"
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_size_override("font_size", GameData.fs(20))
+	head.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
+	v.add_child(head)
+	var nm := Label.new()
+	nm.text = GameData.relic_name(id)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.add_theme_font_size_override("font_size", GameData.fs(28))
+	nm.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
+	v.add_child(nm)
+	GameData.play_sfx("collect")
+	panel.modulate = Color(1, 1, 1, 0)
+	panel.scale = Vector2(0.8, 0.8)
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_property(panel, "scale", Vector2(1, 1), 0.25)
+	tw.tween_interval(1.9)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(layer.queue_free)
+
+func _devil_pact() -> void:
+	_player.max_health = maxi(20, _player.max_health - 20)
+	if _player.health > _player.max_health:
+		_player.health = _player.max_health
+	_player.grant_relic(GameData.random_relic())
+	_player.grant_relic(GameData.random_relic())
+	_toast(GameData.L("devil_done"))
+	_refresh_hud()
+
+func _open_chest() -> void:
+	_player.add_gold(randi_range(10, 30))
+	var r := randi() % 100
+	if r < 45:                                   # relique passive (build)
+		var relic := GameData.random_relic()
+		_player.grant_relic(relic)
+		_relic_popup(relic)
+	elif r < 70:
+		var w: int = [Player.Weapon.SHOTGUN, Player.Weapon.LASER, Player.Weapon.BOOMERANG, Player.Weapon.PIERCER][randi() % 4]
+		_player.set_weapon_type(w)
+		_toast(GameData.L("chest_weapon") + "(" + GameData.weapon_name(w) + ")")
+	elif r < 90:
+		var it: int = [Player.ActiveItem.MEDKIT, Player.ActiveItem.SHIELD, Player.ActiveItem.OVERDRIVE, Player.ActiveItem.BLINK][randi() % 4]
+		_player.set_active_item(it)
+		_toast(GameData.L("chest_item"))
+	else:
+		_player.heal(20)
+		_toast(GameData.L("chest_gold_heal"))
+	_refresh_hud()
+
+# ------------------------------------------------------------------ boutique
+func _open_shop() -> void:
+	_shop_open = true
+	get_tree().paused = true
+	var items := [
+		{"label": GameData.L("shop_full_heal"), "cost": 30, "tip": GameData.L("shop_full_heal"), "cb": func(): _player.heal(9999)},
+		{"label": GameData.L("shop_maxhp"), "cost": 55, "tip": GameData.L("shop_maxhp"), "cb": func(): _player.max_health += 30; _player.heal(30)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_shotgun"), "cost": 60, "tip": GameData.weapon_desc(Player.Weapon.SHOTGUN), "cb": func(): _player.set_weapon_type(Player.Weapon.SHOTGUN)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_laser"), "cost": 60, "tip": GameData.weapon_desc(Player.Weapon.LASER), "cb": func(): _player.set_weapon_type(Player.Weapon.LASER)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_boomerang"), "cost": 55, "tip": GameData.weapon_desc(Player.Weapon.BOOMERANG), "cb": func(): _player.set_weapon_type(Player.Weapon.BOOMERANG)},
+		{"label": GameData.L("shop_item") + GameData.L("item_medkit"), "cost": 40, "tip": GameData.item_desc(Player.ActiveItem.MEDKIT), "cb": func(): _player.set_active_item(Player.ActiveItem.MEDKIT)},
+		{"label": GameData.L("shop_item") + GameData.L("item_shield"), "cost": 45, "tip": GameData.item_desc(Player.ActiveItem.SHIELD), "cb": func(): _player.set_active_item(Player.ActiveItem.SHIELD)},
+		{"label": GameData.L("shop_item") + GameData.L("item_overdrive"), "cost": 65, "tip": GameData.item_desc(Player.ActiveItem.OVERDRIVE), "cb": func(): _player.set_active_item(Player.ActiveItem.OVERDRIVE)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_piercer"), "cost": 70, "tip": GameData.weapon_desc(Player.Weapon.PIERCER), "cb": func(): _player.set_weapon_type(Player.Weapon.PIERCER)},
+		{"label": GameData.L("shop_item") + GameData.L("item_blink"), "cost": 50, "tip": GameData.item_desc(Player.ActiveItem.BLINK), "cb": func(): _player.set_active_item(Player.ActiveItem.BLINK)},
+		{"label": GameData.L("shop_bombs"), "cost": 25, "tip": GameData.L("shop_bombs"), "cb": func(): _player.bombs += 3},
+	]
+	# Modificateur NG+ « Cupidité » : prix majorés.
+	if GameData.has_ng_mod("greed"):
+		for it in items:
+			it.cost = int(it.cost * 1.25)
+	var panel := GameData.build_menu_panel(self, "", items.size(), 560.0)
+	var layer: CanvasLayer = panel.layer
+	var vbox: VBoxContainer = panel.body
+	var title: Label = panel.title
+	title.text = "%s  —  %s : %d" % [GameData.L("merchant"), GameData.L("gold"), _player.gold]
+	var first_btn: Button = null
+	for it in items:
+		var b := Button.new()
+		b.text = "%s  (%d %s)" % [it.label, it.cost, GameData.L("gold")]
+		b.tooltip_text = it.get("tip", "")
+		b.custom_minimum_size = Vector2(0, GameData.fs(48))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", GameData.fs(20))
+		b.focus_mode = Control.FOCUS_ALL
+		b.focus_entered.connect(func(): b.modulate = Color(1.2, 1.2, 1.05); GameData.play_ui())
+		b.focus_exited.connect(func(): b.modulate = Color.WHITE)
+		b.mouse_entered.connect(b.grab_focus)
+		b.pressed.connect(func():
+			if _player.gold >= it.cost:
+				_player.add_gold(-it.cost)
+				it.cb.call()
+				title.text = "%s  —  %s : %d" % [GameData.L("merchant"), GameData.L("gold"), _player.gold]
+				_toast(GameData.L("bought") + it.label)
+			else:
+				_toast(GameData.L("not_enough")))
+		vbox.add_child(b)
+		if first_btn == null:
+			first_btn = b
+	panel.close.pressed.connect(func():
+		layer.queue_free()
+		_shop_open = false
+		get_tree().paused = false
+		_refresh_hud())
+	if first_btn:
+		first_btn.grab_focus()

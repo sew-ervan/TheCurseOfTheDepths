@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 UCRT="/c/msys64/ucrt64/bin"
-EXE="ForsakenDepthsV1.exe"
+EXE="TheCurseOfTheDepths.exe"
 OUT="release/TheCurseOfTheDepths"
 
 if [ ! -f "$EXE" ]; then echo "ERREUR : $EXE introuvable. Lancez d'abord 'bash build.sh'."; exit 1; fi
@@ -30,6 +30,7 @@ cp -r assets "$OUT/"
 # - les originaux de boss nommes avec des espaces (le jeu charge les versions Boss_3/4/5),
 # - le logo source 2000px (deja transforme en icone embarquee dans l'exe).
 find "$OUT/assets" -maxdepth 2 -name '* *.png' -delete 2>/dev/null || true
+rm -rf "$OUT/assets/sounds/_orig"   # backup dev des musiques -> pas distribué
 
 echo "== Calcul de la fermeture des DLL (objdump) =="
 declare -A copied

@@ -16,6 +16,7 @@ Enemy::Enemy(const sf::Texture& texture, EnemyType type)
     m_frameH = static_cast<int>(tsz.y);
     m_sprite.setTextureRect(sf::IntRect(0, 0, m_frameW, m_frameH));
     m_sprite.setOrigin(m_frameW / 2.f, m_frameH / 2.f);
+    m_sprite.setScale(2.0f, 2.0f); // échelle de base : ennemis lisibles (~64px, proches du joueur)
 
     // Initialisation des statistiques en fonction du type d'ennemi
     switch (m_type) {
@@ -36,11 +37,11 @@ Enemy::Enemy(const sf::Texture& texture, EnemyType type)
             break;
         case EnemyType::Slime:
             m_maxHealth = 60; m_speed = 40.f; m_damage = 10;
-            m_sprite.setScale(1.5f, 1.5f); // Gros slime (couleur naturelle)
+            m_sprite.setScale(2.8f, 2.8f); // Gros slime (couleur naturelle)
             break;
         case EnemyType::SmallSlime:
             m_maxHealth = 20; m_speed = 80.f; m_damage = 5;
-            m_sprite.setScale(0.8f, 0.8f); // Petit slime issu de la division
+            m_sprite.setScale(1.4f, 1.4f); // Petit slime issu de la division
             break;
         case EnemyType::Necromancer:
             m_maxHealth = 80; m_speed = 30.f; m_damage = 15;
@@ -210,11 +211,13 @@ void Enemy::update(float dt, const sf::Vector2f& playerPos) {
         }
     }
 
-    // Limitation des déplacements aux bords de l'écran (mur virtuel)
-    if (m_position.x < 50.f) m_position.x = 50.f;
-    if (m_position.x > 750.f) m_position.x = 750.f;
-    if (m_position.y < 50.f) m_position.y = 50.f;
-    if (m_position.y > 550.f) m_position.y = 550.f;
+    // Limitation aux bords de la SALLE (1600x1216). Auparavant clampé à l'ancienne taille
+    // d'écran 800x600 -> des ennemis étaient téléportés hors-champ dans le coin haut-gauche
+    // et la salle ne se vidait jamais (softlock). On aligne sur les limites du joueur.
+    if (m_position.x < 40.f)   m_position.x = 40.f;
+    if (m_position.x > 1560.f) m_position.x = 1560.f;
+    if (m_position.y < 40.f)   m_position.y = 40.f;
+    if (m_position.y > 1160.f) m_position.y = 1160.f;
 
     m_sprite.setPosition(m_position);
 }

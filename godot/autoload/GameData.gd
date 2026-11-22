@@ -1,0 +1,2642 @@
+extends Node
+## Singleton global (autoload). Équivalent des membres "meta" et réglages de la
+## classe Game du C++ : classe choisie, difficulté, or méta, langue, et la mise
+## en place de l'InputMap (les keybinds étaient des InputAction dans le C++).
+
+enum PlayerClass { KNIGHT, ASSASSIN, MAGE, BERSERKER, RANGER, PALADIN }
+enum Difficulty { EASY, MEDIUM, HARD }
+enum Language { FR, EN }
+
+const CLASS_COUNT := 6
+const CLASS_NAMES_FR := ["Guerrier", "Assassin", "Mage", "Berserker", "Rôdeur", "Paladin"]
+const CLASS_NAMES_EN := ["Knight", "Assassin", "Mage", "Berserker", "Ranger", "Paladin"]
+
+const WORLD_COUNT := 7          # 7 mondes dans la rotation (le 7e = L'Abysse, ajouté en Godot)
+func current_world() -> int:
+	return loop_count % WORLD_COUNT
+
+# Reliques passives (butin des coffres/trésors) : effets cumulables.
+const RELICS := ["speed", "health", "damage", "crit", "armor", "multishot", "lifesteal", "regen", "greed"]
+const RELIC_NAMES := {
+	"speed": {"fr": "Bottes d'Hermès (+vitesse)", "en": "Hermes Boots (+speed)"},
+	"health": {"fr": "Cœur de Démon (+PV max)", "en": "Demon Heart (+max HP)"},
+	"damage": {"fr": "Griffe Sanglante (+dégâts)", "en": "Bloody Claw (+damage)"},
+	"crit": {"fr": "Trèfle Chanceux (+critique)", "en": "Lucky Clover (+crit)"},
+	"armor": {"fr": "Écaille de Golem (+armure)", "en": "Golem Scale (+armor)"},
+	"multishot": {"fr": "Œil Multiple (+2 projectiles)", "en": "Multi Eye (+2 shots)"},
+	"lifesteal": {"fr": "Amulette Vampirique (vol de vie)", "en": "Vampiric Amulet (lifesteal)"},
+	"regen": {"fr": "Ankh Régénérant (régén lente)", "en": "Regen Ankh (slow regen)"},
+	"greed": {"fr": "Bourse du Gredin (+50% or)", "en": "Greed Purse (+50% gold)"},
+}
+func relic_name(id: String) -> String:
+	var lang := "en" if language == Language.EN else "fr"
+	return RELIC_NAMES.get(id, {}).get(lang, id)
+func random_relic() -> String:
+	return RELICS[randi() % RELICS.size()]
+
+func class_display(idx: int) -> String:
+	var arr := CLASS_NAMES_EN if language == Language.EN else CLASS_NAMES_FR
+	return arr[clampi(idx, 0, arr.size() - 1)]
+
+## Chemin de la texture (spritesheet marche) d'une classe, avec repli si l'art dédié
+## n'existe pas encore. Utilisé par Player, les statues du hub, etc.
+## Icône de classe (vrai art vectoriel original, cf. assets/ui/classes/).
+const CLASS_ICON_NAMES := ["knight", "assassin", "mage", "berserker", "ranger", "paladin"]
+func class_icon_path(idx: int) -> String:
+	var i := clampi(idx, 0, CLASS_ICON_NAMES.size() - 1)
+	return "res://assets/ui/classes/%s.png" % CLASS_ICON_NAMES[i]
+
+## Portrait de classe (illustration IA locale, cf. assets/characters/portraits/).
+func class_portrait_path(idx: int) -> String:
+	var i := clampi(idx, 0, CLASS_ICON_NAMES.size() - 1)
+	return "res://assets/characters/portraits/portrait_%s.png" % CLASS_ICON_NAMES[i]
+
+func has_class_portrait(idx: int) -> bool:
+	return ResourceLoader.exists(class_portrait_path(idx))
+
+## Portrait de boss (illustration IA locale), indexé par monde (0..5).
+const BOSS_PORTRAIT_NAMES := ["boss_roi_gobelin", "boss_roi_liche", "boss_reine_demoniaque",
+	"boss_roi_golem", "boss_aetherax", "boss_le_createur"]
+func boss_portrait_path(world_idx: int) -> String:
+	var i := clampi(world_idx, 0, BOSS_PORTRAIT_NAMES.size() - 1)
+	return "res://assets/bosses/%s.png" % BOSS_PORTRAIT_NAMES[i]
+
+func has_boss_portrait(world_idx: int) -> bool:
+	return ResourceLoader.exists(boss_portrait_path(world_idx))
+
+func class_texture_path(idx: int) -> String:
+	var base := ["player_knight", "player_assassin", "player_mage", "player_berserker", "player_ranger", "player_paladin"]
+	var fallback := ["player_knight", "player_assassin", "player_mage", "player_knight", "player_assassin", "player_knight"]
+	var i := clampi(idx, 0, base.size() - 1)
+	var p := "res://assets/textures/%s.png" % base[i]
+	return p if ResourceLoader.exists(p) else "res://assets/textures/%s.png" % fallback[i]
+
+## Jeu d'animations dessinées (idle/walk/attack/hurt/death) d'une classe — SOURCE UNIQUE
+## pour le joueur, l'aperçu du lobby et les statuts. Repli "soldier" si le pack dédié manque.
+func class_char_set(idx: int) -> String:
+	match idx:
+		PlayerClass.MAGE:
+			if has_char_set("wizard"): return "wizard"
+		PlayerClass.RANGER:
+			if has_char_set("huntress"): return "huntress"
+		PlayerClass.ASSASSIN:
+			if has_char_set("martial_hero"): return "martial_hero"
+		PlayerClass.BERSERKER:
+			if has_char_set("fantasy_warrior"): return "fantasy_warrior"
+		PlayerClass.PALADIN:
+			if has_char_set("hero_knight"): return "hero_knight"
+	return "soldier"
+
+# Explications détaillées par classe (affichées au campement près des statues).
+const CLASS_DESC_FR := [
+	"GUERRIER — Le pilier\nPV 185 · Dégâts 22 · Armure 15 · Vitesse 165\nMêlée équilibrée, résistant. Idéal pour débuter : pardonne les erreurs.\n+ Encaisse bien   − Lent, ni distance ni esquive",
+	"ASSASSIN — La lame véloce\nPV 70 · Dégâts 15 · Crit 22% · Vitesse 250\nSeule classe avec ESQUIVE (Espace). Très rapide, gros critiques, mais fragile.\n+ Mobilité & burst critique   − PV faibles, punitif",
+	"MAGE — Le canon de verre\nPV 52 · Dégâts 19 · Vitesse 200 · À DISTANCE\nAttaque à distance dès le départ. Contrôle l'espace mais s'effondre au contact.\n+ Distance native   − Le plus fragile, aucune armure",
+	"BERSERKER — La brute\nPV 140 · Dégâts 30 · Armure 7 · Vitesse 190 · RÉGÉN\nMeilleurs dégâts de mêlée + régénération passive. Ultra-agressif.\n+ Dégâts & soin passif   − Ni distance ni esquive",
+	"RÔDEUR — L'archer mobile\nPV 82 · Dégâts 16 · Crit 18% · Vitesse 220 · À DISTANCE\nTire une volée de 3 flèches. Rapide et polyvalent, mais peu robuste.\n+ Cadence & mobilité   − PV modestes",
+	"PALADIN — Le rempart sacré\nPV 170 · Dégâts 20 · Armure 14 · Vitesse 172 · RÉGÉN\nTank par excellence : grosse vie, armure ET régénération. Lent mais tenace.\n+ Survie maximale   − Lent, dégâts moyens",
+]
+const CLASS_DESC_EN := [
+	"KNIGHT — The Pillar\nHP 185 · DMG 22 · Armor 15 · Speed 165\nBalanced melee, tough. Great for beginners: forgives mistakes.\n+ Soaks damage well   − Slow, no ranged or dash",
+	"ASSASSIN — The Swift Blade\nHP 70 · DMG 15 · Crit 22% · Speed 250\nOnly class with DASH (Space). Very fast, high crit, but fragile.\n+ Mobility & crit burst   − Low HP, punishing",
+	"MAGE — The Glass Cannon\nHP 52 · DMG 19 · Speed 200 · RANGED\nRanged from the start. Controls space but collapses on contact.\n+ Native ranged   − Frailest, no armor",
+	"BERSERKER — The Brute\nHP 140 · DMG 30 · Armor 7 · Speed 190 · REGEN\nHighest melee damage + passive regen. Ultra-aggressive.\n+ Damage & self-heal   − No ranged or dash",
+	"RANGER — The Mobile Archer\nHP 82 · DMG 16 · Crit 18% · Speed 220 · RANGED\nFires a 3-arrow volley. Fast and versatile, but not sturdy.\n+ Fire rate & mobility   − Modest HP",
+	"PALADIN — The Holy Bulwark\nHP 170 · DMG 20 · Armor 14 · Speed 172 · REGEN\nThe ultimate tank: big HP, armor AND regen. Slow but resilient.\n+ Maximum survival   − Slow, average damage",
+]
+func class_desc(idx: int) -> String:
+	var arr := CLASS_DESC_EN if language == Language.EN else CLASS_DESC_FR
+	return arr[clampi(idx, 0, arr.size() - 1)]
+
+# --- Dimensions d'une salle (reprises du C++ : murs à 40..1560 x 40..1160) ---
+const ROOM_SIZE := Vector2(1600, 1216)
+const WALL_MARGIN := 40.0
+
+# --- Salles séparées (coop) : les salles sont juxtaposées horizontalement ; on
+#     déduit la salle d'une entité à partir de sa position x. En solo tout se passe
+#     dans la salle 0, donc rétro-compatible. ---
+const ROOM_GAP := 400.0
+func room_stride() -> float:
+	return ROOM_SIZE.x + ROOM_GAP
+func room_index_at(x: float) -> int:
+	return int(floor(x / room_stride()))
+func room_origin(i: int) -> Vector2:
+	return Vector2(i * room_stride(), 0.0)
+
+# --- Sélection courante / méta-progression ---
+var selected_class: PlayerClass = PlayerClass.KNIGHT
+var difficulty: Difficulty = Difficulty.MEDIUM
+var language: Language = Language.FR
+var loop_count: int = 0          # boucle New Game+
+var nightmare_mode := false       # affrontement spécial « Le Reflet » (monde nocturne, fin de boucle)
+var meta_gold: int = 0
+var meta_armor_bonus: int = 0
+
+# --- Réglages audio (0..100 comme le C++) ---
+var music_volume: float = 50.0
+var sfx_volume: float = 50.0
+var fullscreen: bool = false
+
+# --- Réglages VIDÉO (modèle moderne : mode fenêtré + résolution séparés) ---
+var window_mode: int = 0         # 0 Fenêtré, 1 Fenêtré sans bordure, 2 Plein écran (exclusif)
+var resolution_idx: int = 0      # index dans RESOLUTIONS (utilisé en mode Fenêtré)
+var display_mode: int = 0        # LEGACY (ancien réglage combiné) : migré au chargement
+var vsync: bool = true
+var fps_limit_idx: int = 1       # 0:30  1:60  2:144  3:illimité
+var shaders_enabled: bool = true # effet de glow (WorldEnvironment)
+var high_particles: bool = true  # densité de particules (hautes/basses)
+var dark_lighting: bool = true   # ambiance sombre (torche) vs éclairage complet
+var dynamic_lights: bool = true  # torche du joueur (PointLight2D)
+var hd_characters: bool = true   # vraies animations dessinées (pack Soldier) pour le joueur
+# --- Réglages GAMEPLAY (feel, repris de la version SFML) ---
+var screen_shake: bool = true
+var hit_stop: bool = true
+var footprints: bool = true
+# --- Réglages ACCESSIBILITÉ (#13) ---
+var text_scale: float = 1.0       # 0.85 / 1.0 / 1.2 / 1.4 (taille des textes d'UI)
+var colorblind: int = 0           # 0 aucun, 1 protanopie, 2 deutéranopie, 3 tritanopie
+const TEXT_SCALES := [0.85, 1.0, 1.2, 1.4]
+var rumble_enabled: bool = true   # vibration manette (confort)
+const DISPLAY_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]  # legacy
+const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+const FPS_VALUES := [30, 60, 144, 0]
+
+# Méta persistante (progression entre les sessions).
+var max_loop: int = 0
+var tutorial_seen: bool = false   # onboarding montré une fois (persisté dans meta.cfg)
+
+# Améliorations permanentes du forgeron (niveaux achetés avec meta_gold).
+var meta_upgrades: Dictionary = {"health": 0, "damage": 0, "armor": 0, "speed": 0}
+const UPGRADE_DEFS := {
+	"health": {"fr": "Vitalité (+20 PV)", "en": "Vitality (+20 HP)", "per": 20, "base": 50},
+	"damage": {"fr": "Puissance (+3 dégâts)", "en": "Power (+3 dmg)", "per": 3, "base": 60},
+	"armor": {"fr": "Armure (+3)", "en": "Armor (+3)", "per": 3, "base": 55},
+	"speed": {"fr": "Célérité (+12 vitesse)", "en": "Swiftness (+12 speed)", "per": 12, "base": 45},
+}
+
+# --- #9a : Arbre de déblocages du forgeron (perks permanents, payés en meta_gold) ---
+# Chaque nœud a un coût, un prérequis (id, "" = racine) et un effet appliqué au début de run.
+var unlocks: Dictionary = {}   # id -> true
+const UNLOCK_DEFS := {
+	"bombs":  {"cost": 80,  "prereq": "",      "fr": "Sacoche de bombes (+2 bombes au départ)", "en": "Bomb pouch (+2 starting bombs)"},
+	"relic":  {"cost": 220, "prereq": "",      "fr": "Pacte du forgeron (1 relique au départ)", "en": "Smith's pact (start with 1 relic)"},
+	"dash":   {"cost": 180, "prereq": "bombs", "fr": "Bottes lestes (esquive pour toutes les classes)", "en": "Nimble boots (dash for all classes)"},
+	"magnet": {"cost": 120, "prereq": "bombs", "fr": "Aimant à or (ramassage à distance)", "en": "Gold magnet (wider pickup range)"},
+	"revive": {"cost": 350, "prereq": "relic", "fr": "Amulette de renaissance (auto-revie 1×/run, solo)", "en": "Rebirth amulet (self-revive 1×/run, solo)"},
+	"crit":   {"cost": 260, "prereq": "dash",  "fr": "Œil affûté (+10% critique)", "en": "Keen eye (+10% crit)"},
+	"familiar": {"cost": 300, "prereq": "magnet", "fr": "Familier (allié qui frappe les ennemis)", "en": "Familiar (ally that strikes foes)"},
+}
+const UNLOCK_ORDER := ["bombs", "magnet", "dash", "crit", "familiar", "relic", "revive"]
+
+# --- #9b : Run quotidienne + classement local ---
+var daily_mode := false                 # true = descente à graine du jour, scorée
+var daily_scores: Dictionary = {}       # "AAAA-MM-JJ" -> meilleur score
+
+# --- #9c : Modificateurs NG+ (un de plus par palier de cycle, cumulatifs) ---
+const NGPLUS_MODS := [
+	{"id": "swift",  "fr": "Ennemis rapides (+15% vitesse)", "en": "Swift foes (+15% speed)"},
+	{"id": "tough",  "fr": "Ennemis coriaces (+20% PV)", "en": "Tough foes (+20% HP)"},
+	{"id": "scarce", "fr": "Soins réduits (-30%)", "en": "Scarce healing (-30%)"},
+	{"id": "elites", "fr": "Invasion d'élites (+chance)", "en": "Elite invasion (+chance)"},
+	{"id": "greed",  "fr": "Cupidité (boutique +25%)", "en": "Greed (shop +25%)"},
+]
+
+# --- #10 : Succès locaux (Steam plus tard, cf. STEAM_INTEGRATION.md) ---
+signal achievement_unlocked(id)
+var achievements: Dictionary = {}   # id -> true
+const ACHIEVEMENTS := {
+	"first_blood":  {"fr": "Premier sang", "en": "First Blood", "dfr": "Tuer 10 ennemis en une run", "den": "Kill 10 enemies in a run"},
+	"boss_slayer":  {"fr": "Tueur de Gardien", "en": "Guardian Slayer", "dfr": "Vaincre un boss", "den": "Defeat a boss"},
+	"deep_diver":   {"fr": "Plongeur des abysses", "en": "Deep Diver", "dfr": "Atteindre le monde 4", "den": "Reach world 4"},
+	"eternal":      {"fr": "Éternel retour", "en": "Eternal Return", "dfr": "Entrer en New Game+", "den": "Enter New Game+"},
+	"collector":    {"fr": "Collectionneur", "en": "Collector", "dfr": "Débloquer 3 perks au forgeron", "den": "Unlock 3 blacksmith perks"},
+	"daily_warrior":{"fr": "Habitué du donjon", "en": "Daily Regular", "dfr": "Terminer une run quotidienne", "den": "Finish a daily run"},
+	"tycoon":       {"fr": "Fortune", "en": "Tycoon", "dfr": "Amasser 500 or méta", "den": "Bank 500 meta gold"},
+	"companion":    {"fr": "Jamais seul", "en": "Never Alone", "dfr": "Débloquer un familier", "den": "Unlock a familiar"},
+}
+
+# Remap clavier : action -> keycode (remplace les défauts ZQSD pour ces actions).
+var key_binds: Dictionary = {}
+# Remap manette : action -> index de bouton JOY_BUTTON_* (remplace le défaut pour ces actions).
+var joy_binds: Dictionary = {}
+const REBINDABLE := ["move_up", "move_down", "move_left", "move_right", "dash", "interact", "active_item"]
+
+# Graine RNG de la partie (runs variés mais reproductibles).
+var run_seed: int = 0
+
+const SETTINGS_PATH := "user://settings.cfg"
+const META_PATH := "user://meta.cfg"
+const RUN_PATH := "user://run.cfg"
+
+# Rempli par Main avant d'instancier World pour reprendre une partie en cours.
+var pending_run: Dictionary = {}
+
+# Stuff conservé d'un monde à l'autre au sein d'une MÊME run (vidé à la mort / nouvelle partie).
+var carried_loadout: Dictionary = {}
+func clear_loadout() -> void:
+	carried_loadout = {}
+
+# --- Statistiques de la descente courante (écran de fin de run) ---
+var run_stats: Dictionary = {}
+func reset_run_stats() -> void:
+	run_stats = {"kills": 0, "elites": 0, "rooms": 0, "gold": 0, "damage": 0,
+		"max_combo": 0, "start_ms": Time.get_ticks_msec()}
+	combo = 0
+	_combo_t = 0.0
+func stat_add(key: String, amount: int = 1) -> void:
+	run_stats[key] = int(run_stats.get(key, 0)) + amount
+
+# --- Combo de kills : enchaîner des éliminations rapides fait monter un multiplicateur.
+const COMBO_WINDOW := 3.0
+var combo := 0
+var _combo_t := 0.0
+signal combo_milestone(n)          # émis tous les 10 kills enchaînés (récompense l'agressivité)
+
+## Élimination : incrémente le combo (fenêtre de 3 s) et suit le record de la run.
+func register_kill() -> void:
+	combo += 1
+	_combo_t = COMBO_WINDOW
+	if combo > int(run_stats.get("max_combo", 0)):
+		run_stats["max_combo"] = combo
+	if combo % 10 == 0:             # palier atteint : petit bonus + feedback (géré par World)
+		combo_milestone.emit(combo)
+
+## Brise le combo (le joueur a été touché) : la tension récompense l'agressivité prudente.
+func break_combo() -> void:
+	combo = 0
+	_combo_t = 0.0
+
+func _process(delta: float) -> void:
+	if _combo_t > 0.0:
+		_combo_t -= delta
+		if _combo_t <= 0.0:
+			combo = 0
+func run_elapsed_sec() -> int:
+	if run_stats.is_empty():
+		return 0
+	return int((Time.get_ticks_msec() - int(run_stats.get("start_ms", Time.get_ticks_msec()))) / 1000)
+func run_time_str() -> String:
+	var s := run_elapsed_sec()
+	return "%d:%02d" % [s / 60, s % 60]
+
+var _music: AudioStreamPlayer
+var _current_music := ""
+
+func _ready() -> void:
+	_setup_input_map()
+	_music = AudioStreamPlayer.new()
+	add_child(_music)
+	_setup_audio_buses()
+	_setup_sfx()
+	load_settings()
+	load_meta()
+	apply_audio_volumes()
+	apply_video()
+	apply_colorblind()
+	# Détection manette : icône coin haut-droit, mise à jour au branchement/débranchement.
+	Input.joy_connection_changed.connect(func(_device, connected):
+		if connected:
+			_ensure_joy_mappings()
+		_update_gamepad_indicator())
+	_ensure_joy_mappings()
+	_update_gamepad_indicator()
+
+# ------------------------------------------------------------------ audio
+## Crée les bus Music/SFX et pose un égaliseur sur la musique : MOINS d'aigu,
+## PLUS de basses (règle le "son 8-bit qui casse les oreilles" nativement).
+func _setup_audio_buses() -> void:
+	_ensure_bus("Music")
+	_ensure_bus("SFX")
+	var mi := AudioServer.get_bus_index("Music")
+	while AudioServer.get_bus_effect_count(mi) > 0:
+		AudioServer.remove_bus_effect(mi, 0)
+	var eq := AudioEffectEQ10.new()
+	# 31,62,125,250,500,1k,2k,4k,8k,16k Hz -> basses boostées, aigus atténués.
+	var gains := [3.0, 4.0, 4.0, 2.0, 0.0, 0.0, -2.0, -4.0, -8.0, -10.0]
+	for i in gains.size():
+		eq.set_band_gain_db(i, gains[i])
+	AudioServer.add_bus_effect(mi, eq)
+	_music.bus = "Music"
+
+func _ensure_bus(bus_name: String) -> void:
+	if AudioServer.get_bus_index(bus_name) == -1:
+		var idx := AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, bus_name)
+		AudioServer.set_bus_send(idx, "Master")
+
+const SFX := {
+	"attack": preload("res://assets/sounds/attack.wav"),
+	"hit": preload("res://assets/sounds/hit.wav"),
+	"collect": preload("res://assets/sounds/collect.wav"),
+	"gameover": preload("res://assets/sounds/gameover.wav"),
+	"victory": preload("res://assets/sounds/victory.wav"),
+	"room_clear": preload("res://assets/sounds/room_clear.ogg"),
+	"room_fail": preload("res://assets/sounds/room_fail.ogg"),
+	# SFX générés localement (algorithme sfxr, outils libres).
+	"sfx_coin": preload("res://assets/sounds/sfx_coin.wav"),
+	"sfx_shoot": preload("res://assets/sounds/sfx_shoot.wav"),
+	"sfx_hit": preload("res://assets/sounds/sfx_hit.wav"),
+	"sfx_hurt": preload("res://assets/sounds/sfx_hurt.wav"),
+	"sfx_explosion": preload("res://assets/sounds/sfx_explosion.wav"),
+	"sfx_powerup": preload("res://assets/sounds/sfx_powerup.wav"),
+	"sfx_blip": preload("res://assets/sounds/sfx_blip.wav"),
+	"sfx_dash": preload("res://assets/sounds/sfx_dash.wav"),
+	"sfx_boss_roar": preload("res://assets/sounds/sfx_boss_roar.wav"),
+}
+var _sfx_players: Array = []
+var _sfx_idx := 0
+
+func _setup_sfx() -> void:
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		_sfx_players.append(p)
+
+func play_sfx(name: String, volume_db: float = 0.0) -> void:
+	if not SFX.has(name) or _sfx_players.is_empty():
+		return
+	var p: AudioStreamPlayer = _sfx_players[_sfx_idx]
+	_sfx_idx = (_sfx_idx + 1) % _sfx_players.size()
+	p.stream = SFX[name]
+	p.volume_db = volume_db
+	p.play()
+
+## Petit son d'UI (navigation/validation des menus), plus discret.
+func play_ui() -> void:
+	play_sfx("collect", -8.0)
+
+func apply_audio_volumes() -> void:
+	var mi := AudioServer.get_bus_index("Music")
+	var si := AudioServer.get_bus_index("SFX")
+	if mi >= 0:
+		AudioServer.set_bus_volume_db(mi, linear_to_db(clampf(music_volume / 100.0, 0.0001, 1.0)))
+	if si >= 0:
+		AudioServer.set_bus_volume_db(si, linear_to_db(clampf(sfx_volume / 100.0, 0.0001, 1.0)))
+
+# Musiques de boss par monde (à télécharger depuis mintodog, cf. AUDIO_CREDITS.md).
+# Repli sur music_boss.ogg si le fichier n'est pas présent.
+const BOSS_MUSIC := [
+	"res://assets/sounds/boss_w0.ogg",  # Roi Gobelin      -> Hard Boss Battle 1
+	"res://assets/sounds/boss_w1.ogg",  # Roi Liche        -> Trance Boss Battle
+	"res://assets/sounds/boss_w2.ogg",  # Reine Démoniaque -> Hard Battle 2
+	"res://assets/sounds/boss_w3.ogg",  # Roi Golem        -> Hard Dungeon
+	"res://assets/sounds/boss_w4.ogg",  # Aetherax         -> Heavy Battle 1
+	"res://assets/sounds/boss_w5.ogg",  # Le Créateur      -> Heavy Boss Battle 1
+	"res://assets/sounds/boss_w6.ogg",  # L'Ombre Primordiale (final) -> Heavy Boss Battle 2
+]
+func boss_music(world_idx: int) -> String:
+	return BOSS_MUSIC[clampi(world_idx, 0, BOSS_MUSIC.size() - 1)]
+
+## Joue une piste. Si le fichier n'existe pas, tente `fallback` (pour rester compatible
+## tant que les nouveaux fichiers ne sont pas déposés). `loop=false` pour un jingle.
+## Musique d'ambiance par biome (composée algorithmiquement, assets/audio/music/).
+## Repli sur la piste de monde existante pour les biomes sans ambiance dédiée.
+const BIOME_MUSIC := {0: "amb_cavern", 1: "amb_ice", 2: "amb_hell"}
+func biome_music(biome: int) -> String:
+	if BIOME_MUSIC.has(biome):
+		var p := "res://assets/audio/music/%s.ogg" % BIOME_MUSIC[biome]
+		if ResourceLoader.exists(p):
+			return p
+	return "res://assets/sounds/music_world.ogg"
+
+func play_music(path: String, fallback: String = "", loop: bool = true) -> void:
+	var use := path
+	if not ResourceLoader.exists(use):
+		use = fallback
+		if use == "" or not ResourceLoader.exists(use):
+			return   # aucun fichier disponible : on ne change pas la musique
+	if use == _current_music:
+		return
+	_current_music = use
+	var stream := load(use)
+	if stream:
+		if stream is AudioStreamOggVorbis:
+			stream.loop = loop
+		_music.stream = stream
+		_music.play()
+
+# ------------------------------------------------------------------ vidéo
+func apply_video() -> void:
+	apply_display_mode()
+	apply_vsync()
+	apply_fps()
+
+func apply_display_mode() -> void:
+	match window_mode:
+		2:   # Plein écran exclusif
+			fullscreen = true
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		1:   # Fenêtré sans bordure (plein écran « fenêtré »)
+			fullscreen = true
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_:   # Fenêtré : applique la résolution choisie + recentre
+			fullscreen = false
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			var sz: Vector2i = RESOLUTIONS[clampi(resolution_idx, 0, RESOLUTIONS.size() - 1)]
+			DisplayServer.window_set_size(sz)
+			var screen := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+			DisplayServer.window_set_position((screen - sz) / 2)
+
+func apply_vsync() -> void:
+	DisplayServer.window_set_vsync_mode(
+		DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+
+func apply_fps() -> void:
+	Engine.max_fps = FPS_VALUES[clampi(fps_limit_idx, 0, 3)]
+
+## Multiplicateur de densité de particules (lu à la création des CPUParticles2D).
+func particle_scale() -> float:
+	return 1.0 if high_particles else 0.4
+
+# ------------------------------------------------------------------ détection manette
+## Famille de la 1re manette connectée d'après son nom ("" si aucune).
+# Disposition « Switch Pro » standard (indices HID SDL habituels des manettes
+# Nintendo). Sert de mapping de secours pour les manettes trop récentes pour la
+# base interne de Godot 4.7 (ex. Switch 2 / Joy-Con 2, sorties en 2025) : sans
+# mapping, les boutons/sticks arrivent à des indices inconnus -> ni navigation
+# menu ni remap possibles. On associe le VRAI GUID du périphérique à cette
+# disposition pour que A/B/X/Y, croix, sticks et gâchettes tombent aux bons
+# indices (best-effort : si la manette expose un ordre HID différent, le remap
+# manuel dans Réglages > Contrôles reste le filet de sécurité).
+const SWITCH_PRO_BODY := "a:b0,b:b1,x:b2,y:b3,back:b4,guide:b5,start:b6,leftstick:b7,rightstick:b8,leftshoulder:b9,rightshoulder:b10,dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:b15,righttrigger:b16"
+
+func _ensure_joy_mappings() -> void:
+	for dev in Input.get_connected_joypads():
+		# Ne touche pas aux manettes déjà reconnues par Godot (Xbox/PS/anciennes Switch).
+		if Input.is_joy_known(dev):
+			continue
+		var nm := Input.get_joy_name(dev).to_lower()
+		var is_nintendo := ("nintendo" in nm or "switch" in nm or "joy-con" in nm
+			or "joycon" in nm or "pro controller" in nm)
+		if not is_nintendo:
+			continue
+		var guid := Input.get_joy_guid(dev)
+		if guid == "" or guid == "00000000000000000000000000000000":
+			continue
+		var plat := "Windows"
+		match OS.get_name():
+			"Linux", "FreeBSD", "NetBSD", "OpenBSD": plat = "Linux"
+			"macOS": plat = "Mac OS X"
+			"Android": plat = "Android"
+		var mapping := "%s,%s,%s,platform:%s," % [guid, Input.get_joy_name(dev), SWITCH_PRO_BODY, plat]
+		Input.add_joy_mapping(mapping, true)
+
+func gamepad_family(device: int = -1) -> String:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return ""
+	var dev: int = device if device >= 0 else pads[0]
+	var n := Input.get_joy_name(dev).to_lower()
+	if "xbox" in n or "xinput" in n:
+		return "xbox"
+	if "playstation" in n or "ps4" in n or "ps5" in n or "dualshock" in n or "dualsense" in n or "sony" in n or "wireless controller" in n:
+		return "ps"
+	if "nintendo" in n or "switch" in n or "joy-con" in n or "joycon" in n or "pro controller" in n:
+		return "nintendo"
+	return "generic"
+
+## Vibration de la manette (si connectée et réglage activé).
+func rumble(weak: float, strong: float, dur: float) -> void:
+	if not rumble_enabled:
+		return
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return
+	Input.start_joy_vibration(pads[0], weak, strong, dur)
+
+func gamepad_family_color(fam: String) -> Color:
+	match fam:
+		"xbox": return Color(0.2, 0.78, 0.38)       # vert Xbox
+		"ps": return Color(0.35, 0.55, 0.98)        # bleu PlayStation
+		"nintendo": return Color(0.92, 0.25, 0.25)  # rouge Nintendo
+		_: return Color(0.78, 0.78, 0.85)           # générique
+
+func gamepad_family_label(fam: String) -> String:
+	match fam:
+		"xbox": return "Xbox"
+		"ps": return "PlayStation"
+		"nintendo": return "Nintendo"
+		"generic": return "Manette"
+		_: return ""
+
+func _disc(img: Image, c: Vector2, r: float, col: Color) -> void:
+	for y in range(int(c.y - r), int(c.y + r) + 1):
+		for x in range(int(c.x - r), int(c.x + r) + 1):
+			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and Vector2(x, y).distance_to(c) <= r:
+				img.set_pixel(x, y, col)
+
+## Silhouette de manette (tintée par famille au runtime).
+func gamepad_icon_texture() -> Texture2D:
+	if _tex_cache.has("gamepad"):
+		return _tex_cache["gamepad"]
+	var w := 64
+	var h := 40
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var lc := Vector2(20, 23)
+	var rc := Vector2(44, 23)
+	for y in h:
+		for x in w:
+			var inside := Vector2(x, y).distance_to(lc) < 15.0 or Vector2(x, y).distance_to(rc) < 15.0
+			if x >= 20 and x <= 44 and y >= 10 and y <= 31:
+				inside = true                                   # corps central
+			if Vector2(x, y).distance_to(Vector2(32, 5)) < 12.0:
+				inside = false                                  # creux du haut
+			if inside:
+				img.set_pixel(x, y, Color(1, 1, 1, 1))
+	var dark := Color(0.12, 0.12, 0.15, 1)
+	for d in [Vector2(44, 17), Vector2(44, 29), Vector2(39, 23), Vector2(49, 23)]:
+		_disc(img, d, 2.3, dark)                                # 4 boutons (droite)
+	_disc(img, Vector2(20, 23), 1.6, dark)                      # stick/dpad (gauche)
+	for dd in [Vector2(16, 23), Vector2(24, 23), Vector2(20, 19), Vector2(20, 27)]:
+		_disc(img, dd, 1.4, dark)                               # croix directionnelle
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["gamepad"] = t
+	return t
+
+var _gp_layer: CanvasLayer
+var _gp_icon: TextureRect
+var _gp_label: Label
+## Icône coin haut-droit : affichée quand une manette est connectée (couleur = famille).
+func _update_gamepad_indicator() -> void:
+	var fam := gamepad_family()
+	if fam == "":
+		if _gp_layer:
+			_gp_layer.visible = false
+		return
+	if _gp_layer == null:
+		_gp_layer = CanvasLayer.new()
+		_gp_layer.layer = 90
+		add_child(_gp_layer)
+		var box := HBoxContainer.new()
+		box.anchor_left = 1.0; box.anchor_right = 1.0
+		box.offset_left = -240; box.offset_right = -14; box.offset_top = 12; box.offset_bottom = 46
+		box.alignment = BoxContainer.ALIGNMENT_END
+		box.add_theme_constant_override("separation", 8)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gp_layer.add_child(box)
+		_gp_label = Label.new()
+		_gp_label.add_theme_font_size_override("font_size", 18)
+		_gp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_gp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(_gp_label)
+		_gp_icon = TextureRect.new()
+		_gp_icon.texture = gamepad_icon_texture()
+		_gp_icon.custom_minimum_size = Vector2(48, 30)
+		_gp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_gp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(_gp_icon)
+	_gp_layer.visible = true
+	var col := gamepad_family_color(fam)
+	_gp_icon.modulate = col
+	_gp_label.text = gamepad_family_label(fam)
+	_gp_label.add_theme_color_override("font_color", col)
+
+# ------------------------------------------------------------------ #13 accessibilité
+## Taille de police d'UI mise à l'échelle par le réglage « Taille du texte ».
+func fs(base: int) -> int:
+	return int(round(base * text_scale))
+
+var _cb_layer: CanvasLayer
+var _cb_rect: ColorRect
+const CB_SHADER := """
+shader_type canvas_item;
+uniform int mode = 0;
+uniform sampler2D screen : hint_screen_texture, filter_linear;
+void fragment() {
+	vec3 c = texture(screen, SCREEN_UV).rgb;
+	if (mode == 0) { COLOR = vec4(c, 1.0); }
+	else {
+		float L = 17.8824*c.r + 43.5161*c.g + 4.11935*c.b;
+		float M = 3.45565*c.r + 27.1554*c.g + 3.86714*c.b;
+		float S = 0.0299566*c.r + 0.184309*c.g + 1.46709*c.b;
+		float l = L; float m = M; float s = S;
+		if (mode == 1) { l = 2.02344*M - 2.52581*S; }
+		else if (mode == 2) { m = 0.494207*L + 1.24827*S; }
+		else if (mode == 3) { s = -0.395913*L + 0.801109*M; }
+		vec3 sim;
+		sim.r = 0.0809444479*l - 0.130504409*m + 0.116721066*s;
+		sim.g = -0.0102485335*l + 0.0540193266*m - 0.113614708*s;
+		sim.b = -0.000365296938*l - 0.00412161469*m + 0.693511405*s;
+		vec3 err = c - sim;
+		vec3 corr = vec3(0.0, 0.7*err.r + err.g, 0.7*err.r + err.b);
+		COLOR = vec4(clamp(c + corr, 0.0, 1.0), 1.0);
+	}
+}
+"""
+
+## Applique/retire le filtre daltonien (overlay plein écran, autoload → persiste partout).
+func apply_colorblind() -> void:
+	if colorblind == 0:
+		if _cb_layer:
+			_cb_layer.visible = false
+		return
+	if _cb_layer == null:
+		_cb_layer = CanvasLayer.new()
+		_cb_layer.layer = 100
+		add_child(_cb_layer)
+		_cb_rect = ColorRect.new()
+		_cb_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_cb_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat := ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = CB_SHADER
+		mat.shader = sh
+		_cb_rect.material = mat
+		_cb_layer.add_child(_cb_rect)
+	_cb_layer.visible = true
+	_cb_rect.material.set_shader_parameter("mode", colorblind)
+
+## Construit un WorldEnvironment avec bloom (réglage « Shaders (glow) »).
+func build_glow_env() -> WorldEnvironment:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CANVAS
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.12
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	var we := WorldEnvironment.new()
+	we.environment = env
+	return we
+
+# ------------------------------------------------------------------ shaders (relief + post)
+## Relief procédural : éclaire les tuiles plates à partir du gradient de luminance (faux normal
+## map + lumière directionnelle) → profondeur sur les sols/murs sans dessiner de texture.
+const RELIEF_SHADER := """
+shader_type canvas_item;
+uniform float strength : hint_range(0.0, 2.0) = 0.9;
+uniform vec2 light_dir = vec2(-0.5, -0.8);
+void fragment() {
+	vec4 base = texture(TEXTURE, UV);
+	vec2 px = TEXTURE_PIXEL_SIZE;
+	float l  = dot(texture(TEXTURE, UV).rgb, vec3(0.299, 0.587, 0.114));
+	float lx = dot(texture(TEXTURE, UV + vec2(px.x, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+	float ly = dot(texture(TEXTURE, UV + vec2(0.0, px.y)).rgb, vec3(0.299, 0.587, 0.114));
+	vec3 n = normalize(vec3(l - lx, l - ly, 0.55));
+	vec3 ld = normalize(vec3(light_dir, 0.8));
+	float diff = clamp(dot(n, ld), 0.0, 1.0);
+	float shade = mix(1.0 - 0.38 * strength, 1.0 + 0.28 * strength, diff);
+	COLOR = vec4(base.rgb * shade, base.a);
+}
+"""
+## Post-traitement plein écran : color grading (par biome) + saturation/contraste + vignette
+## + grain fin. Donne une image « étalonnée » cohérente, comme un jeu commercial.
+const POST_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
+uniform float vignette : hint_range(0.0, 1.0) = 0.26;
+uniform float grain : hint_range(0.0, 0.2) = 0.02;
+uniform float contrast : hint_range(0.5, 2.0) = 1.06;
+uniform float saturation : hint_range(0.0, 2.0) = 1.12;
+uniform vec3 grade : source_color = vec3(1.0);
+void fragment() {
+	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
+	c = (c - 0.5) * contrast + 0.5;
+	float lum = dot(c, vec3(0.299, 0.587, 0.114));
+	c = mix(vec3(lum), c, saturation);
+	c *= grade;
+	vec2 d = SCREEN_UV - 0.5;
+	float v = smoothstep(0.85, 0.22, length(d) * 1.2);
+	c *= mix(1.0 - vignette, 1.0, v);
+	float n = fract(sin(dot(SCREEN_UV + vec2(TIME * 0.1), vec2(12.9898, 78.233))) * 43758.5453);
+	c += (n - 0.5) * grain;
+	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+"""
+
+## Brume volumétrique 2D : fbm animé, teinté par biome, concentré sur les bords (profondeur).
+## Donne un décor « vivant » et de la profondeur sans art de fond (adapté à la vue de dessus).
+const FOG_SHADER := """
+shader_type canvas_item;
+uniform vec3 fog_color : source_color = vec3(0.5, 0.55, 0.7);
+uniform float density : hint_range(0.0, 1.0) = 0.16;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; } return v; }
+void fragment() {
+	vec2 uv = SCREEN_UV * vec2(2.4, 1.4) + vec2(TIME * 0.018, TIME * 0.009);
+	float f = smoothstep(0.35, 0.95, fbm(uv * 3.0));
+	float edge = smoothstep(0.1, 0.75, length(SCREEN_UV - 0.5));
+	COLOR = vec4(fog_color, f * density * (0.45 + 0.85 * edge));
+}
+"""
+
+## Dissolution : la sprite se désagrège par petits blocs (style pixel) avec un liseré incandescent.
+const DISSOLVE_SHADER := """
+shader_type canvas_item;
+uniform float threshold : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 edge_color : source_color = vec3(1.0, 0.55, 0.15);
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);
+	vec2 cell = floor(UV / TEXTURE_PIXEL_SIZE / 3.0);
+	float n = hash(cell);
+	float a = tex.a * step(threshold, n);
+	float edge = step(n, threshold + 0.12) * step(threshold, n) * step(0.01, tex.a);
+	COLOR = vec4(mix(tex.rgb, edge_color, edge), a);
+}
+"""
+## Onde de choc : anneau de distorsion qui s'étend depuis un point (chute de boss, explosion).
+const SHOCKWAVE_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture;
+uniform vec2 center = vec2(0.5);
+uniform float radius : hint_range(0.0, 1.5) = 0.0;
+uniform float ring_width = 0.07;
+uniform float strength = 0.025;
+uniform float aspect = 1.78;
+void fragment() {
+	vec2 raw = SCREEN_UV - center;
+	vec2 dir = raw; dir.x *= aspect;
+	float dist = length(dir);
+	float ring = smoothstep(radius - ring_width, radius, dist) * (1.0 - smoothstep(radius, radius + ring_width, dist));
+	float rl = length(raw);
+	vec2 nd = rl > 0.001 ? raw / rl : vec2(0.0);
+	COLOR = texture(screen_tex, SCREEN_UV - nd * ring * strength);
+}
+"""
+
+var _relief_mat: ShaderMaterial
+var _post_shader_res: Shader
+var _fog_shader_res: Shader
+var _dissolve_shader_res: Shader
+var _shockwave_shader_res: Shader
+
+## Matériau de relief partagé par toutes les tuiles (une seule compilation, réutilisé partout).
+func tile_relief_material() -> ShaderMaterial:
+	if _relief_mat == null:
+		var sh := Shader.new()
+		sh.code = RELIEF_SHADER
+		_relief_mat = ShaderMaterial.new()
+		_relief_mat.shader = sh
+	return _relief_mat
+
+## === VRAIES NORMAL MAPS (fichiers générés par tools/gen_normalmaps.gd) =========
+## Renvoie une CanvasTexture (diffus + normale) éclairée PAR PIXEL par les PointLight2D
+## existants (torches). Si la normale n'existe pas ou que l'éclairage dynamique est
+## coupé, renvoie simplement la texture diffuse -> aucune régression.
+var _ct_cache := {}
+
+func _normal_path_for(diffuse_path: String) -> String:
+	var base := diffuse_path.get_file().get_basename()
+	return "res://assets/textures/normals/%s_n.png" % base
+
+func normal_mapped_texture(diffuse_path: String) -> Texture2D:
+	var diff := load(diffuse_path) as Texture2D
+	if diff == null:
+		return null
+	if not dynamic_lights:
+		return diff
+	if _ct_cache.has(diffuse_path):
+		return _ct_cache[diffuse_path]
+	var np := _normal_path_for(diffuse_path)
+	if not ResourceLoader.exists(np):
+		return diff
+	var nrm := load(np) as Texture2D
+	if nrm == null:
+		return diff
+	var ct := CanvasTexture.new()
+	ct.diffuse_texture = diff
+	ct.normal_texture = nrm
+	_ct_cache[diffuse_path] = ct
+	return ct
+
+## Applique la normale à un Sprite2D déjà texturé (conserve hframes/frame/flip).
+func apply_normal_map(spr: Sprite2D, diffuse_path: String) -> void:
+	if not dynamic_lights:
+		return
+	var np := _normal_path_for(diffuse_path)
+	if not ResourceLoader.exists(np):
+		return
+	var diff := spr.texture
+	if diff is CanvasTexture:
+		return
+	var nrm := load(np) as Texture2D
+	if nrm == null or diff == null:
+		return
+	var ct := CanvasTexture.new()
+	ct.diffuse_texture = diff
+	ct.normal_texture = nrm
+	spr.texture = ct
+
+## === VRAIES ANIMATIONS (pack dessiné Soldier/Orc, strips 100x100) ==============
+## Construit une ressource SpriteFrames à partir des strips horizontaux du pack.
+## set_name = "soldier" | "orc". Chaque strip = N frames carrées côte à côte.
+const CHAR_ANIMS := {
+	"soldier": {
+		"idle":   {"file": "idle",     "fps": 8,  "loop": true},
+		"walk":   {"file": "walk",     "fps": 12, "loop": true},
+		"attack": {"file": "attack01", "fps": 14, "loop": false},
+		"hurt":   {"file": "hurt",     "fps": 12, "loop": false},
+		"death":  {"file": "death",    "fps": 10, "loop": false},
+	},
+	"orc": {
+		"idle":   {"file": "idle",     "fps": 8,  "loop": true},
+		"walk":   {"file": "walk",     "fps": 12, "loop": true},
+		"attack": {"file": "attack01", "fps": 14, "loop": false},
+		"hurt":   {"file": "hurt",     "fps": 12, "loop": false},
+		"death":  {"file": "death",    "fps": 10, "loop": false},
+	},
+	# Wizard Pack (LuizMelo, CC0) — frames NON carrées (231x190) : nb de frames explicite.
+	"wizard": {
+		"idle":   {"file": "idle",   "fps": 8,  "loop": true,  "frames": 6},
+		"walk":   {"file": "walk",   "fps": 12, "loop": true,  "frames": 8},
+		"attack": {"file": "attack", "fps": 14, "loop": false, "frames": 8},
+		"hurt":   {"file": "hurt",   "fps": 12, "loop": false, "frames": 4},
+		"death":  {"file": "death",  "fps": 10, "loop": false, "frames": 7},
+	},
+	# Huntress (LuizMelo, CC0) — cellules carrées 150x150.
+	"huntress": {
+		"idle":   {"file": "idle",   "fps": 10, "loop": true},
+		"walk":   {"file": "walk",   "fps": 12, "loop": true},
+		"attack": {"file": "attack", "fps": 14, "loop": false},
+		"hurt":   {"file": "hurt",   "fps": 12, "loop": false},
+		"death":  {"file": "death",  "fps": 10, "loop": false},
+	},
+	# Martial Hero (LuizMelo, CC0) — carré 200x200.
+	"martial_hero": {
+		"idle":   {"file": "idle",   "fps": 10, "loop": true},
+		"walk":   {"file": "walk",   "fps": 12, "loop": true},
+		"attack": {"file": "attack", "fps": 15, "loop": false},
+		"hurt":   {"file": "hurt",   "fps": 12, "loop": false},
+		"death":  {"file": "death",  "fps": 10, "loop": false},
+	},
+	# Fantasy Warrior (LuizMelo, CC0) — carré 162x162.
+	"fantasy_warrior": {
+		"idle":   {"file": "idle",   "fps": 10, "loop": true},
+		"walk":   {"file": "walk",   "fps": 12, "loop": true},
+		"attack": {"file": "attack", "fps": 14, "loop": false},
+		"hurt":   {"file": "hurt",   "fps": 12, "loop": false},
+		"death":  {"file": "death",  "fps": 10, "loop": false},
+	},
+	# Hero Knight (LuizMelo, CC0) — carré 180x180.
+	"hero_knight": {
+		"idle":   {"file": "idle",   "fps": 10, "loop": true},
+		"walk":   {"file": "walk",   "fps": 12, "loop": true},
+		"attack": {"file": "attack", "fps": 14, "loop": false},
+		"hurt":   {"file": "hurt",   "fps": 12, "loop": false},
+		"death":  {"file": "death",  "fps": 10, "loop": false},
+	},
+	# Monsters Creatures Fantasy (LuizMelo, CC0) — carrés 150x150. Monstres distincts.
+	"goblin": {
+		"idle": {"file": "idle", "fps": 8, "loop": true}, "walk": {"file": "walk", "fps": 12, "loop": true},
+		"attack": {"file": "attack", "fps": 14, "loop": false},
+		"hurt": {"file": "hurt", "fps": 12, "loop": false}, "death": {"file": "death", "fps": 10, "loop": false},
+	},
+	"skeleton": {
+		"idle": {"file": "idle", "fps": 8, "loop": true}, "walk": {"file": "walk", "fps": 10, "loop": true},
+		"attack": {"file": "attack", "fps": 14, "loop": false},
+		"hurt": {"file": "hurt", "fps": 12, "loop": false}, "death": {"file": "death", "fps": 10, "loop": false},
+	},
+	"flying_eye": {
+		"idle": {"file": "idle", "fps": 12, "loop": true}, "walk": {"file": "walk", "fps": 12, "loop": true},
+		"attack": {"file": "attack", "fps": 13, "loop": false},
+		"hurt": {"file": "hurt", "fps": 12, "loop": false}, "death": {"file": "death", "fps": 10, "loop": false},
+	},
+	"mushroom": {
+		"idle": {"file": "idle", "fps": 8, "loop": true}, "walk": {"file": "walk", "fps": 12, "loop": true},
+		"attack": {"file": "attack", "fps": 14, "loop": false},
+		"hurt": {"file": "hurt", "fps": 12, "loop": false}, "death": {"file": "death", "fps": 10, "loop": false},
+	},
+	# Casters ennemis = recolors dessinés du Wizard Pack (LuizMelo, CC0) : palettes distinctes
+	# (sorcerer=feu, necromancer=toxique) ≠ mage joueur. Mêmes cellules non carrées (231x190).
+	"sorcerer": {
+		"idle":   {"file": "idle",   "fps": 8,  "loop": true,  "frames": 6},
+		"walk":   {"file": "walk",   "fps": 12, "loop": true,  "frames": 8},
+		"attack": {"file": "attack", "fps": 14, "loop": false, "frames": 8},
+		"hurt":   {"file": "hurt",   "fps": 12, "loop": false, "frames": 4},
+		"death":  {"file": "death",  "fps": 10, "loop": false, "frames": 7},
+	},
+	"necromancer": {
+		"idle":   {"file": "idle",   "fps": 8,  "loop": true,  "frames": 6},
+		"walk":   {"file": "walk",   "fps": 12, "loop": true,  "frames": 8},
+		"attack": {"file": "attack", "fps": 14, "loop": false, "frames": 8},
+		"hurt":   {"file": "hurt",   "fps": 12, "loop": false, "frames": 4},
+		"death":  {"file": "death",  "fps": 10, "loop": false, "frames": 7},
+	},
+}
+var _frames_cache := {}
+
+func build_char_frames(set_name: String) -> SpriteFrames:
+	if _frames_cache.has(set_name):
+		return _frames_cache[set_name]
+	if not CHAR_ANIMS.has(set_name):
+		return null
+	var sf := SpriteFrames.new()
+	sf.remove_animation("default")
+	for anim_name in CHAR_ANIMS[set_name].keys():
+		var cfg: Dictionary = CHAR_ANIMS[set_name][anim_name]
+		var path := "res://assets/characters/%s/%s.png" % [set_name, cfg["file"]]
+		var tex := load(path) as Texture2D
+		if tex == null:
+			continue
+		sf.add_animation(anim_name)
+		sf.set_animation_speed(anim_name, float(cfg["fps"]))
+		sf.set_animation_loop(anim_name, bool(cfg["loop"]))
+		var h := int(tex.get_height())
+		var n: int
+		var fw: int
+		if cfg.has("frames"):          # frames NON carrées : nb explicite -> largeur de cellule
+			n = int(cfg["frames"])
+			fw = int(tex.get_width() / max(1, n))
+		else:                          # frames carrées : nb = largeur / hauteur
+			n = int(tex.get_width() / max(1, h))
+			fw = h
+		for i in range(n):
+			var at := AtlasTexture.new()
+			at.atlas = tex
+			at.region = Rect2(i * fw, 0, fw, h)
+			sf.add_frame(anim_name, at)
+	_frames_cache[set_name] = sf
+	return sf
+
+func has_char_set(set_name: String) -> bool:
+	return ResourceLoader.exists("res://assets/characters/%s/idle.png" % set_name)
+
+## Teinte d'étalonnage par monde (palette cohérente par biome). Subtil pour rester lisible.
+func biome_grade(biome: int) -> Vector3:
+	var grades := [
+		Vector3(1.05, 1.00, 0.92),   # 0 cavernes / terre : chaud ambré
+		Vector3(0.93, 0.98, 1.08),   # 1 glace : froid bleuté
+		Vector3(1.08, 0.94, 0.98),   # 2 enfer / démoniaque : rouge
+		Vector3(0.98, 1.02, 0.95),   # 3 pierre / golem : neutre verdâtre
+		Vector3(1.00, 0.97, 1.08),   # 4 éther : violet
+		Vector3(1.04, 1.01, 0.96),   # 5 créateur : or pâle
+		Vector3(0.90, 0.92, 1.05),   # 6 abysse / ombre : bleu sombre
+	]
+	return grades[clampi(biome, 0, grades.size() - 1)]
+
+## Couche de post-traitement plein écran (au-dessus du monde+HUD, sous les menus).
+## Gated par shaders_enabled chez l'appelant. `grade` = teinte du biome courant.
+func build_post_layer(biome: int) -> CanvasLayer:
+	if _post_shader_res == null:
+		_post_shader_res = Shader.new()
+		_post_shader_res.code = POST_SHADER
+	var layer := CanvasLayer.new()
+	layer.layer = 3
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = _post_shader_res
+	mat.set_shader_parameter("grade", biome_grade(biome))
+	rect.material = mat
+	layer.add_child(rect)
+	layer.set_meta("grade_rect", rect)
+	return layer
+
+## Couche de brume volumétrique 2D (au-dessus du monde, sous le post-traitement et les menus).
+func build_fog_layer(biome: int) -> CanvasLayer:
+	if _fog_shader_res == null:
+		_fog_shader_res = Shader.new()
+		_fog_shader_res.code = FOG_SHADER
+	var layer := CanvasLayer.new()
+	layer.layer = 2
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = _fog_shader_res
+	var g := biome_grade(biome)
+	mat.set_shader_parameter("fog_color", Vector3(0.45 * g.x, 0.5 * g.y, 0.62 * g.z))
+	rect.material = mat
+	layer.add_child(rect)
+	return layer
+
+# ------------------------------------------------------------------ VFX combat (shaders)
+## Désagrège la sprite d'un ennemi à sa mort : on clone sa sprite et on anime la dissolution,
+## puis on libère le clone. Gated par shaders_enabled. (Hôte/solo : les clients voient la
+## despawn réseau classique.)
+func spawn_dissolve(parent: Node, src: Sprite2D, tint: Color = Color(1.0, 0.55, 0.15)) -> void:
+	if not shaders_enabled or parent == null or src == null or not is_instance_valid(src):
+		return
+	if _dissolve_shader_res == null:
+		_dissolve_shader_res = Shader.new()
+		_dissolve_shader_res.code = DISSOLVE_SHADER
+	var g := Sprite2D.new()
+	g.texture = src.texture
+	g.hframes = src.hframes
+	g.vframes = src.vframes
+	g.frame = src.frame
+	g.flip_h = src.flip_h
+	g.scale = src.scale
+	g.global_position = src.global_position
+	g.modulate = src.modulate
+	g.z_index = 20
+	var mat := ShaderMaterial.new()
+	mat.shader = _dissolve_shader_res
+	mat.set_shader_parameter("threshold", 0.0)
+	mat.set_shader_parameter("edge_color", Vector3(tint.r, tint.g, tint.b))
+	g.material = mat
+	parent.add_child(g)
+	var tw := g.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("threshold", v), 0.0, 1.0, 0.45)
+	tw.tween_callback(g.queue_free)
+
+## Onde de choc à une position du MONDE (convertie en coordonnées écran). Brève distorsion.
+func spawn_shockwave(world_node: Node, world_pos: Vector2) -> void:
+	if not shaders_enabled or world_node == null:
+		return
+	var vp := world_node.get_viewport()
+	if vp == null:
+		return
+	if _shockwave_shader_res == null:
+		_shockwave_shader_res = Shader.new()
+		_shockwave_shader_res.code = SHOCKWAVE_SHADER
+	var sp: Vector2 = vp.get_canvas_transform() * world_pos
+	var vs: Vector2 = vp.get_visible_rect().size
+	if vs.x <= 0.0 or vs.y <= 0.0:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = _shockwave_shader_res
+	mat.set_shader_parameter("center", Vector2(sp.x / vs.x, sp.y / vs.y))
+	mat.set_shader_parameter("aspect", vs.x / vs.y)
+	mat.set_shader_parameter("radius", 0.0)
+	mat.set_shader_parameter("strength", 0.028)
+	rect.material = mat
+	layer.add_child(rect)
+	world_node.add_child(layer)
+	var tw := layer.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("radius", v), 0.0, 0.7, 0.45)
+	tw.parallel().tween_method(func(v: float): mat.set_shader_parameter("strength", v), 0.028, 0.0, 0.45)
+	tw.tween_callback(layer.queue_free)
+
+# ------------------------------------------------------------------ cinématiques (letterbox)
+## Bandes noires cinématographiques qui glissent en place. Réutilisable (éveil de boss, dialogue
+## du Reflet, événements). Compatible pause (process_mode ALWAYS). hide_letterbox() pour refermer.
+func show_letterbox(parent: Node, ratio: float = 0.11) -> CanvasLayer:
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var top := ColorRect.new()
+	top.color = Color(0, 0, 0)
+	top.anchor_right = 1.0
+	top.offset_bottom = 0.0
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(top)
+	var bot := ColorRect.new()
+	bot.color = Color(0, 0, 0)
+	bot.anchor_right = 1.0
+	bot.anchor_top = 1.0
+	bot.anchor_bottom = 1.0
+	bot.offset_top = 0.0
+	bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(bot)
+	parent.add_child(layer)
+	var sh := 720.0
+	if parent.get_viewport():
+		sh = parent.get_viewport().get_visible_rect().size.y
+	var bar := sh * ratio
+	layer.set_meta("top", top)
+	layer.set_meta("bot", bot)
+	var tw := layer.create_tween().set_parallel(true)
+	tw.tween_property(top, "offset_bottom", bar, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(bot, "offset_top", -bar, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	return layer
+
+func hide_letterbox(layer: CanvasLayer) -> void:
+	if layer == null or not is_instance_valid(layer):
+		return
+	var top = layer.get_meta("top", null)
+	var bot = layer.get_meta("bot", null)
+	var tw := layer.create_tween().set_parallel(true)
+	if top and is_instance_valid(top):
+		tw.tween_property(top, "offset_bottom", 0.0, 0.4)
+	if bot and is_instance_valid(bot):
+		tw.tween_property(bot, "offset_top", 0.0, 0.4)
+	tw.chain().tween_callback(layer.queue_free)
+
+## Ajoute un occluder rectangulaire à un corps (pilier/mur) pour que la torche projette son
+## ombre. Gated par « Lumières dyn. » (seule la torche est une Light2D). `size` = taille du bloc.
+func add_occluder(body: Node2D, size: Vector2) -> void:
+	if not dynamic_lights:
+		return
+	var occ := LightOccluder2D.new()
+	var poly := OccluderPolygon2D.new()
+	var h := size * 0.5
+	poly.polygon = PackedVector2Array([Vector2(-h.x, -h.y), Vector2(h.x, -h.y), Vector2(h.x, h.y), Vector2(-h.x, h.y)])
+	occ.occluder = poly
+	body.add_child(occ)
+
+## Particules d'ambiance thématiques par biome (braises, neige, spores, poussière) couvrant la
+## salle. Donne un monde « vivant ». Gated par « Particules hautes » chez l'appelant.
+func build_ambient_particles(biome: int) -> CPUParticles2D:
+	var p := CPUParticles2D.new()
+	p.amount = maxi(8, int(55 * particle_scale()))
+	p.lifetime = 9.0
+	p.preprocess = 5.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = ROOM_SIZE * 0.5
+	p.position = ROOM_SIZE * 0.5
+	p.z_index = 3
+	p.spread = 25.0
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.5
+	match biome:
+		1:   # glace : neige qui tombe doucement
+			p.direction = Vector2(0.15, 1); p.gravity = Vector2(3, 14)
+			p.initial_velocity_min = 8.0; p.initial_velocity_max = 20.0
+			p.color = Color(0.92, 0.96, 1.0, 0.55); p.scale_amount_max = 2.0
+		2:   # enfer : braises qui montent
+			p.direction = Vector2(0, -1); p.gravity = Vector2(0, -7)
+			p.initial_velocity_min = 10.0; p.initial_velocity_max = 30.0
+			p.color = Color(1.0, 0.5, 0.18, 0.55)
+		4:   # éther : lucioles violettes flottantes
+			p.direction = Vector2(0, -0.2); p.gravity = Vector2(2, -3)
+			p.initial_velocity_min = 4.0; p.initial_velocity_max = 14.0
+			p.color = Color(0.75, 0.5, 1.0, 0.5)
+		6:   # abysse : spores bleu-violet lentes
+			p.direction = Vector2(0, -0.3); p.gravity = Vector2(1, -4)
+			p.initial_velocity_min = 3.0; p.initial_velocity_max = 10.0
+			p.color = Color(0.55, 0.6, 1.0, 0.45)
+		_:   # cavernes / pierre : poussière + pollen à la dérive
+			p.direction = Vector2(0.4, 1); p.gravity = Vector2(4, 6)
+			p.initial_velocity_min = 3.0; p.initial_velocity_max = 12.0
+			p.color = Color(1.0, 0.95, 0.8, 0.14)
+	return p
+
+## Réglage « Shaders (glow) » : ajoute un WorldEnvironment avec bloom si activé.
+func apply_glow(parent: Node) -> void:
+	if not shaders_enabled:
+		return
+	var vp := parent.get_viewport()
+	if vp:
+		vp.use_hdr_2d = true                 # nécessaire pour que le glow 2D soit visible
+	parent.add_child(build_glow_env())
+
+## Réapplique EN DIRECT les réglages vidéo au monde/joueurs en cours (hot-swap depuis
+## le menu Réglages ouvert en pause). Les particules sont déjà lues à chaque spawn.
+func apply_live_video() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for w in tree.get_nodes_in_group("world"):
+		if w.has_method("apply_video_settings"):
+			w.apply_video_settings()
+	for w in tree.get_nodes_in_group("coop_world"):
+		if w.has_method("apply_video_settings"):
+			w.apply_video_settings()
+	for p in tree.get_nodes_in_group("players"):
+		if p.has_method("apply_dynamic_light"):
+			p.apply_dynamic_light()
+
+## Rétro-compat : d'anciens appels utilisent apply_fullscreen().
+func apply_fullscreen() -> void:
+	apply_display_mode()
+
+## Hit-stop global : brève décélération du temps sur impact (feel, comme en SFML).
+func do_hit_stop(strength := 0.06, duration := 0.05) -> void:
+	if not hit_stop:
+		return
+	Engine.time_scale = strength
+	await get_tree().create_timer(duration, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+# ------------------------------------------------------------------ sauvegarde
+func save_settings() -> void:
+	var c := ConfigFile.new()
+	c.set_value("audio", "music", music_volume)
+	c.set_value("audio", "sfx", sfx_volume)
+	c.set_value("video", "window_mode", window_mode)
+	c.set_value("video", "resolution_idx", resolution_idx)
+	c.set_value("video", "vsync", vsync)
+	c.set_value("video", "fps_limit", fps_limit_idx)
+	c.set_value("video", "shaders", shaders_enabled)
+	c.set_value("video", "high_particles", high_particles)
+	c.set_value("video", "dark_lighting", dark_lighting)
+	c.set_value("video", "dynamic_lights", dynamic_lights)
+	c.set_value("video", "hd_characters", hd_characters)
+	c.set_value("gameplay", "screen_shake", screen_shake)
+	c.set_value("gameplay", "hit_stop", hit_stop)
+	c.set_value("gameplay", "footprints", footprints)
+	c.set_value("access", "text_scale", text_scale)
+	c.set_value("access", "colorblind", colorblind)
+	c.set_value("gameplay", "rumble", rumble_enabled)
+	c.set_value("game", "language", int(language))
+	c.set_value("controls", "binds", key_binds)
+	c.set_value("controls", "joy_binds", joy_binds)
+	c.save(SETTINGS_PATH)
+
+func load_settings() -> void:
+	var c := ConfigFile.new()
+	if c.load(SETTINGS_PATH) == OK:
+		# Coercition + bornes : un fichier corrompu ou édité à la main ne doit pas
+		# planter le jeu (surtout les champs qui servent d'index de tableau).
+		music_volume = clampf(float(c.get_value("audio", "music", 50.0)), 0.0, 100.0)
+		sfx_volume = clampf(float(c.get_value("audio", "sfx", 50.0)), 0.0, 100.0)
+		# Migration : ancien « display_mode » combiné (0-2 = tailles fenêtrées, 3 = plein écran)
+		# → nouveau modèle (window_mode + resolution_idx). On lit les deux, les neufs priment.
+		var legacy_dm := int(c.get_value("video", "display_mode", -1))
+		window_mode = clampi(int(c.get_value("video", "window_mode", 1 if legacy_dm >= 3 else 0)), 0, 2)
+		var default_res := clampi(legacy_dm, 0, 2) if legacy_dm >= 0 else 0
+		resolution_idx = clampi(int(c.get_value("video", "resolution_idx", default_res)), 0, RESOLUTIONS.size() - 1)
+		vsync = bool(c.get_value("video", "vsync", true))
+		fps_limit_idx = clampi(int(c.get_value("video", "fps_limit", 1)), 0, 3)
+		shaders_enabled = bool(c.get_value("video", "shaders", true))
+		high_particles = bool(c.get_value("video", "high_particles", true))
+		dark_lighting = bool(c.get_value("video", "dark_lighting", true))
+		dynamic_lights = bool(c.get_value("video", "dynamic_lights", true))
+		hd_characters = bool(c.get_value("video", "hd_characters", true))
+		screen_shake = bool(c.get_value("gameplay", "screen_shake", true))
+		hit_stop = bool(c.get_value("gameplay", "hit_stop", true))
+		footprints = bool(c.get_value("gameplay", "footprints", true))
+		text_scale = clampf(float(c.get_value("access", "text_scale", 1.0)), 0.85, 1.4)
+		colorblind = clampi(int(c.get_value("access", "colorblind", 0)), 0, 3)
+		rumble_enabled = bool(c.get_value("gameplay", "rumble", true))
+		fullscreen = (window_mode >= 1)
+		language = Language.EN if int(c.get_value("game", "language", Language.FR)) == 1 else Language.FR
+		var kb = c.get_value("controls", "binds", {})
+		key_binds = kb if kb is Dictionary else {}
+		for action in key_binds:
+			_apply_bind(action, key_binds[action])
+		var jb = c.get_value("controls", "joy_binds", {})
+		joy_binds = jb if jb is Dictionary else {}
+		for action in joy_binds:
+			_apply_joy_bind(action, joy_binds[action])
+
+func save_meta() -> void:
+	var c := ConfigFile.new()
+	c.set_value("meta", "gold", meta_gold)
+	c.set_value("meta", "max_loop", max_loop)
+	c.set_value("meta", "tutorial_seen", tutorial_seen)
+	c.set_value("meta", "unlocks", unlocks)
+	c.set_value("meta", "daily_scores", daily_scores)
+	c.set_value("meta", "achievements", achievements)
+	for k in meta_upgrades:
+		c.set_value("upgrades", k, meta_upgrades[k])
+	c.save(META_PATH)
+
+func load_meta() -> void:
+	var c := ConfigFile.new()
+	if c.load(META_PATH) == OK:
+		meta_gold = maxi(0, int(c.get_value("meta", "gold", 0)))
+		max_loop = maxi(0, int(c.get_value("meta", "max_loop", 0)))
+		tutorial_seen = bool(c.get_value("meta", "tutorial_seen", false))
+		# Dictionnaires : si corrompus en un autre type, on repart d'un dict vide
+		# (sinon is_unlocked()/.get() planteraient).
+		var u = c.get_value("meta", "unlocks", {})
+		unlocks = u if u is Dictionary else {}
+		var ds = c.get_value("meta", "daily_scores", {})
+		daily_scores = ds if ds is Dictionary else {}
+		var ac = c.get_value("meta", "achievements", {})
+		achievements = ac if ac is Dictionary else {}
+		for k in meta_upgrades:
+			meta_upgrades[k] = maxi(0, int(c.get_value("upgrades", k, 0)))
+
+# ------------------------------------------------------------------ forgeron (upgrades)
+func upgrade_cost(key: String) -> int:
+	return UPGRADE_DEFS[key]["base"] * (meta_upgrades[key] + 1)
+
+func meta_bonus(key: String) -> int:
+	return meta_upgrades.get(key, 0) * UPGRADE_DEFS[key]["per"]
+
+func buy_upgrade(key: String) -> bool:
+	var cost := upgrade_cost(key)
+	if meta_gold >= cost:
+		meta_gold -= cost
+		meta_upgrades[key] += 1
+		save_meta()
+		return true
+	return false
+
+# ------------------------------------------------------------------ #9a arbre de déblocages
+func is_unlocked(id: String) -> bool:
+	return unlocks.get(id, false)
+
+func unlock_cost(id: String) -> int:
+	return int(UNLOCK_DEFS[id]["cost"])
+
+func unlock_label(id: String) -> String:
+	var d: Dictionary = UNLOCK_DEFS[id]
+	return d["en"] if language == Language.EN else d["fr"]
+
+## Prérequis rempli (nœud parent débloqué, ou racine).
+func unlock_available(id: String) -> bool:
+	var pre: String = UNLOCK_DEFS[id]["prereq"]
+	return pre == "" or is_unlocked(pre)
+
+func can_buy_unlock(id: String) -> bool:
+	return not is_unlocked(id) and unlock_available(id) and meta_gold >= unlock_cost(id)
+
+func buy_unlock(id: String) -> bool:
+	if not can_buy_unlock(id):
+		return false
+	meta_gold -= unlock_cost(id)
+	unlocks[id] = true
+	save_meta()
+	if unlocks.size() >= 3:
+		unlock_achievement("collector")
+	if id == "familiar":
+		unlock_achievement("companion")
+	return true
+
+# ------------------------------------------------------------------ #9b run quotidienne
+func today_key() -> String:
+	var d := Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [d.year, d.month, d.day]
+
+func daily_seed() -> int:
+	return abs(hash("daily:" + today_key()))
+
+## Score d'une descente à partir de run_stats (kills, salles, or, profondeur, temps).
+func compute_run_score() -> int:
+	var s := run_stats
+	var depth: int = loop_count + 1
+	var score := int(s.get("gold", 0)) + int(s.get("kills", 0)) * 5 + int(s.get("elites", 0)) * 15
+	score += int(s.get("rooms", 0)) * 10 + depth * 150
+	var t := run_elapsed_sec()
+	score += maxi(0, 600 - t)              # bonus de rapidité (jusqu'à 10 min)
+	return maxi(0, score)
+
+## Enregistre le score du jour s'il bat le précédent. Renvoie true si nouveau record.
+func record_daily(score: int) -> bool:
+	var k := today_key()
+	if score > int(daily_scores.get(k, 0)):
+		daily_scores[k] = score
+		save_meta()
+		return true
+	return false
+
+# ------------------------------------------------------------------ #9c modificateurs NG+
+func ngplus_tier() -> int:
+	return int(loop_count / WORLD_COUNT)
+
+## ids des modificateurs actifs (un de plus par palier NG+, cumulatifs).
+func active_ng_mods() -> Array:
+	var out: Array = []
+	for i in mini(ngplus_tier(), NGPLUS_MODS.size()):
+		out.append(NGPLUS_MODS[i]["id"])
+	return out
+
+func has_ng_mod(id: String) -> bool:
+	return id in active_ng_mods()
+
+## #11 — Dernier cycle : le twist « tu es la malédiction » s'exprime mécaniquement
+## à partir du 2e cycle NG+ complet (là où le Créateur révèle « Tu es la malédiction »).
+func is_curse_cycle() -> bool:
+	return ngplus_tier() >= 2
+
+# ------------------------------------------------------------------ « Le Reflet » (monde nocturne)
+## Nom du boss-reflet (ta propre classe, corrompue).
+func reflet_name() -> String:
+	return "The Reflection" if language == Language.EN else "Le Reflet"
+
+## Dialogue OUVERT d'avant-combat (le Reflet, c'est TOI). Chaque entrée : {who, text} ;
+## une entrée {who:"choice", choices:[...]} présente un choix libre (sans conséquence mécanique —
+## l'issue reste le combat, mais le joueur prend position). Reprend le twist « tu es la malédiction ».
+func reflet_dialogue() -> Array:
+	if language == Language.EN:
+		return [
+			{"who": "…", "text": "You climb out of the last world — and the sky is wrong. Starless. Nocturnal. Something waits at its center, wearing your silhouette."},
+			{"who": reflet_name(), "text": "\"There it is. The end you begged for. But look at me. You know this face.\""},
+			{"who": "choice", "choices": ["\"You are not me.\"", "\"…I know what you are.\""]},
+			{"who": reflet_name(), "text": "\"No curse was ever cast upon you. You ARE the curse. Every loop, you carried it deeper — and now it wears a body. Mine. Yours.\""},
+			{"who": reflet_name(), "text": "\"Each time you close the loop, I grow stronger. Soon I will be unbeatable. Perhaps I already am. Come — let us find out together.\""},
+		]
+	return [
+		{"who": "…", "text": "Tu émerges du dernier monde — et le ciel est faux. Sans étoiles. Nocturne. En son centre, quelque chose attend, portant ta silhouette."},
+		{"who": reflet_name(), "text": "« Te voilà. La fin que tu implorais. Mais regarde-moi. Tu connais ce visage. »"},
+		{"who": "choice", "choices": ["« Tu n'es pas moi. »", "« …Je sais ce que tu es. »"]},
+		{"who": reflet_name(), "text": "« Aucune malédiction ne t'a frappé. Tu ES la malédiction. À chaque boucle, tu l'as enfouie plus profond — et voilà qu'elle a un corps. Le mien. Le tien. »"},
+		{"who": reflet_name(), "text": "« Chaque fois que tu boucles la boucle, je grandis. Bientôt, je serai imbattable. Peut-être le suis-je déjà. Viens — nous allons le découvrir ensemble. »"},
+	]
+
+## Réplique du Reflet à chaque changement de phase (2 et 3), + coup de grâce.
+func reflet_taunt(phase: int) -> String:
+	if language == Language.EN:
+		match phase:
+			2: return "\"Good. You still fight. I fought too — every single time.\""
+			3: return "\"THIS is what you are underneath. Stop pretending you didn't know.\""
+			_: return "\"Again. And again. And again…\""
+	match phase:
+		2: return "« Bien. Tu te débats encore. Moi aussi je me suis débattu — à chaque fois. »"
+		3: return "« VOILÀ ce que tu es, dessous. Cesse de faire semblant de l'ignorer. »"
+		_: return "« Encore. Et encore. Et encore… »"
+
+func ng_mod_label(id: String) -> String:
+	for m in NGPLUS_MODS:
+		if m["id"] == id:
+			return m["en"] if language == Language.EN else m["fr"]
+	return id
+
+# ------------------------------------------------------------------ #10 succès
+func has_achievement(id: String) -> bool:
+	return achievements.get(id, false)
+
+func ach_name(id: String) -> String:
+	var d: Dictionary = ACHIEVEMENTS.get(id, {})
+	return d.get("en" if language == Language.EN else "fr", id)
+
+func ach_desc(id: String) -> String:
+	var d: Dictionary = ACHIEVEMENTS.get(id, {})
+	return d.get("den" if language == Language.EN else "dfr", "")
+
+## Débloque un succès (idempotent). Émet le signal pour le toast. Steam plus tard.
+func unlock_achievement(id: String) -> void:
+	if not ACHIEVEMENTS.has(id) or achievements.get(id, false):
+		return
+	achievements[id] = true
+	save_meta()
+	achievement_unlocked.emit(id)
+	# TODO Steam: si NetManager.steam_available() → Steam.setAchievement(id) (voir STEAM_INTEGRATION.md)
+
+## Vérifie les succès basés sur des seuils (appelé aux moments clés).
+func check_achievements() -> void:
+	if int(run_stats.get("kills", 0)) >= 10:
+		unlock_achievement("first_blood")
+	if current_world() >= 3:
+		unlock_achievement("deep_diver")
+	if loop_count >= WORLD_COUNT:
+		unlock_achievement("eternal")
+	if unlocks.size() >= 3:
+		unlock_achievement("collector")
+	if meta_gold >= 500:
+		unlock_achievement("tycoon")
+
+# ------------------------------------------------------------------ remap clavier
+func _apply_bind(action: String, keycode: int) -> void:
+	if not InputMap.has_action(action):
+		return
+	# Retire uniquement les événements CLAVIER (garde manette/souris).
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			InputMap.action_erase_event(action, ev)
+	var k := InputEventKey.new()
+	k.keycode = keycode
+	InputMap.action_add_event(action, k)
+
+func rebind(action: String, keycode: int) -> void:
+	key_binds[action] = keycode
+	_apply_bind(action, keycode)
+	save_settings()
+
+func current_key_name(action: String) -> String:
+	if key_binds.has(action):
+		return OS.get_keycode_string(key_binds[action])
+	# Défaut : première touche déclarée dans l'InputMap.
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			return OS.get_keycode_string(ev.keycode)
+	return "?"
+
+# --- Remap MANETTE (boutons) ---
+func _apply_joy_bind(action: String, button: int) -> void:
+	if not InputMap.has_action(action):
+		return
+	# Retire uniquement les événements BOUTON de manette (garde clavier/souris/axes).
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton:
+			InputMap.action_erase_event(action, ev)
+	var b := InputEventJoypadButton.new()
+	b.button_index = button
+	InputMap.action_add_event(action, b)
+
+func rebind_joy(action: String, button: int) -> void:
+	joy_binds[action] = button
+	_apply_joy_bind(action, button)
+	save_settings()
+
+## Nom lisible d'un bouton de manette (index JOY_BUTTON_*).
+const JOY_BUTTON_NAMES := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+	JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start", JOY_BUTTON_GUIDE: "Guide",
+	JOY_BUTTON_DPAD_UP: "D-Up", JOY_BUTTON_DPAD_DOWN: "D-Down",
+	JOY_BUTTON_DPAD_LEFT: "D-Left", JOY_BUTTON_DPAD_RIGHT: "D-Right",
+}
+func joy_button_name(button: int) -> String:
+	return JOY_BUTTON_NAMES.get(button, "B%d" % button)
+
+func current_joy_name(action: String) -> String:
+	if joy_binds.has(action):
+		return joy_button_name(joy_binds[action])
+	# Défaut : premier bouton de manette déclaré dans l'InputMap.
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton:
+			return joy_button_name(ev.button_index)
+	return "—"
+
+# Périphérique actif : bascule au dernier type d'entrée utilisé (pour afficher la bonne
+# touche dans les prompts). Mis à jour par _input (l'autoload reçoit tous les événements).
+var using_gamepad := false
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		using_gamepad = true
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
+		using_gamepad = true
+	elif event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion:
+		using_gamepad = false
+
+## Étiquette de touche pour un prompt, adaptée au périphérique actif (ex. « E » ou « X »).
+func prompt_key(action: String) -> String:
+	return current_joy_name(action) if using_gamepad else current_key_name(action)
+
+# ------------------------------------------------------------------ localisation FR/EN
+const STRINGS := {
+	"play": {"fr": "Jouer", "en": "Play"},
+	"settings": {"fr": "Réglages", "en": "Settings"},
+	"quit": {"fr": "Quitter", "en": "Quit"},
+	"quit_confirm": {"fr": "Quitter le jeu ?", "en": "Quit the game?"},
+	"difficulty": {"fr": "Difficulté", "en": "Difficulty"},
+	"easy": {"fr": "Facile", "en": "Easy"},
+	"normal": {"fr": "Normal", "en": "Normal"},
+	"hard": {"fr": "Difficile", "en": "Hard"},
+	"back": {"fr": "Retour", "en": "Back"},
+	"music": {"fr": "Musique", "en": "Music"},
+	"sfx": {"fr": "Effets (SFX)", "en": "Effects (SFX)"},
+	"fullscreen": {"fr": "Plein écran", "en": "Fullscreen"},
+	"language": {"fr": "Langue", "en": "Language"},
+	"controls": {"fr": "Contrôles", "en": "Controls"},
+	"press_key": {"fr": "Appuyez sur une touche…", "en": "Press a key…"},
+	"resume": {"fr": "Reprendre", "en": "Resume"},
+	"main_menu": {"fr": "Menu principal", "en": "Main menu"},
+	"pause": {"fr": "PAUSE", "en": "PAUSE"},
+	"you_died": {"fr": "VOUS ÊTES MORT", "en": "YOU DIED"},
+	"return_camp": {"fr": "Retour au campement", "en": "Back to camp"},
+	"world_cleared": {"fr": "MONDE VAINCU !", "en": "WORLD CLEARED!"},
+	"continue_next": {"fr": "Continuer (monde suivant)", "en": "Continue (next world)"},
+	"continue_run": {"fr": "Reprendre la partie", "en": "Continue run"},
+	"forge": {"fr": "FORGERON", "en": "BLACKSMITH"},
+	"merchant": {"fr": "MARCHAND", "en": "MERCHANT"},
+	"close": {"fr": "Fermer", "en": "Close"},
+	"not_enough": {"fr": "Pas assez d'or.", "en": "Not enough gold."},
+	"bought": {"fr": "Acheté : ", "en": "Bought: "},
+	"gold": {"fr": "Or", "en": "Gold"},
+	"level": {"fr": "niv.", "en": "lv."},
+	"hub_hint": {
+		"fr": "CAMPEMENT — statue (%s) = classe · forgeron (%s) = améliorations · porte (%s) = donjon",
+		"en": "CAMP — statue (%s) = class · blacksmith (%s) = upgrades · door (%s) = dungeon",
+	},
+	"class_chosen": {"fr": "Classe choisie : ", "en": "Class: "},
+	"multiplayer": {"fr": "Multijoueur", "en": "Multiplayer"},
+	"coop_soon": {
+		"fr": "Le mode multijoueur arrive dans une prochaine mise à jour.\nRestez à l'affût !",
+		"en": "Multiplayer is coming in a future update.\nStay tuned!",
+	},
+	"host": {"fr": "Héberger (LAN)", "en": "Host (LAN)"},
+	"join": {"fr": "Rejoindre (IP)", "en": "Join (IP)"},
+	"lobby": {"fr": "Salon", "en": "Lobby"},
+	"ready": {"fr": "Prêt", "en": "Ready"},
+	"not_ready": {"fr": "Pas prêt", "en": "Not ready"},
+	"start": {"fr": "Démarrer", "en": "Start"},
+	"connect_btn": {"fr": "Se connecter", "en": "Connect"},
+	"conn_failed": {"fr": "Connexion échouée", "en": "Connection failed"},
+	"leave_lobby": {"fr": "Quitter le salon", "en": "Leave lobby"},
+	"waiting_ready": {"fr": "En attente que tous soient prêts…", "en": "Waiting for everyone to be ready…"},
+	"friendly_fire": {"fr": "Tir ami", "en": "Friendly fire"},
+	"credits": {"fr": "Crédits", "en": "Credits"},
+	"licenses": {"fr": "Licences", "en": "Licenses"},
+	"objective": {"fr": "Objectif", "en": "Objective"},
+	"obj_explore": {"fr": "Explore le donjon et trouve l'Antre de la Bête", "en": "Explore the dungeon and find the Beast's Lair"},
+	"obj_find_boss": {"fr": "Rejoins la salle du Gardien (en rouge sur la carte)", "en": "Reach the Guardian's room (red on the map)"},
+	"obj_fight_boss": {"fr": "Affronte le Gardien !", "en": "Face the Guardian!"},
+	"obj_done": {"fr": "Monde vaincu !", "en": "World cleared!"},
+	"obj_portal": {"fr": "Rejoins le portail (%s) pour descendre plus bas", "en": "Reach the portal (%s) to descend deeper"},
+	"obj_challenge": {"fr": "Approche le Gardien et appuie sur %s pour le défier", "en": "Approach the Guardian and press %s to challenge it"},
+	"world_lbl": {"fr": "Monde", "en": "World"},
+	"room_cleared_toast": {"fr": "Salle nettoyée !", "en": "Room cleared!"},
+	"inventory_title": {"fr": "INVENTAIRE", "en": "INVENTORY"},
+	"inv_class": {"fr": "Classe", "en": "Class"},
+	"inv_weapon": {"fr": "Arme", "en": "Weapon"},
+	"inv_item": {"fr": "Objet actif", "en": "Active item"},
+	"inv_relics": {"fr": "Reliques", "en": "Relics"},
+	"inv_none": {"fr": "aucune", "en": "none"},
+	"inv_basic": {"fr": "Attaque de base", "en": "Basic attack"},
+	"inv_hint": {"fr": "TAB / Échap / (Select) pour fermer", "en": "TAB / Esc / (Select) to close"},
+	"inv_stats": {"fr": "Statistiques", "en": "Stats"},
+	"inv_equipment": {"fr": "Équipement", "en": "Equipment"},
+	"inv_consumables": {"fr": "Consommables", "en": "Consumables"},
+	"inv_damage": {"fr": "Dégâts", "en": "Damage"},
+	"inv_speed": {"fr": "Vitesse", "en": "Speed"},
+	"inv_armor": {"fr": "Armure", "en": "Armor"},
+	"inv_crit": {"fr": "Critique", "en": "Crit"},
+	"inv_ready": {"fr": "prêt", "en": "ready"},
+	"inv_cooldown": {"fr": "recharge", "en": "cooldown"},
+	"inv_ranged": {"fr": "À distance", "en": "Ranged"},
+	"inv_melee": {"fr": "Mêlée", "en": "Melee"},
+	"wpn_basic_desc": {"fr": "Attaque de base de la classe (Rôdeur : volée de 3 flèches ; Mage : orbe à distance).", "en": "Class basic attack (Ranger: 3-arrow volley; Mage: ranged orb)."},
+	"wpn_shotgun_desc": {"fr": "Fusil à pompe : 4 projectiles en éventail, cadence lente. Dévastateur au contact.", "en": "Shotgun: 4-projectile spread, slow rate. Devastating up close."},
+	"wpn_laser_desc": {"fr": "Laser : trait très rapide et précis, cadence élevée, longue portée.", "en": "Laser: very fast, precise bolt, high fire rate, long range."},
+	"wpn_boomerang_desc": {"fr": "Boomerang : ricoche sur les murs (jusqu'à 4 fois), touche plusieurs cibles.", "en": "Boomerang: ricochets off walls (up to 4×), hits several targets."},
+	"wpn_piercer_desc": {"fr": "Perceur : trait rapide qui TRAVERSE les ennemis alignés.", "en": "Piercer: fast bolt that PIERCES through lined-up enemies."},
+	"item_medkit_desc": {"fr": "Trousse de soin : rend 40 PV. Recharge 20 s.", "en": "Medkit: restores 40 HP. 20 s cooldown."},
+	"item_shield_desc": {"fr": "Bouclier : encaisse le prochain coup (invincible ~5 s). Recharge 15 s.", "en": "Shield: absorbs the next hit (invincible ~5 s). 15 s cooldown."},
+	"item_overdrive_desc": {"fr": "Overdrive : +50 % dégâts, vitesse et cadence pendant 4 s. Recharge 25 s.", "en": "Overdrive: +50% damage, speed and fire rate for 4 s. 25 s cooldown."},
+	"item_blink_desc": {"fr": "Clignotement : téléportation vers la visée + bref instant d'invincibilité.", "en": "Blink: teleport toward aim + a brief moment of invincibility."},
+	"obj_rooms": {"fr": "Salles nettoyées", "en": "Rooms cleared"},
+	"acc_gold": {"fr": "Or accumulé", "en": "Accumulated gold"},
+	"max_loop_lbl": {"fr": "Boucle max", "en": "Max loop"},
+	"up": {"fr": "Haut", "en": "Up"},
+	"down": {"fr": "Bas", "en": "Down"},
+	"left": {"fr": "Gauche", "en": "Left"},
+	"right": {"fr": "Droite", "en": "Right"},
+	"dash_lbl": {"fr": "Esquive", "en": "Dash"},
+	"interact_lbl": {"fr": "Interagir", "en": "Interact"},
+	"item_lbl": {"fr": "Objet actif", "en": "Active item"},
+	"col_keyboard": {"fr": "Clavier", "en": "Keyboard"},
+	"col_gamepad": {"fr": "Manette", "en": "Gamepad"},
+	"press_button": {"fr": "…bouton", "en": "…button"},
+	"casino_ouch": {"fr": "AÏE !", "en": "OUCH!"},
+	"casino_nothing": {"fr": "RIEN…", "en": "NOTHING…"},
+	"casino_jackpot": {"fr": "JACKPOT !", "en": "JACKPOT!"},
+	"casino_heal": {"fr": "SOIN !", "en": "HEAL!"},
+	"opt_textsize": {"fr": "Taille du texte", "en": "Text size"},
+	"opt_colorblind": {"fr": "Daltonisme", "en": "Colorblind"},
+	"cb_off": {"fr": "Aucun", "en": "None"},
+	"cb_prot": {"fr": "Protanopie", "en": "Protanopia"},
+	"cb_deut": {"fr": "Deutéranopie", "en": "Deuteranopia"},
+	"cb_trit": {"fr": "Tritanopie", "en": "Tritanopia"},
+	"curse_reveal": {"fr": "TU ES LA MALÉDICTION", "en": "YOU ARE THE CURSE"},
+	"curse_sub": {"fr": "Les créatures des Profondeurs te fuient, désormais…", "en": "The creatures of the Depths now flee from you…"},
+	# --- Écran de stats de fin de run ---
+	"run_summary": {"fr": "Résumé de la descente", "en": "Run summary"},
+	"st_world": {"fr": "Monde atteint", "en": "World reached"},
+	"st_kills": {"fr": "Ennemis vaincus", "en": "Enemies slain"},
+	"st_elites": {"fr": "dont élites", "en": "incl. elites"},
+	"st_rooms": {"fr": "Salles nettoyées", "en": "Rooms cleared"},
+	"st_gold": {"fr": "Or amassé", "en": "Gold gathered"},
+	"st_damage": {"fr": "Dégâts subis", "en": "Damage taken"},
+	"st_time": {"fr": "Temps", "en": "Time"},
+	"ngplus": {"fr": "NG+", "en": "NG+"},
+	# --- Tutoriel / onboarding ---
+	"tuto_title": {"fr": "COMMENT JOUER", "en": "HOW TO PLAY"},
+	"tuto_move": {"fr": "Se déplacer : ZQSD / flèches / stick gauche", "en": "Move: WASD / arrows / left stick"},
+	"tuto_attack": {"fr": "Attaquer : clic gauche / RB — Tirer : clic droit / LB", "en": "Attack: left click / RB — Shoot: right click / LB"},
+	"tuto_dash": {"fr": "Esquive : Espace / A — Objet : R / Y", "en": "Dash: Space / A — Item: R / Y"},
+	"tuto_interact": {"fr": "Interagir (coffres, PNJ) : E / X — Bombe : F", "en": "Interact (chests, NPCs): E / X — Bomb: F"},
+	"tuto_goal": {"fr": "But : nettoie les salles, trouve le boss, descends toujours plus bas.", "en": "Goal: clear rooms, find the boss, delve ever deeper."},
+	"tuto_got_it": {"fr": "C'est parti !", "en": "Let's go!"},
+	"tuto_show": {"fr": "Revoir le tutoriel", "en": "Show tutorial"},
+	# --- HUD ---
+	"hp_short": {"fr": "PV", "en": "HP"},
+	"keys_short": {"fr": "Clés", "en": "Keys"},
+	"bombs_short": {"fr": "Bombes", "en": "Bombs"},
+	"relics_short": {"fr": "Reliques", "en": "Relics"},
+	# --- Armes / objets (noms) ---
+	"wpn_shotgun": {"fr": "Fusil à pompe", "en": "Shotgun"},
+	"wpn_laser": {"fr": "Laser", "en": "Laser"},
+	"wpn_boomerang": {"fr": "Boomerang", "en": "Boomerang"},
+	"wpn_piercer": {"fr": "Perceur", "en": "Piercer"},
+	"item_medkit": {"fr": "Trousse de soin", "en": "Medkit"},
+	"item_shield": {"fr": "Bouclier", "en": "Shield"},
+	"item_overdrive": {"fr": "Overdrive", "en": "Overdrive"},
+	"item_blink": {"fr": "Clignotement", "en": "Blink"},
+	# --- Toasts coffre / relique / pacte ---
+	"relic_got": {"fr": "Relique : ", "en": "Relic: "},
+	"relic_new": {"fr": "NOUVELLE RELIQUE", "en": "NEW RELIC"},
+	"room_dark": {"fr": "Salle obscure…", "en": "Dark room…"},
+	"room_fog": {"fr": "Salle embrumée…", "en": "Foggy room…"},
+	"reflet_intro_title": {"fr": "Un monde nocturne s'ouvre", "en": "A nocturnal world opens"},
+	"reflet_intro_sub": {"fr": "Tu as bouclé la boucle. Au-delà, un ciel sans étoiles — et quelque chose qui porte ton visage.", "en": "You have closed the loop. Beyond lies a starless sky — and something wearing your face."},
+	"reflet_enter": {"fr": "Entrer dans la nuit", "en": "Step into the night"},
+	"reflet_cleared": {"fr": "Le Reflet s'efface… pour l'instant.", "en": "The Reflection fades… for now."},
+	"reflet_challenge": {"fr": "Affronter ton reflet (E)", "en": "Face your reflection (E)"},
+	"devil_done": {"fr": "Pacte obscur : -20 PV max, +2 reliques !", "en": "Dark pact: -20 max HP, +2 relics!"},
+	"chest_relic": {"fr": "Coffre : relique — ", "en": "Chest: relic — "},
+	"chest_weapon": {"fr": "Coffre : nouvelle arme ! ", "en": "Chest: new weapon! "},
+	"chest_item": {"fr": "Coffre : objet actif ! (R pour l'utiliser)", "en": "Chest: active item! (R to use)"},
+	"chest_gold_heal": {"fr": "Coffre : de l'or et un peu de soin.", "en": "Chest: gold and a little healing."},
+	# --- Boutique ---
+	"shop_full_heal": {"fr": "Soin complet", "en": "Full heal"},
+	"shop_maxhp": {"fr": "+30 PV max", "en": "+30 max HP"},
+	"shop_weapon": {"fr": "Arme : ", "en": "Weapon: "},
+	"shop_item": {"fr": "Objet : ", "en": "Item: "},
+	"shop_bombs": {"fr": "+3 Bombes (F pour poser)", "en": "+3 Bombs (F to place)"},
+	# --- Coop (en jeu) ---
+	"coop_lever_hint": {
+		"fr": "COOP — Tire le levier (E) de ta salle : il ouvre la PORTE de ton voisin. Rejoins ta zone verte.",
+		"en": "CO-OP — Pull the lever (E) in your room: it opens your neighbor's DOOR. Reach your green zone.",
+	},
+	"coop_shared_hint": {"fr": "Combattez ensemble — relevez vos alliés à terre", "en": "Fight together — revive downed allies"},
+	"coop_mode": {"fr": "Mode", "en": "Mode"},
+	"coop_mode_shared": {"fr": "Donjon partagé", "en": "Shared dungeon"},
+	"coop_mode_puzzle": {"fr": "Énigmes (salles croisées)", "en": "Puzzles (cross rooms)"},
+	"coop_room": {"fr": "Salle", "en": "Room"},
+	"boss_enraged": {"fr": "ENRAGÉ !", "en": "ENRAGED!"},
+	"puzzle_hint": {"fr": "Reproduis la séquence des dalles !", "en": "Repeat the tiles' sequence!"},
+	"puzzle_solved": {"fr": "Relique déverrouillée !", "en": "Relic unlocked!"},
+	"map_title": {"fr": "CARTE DU DONJON", "en": "DUNGEON MAP"},
+	"map_hint": {"fr": "M / Échap pour fermer", "en": "M / Esc to close"},
+	"map_legend": {"fr": "Actuelle · Boss · Boutique · Trésor · Pacte · Maudite", "en": "Current · Boss · Shop · Treasure · Deal · Cursed"},
+	"coop_victory": {"fr": "VICTOIRE COOPÉRATIVE !", "en": "CO-OP VICTORY!"},
+	"coop_team_keys": {"fr": "Clés d'équipe : ", "en": "Team keys: "},
+	"boss_lair": {"fr": "Antre du Boss", "en": "Boss Lair"},
+	"coop_defeat": {"fr": "DÉFAITE — toute l'équipe est à terre", "en": "DEFEAT — the whole team is down"},
+	"coop_guardian_waits": {"fr": "LE GARDIEN VOUS ATTEND…", "en": "THE GUARDIAN AWAITS…"},
+	# --- Noms de salles ---
+	"room_camp": {"fr": "Campement de Fortune", "en": "Makeshift Camp"},
+	"room_safe": {"fr": "Entrée Sécurisée", "en": "Secured Entrance"},
+	"room_shop": {"fr": "Échoppe Mystérieuse", "en": "Mysterious Shop"},
+	"room_treasure": {"fr": "Chambre des Reliques", "en": "Relic Chamber"},
+	"room_boss": {"fr": "Antre de la Bête", "en": "Beast's Lair"},
+	"room_challenge": {"fr": "Arène Sanglante", "en": "Bloody Arena"},
+	"room_cursed": {"fr": "Salle Maudite", "en": "Cursed Room"},
+	"room_devil": {"fr": "Pacte Obscur", "en": "Dark Pact"},
+	"room_depths": {"fr": "Salle des Profondeurs", "en": "Room of the Depths"},
+	"host_left_title": {"fr": "L'hôte a quitté la partie", "en": "The host left the game"},
+	# --- Réglages : onglets + options (repris de la version SFML) ---
+	"tab_video": {"fr": "Vidéo", "en": "Video"},
+	"tab_audio": {"fr": "Audio", "en": "Audio"},
+	"tab_gameplay": {"fr": "Jeu", "en": "Gameplay"},
+	"on_lbl": {"fr": "Oui", "en": "On"},
+	"off_lbl": {"fr": "Non", "en": "Off"},
+	"opt_display": {"fr": "Affichage", "en": "Display"},
+	"opt_window_mode": {"fr": "Mode d'affichage", "en": "Window mode"},
+	"win_windowed": {"fr": "Fenêtré", "en": "Windowed"},
+	"win_borderless": {"fr": "Sans bordure", "en": "Borderless"},
+	"win_fullscreen": {"fr": "Plein écran", "en": "Fullscreen"},
+	"opt_resolution": {"fr": "Résolution", "en": "Resolution"},
+	"opt_vsync": {"fr": "VSync", "en": "VSync"},
+	"opt_fps": {"fr": "FPS max", "en": "Max FPS"},
+	"fps_unlimited": {"fr": "Illimité", "en": "Unlimited"},
+	"opt_shaders": {"fr": "Shaders (glow)", "en": "Shaders (glow)"},
+	"opt_particles": {"fr": "Particules", "en": "Particles"},
+	"particles_high": {"fr": "Hautes", "en": "High"},
+	"particles_low": {"fr": "Basses", "en": "Low"},
+	"opt_lighting": {"fr": "Éclairage", "en": "Lighting"},
+	"lighting_dark": {"fr": "Sombre", "en": "Dark"},
+	"lighting_full": {"fr": "Complet", "en": "Full"},
+	"opt_dynlights": {"fr": "Lumières dyn.", "en": "Dyn. lights"},
+	"opt_hdchars": {"fr": "Perso. animés (HD)", "en": "HD animated hero"},
+	"opt_shake": {"fr": "Secousses écran", "en": "Screen shake"},
+	"opt_hitstop": {"fr": "Hit-stop", "en": "Hit-stop"},
+	"opt_footprints": {"fr": "Traces de pas", "en": "Footprints"},
+	"opt_rumble": {"fr": "Vibration manette", "en": "Controller rumble"},
+	"restart_run": {"fr": "Recommencer la run", "en": "Restart run"},
+	# --- #9 : forgeron (déblocages), run quotidienne, modificateurs NG+ ---
+	"unlocks_title": {"fr": "— Déblocages —", "en": "— Unlocks —"},
+	"unlock_owned": {"fr": "✓ ", "en": "✓ "},
+	"unlock_locked": {"fr": "🔒 Requiert : ", "en": "🔒 Requires: "},
+	"daily_run": {"fr": "Run quotidienne", "en": "Daily run"},
+	"leaderboard": {"fr": "Classement", "en": "Leaderboard"},
+	"daily_today": {"fr": "Défi du jour", "en": "Today's challenge"},
+	"daily_best": {"fr": "Meilleur score", "en": "Best score"},
+	"score": {"fr": "Score", "en": "Score"},
+	"new_record": {"fr": "NOUVEAU RECORD !", "en": "NEW RECORD!"},
+	"no_scores": {"fr": "Aucun score enregistré.", "en": "No scores yet."},
+	"lb_friends": {"fr": "Amis", "en": "Friends"},
+	"lb_personal": {"fr": "Perso", "en": "Personal"},
+	"lb_daily": {"fr": "Quotidien", "en": "Daily"},
+	"lb_global_soon": {"fr": "Classement mondial : disponible via Steam (à venir).", "en": "Global ranking: available via Steam (coming soon)."},
+	"friends_title": {"fr": "Mes amis", "en": "My friends"},
+	"my_code": {"fr": "Ton code d'ami", "en": "Your friend code"},
+	"my_name": {"fr": "Ton pseudo", "en": "Your name"},
+	"copy": {"fr": "Copier", "en": "Copy"},
+	"copied": {"fr": "Copié !", "en": "Copied!"},
+	"add_friend": {"fr": "Ajouter un ami", "en": "Add friend"},
+	"friend_code_ph": {"fr": "Code d'ami (XXXX-XXXX)", "en": "Friend code (XXXX-XXXX)"},
+	"friend_name_ph": {"fr": "Pseudo (optionnel)", "en": "Nickname (optional)"},
+	"add": {"fr": "Ajouter", "en": "Add"},
+	"remove": {"fr": "Retirer", "en": "Remove"},
+	"no_friends": {"fr": "Aucun ami pour l'instant. Partage ton code ou joue en LAN !", "en": "No friends yet. Share your code or play on LAN!"},
+	"bad_code": {"fr": "Code invalide.", "en": "Invalid code."},
+	"friends_hint": {"fr": "Partage ton code ; les scores des amis rencontrés en réseau local s'ajoutent automatiquement.", "en": "Share your code; friends met over LAN update automatically."},
+	"lb_loop": {"fr": "Boucle", "en": "Loop"},
+	"ngplus_active": {"fr": "Modificateurs NG+", "en": "NG+ modifiers"},
+	"achievements": {"fr": "Succès", "en": "Achievements"},
+	"ach_unlocked_toast": {"fr": "Succès débloqué", "en": "Achievement unlocked"},
+	"ach_locked": {"fr": "???", "en": "???"},
+}
+
+# Génération des noms de salles "normales" : préfixe + biome, localisés.
+const BIOMES_FR := ["Caves", "Forêt", "Enfer", "Abîme", "Noyau", "Néant", "Abysse"]
+const BIOMES_EN := ["Caves", "Forest", "Inferno", "Abyss", "Core", "Void", "Nether"]
+const PREFIXES_FR := ["Couloir des", "Ruines de", "Tombe de", "Fosse aux"]
+const PREFIXES_EN := ["Hall of the", "Ruins of", "Tomb of", "Pit of the"]
+func biome_name(world_idx: int) -> String:
+	var arr := BIOMES_EN if language == Language.EN else BIOMES_FR
+	return arr[clampi(world_idx, 0, arr.size() - 1)]
+func room_prefix(i: int) -> String:
+	var arr := PREFIXES_EN if language == Language.EN else PREFIXES_FR
+	return arr[clampi(i, 0, arr.size() - 1)]
+
+# Nom localisé d'une arme (index Player.Weapon : 0 basique, 1 shotgun, 2 laser, 3 boomerang).
+## Construit un panneau de menu standard, DÉFILANT si le contenu dépasse l'écran
+## (corrige les options coupées du forgeron/boutique/contrôles, surtout en gros texte).
+## L'appelant remplit `body` (VBox) et branche `close.pressed`. `title` est un Label
+## mis à jour librement. Le titre et le bouton Fermer restent fixes ; seules les
+## options défilent (avec `follow_focus` pour la navigation manette/clavier).
+## Retour : { layer, body, title, close, scroll }.
+func build_menu_panel(parent: Node, title_text: String, est_rows: int = 8, panel_w: float = 620.0) -> Dictionary:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var back := ColorRect.new()
+	back.color = Color(0.05, 0.05, 0.09, 0.94)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(back)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.09, 0.14, 0.98)
+	sb.border_color = Color(0.82, 0.66, 0.32)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(fs(20))
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", fs(10))
+	panel.add_child(outer)
+	var title := Label.new()
+	title.text = title_text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", fs(34))
+	title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.55))
+	outer.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	var vh := 720.0
+	if parent.get_viewport():
+		vh = parent.get_viewport().get_visible_rect().size.y
+	var cap := vh - fs(160)                       # place pour titre + Fermer + marges
+	var est := est_rows * fs(52)
+	scroll.custom_minimum_size = Vector2(fs(panel_w), minf(est, cap))
+	outer.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", fs(8))
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	var close := Button.new()
+	close.text = L("close")
+	close.custom_minimum_size = Vector2(0, fs(46))
+	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close.add_theme_font_size_override("font_size", fs(22))
+	outer.add_child(close)
+	parent.add_child(layer)
+	panel.modulate.a = 0.0                      # apparition en fondu (UI moderne)
+	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
+	return {"layer": layer, "body": body, "title": title, "close": close, "scroll": scroll}
+
+func weapon_name(idx: int) -> String:
+	match idx:
+		1: return L("wpn_shotgun")
+		2: return L("wpn_laser")
+		3: return L("wpn_boomerang")
+		4: return L("wpn_piercer")
+		_: return ""
+# Nom localisé d'un objet actif (index Player.ActiveItem : 1 medkit, 2 shield, 3 overdrive, 4 blink).
+func item_name(idx: int) -> String:
+	match idx:
+		1: return L("item_medkit")
+		2: return L("item_shield")
+		3: return L("item_overdrive")
+		4: return L("item_blink")
+		_: return ""
+
+## Description d'une arme (index Player.Weapon). Vide si inconnue.
+func weapon_desc(idx: int) -> String:
+	match idx:
+		0: return L("wpn_basic_desc")
+		1: return L("wpn_shotgun_desc")
+		2: return L("wpn_laser_desc")
+		3: return L("wpn_boomerang_desc")
+		4: return L("wpn_piercer_desc")
+		_: return ""
+
+## Description d'un objet actif (index Player.ActiveItem). Vide si aucun.
+func item_desc(idx: int) -> String:
+	match idx:
+		1: return L("item_medkit_desc")
+		2: return L("item_shield_desc")
+		3: return L("item_overdrive_desc")
+		4: return L("item_blink_desc")
+		_: return ""
+
+## ------------------------------------------------------------------ Inventaire (partagé)
+## Construit l'écran d'inventaire pour UN joueur donné. Source UNIQUE utilisée par le solo
+## (World) ET le coop (SharedWorld) → parité garantie (mêmes stats, équipement, reliques).
+## `on_close` : Callable appelé par le bouton Fermer / raccourci (inventory / pause).
+func build_inventory_panel(player: Node, on_close: Callable) -> CanvasLayer:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var back := ColorRect.new()
+	back.color = Color(0.04, 0.04, 0.08, 0.94)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(back)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.09, 0.14, 0.98)
+	sb.border_color = Color(0.82, 0.66, 0.32)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(fs(22))
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size = Vector2(fs(720), 0)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", fs(10))
+	panel.add_child(v)
+	var t := Label.new()
+	t.text = L("inventory_title")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", fs(40))
+	t.add_theme_color_override("font_color", Color(0.95, 0.86, 0.55))
+	v.add_child(t)
+	var ranged: bool = player.has_ranged if "has_ranged" in player else false
+	var role := L("inv_ranged") if ranged else L("inv_melee")
+	var subtitle := Label.new()
+	subtitle.text = "%s  ·  %s" % [class_display(player.player_class), role]
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", fs(22))
+	subtitle.add_theme_color_override("font_color", Color(0.75, 0.8, 0.95))
+	v.add_child(subtitle)
+	v.add_child(HSeparator.new())
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", fs(34))
+	cols.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(cols)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", fs(4))
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(left)
+	left.add_child(_inv_header(L("inv_stats")))
+	var stats := GridContainer.new()
+	stats.columns = 2
+	stats.add_theme_constant_override("h_separation", fs(18))
+	stats.add_theme_constant_override("v_separation", fs(4))
+	left.add_child(stats)
+	var hp_col := Color(0.55, 0.95, 0.55)
+	var hp_ratio := float(player.health) / float(max(1, player.max_health))
+	if hp_ratio <= 0.3: hp_col = Color(0.95, 0.4, 0.4)
+	elif hp_ratio <= 0.6: hp_col = Color(0.95, 0.8, 0.4)
+	_inv_stat(stats, L("hp_short"), "%d / %d" % [player.health, player.max_health], hp_col, "stat_health")
+	_inv_stat(stats, L("gold"), "%d" % player.gold, Color(0.95, 0.85, 0.45), "stat_luck")
+	_inv_stat(stats, L("inv_damage"), "%d" % int(round(player.damage)), Color(0.95, 0.72, 0.6), "stat_damage")
+	_inv_stat(stats, L("inv_speed"), "%d" % int(round(player.speed)), Color(0.85, 0.85, 0.95), "stat_speed")
+	_inv_stat(stats, L("inv_armor"), "%d" % player.armor, Color(0.75, 0.85, 0.95), "stat_armor")
+	_inv_stat(stats, L("inv_crit"), "%d%%" % player.crit_chance, Color(0.95, 0.7, 0.85), "stat_crit")
+	cols.add_child(VSeparator.new())
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", fs(4))
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right)
+	right.add_child(_inv_header(L("inv_equipment")))
+	var wpn := weapon_name(player.weapon_type)
+	if wpn == "":
+		wpn = L("inv_basic")
+	right.add_child(_inv_line("%s : %s" % [L("inv_weapon"), wpn], Color(0.9, 0.9, 0.95)))
+	var itm := item_name(player.active_item)
+	if itm == "":
+		right.add_child(_inv_line("%s : %s" % [L("inv_item"), L("inv_none")], Color(0.6, 0.6, 0.68)))
+	elif player.active_item_ready():
+		right.add_child(_inv_line("%s : %s  ✓ %s" % [L("inv_item"), itm, L("inv_ready")], Color(0.55, 0.95, 0.6)))
+	else:
+		right.add_child(_inv_line("%s : %s  (%ds)" % [L("inv_item"), itm, player.active_item_cooldown()], Color(0.7, 0.7, 0.78)))
+	right.add_child(_inv_header(L("inv_consumables")))
+	right.add_child(_inv_line("%s : %d      %s : %d" % [L("bombs_short"), player.bombs, L("keys_short"), player.keys], Color(0.9, 0.9, 0.95)))
+	var wdesc := weapon_desc(player.weapon_type)
+	if wdesc != "":
+		v.add_child(_inv_desc("⚔ " + wdesc))
+	var idesc := item_desc(player.active_item)
+	if idesc != "":
+		v.add_child(_inv_desc("✦ " + idesc))
+	v.add_child(HSeparator.new())
+	v.add_child(_inv_header(L("inv_relics")))
+	var relics_txt := L("inv_none")
+	if not player.relics.is_empty():
+		var names: Array = []
+		for r in player.relics:
+			names.append(relic_name(r))
+		relics_txt = "  ·  ".join(names)
+	var rl := Label.new()
+	rl.text = relics_txt
+	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rl.custom_minimum_size = Vector2(fs(676), 0)
+	rl.add_theme_font_size_override("font_size", fs(20))
+	rl.add_theme_color_override("font_color", Color(0.85, 0.78, 0.95) if not player.relics.is_empty() else Color(0.6, 0.6, 0.68))
+	v.add_child(rl)
+	var hint := Label.new()
+	hint.text = L("inv_hint")
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", fs(15))
+	hint.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
+	v.add_child(hint)
+	var close := Button.new()
+	close.text = L("close")
+	close.custom_minimum_size = Vector2(fs(300), fs(46))
+	close.add_theme_font_size_override("font_size", fs(22))
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(on_close)
+	var sc := Shortcut.new()
+	var ea1 := InputEventAction.new(); ea1.action = "inventory"
+	var ea2 := InputEventAction.new(); ea2.action = "pause"
+	sc.events = [ea1, ea2]
+	close.shortcut = sc
+	close.shortcut_in_tooltip = false
+	v.add_child(close)
+	layer.set_meta("close_button", close)
+	panel.modulate.a = 0.0                      # apparition en fondu (UI moderne)
+	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
+	return layer
+
+func _inv_header(txt: String) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", fs(20))
+	l.add_theme_color_override("font_color", Color(0.82, 0.7, 0.4))
+	return l
+
+func _inv_stat(grid: GridContainer, label: String, value: String, col: Color, icon_name: String = "") -> void:
+	var a := Label.new()
+	a.text = label
+	a.add_theme_font_size_override("font_size", fs(21))
+	a.add_theme_color_override("font_color", Color(0.72, 0.72, 0.8))
+	# Icône de stat (vrai art vectoriel) à gauche du libellé, si disponible.
+	var ip := "res://assets/ui/stats/%s.png" % icon_name
+	if icon_name != "" and ResourceLoader.exists(ip):
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 6)
+		var ic := TextureRect.new()
+		ic.texture = load(ip)
+		ic.custom_minimum_size = Vector2(fs(22), fs(22))
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hb.add_child(ic)
+		hb.add_child(a)
+		grid.add_child(hb)
+	else:
+		grid.add_child(a)
+	var b := Label.new()
+	b.text = value
+	b.add_theme_font_size_override("font_size", fs(21))
+	b.add_theme_color_override("font_color", col)
+	grid.add_child(b)
+
+func _inv_line(txt: String, col: Color) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", fs(21))
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func _inv_desc(txt: String) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(fs(676), 0)
+	l.add_theme_font_size_override("font_size", fs(17))
+	l.add_theme_color_override("font_color", Color(0.72, 0.78, 0.7))
+	return l
+
+func L(key: String) -> String:
+	var lang := "en" if language == Language.EN else "fr"
+	if STRINGS.has(key):
+		return STRINGS[key][lang]
+	return key
+
+func upgrade_label(key: String) -> String:
+	return UPGRADE_DEFS[key]["en" if language == Language.EN else "fr"]
+
+# ------------------------------------------------------------------ sauvegarde de RUN
+func save_run(d: Dictionary) -> void:
+	var c := ConfigFile.new()
+	for k in d:
+		c.set_value("run", k, d[k])
+	c.save(RUN_PATH)
+
+func load_run() -> Dictionary:
+	var c := ConfigFile.new()
+	if c.load(RUN_PATH) != OK or not c.has_section("run"):
+		return {}
+	var d := {}
+	for k in c.get_section_keys("run"):
+		d[k] = c.get_value("run", k)
+	return d
+
+func has_run() -> bool:
+	return FileAccess.file_exists(RUN_PATH)
+
+func clear_run() -> void:
+	var da := DirAccess.open("user://")
+	if da and da.file_exists("run.cfg"):
+		da.remove("run.cfg")
+
+## Fin de run (mort ou victoire) : cumule l'or récolté dans la méta et sauvegarde.
+func add_run_result(run_gold: int, loop: int) -> void:
+	meta_gold += run_gold
+	max_loop = maxi(max_loop, loop)
+	save_meta()
+	if meta_gold >= 500:
+		unlock_achievement("tycoon")
+
+# ------------------------------------------------------------------ textures procédurales
+# Générées une fois puis mises en cache (le C++ faisait un sol procédural par tuile).
+var _tex_cache: Dictionary = {}
+
+func _biome_color(biome: int) -> Color:
+	var cols := [
+		Color(0.59, 0.59, 0.63),  # Caves
+		Color(0.43, 0.55, 0.43),  # Forêt
+		Color(0.59, 0.35, 0.31),  # Enfer
+		Color(0.35, 0.35, 0.51),  # Abîme
+		Color(0.59, 0.47, 0.27),  # Noyau
+		Color(0.39, 0.35, 0.47),  # Néant
+		Color(0.32, 0.14, 0.2),   # Abysse (7e monde)
+	]
+	return cols[clampi(biome, 0, cols.size() - 1)]
+
+## Noms de dossiers des matériaux de biome (cf. assets/environments/biomes/).
+const BIOME_MAT_NAMES := ["cavern", "ice", "hell", "stone", "aether", "creator", "abyss"]
+
+## Charge un matériau tuilable (diffus + normal) si présent, sinon null.
+func _biome_material(biome: int, kind: String) -> Texture2D:
+	var name: String = BIOME_MAT_NAMES[clampi(biome, 0, BIOME_MAT_NAMES.size() - 1)]
+	var dp := "res://assets/environments/biomes/%s/%s.png" % [name, kind]
+	if not ResourceLoader.exists(dp):
+		return null
+	var diff := load(dp) as Texture2D
+	if diff == null:
+		return null
+	if not dynamic_lights:
+		return diff
+	var np := "res://assets/environments/biomes/%s/%s_n.png" % [name, kind]
+	if not ResourceLoader.exists(np):
+		return diff
+	var ct := CanvasTexture.new()
+	ct.diffuse_texture = diff
+	ct.normal_texture = load(np) as Texture2D
+	return ct
+
+func floor_tile(biome: int) -> Texture2D:
+	var key := "floor%d_%d" % [biome, 1 if dynamic_lights else 0]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	# Matériau tuilable dessiné (pierre/glace/…) + vraie normal map en priorité.
+	var mat := _biome_material(biome, "floor")
+	if mat != null:
+		_tex_cache[key] = mat
+		return mat
+	var base := _biome_color(biome)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var n := randf() * 0.08 - 0.04
+			var c := Color(clampf(base.r + n, 0, 1), clampf(base.g + n, 0, 1), clampf(base.b + n, 0, 1))
+			if x == 0 or y == 0:                 # joint (une seule bordure -> tuilage propre)
+				c = c.darkened(0.35)
+			img.set_pixel(x, y, c)
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache[key] = t
+	return t
+
+func wall_tile(biome: int = 3) -> Texture2D:
+	var key := "wall%d_%d" % [biome, 1 if dynamic_lights else 0]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var mat := _biome_material(biome, "wall")
+	if mat != null:
+		_tex_cache[key] = mat
+		return mat
+	if _tex_cache.has("wall"):
+		return _tex_cache["wall"]
+	var base := Color(0.16, 0.14, 0.18)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var c := base
+			var row := int(y / 16)
+			var xo := (x + (16 if row % 2 == 0 else 0)) % 32
+			if y % 16 == 0 or xo == 0:           # mortier entre briques
+				c = c.darkened(0.5)
+			else:
+				var n := randf() * 0.05 - 0.025
+				c = Color(clampf(c.r + n, 0, 1), clampf(c.g + n, 0, 1), clampf(c.b + n, 0, 1))
+			img.set_pixel(x, y, c)
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["wall"] = t
+	return t
+
+func light_texture() -> Texture2D:
+	if _tex_cache.has("light"):
+		return _tex_cache["light"]
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := n * 0.5
+	for y in n:
+		for x in n:
+			var d := Vector2(x - c, y - c).length() / c
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			a = a * a                     # dégradé plus doux vers les bords
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["light"] = t
+	return t
+
+func vignette(max_alpha: float = 0.5) -> Texture2D:
+	if _tex_cache.has("vignette"):
+		return _tex_cache["vignette"]
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := n * 0.5
+	var maxd := c * 1.42
+	for y in n:
+		for x in n:
+			var d := Vector2(x - c, y - c).length() / maxd
+			var a := clampf((d - 0.45) * 2.0, 0.0, 1.0) * max_alpha
+			img.set_pixel(x, y, Color(0, 0, 0, a))
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["vignette"] = t
+	return t
+
+## Texte de combat flottant (port de SFML Room::spawnText) : monte et s'estompe.
+func spawn_floating_text(parent: Node, pos: Vector2, text: String, color: Color = Color.WHITE, size: int = 22) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = pos + Vector2(randf_range(-8, 8), -10)
+	lbl.z_index = 60
+	lbl.add_theme_font_size_override("font_size", size)
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_constant_override("outline_size", 5)
+	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	parent.add_child(lbl)
+	var tw := lbl.create_tween()
+	tw.tween_property(lbl, "position:y", lbl.position.y - 44, 0.75)
+	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 0.75)
+	tw.tween_callback(lbl.queue_free)
+
+# --- Icônes de butin générées proprement (remplacent les PNG flous coin/crate) ---
+func coin_texture() -> Texture2D:
+	if _tex_cache.has("coin"):
+		return _tex_cache["coin"]
+	# Pièce DESSINÉE (couronne gravée) au lieu du disque procédural.
+	var t := load("res://assets/textures/coin.png") as Texture2D
+	_tex_cache["coin"] = t
+	return t
+
+func crate_texture() -> Texture2D:
+	if _tex_cache.has("crate"):
+		return _tex_cache["crate"]
+	var n := 48
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var wood := Color(0.55, 0.36, 0.18)
+	for y in n:
+		var shade := 0.045 * sin(y * 0.6)             # grain horizontal
+		for x in n:
+			img.set_pixel(x, y, Color(clampf(wood.r + shade, 0, 1), clampf(wood.g + shade, 0, 1), clampf(wood.b + shade, 0, 1)))
+	var dark := Color(0.30, 0.19, 0.08)
+	img.fill_rect(Rect2i(0, 0, n, 3), dark)           # cadre
+	img.fill_rect(Rect2i(0, n - 3, n, 3), dark)
+	img.fill_rect(Rect2i(0, 0, 3, n), dark)
+	img.fill_rect(Rect2i(n - 3, 0, 3, n), dark)
+	img.fill_rect(Rect2i(0, int(n / 3), n, 2), dark)  # planches
+	img.fill_rect(Rect2i(0, int(2 * n / 3), n, 2), dark)
+	var metal := Color(0.72, 0.72, 0.78)
+	for cxy in [Vector2i(3, 3), Vector2i(n - 8, 3), Vector2i(3, n - 8), Vector2i(n - 8, n - 8)]:
+		img.fill_rect(Rect2i(cxy.x, cxy.y, 5, 5), metal)   # coins métal
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["crate"] = t
+	return t
+
+# --- Textures de boss : 1 & 2 sont des spritesheets 8×4 sur FOND NOIR (sans alpha) ;
+#     3-6 sont des portraits uniques transparents. On extrait une frame propre pour 1 & 2. ---
+const BOSS_TEX_NAMES := [
+	"Boss_1_Le_Roi_Gobelin.png", "Boss_2_Le_Roi_Liche.png", "Boss_3_La_Reine_Demoniaque.png",
+	"Boss_4_Le_Roi_Golem.png", "Boss_5_Aetherax.png", "Boss_6_Le_Createur.png",
+]
+func boss_tex_name(world_idx: int) -> String:
+	return BOSS_TEX_NAMES[world_idx] if (world_idx >= 0 and world_idx < 6) else BOSS_TEX_NAMES[5]
+
+func boss_texture(world_idx: int) -> Texture2D:
+	var path := "res://assets/textures/" + boss_tex_name(world_idx)
+	if world_idx == 0 or world_idx == 1:
+		return _boss_frame(path, 8, 4, 8)     # frame 8 = rangée 1, col 0 (pose debout)
+	return load(path)                          # portraits uniques : tels quels
+
+func _boss_frame(path: String, hf: int, vf: int, idx: int) -> Texture2D:
+	var key := "bframe:%s:%d" % [path, idx]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var src := load(path) as Texture2D
+	if src == null:
+		return null
+	var img := src.get_image()
+	if img == null:
+		return src
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var cw := int(img.get_width() / hf)
+	var ch := int(img.get_height() / vf)
+	var inset := 4                              # rogne les lignes de séparation de cellule
+	var fw := cw - 2 * inset
+	var fh := ch - 2 * inset
+	var frame := Image.create(fw, fh, false, Image.FORMAT_RGBA8)
+	frame.blit_rect(img, Rect2i((idx % hf) * cw + inset, int(idx / hf) * ch + inset, fw, fh), Vector2i.ZERO)
+	_flood_clear_black(frame)                   # fond noir/gris depuis les bords
+	_clear_bg_rows(frame)                        # + lignes de séparation / sol bakés
+	var t := ImageTexture.create_from_image(frame)
+	_tex_cache[key] = t
+	return t
+
+## Dans les 30% du haut et du bas, retire les rangées MAJORITAIREMENT « fond »
+## (lignes de séparation de cellule, sol baké) sans toucher aux rangées du personnage.
+func _clear_bg_rows(img: Image) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in h:
+		if y > h * 0.3 and y < h * 0.7:
+			continue
+		var opaque := 0
+		var bg := 0
+		for x in w:
+			var c := img.get_pixelv(Vector2i(x, y))
+			if c.a < 0.5:
+				continue
+			opaque += 1
+			if _is_bg_pixel(c, 0.12):          # seuil large : sol/lignes gris (chaud/froid)
+				bg += 1
+		if opaque > 0 and float(bg) / opaque > 0.5:
+			for x in w:
+				var c := img.get_pixelv(Vector2i(x, y))
+				if c.a >= 0.5 and _is_bg_pixel(c, 0.12):
+					img.set_pixelv(Vector2i(x, y), Color(0, 0, 0, 0))
+
+## Vrai si la couleur est un pixel de FOND. `chroma_max` : strict (flood, ne pas manger le
+## métal du perso) ou large (nettoyage de rangées haut/bas où il n'y a que du sol).
+func _is_bg_pixel(c: Color, chroma_max := 0.06) -> bool:
+	if c.r < 0.16 and c.g < 0.16 and c.b < 0.16:
+		return true                            # noir
+	var hi := maxf(c.r, maxf(c.g, c.b))
+	var lo := minf(c.r, minf(c.g, c.b))
+	return (hi - lo) < chroma_max and hi > 0.42 and hi < 0.85   # gris désaturé (damier/sol)
+
+## Retire le fond (noir + gris) depuis les bords, sans toucher aux parties colorées
+## du personnage (le remplissage s'arrête dès qu'il rencontre une couleur saturée).
+func _flood_clear_black(img: Image) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var stack: Array[Vector2i] = []
+	for x in w:
+		stack.append(Vector2i(x, 0)); stack.append(Vector2i(x, h - 1))
+	for y in h:
+		stack.append(Vector2i(0, y)); stack.append(Vector2i(w - 1, y))
+	while not stack.is_empty():
+		var p: Vector2i = stack.pop_back()
+		if p.x < 0 or p.y < 0 or p.x >= w or p.y >= h:
+			continue
+		var c := img.get_pixelv(p)
+		if c.a < 0.5:
+			continue                          # transparent (déjà traité) -> stop
+		if _is_bg_pixel(c):
+			img.set_pixelv(p, Color(0, 0, 0, 0))
+			stack.append(Vector2i(p.x + 1, p.y)); stack.append(Vector2i(p.x - 1, p.y))
+			stack.append(Vector2i(p.x, p.y + 1)); stack.append(Vector2i(p.x, p.y - 1))
+
+## Vignette ROUGE (feedback PV bas) : bords rouges, centre clair.
+func red_vignette() -> Texture2D:
+	if _tex_cache.has("redvig"):
+		return _tex_cache["redvig"]
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := n * 0.5
+	var maxd := c * 1.42
+	for y in n:
+		for x in n:
+			var d := Vector2(x - c, y - c).length() / maxd
+			var a := clampf((d - 0.58) * 2.8, 0.0, 1.0)     # bords seulement, centre bien clair
+			img.set_pixel(x, y, Color(0.9, 0.06, 0.06, a))
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["redvig"] = t
+	return t
+
+## Flèche de tir (Rôdeur), pointe vers +x (rotation 0 = sens du tir).
+## Hampe bois + pointe acier + empennage — dessinée en dur (pas d'asset importé).
+func arrow_texture() -> Texture2D:
+	if _tex_cache.has("arrow"):
+		return _tex_cache["arrow"]
+	var w := 34
+	var h := 14
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var wood := Color(0.63, 0.43, 0.23)
+	var wood_d := Color(0.46, 0.30, 0.15)
+	var steel := Color(0.80, 0.82, 0.88)
+	var steel_d := Color(0.55, 0.57, 0.64)
+	var feather := Color(0.90, 0.90, 0.96)
+	var feather_r := Color(0.85, 0.28, 0.28)
+	var cy := 7
+	# Hampe (2 px d'épaisseur, ombrée en dessous).
+	for x in range(6, 26):
+		img.set_pixel(x, cy - 1, wood)
+		img.set_pixel(x, cy, wood_d)
+	# Pointe (triangle acier) de x=25 (base) à x=32 (pointe).
+	for x in range(25, 33):
+		var half := int(round((32 - x) / 7.0 * 3.0))
+		for yy in range(cy - 1 - half, cy + half):
+			if yy >= 0 and yy < h:
+				img.set_pixel(x, yy, steel if yy <= cy - 1 else steel_d)
+	# Empennage (2 plumes en V ouvert vers la queue).
+	for i in range(0, 6):
+		var col: Color = feather if i % 2 == 0 else feather_r
+		img.set_pixel(3 + i, cy - 1 - int(i * 0.6), col)   # plume haute
+		img.set_pixel(3 + i, cy + int(i * 0.6), col)       # plume basse
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["arrow"] = t
+	return t
+
+## Croissant de slash (animation d'attaque de mêlée), ouvert vers +x (rotation 0).
+func slash_texture() -> Texture2D:
+	if _tex_cache.has("slash"):
+		return _tex_cache["slash"]
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := n * 0.5
+	for y in n:
+		for x in n:
+			var v := Vector2(x - c, y - c)
+			var r := v.length()
+			var ang := v.angle()                  # -PI..PI, 0 = +x
+			if r >= 18.0 and r <= 30.0 and absf(ang) < 0.85:
+				var ra := 1.0 - absf(r - 24.0) / 6.0
+				var aa := 1.0 - absf(ang) / 0.85
+				var a := clampf(minf(ra, aa), 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["slash"] = t
+	return t
+
+func key_texture() -> Texture2D:
+	if _tex_cache.has("key"):
+		return _tex_cache["key"]
+	var n := 32
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)   # transparent par défaut
+	var blue := Color(0.6, 0.78, 1.0)
+	var bc := Vector2(9, 16)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - bc.x, y - bc.y).length()
+			if d < 7.0 and d > 3.5:                   # anneau (panneton)
+				img.set_pixel(x, y, blue)
+	img.fill_rect(Rect2i(9, 14, 18, 4), blue)         # tige
+	img.fill_rect(Rect2i(22, 18, 3, 5), blue)         # dents
+	img.fill_rect(Rect2i(18, 18, 3, 4), blue)
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["key"] = t
+	return t
+
+## Recrée les actions d'entrée par code (plus robuste que la sérialisation
+## project.godot). Clavier FR ZQSD + flèches + WASD, souris pour attaque/tir.
+func _setup_input_map() -> void:
+	_add_key("move_up",    [KEY_Z, KEY_W, KEY_UP])
+	_add_key("move_down",  [KEY_S, KEY_DOWN])
+	_add_key("move_left",  [KEY_Q, KEY_A, KEY_LEFT])
+	_add_key("move_right", [KEY_D, KEY_RIGHT])
+	_add_key("dash",       [KEY_SPACE])
+	_add_key("interact",   [KEY_E])
+	_add_key("bomb",       [KEY_F])
+	_add_key("inventory",  [KEY_TAB])
+	_add_key("map",        [KEY_M])
+	_add_key("active_item",[KEY_R])
+	_add_key("pause",      [KEY_ESCAPE])
+	_add_mouse("attack", MOUSE_BUTTON_LEFT)
+	_add_mouse("shoot",  MOUSE_BUTTON_RIGHT)
+	_setup_joypad()
+
+## Support manette : stick gauche + croix pour bouger, boutons pour les actions.
+## (Le stick droit sert à viser, lu directement dans Player.)
+func _setup_joypad() -> void:
+	_add_joy_axis("move_left", JOY_AXIS_LEFT_X, -1.0);  _add_joy_button("move_left", JOY_BUTTON_DPAD_LEFT)
+	_add_joy_axis("move_right", JOY_AXIS_LEFT_X, 1.0);  _add_joy_button("move_right", JOY_BUTTON_DPAD_RIGHT)
+	_add_joy_axis("move_up", JOY_AXIS_LEFT_Y, -1.0);    _add_joy_button("move_up", JOY_BUTTON_DPAD_UP)
+	_add_joy_axis("move_down", JOY_AXIS_LEFT_Y, 1.0);   _add_joy_button("move_down", JOY_BUTTON_DPAD_DOWN)
+	_add_joy_button("dash", JOY_BUTTON_A)
+	_add_joy_button("interact", JOY_BUTTON_X)
+	_add_joy_button("active_item", JOY_BUTTON_Y)
+	_add_joy_button("attack", JOY_BUTTON_RIGHT_SHOULDER)
+	_add_joy_button("shoot", JOY_BUTTON_LEFT_SHOULDER)
+	_add_joy_button("pause", JOY_BUTTON_START)
+	_add_joy_button("inventory", JOY_BUTTON_BACK)
+	_add_joy_button("bomb", JOY_BUTTON_B)
+	_setup_ui_nav()
+
+## Garantit la navigation des MENUS à la manette (valider / annuler / directions).
+## Sans ça, on dépend des défauts de Godot pour les actions ui_* : le gameplay
+## (actions custom lues directement) marche, mais « Sélectionner » dans les menus
+## peut ne pas répondre à la manette (cas PS4 rapporté). On (ré)ajoute explicitement,
+## sans doublonner, boutons face + croix + stick gauche aux actions ui_*.
+func _setup_ui_nav() -> void:
+	_add_ui_button("ui_accept", JOY_BUTTON_A)          # valider (Croix / A)
+	_add_ui_button("ui_cancel", JOY_BUTTON_B)          # annuler / retour (Rond / B)
+	_add_ui_button("ui_up", JOY_BUTTON_DPAD_UP);    _add_ui_axis("ui_up", JOY_AXIS_LEFT_Y, -1.0)
+	_add_ui_button("ui_down", JOY_BUTTON_DPAD_DOWN); _add_ui_axis("ui_down", JOY_AXIS_LEFT_Y, 1.0)
+	_add_ui_button("ui_left", JOY_BUTTON_DPAD_LEFT); _add_ui_axis("ui_left", JOY_AXIS_LEFT_X, -1.0)
+	_add_ui_button("ui_right", JOY_BUTTON_DPAD_RIGHT); _add_ui_axis("ui_right", JOY_AXIS_LEFT_X, 1.0)
+
+## Ajoute un bouton manette à une action ui_* SI l'action existe déjà (défaut Godot)
+## et si ce bouton n'y est pas déjà (évite les doublons de navigation).
+func _add_ui_button(action: String, button: int) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton and ev.button_index == button:
+			return
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	InputMap.action_add_event(action, e)
+
+func _add_ui_axis(action: String, axis: int, value: float) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadMotion and ev.axis == axis and signf(ev.axis_value) == signf(value):
+			return
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	InputMap.action_add_event(action, e)
+
+func _add_joy_button(action: String, button: int) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
+
+func _add_joy_axis(action: String, axis: int, value: float) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventJoypadMotion.new()
+	ev.axis = axis
+	ev.axis_value = value
+	InputMap.action_add_event(action, ev)
+
+func _add_key(action: String, keys: Array) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.keycode = k
+		InputMap.action_add_event(action, ev)
+
+func _add_mouse(action: String, button: int) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
+
+func difficulty_mult() -> float:
+	match difficulty:
+		Difficulty.EASY: return 0.75
+		Difficulty.HARD: return 1.4
+		_: return 1.0
+
+## Intro de boss (lore final). Évolue selon la boucle NG+ (cf. mémoire lore-final).
+func get_boss_intro(world_idx: int, loop: int) -> String:
+	var en := language == Language.EN
+	var first_fr := [
+		"Le Roi Gobelin — « Encore un fou venu chercher fortune… Les Profondeurs adorent les fous. Descends, petit. Tu les nourriras comme les autres. »",
+		"Le Roi Liche — « La mort ? Un concept que j'ai dépassé voilà des siècles. Toi aussi tu la dépasseras… pas par choix. Ici, rien ne finit. »",
+		"La Reine Démoniaque — « Tu te crois différent des âmes qui pourrissent ici ? Tu portes déjà notre marque. Je la sens battre dans ta poitrine. »",
+		"Le Roi Golem — « Je fus façonné pour garder ce seuil. Comme toi, je n'ai pas demandé à exister ici. Mais Lui décide. Fais demi-tour… non. Tu ne le peux déjà plus. »",
+		"Aetherax l'Infini — « Cinq seuils franchis. Tu te crois proche de la fin. Il n'y a pas de fin, mortel. Il n'y a que Lui, et la boucle. »",
+		"Le Créateur — « Te voilà. Au bout. Tu attends une raison, une fin héroïque. La malédiction s'est déjà abattue sur toi, tu ne t'en rends pas encore compte c'est tout. Tu vas me vaincre. Et tu recommenceras. Et tu me vaincras encore. Voilà ma création : un puits sans fond où l'on croit monter en descendant. »",
+		"L'Ombre Primordiale — « Tu as bouclé la boucle une fois de trop. Ce qui vit sous le Créateur n'a pas de nom. Ici finit tout — ou rien ne finit jamais. »",
+	]
+	var first_en := [
+		"The Goblin King — \"Another fool come seeking fortune… The Depths adore fools. Descend, little one. You'll feed them like all the rest.\"",
+		"The Lich King — \"Death? A notion I outgrew centuries ago. You will outgrow it too… not by choice. Here, nothing ever ends.\"",
+		"The Demon Queen — \"You think yourself different from the souls rotting here? You already bear our mark. I feel it beating in your chest.\"",
+		"The Golem King — \"I was shaped to guard this threshold. Like you, I never asked to exist here. But He decides. Turn back… no. You already cannot.\"",
+		"Aetherax the Endless — \"Five thresholds crossed. You believe the end is near. There is no end, mortal. There is only Him, and the loop.\"",
+		"The Creator — \"Here you are. At the end. You await a reason, a heroic finale. The curse has already fallen upon you — you simply haven't realized it yet. You will defeat me. And you will begin again. And you will defeat me once more. Behold my creation: a bottomless pit where one believes they climb by descending.\"",
+		"The Primordial Shadow — \"You have closed the loop one time too many. What dwells beneath the Creator has no name. Here all things end — or nothing ever ends.\"",
+	]
+	var first := first_en if en else first_fr
+	var idx: int = clampi(world_idx, 0, first.size() - 1)
+	if loop == 0:
+		return first[idx]
+	if idx == 5:
+		if loop == 1:
+			return "The Creator — \"You see? I told you so. You understood nothing, and here you are again.\"" if en \
+				else "Le Créateur — « Tu vois ? Je te l'avais dit. Tu n'as rien compris, et te revoilà. »"
+		return "The Creator — \"There was never a curse upon you. You are the curse. And I am your reflection.\"" if en \
+			else "Le Créateur — « Il n'y a jamais eu de malédiction sur toi. Tu es la malédiction. Et moi, ton reflet. »"
+	if loop == 1:
+		return "The Guardian — \"…You? Back already? And yet I watched you fall.\"" if en \
+			else "Le Gardien — « …Toi ? Déjà revenu ? Je t'ai pourtant vu tomber. »"
+	return "The Guardian — \"How many more times, wanderer? The Creator smiles at each of your returns.\"" if en \
+		else "Le Gardien — « Combien de fois encore, errant ? Le Créateur sourit à chacun de tes retours. »"

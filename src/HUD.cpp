@@ -2,6 +2,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cstdlib>
+#include <cmath>
 
 HUD::HUD() {}
 
@@ -182,4 +183,17 @@ void HUD::drawMinimap(sf::RenderWindow& window, const std::vector<RoomData>& wor
 
         window.draw(box);
     }
+
+    // 3. POINT LUMINEUX sur la salle actuelle : halo pulsant pour bien la repérer.
+    static sf::Clock pulseClock;
+    float pulse = 0.5f + 0.5f * std::sin(pulseClock.getElapsedTime().asSeconds() * 4.f);
+    float cxp = startX + curX * size + (size - 2.f) / 2.f;
+    float cyp = startY + curY * size + (size - 2.f) / 2.f;
+    float gr = 7.f + pulse * 4.f;
+    sf::CircleShape glow(gr); glow.setOrigin(gr, gr); glow.setPosition(cxp, cyp);
+    glow.setFillColor(sf::Color(120, 220, 255, static_cast<sf::Uint8>(70 + pulse * 90)));
+    window.draw(glow);
+    sf::CircleShape core(3.f); core.setOrigin(3.f, 3.f); core.setPosition(cxp, cyp);
+    core.setFillColor(sf::Color(230, 250, 255));
+    window.draw(core);
 }

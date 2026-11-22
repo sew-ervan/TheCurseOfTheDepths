@@ -14,10 +14,24 @@ static void setWorkingDirToExe() {
     }
     SetCurrentDirectoryW(path);
 }
+#elif defined(__linux__)
+#include <unistd.h>
+#include <limits.h>
+#include <cstring>
+// Équivalent Linux : place le répertoire de travail sur le dossier de l'exécutable
+// (via /proc/self/exe), pour que "assets/..." et les sauvegardes se trouvent toujours.
+static void setWorkingDirToExe() {
+    char path[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", path, sizeof(path) - 1);
+    if (n <= 0) return;
+    path[n] = '\0';
+    char* slash = std::strrchr(path, '/');
+    if (slash) { *slash = '\0'; if (chdir(path) != 0) { /* ignore */ } }
+}
 #endif
 
 int main() {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__linux__)
     setWorkingDirToExe(); // chemins fiables quel que soit le mode de lancement
 #endif
 

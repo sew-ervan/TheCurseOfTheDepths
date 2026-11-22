@@ -118,7 +118,7 @@ void Game::initHub() {
     loadMetaSave();
     m_player = std::make_unique<Player>(classTex(), m_selectedClass);
     
-    if (m_selectedDifficulty >= 1 && m_selectedClass != PlayerClass::Mage) m_player->setHasRangedWeapon(true);
+    // Seul le Mage a l'attaque à distance (Guerrier & Assassin = mêlée pure).
     if (m_selectedDifficulty == 2) { m_player->setMaxBombs(3); m_player->resetBombs(); }
     
     m_player->getStats().maxArmor += m_metaArmorBonus;
@@ -226,6 +226,17 @@ void Game::processEvents() {
 
         sf::Vector2f uiMouse = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window), m_uiView);
 
+        // Slider audio : glissement continu tant que le bouton est maintenu, puis relâchement.
+        if (event.type == sf::Event::MouseMoved && m_draggingSlider != 0) {
+            float cx = m_uiView.getSize().x / 2.f, x0 = cx - 160.f, w = 320.f;
+            float v = (uiMouse.x - x0) / w * 100.f; v = v < 0.f ? 0.f : (v > 100.f ? 100.f : v);
+            if (m_draggingSlider == 1) { m_musicVol = v; m_music.setVolume(m_musicVol); }
+            else { m_sfxVol = v; }
+        }
+        if (event.type == sf::Event::MouseButtonReleased && m_draggingSlider != 0) {
+            m_draggingSlider = 0; saveSettings(); updateTranslations(); // fige la valeur + met à jour l'affichage %
+        }
+
         if (m_state == GameState::Dialogue) {
             if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left) { float stepX = m_uiView.getSize().x / m_dialogueOptions.size(); m_dialogueChoice = std::clamp((int)(uiMouse.x / stepX), 0, (int)m_dialogueOptions.size() - 1); confirmDialogueChoice(); }
             if (event.type == sf::Event::KeyPressed) {
@@ -242,7 +253,15 @@ void Game::processEvents() {
                 else if (m_txtSettings && m_txtSettings->getGlobalBounds().contains(uiMouse)) m_state = GameState::Settings; 
                 else if (m_txtCreditsBtn && m_txtCreditsBtn->getGlobalBounds().contains(uiMouse)) m_state = GameState::Credits; 
                 else if (m_txtQuit && m_txtQuit->getGlobalBounds().contains(uiMouse)) m_window.close();
-            } 
+            }
+            else if (m_state == GameState::Paused) {
+                float cx = m_uiView.getSize().x / 2.f;
+                if (std::abs(uiMouse.x - cx) < 220.f) {
+                    if (uiMouse.y > 282.f && uiMouse.y < 320.f) m_state = GameState::Playing;               // Reprendre
+                    else if (uiMouse.y > 337.f && uiMouse.y < 375.f) { saveGame(); m_pauseSaveFlash = 1.5f; } // Sauvegarder
+                    else if (uiMouse.y > 392.f && uiMouse.y < 430.f) m_state = GameState::Menu;              // Retour au menu
+                }
+            }
             else if (m_state == GameState::Difficulty) {
                 if (m_txtDiffEasy && m_txtDiffEasy->getGlobalBounds().contains(uiMouse)) m_selectedDifficulty = 0; 
                 else if (m_txtDiffMedium && m_txtDiffMedium->getGlobalBounds().contains(uiMouse)) m_selectedDifficulty = 1; 
@@ -268,8 +287,12 @@ void Game::processEvents() {
                     else if (m_txtOptDynLights && m_txtOptDynLights->getGlobalBounds().contains(uiMouse)) { m_optDynamicLights = !m_optDynamicLights; settingsUpdated = true; }
                 } 
                 else if (m_settingsTab == SettingsTab::Audio) {
-                    if (m_txtOptMusic && m_txtOptMusic->getGlobalBounds().contains(uiMouse)) { m_musicVol += 25.f; if (m_musicVol > 100.f) m_musicVol = 0.f; m_music.setVolume(m_musicVol); settingsUpdated = true; }
-                    else if (m_txtOptSfx && m_txtOptSfx->getGlobalBounds().contains(uiMouse)) { m_sfxVol += 25.f; if (m_sfxVol > 100.f) m_sfxVol = 0.f; playSound("shoot"); settingsUpdated = true; }
+                    // Sliders draggables : on clique/glisse sur la barre pour régler le volume.
+                    float cx = m_uiView.getSize().x / 2.f, x0 = cx - 160.f, w = 320.f;
+                    auto onBar = [&](float y) { return uiMouse.x >= x0 - 14.f && uiMouse.x <= x0 + w + 14.f && uiMouse.y >= y - 14.f && uiMouse.y <= y + 30.f; };
+                    auto volFromX = [&]() { float v = (uiMouse.x - x0) / w * 100.f; return v < 0.f ? 0.f : (v > 100.f ? 100.f : v); };
+                    if (onBar(222.f)) { m_draggingSlider = 1; m_musicVol = volFromX(); m_music.setVolume(m_musicVol); settingsUpdated = true; }
+                    else if (onBar(297.f)) { m_draggingSlider = 2; m_sfxVol = volFromX(); playSound("shoot"); settingsUpdated = true; }
                 } 
                 else if (m_settingsTab == SettingsTab::Gameplay) {
                     if (m_txtLanguageBtn && m_txtLanguageBtn->getGlobalBounds().contains(uiMouse)) { m_language = (m_language == Language::FR) ? Language::EN : Language::FR; settingsUpdated = true; } 
@@ -397,6 +420,7 @@ void Game::processEvents() {
 void Game::update(float dt) {
     // Fondu de transition de salle : décroît vers 0 (indépendant de l'état).
     if (m_roomFade > 0.f) m_roomFade -= dt * 4.f;
+    if (m_pauseSaveFlash > 0.f) m_pauseSaveFlash -= dt;
 
     // --- CORRECTION : Le timer de l'écran noir de transition ---
     if (m_state == GameState::WorldIntro) {
@@ -536,15 +560,33 @@ void Game::render() {
         m_hud.draw(m_window);
         m_hud.drawMinimap(m_window, m_worldMap, m_currentGridX, m_currentGridY, m_uiView.getSize().x);
 
-        // Indicateur de recharge du dash (cyan plein = prêt).
-        float dr = m_player->getDashReadyRatio();
-        sf::RectangleShape dashBg({120.f, 8.f}); dashBg.setPosition(20.f, 92.f); dashBg.setFillColor(sf::Color(40, 40, 40, 200)); m_window.draw(dashBg);
-        sf::RectangleShape dashFg({120.f * dr, 8.f}); dashFg.setPosition(20.f, 92.f); dashFg.setFillColor(dr >= 1.f ? sf::Color(0, 220, 255) : sf::Color(0, 110, 140)); m_window.draw(dashFg);
+        // Indicateur de recharge du dash (cyan plein = prêt) — uniquement pour l'Assassin.
+        if (m_player->canEverDash()) {
+            float dr = m_player->getDashReadyRatio();
+            sf::RectangleShape dashBg({120.f, 8.f}); dashBg.setPosition(20.f, 92.f); dashBg.setFillColor(sf::Color(40, 40, 40, 200)); m_window.draw(dashBg);
+            sf::RectangleShape dashFg({120.f * dr, 8.f}); dashFg.setPosition(20.f, 92.f); dashFg.setFillColor(dr >= 1.f ? sf::Color(0, 220, 255) : sf::Color(0, 110, 140)); m_window.draw(dashFg);
+        }
     }
     else if (m_state == GameState::Paused) {
         m_hud.update(m_player->getHealth(), m_player->getStats().maxHealth, m_player->getArmor(), m_player->getStats().maxArmor, m_player->getGold(), m_player->getKeys(), m_worldIdx, 0, m_currentRoom->getName(), m_player->getCurrentWeaponIdx(), true, false, false, m_player->getBombCount(), m_selectedDifficulty, 0, 100, m_currentRoom->getBossName(), 60, m_uiView.getSize().x, m_uiView.getSize().y);
         m_hud.draw(m_window);
-    } 
+        // Menu de pause interactif (cliquable).
+        sf::RectangleShape dim(m_uiView.getSize()); dim.setFillColor(sf::Color(0, 0, 0, 150)); m_window.draw(dim);
+        if (sf::Font* pf = ResourceManager::getInstance().getFont("main")) {
+            float cx = m_uiView.getSize().x / 2.f;
+            bool fr = (m_language == Language::FR);
+            auto opt = [&](const std::string& s, float y, unsigned sz, sf::Color c) {
+                sf::Text t(s, *pf, sz); t.setFillColor(c); t.setOutlineColor(sf::Color::Black); t.setOutlineThickness(2.f);
+                sf::FloatRect b = t.getLocalBounds(); t.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+                t.setPosition(cx, y); m_window.draw(t);
+            };
+            opt("PAUSE", 210.f, 54, sf::Color::Yellow);
+            opt(fr ? "Reprendre  (Echap)" : "Resume  (Esc)", 300.f, 32, sf::Color::White);
+            opt(fr ? "Sauvegarder" : "Save", 355.f, 32, m_pauseSaveFlash > 0.f ? sf::Color(80, 255, 120) : sf::Color::White);
+            opt(fr ? "Retour au menu" : "Back to menu", 410.f, 32, sf::Color::White);
+            if (m_pauseSaveFlash > 0.f) opt(fr ? "Partie sauvegardee !" : "Game saved!", 460.f, 22, sf::Color(80, 255, 120));
+        }
+    }
     else if (m_state == GameState::Shop) {
         m_hud.draw(m_window);
         m_shop.draw(m_window);
@@ -784,8 +826,18 @@ void Game::drawSettings() {
         if(m_txtOptResolution) m_window.draw(*m_txtOptResolution); if(m_txtOptVsync) m_window.draw(*m_txtOptVsync); if(m_txtOptFps) m_window.draw(*m_txtOptFps); if(m_txtOptShaders) m_window.draw(*m_txtOptShaders); if(m_txtOptParticles) m_window.draw(*m_txtOptParticles); if(m_txtOptLighting) m_window.draw(*m_txtOptLighting); if(m_txtOptDynLights) m_window.draw(*m_txtOptDynLights);
     } 
     else if (m_settingsTab == SettingsTab::Audio) {
-        if(m_txtOptMusic) m_window.draw(*m_txtOptMusic); if(m_txtOptSfx) m_window.draw(*m_txtOptSfx); 
-    } 
+        if(m_txtOptMusic) m_window.draw(*m_txtOptMusic); if(m_txtOptSfx) m_window.draw(*m_txtOptSfx);
+        // Sliders draggables (Musique / Bruitages).
+        float cx = m_uiView.getSize().x / 2.f;
+        auto slider = [&](float y, float vol, sf::Color fill) {
+            const float x0 = cx - 160.f, w = 320.f, h = 16.f;
+            sf::RectangleShape bg({w, h}); bg.setPosition(x0, y); bg.setFillColor(sf::Color(40, 40, 50, 220)); bg.setOutlineThickness(2.f); bg.setOutlineColor(sf::Color(90, 100, 130)); m_window.draw(bg);
+            sf::RectangleShape fl({w * (vol / 100.f), h}); fl.setPosition(x0, y); fl.setFillColor(fill); m_window.draw(fl);
+            sf::CircleShape knob(10.f); knob.setOrigin(10.f, 10.f); knob.setPosition(x0 + w * (vol / 100.f), y + h / 2.f); knob.setFillColor(sf::Color::White); knob.setOutlineThickness(2.f); knob.setOutlineColor(sf::Color::Black); m_window.draw(knob);
+        };
+        slider(222.f, m_musicVol, sf::Color(80, 200, 120));
+        slider(297.f, m_sfxVol, sf::Color(80, 160, 220));
+    }
     else if (m_settingsTab == SettingsTab::Gameplay) {
         if(m_txtLanguageBtn) m_window.draw(*m_txtLanguageBtn); if(m_txtOptShake) m_window.draw(*m_txtOptShake); if(m_txtOptHitStop) m_window.draw(*m_txtOptHitStop); if(m_txtOptFootprints) m_window.draw(*m_txtOptFootprints);
         m_window.draw(*m_txtBindUp); m_window.draw(*m_txtBindDown); m_window.draw(*m_txtBindLeft); m_window.draw(*m_txtBindRight); m_window.draw(*m_txtBindDash); m_window.draw(*m_txtBindAttack); m_window.draw(*m_txtBindShoot); m_window.draw(*m_txtBindInteract); m_window.draw(*m_txtBindBomb); m_window.draw(*m_txtBindActive); m_window.draw(*m_txtBindInv); 
@@ -848,8 +900,8 @@ std::string Game::getBossIntro(int worldIdx, int loop, bool fr) const {
             return fr ? "Tu nourris l'infini a force de revenir.\nMerci, petite chose."
                       : "You feed the infinite by returning.\nThank you, little thing.";
         case 5: // Le Createur (boss final)
-            if (tier == 0) return fr ? "Te voila. Au bout. Tu attends une raison, une fin heroique.\nLa malediction s'est deja abattue sur toi, tu ne t'en rends pas encore compte c'est tout.\nTu vas me vaincre. Et tu recommenceras. Et tu me vaincras encore."
-                                     : "Here you are. At the end. Awaiting a reason, a hero's end.\nThe curse has already fallen upon you, you simply don't realize it yet.\nYou will defeat me. And start over. And defeat me again.";
+            if (tier == 0) return fr ? "Te voila. Au bout. Tu attends une raison, une fin heroique.\nLa malediction s'est deja abattue sur toi, tu ne t'en rends pas encore compte c'est tout.\nTu vas me vaincre. Et tu recommenceras. Et tu me vaincras encore.\nVoila ma creation : un puits sans fond ou l'on croit monter en descendant."
+                                     : "Here you are. At the end. Awaiting a reason, a hero's end.\nThe curse has already fallen upon you, you simply don't realize it yet.\nYou will defeat me. And start over. And defeat me again.\nBehold my creation: a bottomless pit where one climbs while descending.";
             if (tier == 1) return fr ? "Tu vois ? Je te l'avais dit. Tu n'as rien compris, et te revoila.\nLa malediction s'est deja abattue sur toi, tu ne t'en rends pas encore compte c'est tout."
                                      : "See? I told you. You understood nothing, and here you are again.\nThe curse has already fallen upon you, you simply don't realize it yet.";
             return fr ? "Il n'y a jamais eu de malediction *sur* toi. Tu ES la malediction. Et moi, ton reflet.\nLa malediction s'est deja abattue sur toi, tu ne t'en rends pas encore compte c'est tout."
@@ -863,13 +915,21 @@ void Game::drawCrosshair() {
     bool gameplay = (m_state == GameState::Playing || m_state == GameState::Hub ||
                      m_state == GameState::Dialogue || m_state == GameState::Shop ||
                      m_state == GameState::Inventory || m_state == GameState::Paused);
-    m_window.setMouseCursorVisible(!(gameplay && m_hasCrosshair));
-    if (gameplay && m_hasCrosshair) {
-        m_window.setView(m_uiView);
-        sf::Vector2f m = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window), m_uiView);
-        m_crosshairSprite.setPosition(m);
-        m_window.draw(m_crosshairSprite);
-    }
+    if (!gameplay) { m_window.setMouseCursorVisible(true); return; }
+
+    m_window.setView(m_uiView);
+    sf::Vector2f m = m_window.mapPixelToCoords(sf::Mouse::getPosition(m_window), m_uiView);
+    m_window.setMouseCursorVisible(false); // on remplace toujours le curseur système par un viseur
+
+    if (m_hasCrosshair) { m_crosshairSprite.setPosition(m); m_window.draw(m_crosshairSprite); }
+
+    // Point de visée haute-visibilité (TOUJOURS) : lisible sur fond clair comme sombre.
+    sf::CircleShape ring(9.f);  ring.setOrigin(9.f, 9.f);  ring.setPosition(m);
+    ring.setFillColor(sf::Color::Transparent); ring.setOutlineThickness(2.f); ring.setOutlineColor(sf::Color(0, 0, 0, 190));
+    m_window.draw(ring);
+    sf::CircleShape dot(4.f);   dot.setOrigin(4.f, 4.f);   dot.setPosition(m);
+    dot.setFillColor(sf::Color(255, 60, 60)); dot.setOutlineThickness(1.5f); dot.setOutlineColor(sf::Color::White);
+    m_window.draw(dot);
 }
 
 void Game::drawDialogue() {
@@ -928,7 +988,7 @@ void Game::updateTranslations() {
     setupBtn(m_txtOptLighting, m_darkRoom ? (fr?"ECLAIRAGE : SOMBRE":"LIGHTING : DARK") : (fr?"ECLAIRAGE : COMPLET":"LIGHTING : FULL"), col3, 280.f); 
     setupBtn(m_txtOptDynLights, m_optDynamicLights ? (fr?"LUMIERE DYN : OUI":"DYN LIGHTS : ON") : (fr?"LUMIERE DYN : NON":"DYN LIGHTS : OFF"), col3, 360.f);
 
-    setupBtn(m_txtOptMusic, (fr?"MUSIQUE : ":"MUSIC : ")+std::to_string((int)m_musicVol)+"%", cx, 200.f); setupBtn(m_txtOptSfx, (fr?"BRUITAGES : ":"SFX : ")+std::to_string((int)m_sfxVol)+"%", cx, 260.f);
+    setupBtn(m_txtOptMusic, (fr?"MUSIQUE : ":"MUSIC : ")+std::to_string((int)m_musicVol)+"%", cx, 195.f); setupBtn(m_txtOptSfx, (fr?"BRUITAGES : ":"SFX : ")+std::to_string((int)m_sfxVol)+"%", cx, 270.f);
 
     setupBtn(m_txtLanguageBtn, fr?"LANGUE : FR":"LANGUAGE : EN", col1, 160.f); setupBtn(m_txtOptShake, m_screenShakeEnabled?(fr?"SECOUSSES : OUI":"SHAKE : ON"):(fr?"SECOUSSES : NON":"SHAKE : OFF"), col2, 160.f); setupBtn(m_txtOptHitStop, m_optHitStop?(fr?"HIT-STOP : OUI":"HIT-STOP : ON"):(fr?"HIT-STOP : NON":"HIT-STOP : OFF"), col3, 160.f); setupBtn(m_txtOptFootprints, m_optFootprints?(fr?"TRACES : OUI":"FOOTPRINTS : ON"):(fr?"TRACES : NON":"FOOTPRINTS : OFF"), cx, 220.f);
     
@@ -1016,9 +1076,10 @@ void Game::loadRoom(int x, int y) {
     m_currentRoom->load(m_worldMap[rIdx], m_walkerTex, m_chaserTex, m_shooterTex, m_bossTextures[m_worldIdx], m_coinTex, m_heartTex, m_chestTex, m_crateTex, m_floorTex, m_merchantTex, m_worldIdx, static_cast<int>(m_difficulty), m_loopCount); 
     for (auto& e : m_currentRoom->getEnemies()) { if (e->getType() == EnemyType::Boss) { Boss* b = static_cast<Boss*>(e.get()); b->scaleDifficulty(static_cast<int>(m_difficulty)); b->scaleLoop(m_loopCount); } }
 
-    // Musique : piste de boss dans la salle de boss, sinon musique du monde.
+    // Musique par CONTEXTE : boss dédiée ; sinon musique de donjon (distincte du menu/hub,
+    // qui utilisent music_1). Les mondes utilisent music_2 (ambiance sombre).
     if (m_worldMap[rIdx].type == RoomType::Boss) setMusic("assets/sounds/music_boss.ogg");
-    else setMusic(m_worldIdx < 3 ? "assets/sounds/music_1.ogg" : "assets/sounds/music_2.ogg");
+    else setMusic("assets/sounds/music_2.ogg");
 
     updateCamera();
 }
@@ -1100,7 +1161,7 @@ void Game::initTextures() {
         sf::Vector2u cs = m_crosshairTex.getSize();
         m_crosshairSprite.setTexture(m_crosshairTex);
         m_crosshairSprite.setOrigin(cs.x / 2.f, cs.y / 2.f);
-        m_crosshairSprite.setScale(0.09f, 0.09f);
+        m_crosshairSprite.setScale(0.13f, 0.13f);
     }
 
     // Logo du jeu : affiché dans le menu principal s'il est présent (sinon, titre texte).

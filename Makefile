@@ -15,7 +15,7 @@ LIBS = -lsfml-main -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio
 LDFLAGS = -mwindows -flto
 
 # Nom de l'exécutable final
-TARGET = ForsakenDepthsV1
+TARGET = TheCurseOfTheDepths
 
 # Dossiers
 SRC_DIR = src

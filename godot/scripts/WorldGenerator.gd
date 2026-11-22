@@ -1,0 +1,100 @@
+extends RefCounted
+class_name WorldGenerator
+## Génération de la carte d'un monde. Portage de src/Worldgenerator.cpp.
+## Renvoie un Array de dictionnaires (une "RoomData" par salle).
+
+enum RoomType { NORMAL, START, BOSS, SHOP, TREASURE, CHALLENGE, CURSED, DEVIL_DEAL }
+
+var _rng := RandomNumberGenerator.new()
+
+func _is_pos_occupied(x: int, y: int, world: Array) -> bool:
+	for r in world:
+		if r.gx == x and r.gy == y:
+			return true
+	return false
+
+func generate_world(world_idx: int, difficulty: int, seed: int = 0) -> Array:
+	if seed != 0:
+		_rng.seed = seed
+	else:
+		_rng.randomize()
+
+	var world: Array = []
+
+	# 1. Salle de départ au centre (0,0)
+	world.append(_make_room(0, 0, RoomType.START,
+		GameData.L("room_camp") if world_idx == 0 else GameData.L("room_safe"), true))
+
+	# 2. Salles normales (marche aléatoire)
+	var num_rooms := 6 + world_idx * 2 + difficulty * 2
+	var cx := 0
+	var cy := 0
+	var placed := 0
+	while placed < num_rooms:
+		match _rng.randi() % 4:
+			0: cy -= 1
+			1: cy += 1
+			2: cx += 1
+			_: cx -= 1
+		if not _is_pos_occupied(cx, cy, world):
+			world.append(_make_room(cx, cy, RoomType.NORMAL,
+				_room_name(world_idx, RoomType.NORMAL), false))
+			placed += 1
+
+	# 3. Salles spéciales
+	_add_special(world, world_idx, RoomType.SHOP)
+	_add_special(world, world_idx, RoomType.TREASURE)
+	if _rng.randi() % 100 < 35:
+		_add_special(world, world_idx, RoomType.CHALLENGE)
+	if _rng.randi() % 100 < 25:
+		_add_special(world, world_idx, RoomType.CURSED)
+	if _rng.randi() % 100 < 20:
+		_add_special(world, world_idx, RoomType.DEVIL_DEAL)
+	# 4. Boss, forcé loin du départ.
+	_add_special(world, world_idx, RoomType.BOSS, true)
+
+	# 5. Portes selon les voisins occupés.
+	for r in world:
+		r.north = _is_pos_occupied(r.gx, r.gy - 1, world)
+		r.south = _is_pos_occupied(r.gx, r.gy + 1, world)
+		r.east = _is_pos_occupied(r.gx + 1, r.gy, world)
+		r.west = _is_pos_occupied(r.gx - 1, r.gy, world)
+
+	return world
+
+func _add_special(world: Array, world_idx: int, type: int, force_far: bool = false) -> void:
+	var attempts := 0
+	while true:
+		var base = world[_rng.randi() % world.size()]
+		var nx: int = base.gx
+		var ny: int = base.gy
+		if force_far and attempts < 100:
+			if abs(nx) + abs(ny) < 3:
+				attempts += 1
+				continue
+		match _rng.randi() % 4:
+			0: ny -= 1
+			1: ny += 1
+			2: nx += 1
+			_: nx -= 1
+		if not _is_pos_occupied(nx, ny, world):
+			world.append(_make_room(nx, ny, type, _room_name(world_idx, type), false))
+			return
+		attempts += 1
+
+func _make_room(gx: int, gy: int, type: int, name: String, cleared: bool) -> Dictionary:
+	return {
+		"gx": gx, "gy": gy, "type": type, "name": name,
+		"cleared": cleared, "visited": cleared,
+		"north": false, "south": false, "east": false, "west": false,
+	}
+
+func _room_name(world_idx: int, type: int) -> String:
+	match type:
+		RoomType.SHOP: return GameData.L("room_shop")
+		RoomType.TREASURE: return GameData.L("room_treasure")
+		RoomType.BOSS: return GameData.L("room_boss")
+		RoomType.CHALLENGE: return GameData.L("room_challenge")
+		RoomType.CURSED: return GameData.L("room_cursed")
+		RoomType.DEVIL_DEAL: return GameData.L("room_devil")
+	return GameData.room_prefix(_rng.randi() % 4) + " " + GameData.biome_name(world_idx)

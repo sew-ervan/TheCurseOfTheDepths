@@ -348,6 +348,14 @@ void Room::update(float dt, Player* player) {
                         m_meleeHitOccurred = true; // déclenche le hit-stop côté Game
                     }
                 }
+                // La mêlée casse aussi les caisses -> toutes les classes peuvent les ouvrir.
+                for (auto& crate : m_crates) {
+                    if (!crate->isDestroyed() && player->getMeleeBounds().intersects(crate->getBounds())) {
+                        crate->destroy(); hit = true;
+                        if (crate->isExplosive()) triggerCrateExplosion(crate->getPosition(), player);
+                        else m_particles.emit(crate->getPosition(), sf::Color(139, 69, 19), m_highParticles ? 15 : 5, 60.f);
+                    }
+                }
                 if (hit) meleeHitCooldown = 0.3f; // Empêche de toucher 60 fois par seconde
             }
         }

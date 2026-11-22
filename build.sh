@@ -28,6 +28,6 @@ if [ -f app.rc ] && { [ app.rc -nt obj/app_res.o ] || [ assets/icon.ico -nt obj/
   TMP="$WTMP" TEMP="$WTMP" windres app.rc -O coff -o obj/app_res.o
 fi
 
-echo "  Liaison ForsakenDepthsV1.exe"
-TMP="$WTMP" TEMP="$WTMP" g++ obj/*.o -o ForsakenDepthsV1 $LDFLAGS $LIBS
+echo "  Liaison TheCurseOfTheDepths.exe"
+TMP="$WTMP" TEMP="$WTMP" g++ obj/*.o -o TheCurseOfTheDepths $LDFLAGS $LIBS
 echo "BUILD OK"

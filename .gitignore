@@ -2,18 +2,16 @@
 #  The Curse of the Depths — .gitignore
 # ============================================================
 
-# --- Artefacts de compilation (C++ / MinGW) ---
+# --- Artefacts de compilation (C++ / MinGW / Linux) ---
 obj/
+obj-linux/
 *.o
 *.obj
 *.a
 *.exe
 *.dll
-
-# Anciens binaires de versions (sans extension)
-ForsakenDepthsV0.8
-ForsakenDepthsV0.9
-ForsakenDepthsV1
+# Binaire Linux produit par build-linux.sh
+TheCurseOfTheDepths
 
 # Outils compilés (les sources .cpp dans tools/ restent versionnées)
 tools/*.exe
@@ -38,6 +36,15 @@ meta_save.txt
 .vs/
 *.user
 *.code-workspace
+
+# --- Godot (port) ---
+# Cache d'import régénéré par l'éditeur (ne pas versionner).
+godot/.godot/
+# Exports / distribution.
+dist/
+# Binaires de jeu produits à la racine.
+/ForsakenDepths
+/TheCurseOfTheDepths
 
 # --- Système d'exploitation ---
 Thumbs.db

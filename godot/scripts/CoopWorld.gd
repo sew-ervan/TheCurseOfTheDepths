@@ -1,0 +1,658 @@
+extends Node2D
+## Monde coop (Phases 1-3, LAN, hôte-autoritaire).
+## Salles séparées (une par joueur, juxtaposées) ; joueurs/ennemis/projectiles
+## synchronisés ; mécanique coop Triforce : le LEVIER de ta salle ouvre la PORTE
+## du voisin ; chacun doit atteindre sa zone d'arrivée. Clés partagées (compteur).
+
+const PLAYER_SCENE := preload("res://scenes/Player.tscn")
+const ENEMY_SCENE := preload("res://scenes/enemies/Enemy.tscn")
+const PROJECTILE_SCENE := preload("res://scenes/Projectile.tscn")
+const WALL := 40.0
+
+var _gen := WorldGenerator.new()
+var _world_idx := 0
+var _room_names: Array = []     # nom de la salle de chaque joueur (généré, déterministe)
+var _room_name_label: Label
+
+@onready var _players: Node2D = $Players
+@onready var _enemies: Node2D = $Enemies
+
+# --- État coop partagé (autoritaire hôte, synchronisé) ---
+var _n := 1
+var _levers: Array = []   # par salle : {center:Vector2, visual:ColorRect, pulled:bool}
+var _gates: Array = []    # par salle : {shape:CollisionShape2D, visual:ColorRect, open:bool}
+var _goals: Array = []    # par salle : Rect2 (zone d'arrivée)
+var _keys: Array = []     # par salle : {node:Sprite2D, collected:bool}
+var _team_keys := 0
+var _won := false
+var _boss_started := false
+var _ending := false
+var _revive: Dictionary = {}   # nom du joueur à terre -> progression de réanimation (s)
+var _enemy_uid := 0            # compteur pour nommer les ennemis invoqués/divisés
+var _peer_room: Dictionary = {}   # id du peer -> index de salle (stable, pour l'anti-softlock)
+var _amb: CanvasModulate
+var _glow_env: WorldEnvironment
+var _key_label: Label
+var _win_label: Label
+
+signal session_ended   # fin de partie coop (victoire) -> Main revient au menu
+
+func _ready() -> void:
+	add_to_group("coop_world")
+	NetManager.peer_dropped.connect(_on_peer_dropped)
+	_generate_world()
+	_build_arena()
+	_build_hud()
+	GameData.play_music(GameData.biome_music(GameData.current_world()), "res://assets/sounds/music_world.ogg")
+	# Fonctions de spawn : les DONNÉES (type/position/id) sont répliquées, donc les
+	# clients recréent les bons ennemis avec le bon nom (autorité) et la bonne apparence.
+	$MultiplayerSpawner.spawn_function = _make_player
+	$EnemySpawner.spawn_function = _make_enemy
+	$ProjectileSpawner.spawn_function = _make_projectile
+	$BossSpawner.spawn_function = _make_boss
+	if multiplayer.is_server():
+		# Laisse aux clients le temps d'initialiser leur MultiplayerSpawner avant de
+		# faire apparaître joueurs/ennemis (sinon la réplication des spawns est manquée).
+		await get_tree().create_timer(0.8).timeout
+		_spawn_players()
+		_spawn_enemies()
+
+## Une salle par joueur, juxtaposées horizontalement (déterministe sur tous les peers).
+func _build_arena() -> void:
+	_n = maxi(1, NetManager.peers.size())
+	_levers.resize(_n); _gates.resize(_n); _goals.resize(_n); _keys.resize(_n)
+	for i in _n:
+		_build_room(i)
+	_build_plain_room(_n)              # salle de boss commune (après les salles des joueurs)
+	_amb = CanvasModulate.new()
+	_amb.color = Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
+	add_child(_amb)
+	if GameData.shaders_enabled:
+		_glow_env = GameData.build_glow_env()
+		add_child(_glow_env)
+		if get_viewport(): get_viewport().use_hdr_2d = true
+
+## Ré-applique en direct Éclairage + Shaders (hot-swap depuis les Réglages en pause).
+func apply_video_settings() -> void:
+	if _amb:
+		_amb.color = Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
+	if GameData.shaders_enabled and _glow_env == null:
+		_glow_env = GameData.build_glow_env()
+		add_child(_glow_env)
+		if get_viewport(): get_viewport().use_hdr_2d = true
+	elif not GameData.shaders_enabled and _glow_env != null:
+		_glow_env.queue_free()
+		_glow_env = null
+
+## Génère le monde (déterministe via la graine de session) : chaque poste obtient les
+## MÊMES salles, donc les mêmes noms/contenu. Le boss suit le monde courant.
+func _generate_world() -> void:
+	_world_idx = GameData.current_world()
+	var seed: int = NetManager.session_seed if NetManager.session_seed != 0 else (_world_idx + 1) * 7919
+	var world := _gen.generate_world(_world_idx, int(GameData.difficulty), seed)
+	_room_names.clear()
+	for r in world:
+		if r.type != WorldGenerator.RoomType.START:
+			_room_names.append(r.name)
+	while _room_names.size() < maxi(1, NetManager.peers.size()):
+		_room_names.append(GameData.L("room_depths"))
+
+## Pool d'ennemis élargi selon la profondeur du monde (ennemis à distance débloqués
+## par la synchro des projectiles, item 3).
+func _coop_pool() -> Array:
+	var pool := [Enemy.Type.CHASER, Enemy.Type.WALKER, Enemy.Type.SHOOTER, Enemy.Type.SLIME]
+	if _world_idx >= 1:
+		pool += [Enemy.Type.KAMIKAZE, Enemy.Type.SORCERER]
+	if _world_idx >= 2:
+		pool += [Enemy.Type.NECROMANCER]
+	return pool
+
+func _build_room(i: int) -> void:
+	_build_room_shell(i)
+	_build_coop_props(i, GameData.room_origin(i), GameData.ROOM_SIZE)
+
+## Salle nue (sol + murs), sans props coop : utilisée pour la salle de boss commune.
+func _build_plain_room(i: int) -> void:
+	_build_room_shell(i)
+
+func _build_room_shell(i: int) -> void:
+	var s := GameData.ROOM_SIZE
+	var o := GameData.room_origin(i)
+	_add_tiled(GameData.floor_tile(i % 6), o, s, -10)
+	var wall := GameData.wall_tile()
+	_add_tiled(wall, o, Vector2(s.x, WALL), -9)
+	_add_tiled(wall, o + Vector2(0, s.y - WALL), Vector2(s.x, WALL), -9)
+	_add_tiled(wall, o, Vector2(WALL, s.y), -9)
+	_add_tiled(wall, o + Vector2(s.x - WALL, 0), Vector2(WALL, s.y), -9)
+	_wall(o, Vector2(s.x, WALL))
+	_wall(o + Vector2(0, s.y - WALL), Vector2(s.x, WALL))
+	_wall(o, Vector2(WALL, s.y))
+	_wall(o + Vector2(s.x - WALL, 0), Vector2(WALL, s.y))
+
+## #12 Couloir à 2 CHAMBRES : le joueur traverse 2 portes internes pour atteindre
+## l'arrivée. Chaque porte s'ouvre via l'interrupteur CORRESPONDANT du voisin (i+1) —
+## d'où une coordination cross-salle en plusieurs étapes.
+##   Chambre 1 (spawn, x≈0.30) : levier 0 (x0.15) ─gate0(x0.36)→ Chambre 2 : levier 1 (x0.50)
+##   ─gate1(x0.64)→ Chambre 3 : clé + zone d'arrivée (x0.82).
+func _build_coop_props(i: int, o: Vector2, s: Vector2) -> void:
+	_levers[i] = [
+		_make_lever(o + Vector2(s.x * 0.15, s.y * 0.5)),
+		_make_lever(o + Vector2(s.x * 0.50, s.y * 0.5)),
+	]
+	_gates[i] = [
+		_make_gate(o, s, s.x * 0.36),
+		_make_gate(o, s, s.x * 0.64),
+	]
+	# Zone d'arrivée (chambre 3, derrière les 2 portes).
+	var goal := Rect2(o + Vector2(s.x * 0.82, s.y * 0.5 - 120), Vector2(190, 240))
+	var gm := ColorRect.new()
+	gm.color = Color(0.3, 0.8, 0.35, 0.55)
+	gm.size = goal.size
+	gm.position = goal.position
+	gm.z_index = -8
+	add_child(gm)
+	_goals[i] = goal
+
+	# Clé partagée (chambre 3).
+	var ks := Sprite2D.new()
+	ks.texture = GameData.key_texture()
+	ks.position = o + Vector2(s.x * 0.74, s.y * 0.30)
+	ks.scale = Vector2(1.8, 1.8)
+	add_child(ks)
+	_keys[i] = {"node": ks, "collected": false}
+
+func _make_lever(center: Vector2) -> Dictionary:
+	var lv := ColorRect.new()
+	lv.color = Color(0.55, 0.4, 0.2)
+	lv.size = Vector2(40, 90)
+	lv.position = center - Vector2(20, 45)
+	add_child(lv)
+	return {"center": center, "visual": lv, "pulled": false}
+
+func _make_gate(o: Vector2, s: Vector2, dx: float) -> Dictionary:
+	var gx := o.x + dx
+	var body := StaticBody2D.new()
+	body.collision_layer = 2
+	body.position = Vector2(gx, o.y + s.y * 0.5)
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(30, s.y - 2 * WALL)
+	col.shape = shape
+	body.add_child(col)
+	add_child(body)
+	var gv := ColorRect.new()             # rouge = verrouillée (cohérent avec les portes de salle)
+	gv.color = Color(0.85, 0.2, 0.2, 0.75)
+	gv.size = Vector2(30, s.y - 2 * WALL)
+	gv.position = Vector2(gx - 15, o.y + WALL)
+	add_child(gv)
+	return {"shape": col, "visual": gv, "open": false}
+
+func _add_tiled(tex: Texture2D, pos: Vector2, size: Vector2, z: int) -> void:
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = false
+	spr.position = pos
+	spr.z_index = z
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.region_enabled = true
+	spr.region_rect = Rect2(Vector2.ZERO, size)
+	add_child(spr)
+
+func _wall(pos: Vector2, size: Vector2) -> void:
+	var body := StaticBody2D.new()
+	body.collision_layer = 2
+	body.collision_mask = 0
+	body.position = pos + size * 0.5
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	add_child(body)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var lbl := Label.new()
+	lbl.position = Vector2(20, 14)
+	lbl.add_theme_font_size_override("font_size", 20)
+	lbl.text = GameData.L("coop_lever_hint")
+	layer.add_child(lbl)
+	_room_name_label = Label.new()
+	_room_name_label.position = Vector2(20, 46)
+	_room_name_label.add_theme_font_size_override("font_size", 24)
+	_room_name_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.7))
+	layer.add_child(_room_name_label)
+	_key_label = Label.new()
+	_key_label.position = Vector2(20, 78)
+	_key_label.add_theme_font_size_override("font_size", 22)
+	layer.add_child(_key_label)
+	_update_key_label()
+	_win_label = Label.new()
+	_win_label.anchor_left = 0.2; _win_label.anchor_right = 0.8
+	_win_label.anchor_top = 0.4; _win_label.anchor_bottom = 0.55
+	_win_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_win_label.add_theme_font_size_override("font_size", 60)
+	_win_label.add_theme_color_override("font_color", Color(0.4, 1, 0.5))
+	_win_label.text = GameData.L("coop_victory")
+	_win_label.visible = false
+	layer.add_child(_win_label)
+
+func _update_key_label() -> void:
+	if _key_label:
+		_key_label.text = GameData.L("coop_team_keys") + str(_team_keys)
+
+## Chaque joueur apparaît au centre de SA salle.
+func _spawn_players() -> void:
+	var i := 0
+	var s := GameData.ROOM_SIZE
+	for id in NetManager.peers:
+		_peer_room[id] = i                # carte stable id->salle (survit à l'effacement du peer)
+		var o := GameData.room_origin(i)
+		$MultiplayerSpawner.spawn({"id": id, "x": o.x + s.x * 0.3, "y": s.y * 0.5})
+		i += 1
+
+## Déconnexion en cours de partie (hôte-autoritaire) : anti-softlock.
+func _on_peer_dropped(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var r: int = _peer_room.get(id, -1)
+	# Tire TOUS ses leviers -> ouvre les portes des voisins (sinon la Triforce reste bloquée).
+	if r >= 0 and r < _n:
+		for k in _levers[r].size():
+			if not _levers[r][k].pulled:
+				net_set_lever.rpc(r, k)
+		_recompute_gates()
+	_revive.erase(str(id))                # annule une réanimation en cours le concernant
+	var node := _players.get_node_or_null(str(id))
+	if node:
+		node.queue_free()                 # retire son perso figé (répliqué aux clients)
+
+func _make_player(data: Dictionary) -> Node:
+	var p := PLAYER_SCENE.instantiate()
+	p.name = str(data.id)                                  # nom = id du peer -> autorité
+	p.position = Vector2(data.x, data.y)
+	return p
+
+## Ennemis répartis dans CHAQUE salle (une salle par joueur).
+func _spawn_enemies() -> void:
+	var s := GameData.ROOM_SIZE
+	var pool := _coop_pool()
+	var per_room := 5 + _world_idx        # mondes profonds = plus d'ennemis
+	var eid := 0
+	var elite_chance: float = 0.06 + 0.03 * _world_idx + 0.04 * GameData.loop_count
+	if GameData.has_ng_mod("elites"):
+		elite_chance += 0.15
+	elite_chance = min(elite_chance, 0.4)
+	for i in NetManager.peers.size():
+		var ox: float = GameData.room_origin(i).x
+		for k in per_room:
+			$EnemySpawner.spawn({
+				"t": pool[randi() % pool.size()], "id": eid,
+				"x": ox + randf_range(250, s.x - 250), "y": randf_range(250, s.y - 250),
+				"el": _world_idx >= 1 and randf() < elite_chance,
+			})
+			eid += 1
+
+func _make_enemy(data: Dictionary) -> Node:
+	var e := ENEMY_SCENE.instantiate()
+	e.enemy_type = data.t
+	e.elite = data.get("el", false)
+	e.name = "e%d" % data.id
+	e.position = Vector2(data.x, data.y)
+	return e
+
+# --- Projectiles (host-autoritaire) ---
+## Un joueur demande un tir ; seul l'hôte spawn le projectile (répliqué aux clients).
+@rpc("any_peer", "reliable")
+func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounces: int, owner_id: int, arrow: bool = false, crit: bool = false) -> void:
+	if not multiplayer.is_server():
+		return
+	# Bornes défensives : un client forgeant l'appel ne peut pas créer de projectile
+	# aux valeurs absurdes (dégâts/vitesse énormes, rebonds infinis).
+	$ProjectileSpawner.spawn({
+		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
+		"spd": clampf(spd, 0.0, 2000.0), "dmg": clampi(dmg, 0, 500),
+		"b": clampi(bounces, 0, 8), "o": owner_id, "fp": true, "poison": false, "arrow": arrow, "crit": crit,
+	})
+
+## Projectile d'ENNEMI (host-autoritaire). Appelé directement par l'IA (qui tourne sur l'hôte).
+func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, poison: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	$ProjectileSpawner.spawn({
+		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
+		"spd": spd, "dmg": dmg, "b": 0, "o": 0, "fp": false, "poison": poison,
+	})
+
+## Fait apparaître un ennemi (division de slime, invocation) répliqué aux clients.
+func spawn_enemy_at(type: int, pos: Vector2) -> void:
+	if not multiplayer.is_server():
+		return
+	_enemy_uid += 1
+	$EnemySpawner.spawn({"t": type, "id": 100000 + _enemy_uid, "x": pos.x, "y": pos.y})
+
+func _make_projectile(data: Dictionary) -> Node:
+	var p := PROJECTILE_SCENE.instantiate()
+	p.setup(Vector2(data.px, data.py), Vector2(data.dx, data.dy), data.spd, data.dmg, data.get("fp", true))
+	p.bounces_left = data.b
+	p.owner_id = data.get("o", 0)
+	p.is_poison = data.get("poison", false)
+	p.arrow = data.get("arrow", false)
+	p.crit = data.get("crit", false)
+	return p
+
+## Hôte : résout la mêlée de TOUS les joueurs contre les ennemis (autoritaire).
+func _physics_process(delta: float) -> void:
+	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	var players := get_tree().get_nodes_in_group("players")
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	# Mêlée de tous les joueurs contre les ennemis.
+	for e in enemies:
+		for p in players:
+			if not p.is_attacking:
+				continue
+			# id d'attaque unique par (joueur, coup) pour ne toucher qu'une fois.
+			var aid: int = str(p.name).to_int() * 100000 + p.attack_id
+			var dir: Vector2 = (e.global_position - p.global_position).normalized()
+			e.try_melee_hit(p.melee_rect, int(p.damage), aid, dir * 300.0)
+	# Impacts des projectiles ENNEMIS sur les joueurs (dégât appliqué chez le propriétaire).
+	for proj in $Projectiles.get_children():
+		if proj.from_player:
+			continue
+		for p in players:
+			if p.is_downed:
+				continue
+			if GameData.room_index_at(p.global_position.x) == GameData.room_index_at(proj.global_position.x) \
+					and p.global_position.distance_to(proj.global_position) < 30.0:
+				_to_owner(p, "net_hit", [proj.damage, proj.direction * 250.0])
+				proj.on_hit()
+				break
+	# Impacts des projectiles joueur sur les ennemis.
+	for proj in $Projectiles.get_children():
+		if not proj.from_player:
+			continue
+		var consumed := false
+		for e in enemies:
+			if e.get_bounds().has_point(proj.global_position):
+				e.take_damage(proj.damage, proj.direction * 200.0)
+				proj.on_hit()
+				consumed = true
+				break
+		# Tir ami : le projectile peut toucher un AUTRE joueur (option de session).
+		if not consumed and NetManager.friendly_fire:
+			for p in players:
+				if str(p.name).to_int() == proj.owner_id or p.is_downed:
+					continue
+				if p.global_position.distance_to(proj.global_position) < 30.0:
+					_to_owner(p, "net_hit", [proj.damage, proj.direction * 250.0])
+					proj.on_hit()
+					break
+	# Clés partagées : collecte par n'importe quel joueur dans sa salle.
+	for r in _n:
+		if _keys[r].collected:
+			continue
+		for p in players:
+			if GameData.room_index_at(p.global_position.x) == r \
+					and p.global_position.distance_to(_keys[r].node.position) < 48.0:
+				net_collect_key.rpc(r)
+				break
+	# Objectif de la Phase 3 atteint (tous à leur zone) -> déclenche le BOSS commun.
+	if not _boss_started and players.size() > 0:
+		var all_done := true
+		for p in players:
+			var r: int = GameData.room_index_at(p.global_position.x)
+			if r < 0 or r >= _n or not _goals[r].has_point(p.global_position):
+				all_done = false
+				break
+		if all_done:
+			_boss_started = true
+			net_boss_begin.rpc()
+
+	# --- À terre / réanimation / défaite d'équipe ---
+	var up: Array = []
+	var down: Array = []
+	for p in players:
+		if p.is_downed:
+			down.append(p)
+		else:
+			up.append(p)
+	if not _ending and not _won and players.size() > 0 and up.is_empty():
+		net_game_over.rpc()
+	for d in down:
+		var key := str(d.name)
+		var reviver = null
+		for u in up:
+			if GameData.room_index_at(u.global_position.x) == GameData.room_index_at(d.global_position.x) \
+					and u.global_position.distance_to(d.global_position) < 100.0:
+				reviver = u
+				break
+		if reviver:
+			_revive[key] = _revive.get(key, 0.0) + delta
+			if _revive[key] >= 2.0:                        # 2 s à proximité -> relève
+				_revive.erase(key)
+				_to_owner(d, "net_revive", [])
+				if d.carried_by != 0:
+					_apply_carry(d.carried_by, 0)          # lâche le porteur
+		else:
+			_revive.erase(key)
+
+# --- Interaction locale (tous les peers) : levier, ou porter/déposer un allié à terre ---
+func _process(_delta: float) -> void:
+	if _won:
+		return
+	var me := _local_player()
+	if me == null:
+		return
+	# Nom de la salle courante du joueur local.
+	if _room_name_label:
+		var ri := GameData.room_index_at(me.global_position.x)
+		if ri >= 0 and ri < _room_names.size():
+			_room_name_label.text = str(_room_names[ri])
+		elif ri == _n:
+			_room_name_label.text = GameData.L("boss_lair")
+	if me.is_downed:
+		return
+	if not Input.is_action_just_pressed("interact"):
+		return
+	# 1) Un levier accessible de ma salle en priorité (2 chambres => jusqu'à 2 leviers).
+	var r := GameData.room_index_at(me.global_position.x)
+	if r >= 0 and r < _n:
+		for k in _levers[r].size():
+			if not _levers[r][k].pulled and me.global_position.distance_to(_levers[r][k].center) < 100.0:
+				if multiplayer.is_server(): request_pull_lever(r, k)
+				else: rpc_id(1, "request_pull_lever", r, k)
+				return
+	# 2) Sinon : porter / déposer un allié à terre.
+	var my_id := multiplayer.get_unique_id()
+	if me.carrying != 0:
+		_send_carry(my_id, 0)                       # déposer
+	else:
+		var ally := _nearest_downed_ally(me)
+		if ally:
+			_send_carry(my_id, str(ally.name).to_int())
+
+func _send_carry(carrier_id: int, target_id: int) -> void:
+	if multiplayer.is_server():
+		request_carry(carrier_id, target_id)
+	else:
+		rpc_id(1, "request_carry", carrier_id, target_id)
+
+func _nearest_downed_ally(me: Node2D) -> Node2D:
+	var best: Node2D = null
+	var bd := 120.0
+	for p in get_tree().get_nodes_in_group("players"):
+		if p == me or not p.is_downed or p.carried_by != 0:
+			continue
+		var d: float = me.global_position.distance_to(p.global_position)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+@rpc("any_peer", "reliable")
+func request_carry(carrier_id: int, target_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_apply_carry(carrier_id, target_id)
+
+## Hôte : met à jour l'état porteur/porté (via RPC sur les deux joueurs).
+func _apply_carry(carrier_id: int, target_id: int) -> void:
+	var carrier = $Players.get_node_or_null(str(carrier_id))
+	if carrier == null:
+		return
+	# Lâche l'allié déjà porté, le cas échéant.
+	if carrier.carrying != 0:
+		var prev = $Players.get_node_or_null(str(carrier.carrying))
+		if prev:
+			prev.net_set_carried_by.rpc(0)
+	if target_id == 0:
+		carrier.net_set_carrying.rpc(0)
+		return
+	var t = $Players.get_node_or_null(str(target_id))
+	if t and t.is_downed and t.carried_by == 0:
+		carrier.net_set_carrying.rpc(target_id)
+		t.net_set_carried_by.rpc(carrier_id)
+	else:
+		carrier.net_set_carrying.rpc(0)
+
+func _local_player() -> Node2D:
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.is_multiplayer_authority():
+			return p
+	return null
+
+## Appelle une méthode réseau chez le PROPRIÉTAIRE du joueur : direct si c'est nous
+## (l'hôte joue aussi), sinon RPC (on ne peut pas s'envoyer un rpc_id à soi-même).
+func _to_owner(node: Node, method: String, arg_array: Array) -> void:
+	var owner := str(node.name).to_int()
+	if owner == multiplayer.get_unique_id():
+		node.callv(method, arg_array)
+	else:
+		node.rpc_id.callv([owner, method] + arg_array)
+
+# --- RPC coop (autorité hôte, call_local pour appliquer aussi chez l'hôte) ---
+@rpc("any_peer", "reliable")
+func request_pull_lever(i: int, k: int) -> void:
+	if not multiplayer.is_server() or i < 0 or i >= _n:
+		return
+	if k < 0 or k >= _levers[i].size() or _levers[i][k].pulled:
+		return
+	net_set_lever.rpc(i, k)
+	_recompute_gates()
+
+@rpc("authority", "reliable", "call_local")
+func net_set_lever(i: int, k: int) -> void:
+	if i >= 0 and i < _levers.size() and k >= 0 and k < _levers[i].size():
+		_levers[i][k].pulled = true
+		_levers[i][k].visual.color = Color(0.4, 0.9, 0.4)
+
+## Salle dont dépend la porte (i, k). Interdépendance CROISSANTE avec le nombre de joueurs :
+## à 2 joueurs, dépendance simple sur le voisin (i+1) ; à 3+ joueurs, les DEUX portes d'une
+## salle dépendent de DEUX voisins différents (i+1 et i+2) — coordination plus large et plus
+## complexe à mesure que l'équipe grandit.
+func _dep_room(i: int, k: int) -> int:
+	if _n >= 3:
+		return (i + 1 + k) % _n
+	return (i + 1) % _n
+
+func _recompute_gates() -> void:
+	var states: Array = []
+	for i in _n:
+		var row: Array = []
+		for k in _gates[i].size():
+			row.append(_levers[_dep_room(i, k)][k].pulled)
+		states.append(row)
+	net_set_gates.rpc(states)
+
+@rpc("authority", "reliable", "call_local")
+func net_set_gates(states: Array) -> void:
+	for i in mini(states.size(), _gates.size()):
+		for k in mini(states[i].size(), _gates[i].size()):
+			var open: bool = states[i][k]
+			_gates[i][k].open = open
+			_gates[i][k].shape.set_deferred("disabled", open)   # sûr hors phase physique
+			_gates[i][k].visual.visible = not open
+
+@rpc("authority", "reliable", "call_local")
+func net_collect_key(i: int) -> void:
+	if i < 0 or i >= _keys.size() or _keys[i].collected:
+		return
+	_keys[i].collected = true
+	_keys[i].node.visible = false
+	_team_keys += 1
+	_update_key_label()
+
+@rpc("authority", "reliable", "call_local")
+func net_win() -> void:
+	_won = true
+	if _win_label:
+		_win_label.visible = true
+	GameData.play_music("res://assets/sounds/victory_music.ogg", "", false)
+	_finish_session()
+
+@rpc("authority", "reliable", "call_local")
+func net_game_over() -> void:
+	if _win_label:
+		_win_label.add_theme_color_override("font_color", Color(1, 0.4, 0.4))
+		_win_label.text = GameData.L("coop_defeat")
+		_win_label.visible = true
+	GameData.play_music("res://assets/sounds/gameover_music.ogg", "", false)
+	_finish_session()
+
+func _finish_session() -> void:
+	if _ending:
+		return
+	_ending = true
+	await get_tree().create_timer(5.0).timeout
+	session_ended.emit()
+
+# --- Climax : salle de boss commune ---
+@rpc("authority", "reliable", "call_local")
+func net_boss_begin() -> void:
+	_boss_started = true
+	GameData.play_music(GameData.boss_music(GameData.current_world()), "res://assets/sounds/music_boss.ogg")
+	# Chaque peer téléporte SON joueur dans la salle de boss (répartis).
+	var me := _local_player()
+	if me:
+		var o := GameData.room_origin(_n)
+		me.global_position = o + Vector2(GameData.ROOM_SIZE.x * 0.5 + (_local_index() - 0.5) * 240.0,
+			GameData.ROOM_SIZE.y * 0.72)
+	if _win_label:
+		_win_label.add_theme_color_override("font_color", Color(1, 0.5, 0.5))
+		_win_label.text = GameData.L("coop_guardian_waits")
+		_win_label.visible = true
+		await get_tree().create_timer(2.5).timeout
+		if is_instance_valid(_win_label):
+			_win_label.visible = false
+	if multiplayer.is_server():
+		_spawn_boss()
+
+func _spawn_boss() -> void:
+	var o := GameData.room_origin(_n)
+	var b = $BossSpawner.spawn({"w": GameData.current_world(),
+		"x": o.x + GameData.ROOM_SIZE.x * 0.5, "y": 350.0})
+	if b:
+		b.died.connect(func(_pos): _on_boss_dead())
+
+func _make_boss(data: Dictionary) -> Node:
+	var b := (load("res://scenes/enemies/Boss.tscn") as PackedScene).instantiate()
+	b.world_idx = data.w
+	b.name = "boss"
+	b.position = Vector2(data.x, data.y)
+	return b
+
+func _on_boss_dead() -> void:
+	if multiplayer.is_server():
+		net_win.rpc()
+
+## Index du joueur local dans la liste des peers (pour répartir les positions).
+func _local_index() -> int:
+	var my := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	var i := 0
+	for id in NetManager.peers:
+		if id == my:
+			return i
+		i += 1
+	return 0

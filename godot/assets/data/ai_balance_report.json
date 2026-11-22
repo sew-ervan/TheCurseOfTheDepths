@@ -1,0 +1,200 @@
+[
+  {
+    "profile": "goblin",
+    "fights": 30,
+    "avg_duration_s": 29.03333333333347,
+    "avg_dps": 2.939150401836955,
+    "repeat_rate": 50,
+    "telegraph_pct": 19.51779563719846,
+    "attack_use": {
+      "lunge": 200,
+      "slash": 200
+    },
+    "warnings": [
+      "répétition élevée (\u003e40%) : enrichir le catalogue ou la mémoire"
+    ]
+  },
+  {
+    "profile": "skeleton",
+    "fights": 30,
+    "avg_duration_s": 25.533333333333417,
+    "avg_dps": 4.190600522193198,
+    "repeat_rate": 59.523809523809526,
+    "telegraph_pct": 28.916449086161983,
+    "attack_use": {
+      "bone_throw": 440,
+      "quick_slash": 150,
+      "shield_block": 40
+    },
+    "warnings": [
+      "répétition élevée (\u003e40%) : enrichir le catalogue ou la mémoire"
+    ]
+  },
+  {
+    "profile": "flying_eye",
+    "fights": 30,
+    "avg_duration_s": 26.98666666666677,
+    "avg_dps": 11.450098814229206,
+    "repeat_rate": 33.46153846153846,
+    "telegraph_pct": 46.87499999999961,
+    "attack_use": {
+      "detonate": 10,
+      "dive": 250,
+      "eye_beam": 520
+    },
+    "warnings": null
+  },
+  {
+    "profile": "mushroom",
+    "fights": 30,
+    "avg_duration_s": 30.000000000000146,
+    "avg_dps": 3.133333333333318,
+    "repeat_rate": 67.76119402985074,
+    "telegraph_pct": 31.99999999999989,
+    "attack_use": {
+      "spore_cloud": 100,
+      "spore_shot": 570
+    },
+    "warnings": [
+      "répétition élevée (\u003e40%) : enrichir le catalogue ou la mémoire"
+    ]
+  },
+  {
+    "profile": "shooter",
+    "fights": 30,
+    "avg_duration_s": 27.080000000000112,
+    "avg_dps": 10.536681437715368,
+    "repeat_rate": 29.058823529411764,
+    "telegraph_pct": 54.09896602658728,
+    "attack_use": {
+      "arrow": 550,
+      "power_arrow": 220,
+      "reposition": 80
+    },
+    "warnings": null
+  },
+  {
+    "profile": "necromancer",
+    "fights": 30,
+    "avg_duration_s": 30.000000000000146,
+    "avg_dps": 5.599999999999973,
+    "repeat_rate": 26.547619047619047,
+    "telegraph_pct": 49.33333333333313,
+    "attack_use": {
+      "dark_bolt": 510,
+      "summon_skeleton": 150,
+      "teleport": 180
+    },
+    "warnings": null
+  },
+  {
+    "profile": "sorcerer",
+    "fights": 30,
+    "avg_duration_s": 28.15666666666679,
+    "avg_dps": 9.068308275127224,
+    "repeat_rate": 30.941176470588232,
+    "telegraph_pct": 64.14111518882427,
+    "attack_use": {
+      "fire_zone": 206,
+      "fireball": 534,
+      "nova": 110
+    },
+    "warnings": null
+  },
+  {
+    "profile": "boss_roi_gobelin",
+    "fights": 30,
+    "avg_duration_s": 22.890000000000057,
+    "avg_dps": 8.926751128585968,
+    "repeat_rate": 11.03448275862069,
+    "telegraph_pct": 83.92311052861571,
+    "attack_use": {
+      "charge": 183,
+      "ring_burst": 40,
+      "spread3": 367,
+      "spread5": 220,
+      "summon_add": 60
+    },
+    "warnings": null
+  },
+  {
+    "profile": "boss_roi_liche",
+    "fights": 30,
+    "avg_duration_s": 26.996666666666783,
+    "avg_dps": 9.112236078528174,
+    "repeat_rate": 30.253164556962027,
+    "telegraph_pct": 65.56364983331298,
+    "attack_use": {
+      "bone_spread": 470,
+      "death_ring": 40,
+      "frost_nova": 60,
+      "summon_skeletons": 90,
+      "teleport_strike": 130
+    },
+    "warnings": null
+  },
+  {
+    "profile": "boss_reine_demoniaque",
+    "fights": 30,
+    "avg_duration_s": 25.973333333333432,
+    "avg_dps": 10.94712525667347,
+    "repeat_rate": 27.160493827160494,
+    "telegraph_pct": 66.31801848049317,
+    "attack_use": {
+      "dive_slash": 130,
+      "fire_spread": 473,
+      "flame_zone": 107,
+      "inferno_ring": 40,
+      "meteor": 60
+    },
+    "warnings": null
+  },
+  {
+    "profile": "boss_roi_golem",
+    "fights": 30,
+    "avg_duration_s": 28.820000000000128,
+    "avg_dps": 9.553550774924778,
+    "repeat_rate": 25.13157894736842,
+    "telegraph_pct": 71.59380060143373,
+    "attack_use": {
+      "charge": 90,
+      "ground_wave": 60,
+      "quake": 60,
+      "rock_throw": 400,
+      "slam": 150
+    },
+    "warnings": null
+  },
+  {
+    "profile": "boss_aetherax",
+    "fights": 30,
+    "avg_duration_s": 22.506666666666714,
+    "avg_dps": 10.559834123222727,
+    "repeat_rate": 22.64367816091954,
+    "telegraph_pct": 78.49526066350664,
+    "attack_use": {
+      "gravity_well": 60,
+      "phase_shift": 150,
+      "spiral": 160,
+      "supernova": 60,
+      "void_bolts": 440
+    },
+    "warnings": null
+  },
+  {
+    "profile": "boss_le_createur",
+    "fights": 30,
+    "avg_duration_s": 25.60666666666675,
+    "avg_dps": 11.351210622233756,
+    "repeat_rate": 24.137931034482758,
+    "telegraph_pct": 85.78495183545873,
+    "attack_use": {
+      "genesis": 60,
+      "geometry_bolts": 500,
+      "laser_sweep": 100,
+      "radiant_ring": 80,
+      "summon_shards": 130
+    },
+    "warnings": null
+  }
+]

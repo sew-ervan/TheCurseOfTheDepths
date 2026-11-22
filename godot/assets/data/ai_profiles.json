@@ -1,0 +1,700 @@
+{
+  "profiles": [
+    {
+      "name": "goblin",
+      "family": "melee",
+      "engage_dist": 520,
+      "keep_dist": 0,
+      "move_speed": 110,
+      "flee_hp_pct": 0,
+      "phases": 1,
+      "memory_size": 2,
+      "attacks": [
+        {
+          "name": "slash",
+          "type": "melee",
+          "damage": 12,
+          "range_min": 0,
+          "range_max": 60,
+          "windup": 0.35,
+          "cooldown": 1.2,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "lunge",
+          "type": "charge",
+          "damage": 16,
+          "range_min": 80,
+          "range_max": 240,
+          "windup": 0.5,
+          "cooldown": 3,
+          "weight": 0.6,
+          "min_phase": 1
+        }
+      ]
+    },
+    {
+      "name": "skeleton",
+      "family": "melee",
+      "engage_dist": 560,
+      "keep_dist": 0,
+      "move_speed": 150,
+      "flee_hp_pct": 0,
+      "phases": 1,
+      "memory_size": 2,
+      "attacks": [
+        {
+          "name": "quick_slash",
+          "type": "melee",
+          "damage": 10,
+          "range_min": 0,
+          "range_max": 55,
+          "windup": 0.25,
+          "cooldown": 0.9,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "bone_throw",
+          "type": "ranged",
+          "damage": 9,
+          "range_min": 120,
+          "range_max": 420,
+          "windup": 0.4,
+          "cooldown": 1.8,
+          "weight": 0.8,
+          "min_phase": 1
+        },
+        {
+          "name": "shield_block",
+          "type": "defend",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 120,
+          "windup": 0.2,
+          "cooldown": 4,
+          "weight": 0.4,
+          "min_phase": 1
+        }
+      ]
+    },
+    {
+      "name": "flying_eye",
+      "family": "flyer",
+      "engage_dist": 700,
+      "keep_dist": 0,
+      "move_speed": 190,
+      "flee_hp_pct": 0,
+      "phases": 1,
+      "memory_size": 2,
+      "attacks": [
+        {
+          "name": "dive",
+          "type": "dash",
+          "damage": 20,
+          "range_min": 60,
+          "range_max": 300,
+          "windup": 0.45,
+          "cooldown": 2.2,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "eye_beam",
+          "type": "ranged",
+          "damage": 11,
+          "range_min": 150,
+          "range_max": 480,
+          "windup": 0.5,
+          "cooldown": 1.6,
+          "weight": 0.9,
+          "min_phase": 1
+        },
+        {
+          "name": "detonate",
+          "type": "aoe",
+          "damage": 40,
+          "range_min": 0,
+          "range_max": 70,
+          "windup": 0.7,
+          "cooldown": 99,
+          "weight": 0.5,
+          "min_phase": 1
+        }
+      ]
+    },
+    {
+      "name": "mushroom",
+      "family": "slime",
+      "engage_dist": 440,
+      "keep_dist": 180,
+      "move_speed": 55,
+      "flee_hp_pct": 0,
+      "phases": 1,
+      "memory_size": 2,
+      "attacks": [
+        {
+          "name": "spore_shot",
+          "type": "ranged",
+          "damage": 10,
+          "range_min": 120,
+          "range_max": 420,
+          "windup": 0.4,
+          "cooldown": 1.6,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "spore_cloud",
+          "type": "aoe",
+          "damage": 8,
+          "range_min": 0,
+          "range_max": 160,
+          "windup": 0.6,
+          "cooldown": 3.5,
+          "weight": 0.5,
+          "min_phase": 1
+        }
+      ]
+    },
+    {
+      "name": "shooter",
+      "family": "archer",
+      "engage_dist": 600,
+      "keep_dist": 300,
+      "move_speed": 90,
+      "flee_hp_pct": 0,
+      "phases": 1,
+      "memory_size": 2,
+      "attacks": [
+        {
+          "name": "arrow",
+          "type": "ranged",
+          "damage": 12,
+          "range_min": 200,
+          "range_max": 560,
+          "windup": 0.45,
+          "cooldown": 1.5,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "reposition",
+          "type": "dash",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 120,
+          "windup": 0.2,
+          "cooldown": 2.5,
+          "weight": 0.6,
+          "min_phase": 1
+        },
+        {
+          "name": "power_arrow",
+          "type": "ranged",
+          "damage": 22,
+          "range_min": 250,
+          "range_max": 560,
+          "windup": 0.8,
+          "cooldown": 4,
+          "weight": 0.5,
+          "min_phase": 1
+        }
+      ]
+    },
+    {
+      "name": "necromancer",
+      "family": "summoner",
+      "engage_dist": 640,
+      "keep_dist": 360,
+      "move_speed": 70,
+      "flee_hp_pct": 0.25,
+      "phases": 1,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "dark_bolt",
+          "type": "ranged",
+          "damage": 14,
+          "range_min": 150,
+          "range_max": 560,
+          "windup": 0.5,
+          "cooldown": 1.8,
+          "weight": 0.9,
+          "min_phase": 1
+        },
+        {
+          "name": "summon_skeleton",
+          "type": "summon",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 640,
+          "windup": 0.9,
+          "cooldown": 7,
+          "weight": 0.7,
+          "min_phase": 1
+        },
+        {
+          "name": "teleport",
+          "type": "dash",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 999,
+          "windup": 0.3,
+          "cooldown": 5,
+          "weight": 0.5,
+          "min_phase": 1
+        }
+      ]
+    },
+    {
+      "name": "sorcerer",
+      "family": "mage",
+      "engage_dist": 620,
+      "keep_dist": 320,
+      "move_speed": 80,
+      "flee_hp_pct": 0,
+      "phases": 1,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "fireball",
+          "type": "ranged",
+          "damage": 15,
+          "range_min": 180,
+          "range_max": 560,
+          "windup": 0.5,
+          "cooldown": 1.6,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "fire_zone",
+          "type": "aoe",
+          "damage": 12,
+          "range_min": 100,
+          "range_max": 420,
+          "windup": 0.8,
+          "cooldown": 4.5,
+          "weight": 0.6,
+          "min_phase": 1
+        },
+        {
+          "name": "nova",
+          "type": "aoe",
+          "damage": 20,
+          "range_min": 0,
+          "range_max": 220,
+          "windup": 1,
+          "cooldown": 6,
+          "weight": 0.4,
+          "min_phase": 1
+        }
+      ]
+    },
+    {
+      "name": "boss_roi_gobelin",
+      "family": "boss",
+      "engage_dist": 900,
+      "keep_dist": 220,
+      "move_speed": 90,
+      "flee_hp_pct": 0,
+      "phases": 3,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "spread3",
+          "type": "ranged",
+          "damage": 10,
+          "range_min": 150,
+          "range_max": 560,
+          "windup": 0.6,
+          "cooldown": 2,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "charge",
+          "type": "charge",
+          "damage": 20,
+          "range_min": 100,
+          "range_max": 400,
+          "windup": 0.7,
+          "cooldown": 4,
+          "weight": 0.8,
+          "min_phase": 1
+        },
+        {
+          "name": "spread5",
+          "type": "ranged",
+          "damage": 10,
+          "range_min": 150,
+          "range_max": 560,
+          "windup": 0.6,
+          "cooldown": 1.6,
+          "weight": 1,
+          "min_phase": 2
+        },
+        {
+          "name": "summon_add",
+          "type": "summon",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 640,
+          "windup": 1,
+          "cooldown": 8,
+          "weight": 0.7,
+          "min_phase": 2
+        },
+        {
+          "name": "ring_burst",
+          "type": "aoe",
+          "damage": 14,
+          "range_min": 0,
+          "range_max": 300,
+          "windup": 0.9,
+          "cooldown": 5,
+          "weight": 0.9,
+          "min_phase": 3
+        }
+      ]
+    },
+    {
+      "name": "boss_roi_liche",
+      "family": "boss",
+      "engage_dist": 900,
+      "keep_dist": 220,
+      "move_speed": 90,
+      "flee_hp_pct": 0,
+      "phases": 3,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "bone_spread",
+          "type": "ranged",
+          "damage": 11,
+          "range_min": 150,
+          "range_max": 560,
+          "windup": 0.6,
+          "cooldown": 1.8,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "teleport_strike",
+          "type": "dash",
+          "damage": 16,
+          "range_min": 0,
+          "range_max": 300,
+          "windup": 0.5,
+          "cooldown": 4.5,
+          "weight": 0.7,
+          "min_phase": 1
+        },
+        {
+          "name": "summon_skeletons",
+          "type": "summon",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 640,
+          "windup": 1,
+          "cooldown": 7,
+          "weight": 0.9,
+          "min_phase": 2
+        },
+        {
+          "name": "frost_nova",
+          "type": "aoe",
+          "damage": 18,
+          "range_min": 0,
+          "range_max": 260,
+          "windup": 0.9,
+          "cooldown": 5.5,
+          "weight": 0.8,
+          "min_phase": 2
+        },
+        {
+          "name": "death_ring",
+          "type": "aoe",
+          "damage": 16,
+          "range_min": 0,
+          "range_max": 320,
+          "windup": 1,
+          "cooldown": 4,
+          "weight": 1,
+          "min_phase": 3
+        }
+      ]
+    },
+    {
+      "name": "boss_reine_demoniaque",
+      "family": "boss",
+      "engage_dist": 900,
+      "keep_dist": 220,
+      "move_speed": 90,
+      "flee_hp_pct": 0,
+      "phases": 3,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "fire_spread",
+          "type": "ranged",
+          "damage": 12,
+          "range_min": 150,
+          "range_max": 560,
+          "windup": 0.55,
+          "cooldown": 1.7,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "dive_slash",
+          "type": "dash",
+          "damage": 18,
+          "range_min": 80,
+          "range_max": 360,
+          "windup": 0.5,
+          "cooldown": 4,
+          "weight": 0.8,
+          "min_phase": 1
+        },
+        {
+          "name": "flame_zone",
+          "type": "aoe",
+          "damage": 14,
+          "range_min": 100,
+          "range_max": 420,
+          "windup": 0.8,
+          "cooldown": 4.5,
+          "weight": 0.8,
+          "min_phase": 2
+        },
+        {
+          "name": "meteor",
+          "type": "aoe",
+          "damage": 24,
+          "range_min": 0,
+          "range_max": 280,
+          "windup": 1.1,
+          "cooldown": 6,
+          "weight": 0.7,
+          "min_phase": 2
+        },
+        {
+          "name": "inferno_ring",
+          "type": "aoe",
+          "damage": 18,
+          "range_min": 0,
+          "range_max": 340,
+          "windup": 1,
+          "cooldown": 3.8,
+          "weight": 1,
+          "min_phase": 3
+        }
+      ]
+    },
+    {
+      "name": "boss_roi_golem",
+      "family": "boss",
+      "engage_dist": 900,
+      "keep_dist": 220,
+      "move_speed": 90,
+      "flee_hp_pct": 0,
+      "phases": 3,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "rock_throw",
+          "type": "ranged",
+          "damage": 14,
+          "range_min": 150,
+          "range_max": 520,
+          "windup": 0.7,
+          "cooldown": 2.2,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "slam",
+          "type": "aoe",
+          "damage": 22,
+          "range_min": 0,
+          "range_max": 240,
+          "windup": 0.9,
+          "cooldown": 4.5,
+          "weight": 0.9,
+          "min_phase": 1
+        },
+        {
+          "name": "ground_wave",
+          "type": "aoe",
+          "damage": 16,
+          "range_min": 0,
+          "range_max": 360,
+          "windup": 1,
+          "cooldown": 5,
+          "weight": 0.8,
+          "min_phase": 2
+        },
+        {
+          "name": "charge",
+          "type": "charge",
+          "damage": 26,
+          "range_min": 120,
+          "range_max": 420,
+          "windup": 0.8,
+          "cooldown": 5.5,
+          "weight": 0.8,
+          "min_phase": 2
+        },
+        {
+          "name": "quake",
+          "type": "aoe",
+          "damage": 20,
+          "range_min": 0,
+          "range_max": 420,
+          "windup": 1.2,
+          "cooldown": 4,
+          "weight": 1,
+          "min_phase": 3
+        }
+      ]
+    },
+    {
+      "name": "boss_aetherax",
+      "family": "boss",
+      "engage_dist": 900,
+      "keep_dist": 220,
+      "move_speed": 90,
+      "flee_hp_pct": 0,
+      "phases": 3,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "void_bolts",
+          "type": "ranged",
+          "damage": 12,
+          "range_min": 150,
+          "range_max": 560,
+          "windup": 0.5,
+          "cooldown": 1.6,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "phase_shift",
+          "type": "dash",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 999,
+          "windup": 0.4,
+          "cooldown": 5,
+          "weight": 0.6,
+          "min_phase": 1
+        },
+        {
+          "name": "spiral",
+          "type": "ranged",
+          "damage": 11,
+          "range_min": 100,
+          "range_max": 560,
+          "windup": 0.7,
+          "cooldown": 2.5,
+          "weight": 0.9,
+          "min_phase": 2
+        },
+        {
+          "name": "gravity_well",
+          "type": "aoe",
+          "damage": 16,
+          "range_min": 0,
+          "range_max": 320,
+          "windup": 1,
+          "cooldown": 5.5,
+          "weight": 0.8,
+          "min_phase": 2
+        },
+        {
+          "name": "supernova",
+          "type": "aoe",
+          "damage": 28,
+          "range_min": 0,
+          "range_max": 420,
+          "windup": 1.3,
+          "cooldown": 5,
+          "weight": 1,
+          "min_phase": 3
+        }
+      ]
+    },
+    {
+      "name": "boss_le_createur",
+      "family": "boss",
+      "engage_dist": 900,
+      "keep_dist": 220,
+      "move_speed": 90,
+      "flee_hp_pct": 0,
+      "phases": 3,
+      "memory_size": 3,
+      "attacks": [
+        {
+          "name": "geometry_bolts",
+          "type": "ranged",
+          "damage": 13,
+          "range_min": 150,
+          "range_max": 560,
+          "windup": 0.55,
+          "cooldown": 1.6,
+          "weight": 1,
+          "min_phase": 1
+        },
+        {
+          "name": "summon_shards",
+          "type": "summon",
+          "damage": 0,
+          "range_min": 0,
+          "range_max": 640,
+          "windup": 1,
+          "cooldown": 7,
+          "weight": 0.8,
+          "min_phase": 1
+        },
+        {
+          "name": "laser_sweep",
+          "type": "aoe",
+          "damage": 18,
+          "range_min": 100,
+          "range_max": 520,
+          "windup": 0.9,
+          "cooldown": 4.5,
+          "weight": 0.9,
+          "min_phase": 2
+        },
+        {
+          "name": "radiant_ring",
+          "type": "aoe",
+          "damage": 16,
+          "range_min": 0,
+          "range_max": 340,
+          "windup": 1,
+          "cooldown": 3.5,
+          "weight": 1,
+          "min_phase": 2
+        },
+        {
+          "name": "genesis",
+          "type": "aoe",
+          "damage": 30,
+          "range_min": 0,
+          "range_max": 460,
+          "windup": 1.4,
+          "cooldown": 6,
+          "weight": 1,
+          "min_phase": 3
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

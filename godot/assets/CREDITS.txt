@@ -1,0 +1,22 @@
+THE CURSE OF THE DEPTHS
+=======================
+
+Conception, code et game design : Ervan34
+
+Musique : mintodog (https://opengameart.org/users/mintodog)
+  - Menu / Hub : Magic Puzzle Title
+  - Exploration : Trance Dungeon
+  - Boss : Hard Battle 2, Trance Boss Battle, Heavy Battle 1, Hard Dungeon,
+           Heavy Dungeon, Heavy Boss Battle 1, Heavy Boss Battle 2
+  - Victoire : Cozy Puzzle Clear
+  - Défaite : Cozy Puzzle Failure
+  Récupérées sur OpenGameArt.org — merci de respecter la licence indiquée
+  sur chaque page (CC0 / CC-BY selon les pistes).
+
+Graphismes personnages : LuizMelo — « Tiny RPG Character Asset Pack »
+  (Soldier & Orc), distribué gratuitement sur itch.io. Sprites adaptés
+  (recadrage, mise au format, différenciation des classes).
+
+Moteur : Godot Engine 4.7
+
+Remerciements aux communautés Godot, itch.io et OpenGameArt.

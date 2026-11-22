@@ -14,7 +14,7 @@ Rogue-lite d'action en vue de dessus : explorez 6 mondes, affrontez
 
 1. Gardez TOUS les fichiers de ce dossier ensemble (l'exe a besoin
    du dossier "assets" et des fichiers .dll a cote de lui).
-2. Double-cliquez sur  ForsakenDepthsV1.exe
+2. Double-cliquez sur  TheCurseOfTheDepths.exe
 
    -> Si Windows affiche un avertissement bleu "Windows a protege
       votre ordinateur" (editeur inconnu, car le jeu n'est pas signe

@@ -1,0 +1,424 @@
+extends Enemy
+class_name Boss
+## Boss. Portage de src/Boss.{h,cpp}. Étend Enemy (groupe "enemies", try_melee_hit,
+## get_bounds héritent) mais possède sa propre IA : phases, tirs en cercle, invocation,
+## et forme finale pour le Créateur (monde 6).
+
+var world_idx: int = 0
+var boss_name: String = ""
+var phase: int = 1
+var active: bool = true          # dormant tant que le joueur ne l'a pas défié (solo)
+# « Le Reflet » : boss final du monde nocturne (fin de boucle). C'est le joueur lui-même,
+# corrompu ; 3 phases ; plus fort à CHAQUE boucle, jusqu'à l'impossible.
+var reflection := false
+var reflection_class := 0
+signal phase_changed(phase: int)
+
+var _atk_t := 0.0
+var _special_t := 0.0
+# --- IA de décision (profils Go, Utility-AI + mémoire) ---
+const BOSS_PROFILE_NAMES := ["boss_roi_gobelin", "boss_roi_liche", "boss_reine_demoniaque",
+	"boss_roi_golem", "boss_aetherax", "boss_le_createur"]
+# _ai_cd / _ai_mem / _lunge_t sont hérités d'Enemy (mêmes champs IA ; le boss les pilote
+# dans son propre _physics_process).
+var _idle_t := 0.0
+var _boss_scale := 1.0
+var _second_form := false
+var _spiral_ang := 0.0        # angle courant de la spirale (patterns tournants)
+
+# Cinématique d'entrée : à l'activation, le boss "se réveille" (grandit + rugit) et
+# reste INVULNÉRABLE tant qu'elle dure — évite de le tuer avant qu'il puisse agir.
+const INTRO_DUR := 2.6
+var _in_intro := false
+var _intro_t := 0.0
+
+# Enrage : après un temps de combat, le boss accélère ses attaques (anti-cheese, tension).
+const ENRAGE_TIME := 35.0
+var _fight_t := 0.0
+var _enraged := false
+
+# Renseigné AVANT add_child : détermine le boss.
+func _configure_type() -> void:
+	if reflection:
+		_configure_reflection()
+		return
+	match world_idx:
+		0: boss_name = "Le Roi Gobelin";      max_health = 400;  damage = 15
+		1: boss_name = "Le Roi Liche";        max_health = 600;  damage = 20
+		2: boss_name = "La Reine Demoniaque"; max_health = 900;  damage = 25
+		3: boss_name = "Le Roi Golem";        max_health = 1200; damage = 30
+		4: boss_name = "Aetherax l'Infini";   max_health = 2000; damage = 40
+		5: boss_name = "Le Createur";         max_health = 2600; damage = 45
+		6: boss_name = "L'Ombre Primordiale"; max_health = 3200; damage = 50
+		_: boss_name = "Anomalie";            max_health = 500;  damage = 20
+	speed = 80.0
+	# Difficulté.
+	match GameData.difficulty:
+		GameData.Difficulty.EASY:
+			max_health = int(max_health * 0.7); damage = int(damage * 0.7); speed *= 0.9
+		GameData.Difficulty.HARD:
+			max_health = int(max_health * 1.5); damage = int(damage * 1.3); speed *= 1.25
+	# Boucle NG+ : par PALIER de cycle complet (loop_count/WORLD_COUNT), pas par monde —
+	# sinon la mise à l'échelle est exponentielle dès la 1re descente (bug d'équilibrage).
+	var ng_tier: int = int(GameData.loop_count / GameData.WORLD_COUNT)
+	for i in ng_tier:
+		max_health = int(max_health * 1.4); damage = int(damage * 1.25); speed *= 1.1
+	# Coop : boss plus coriace selon le nombre de joueurs (fixé par SharedWorld au spawn).
+	if hp_scale != 1.0:
+		max_health = maxi(1, int(max_health * hp_scale))
+	health = max_health
+
+	# Boss 1 & 2 = spritesheets 8×4 → GameData extrait UNE frame propre (fond noir retiré) ;
+	# 3-6 = portraits uniques. Fini l'affichage de toute la planche.
+	var tex := GameData.boss_texture(world_idx)
+	if tex:
+		_sprite.texture = tex
+		_sprite.hframes = 1
+		_sprite.vframes = 1
+		var big: float = maxf(tex.get_size().x, tex.get_size().y)
+		_boss_scale = 230.0 / big if big > 0 else 2.2
+		_sprite.scale = Vector2(_boss_scale, _boss_scale)
+		if world_idx == 6:                       # L'Ombre Primordiale : teinte distincte
+			_sprite.modulate = Color(0.7, 0.4, 0.95)
+			_base_tint = Color(0.7, 0.4, 0.95)
+
+## « Le Reflet » : stats qui grimpent à chaque boucle (jusqu'à l'impossible), apparence =
+## la classe du joueur, teintée de corruption. 3 phases (gérées dans take_damage).
+func _configure_reflection() -> void:
+	boss_name = GameData.reflet_name()
+	var loops: int = maxi(1, GameData.ngplus_tier())     # nb de boucles complétées (>=1 ici)
+	max_health = 2200 + 1500 * (loops - 1)
+	damage = 38 + 12 * (loops - 1)
+	speed = 100.0 + 6.0 * (loops - 1)
+	match GameData.difficulty:
+		GameData.Difficulty.EASY:
+			max_health = int(max_health * 0.8); damage = int(damage * 0.85)
+		GameData.Difficulty.HARD:
+			max_health = int(max_health * 1.4); damage = int(damage * 1.25); speed *= 1.15
+	if hp_scale != 1.0:
+		max_health = maxi(1, int(max_health * hp_scale))
+	health = max_health
+	# Apparence : le reflet du joueur — sa propre classe, corrompue (violet sombre).
+	var tex := load(GameData.class_texture_path(reflection_class)) as Texture2D
+	if tex == null:
+		tex = load("res://assets/textures/player.png") as Texture2D
+	if tex:
+		_sprite.texture = tex
+		var sz := tex.get_size()
+		var fc := int(sz.x / sz.y) if (sz.y > 0 and sz.x > sz.y) else 1
+		_sprite.hframes = maxi(1, fc)
+		_sprite.frame = 0
+		_boss_scale = 150.0 / sz.y if sz.y > 0 else 3.0
+		_sprite.scale = Vector2(_boss_scale, _boss_scale)
+	_base_tint = Color(0.55, 0.2, 0.95)
+	_sprite.modulate = _base_tint
+
+func _texture_name() -> String:
+	var names := [
+		"Boss_1_Le_Roi_Gobelin.png", "Boss_2_Le_Roi_Liche.png",
+		"Boss_3_La_Reine_Demoniaque.png", "Boss_4_Le_Roi_Golem.png",
+		"Boss_5_Aetherax.png", "Boss_6_Le_Createur.png",
+	]
+	return names[world_idx] if world_idx >= 0 and world_idx < 6 else names[5]
+
+func _physics_process(delta: float) -> void:
+	_idle_t += delta
+	# Client coop : le boss est simulé par l'hôte ; on interpole + petite lévitation.
+	if _coop and not is_multiplayer_authority():
+		global_position = global_position.lerp(_net_pos, 0.2)
+		_sprite.position.y = sin(_idle_t * 2.2) * 6.0
+		if _hurt_flash > 0.0:
+			_hurt_flash -= delta
+			_sprite.modulate = Color(1, 0.4, 0.4) if _hurt_flash > 0.0 else _base_tint
+		return
+
+	# En coop, l'hôte cible le joueur le plus proche (de la salle de boss).
+	if _coop:
+		target = _nearest_player()
+	if target == null or not is_instance_valid(target):
+		return
+	# Dormant (pas encore défié) : lévitation seulement, aucune IA ni attaque.
+	if not active:
+		_procedural_anim()
+		if _coop:
+			_enemy_sync.rpc(global_position, health)
+		return
+	# Cinématique d'entrée : le boss se réveille (invulnérable), pas encore d'attaque.
+	if _in_intro:
+		_intro_t -= delta
+		_intro_anim()
+		if _coop:
+			_enemy_sync.rpc(global_position, health)
+		if _intro_t <= 0.0:
+			_in_intro = false          # le combat commence vraiment
+			GameData.hide_letterbox(_letterbox)
+			_letterbox = null
+		return
+	_atk_t += delta
+	_special_t += delta
+	_fight_t += delta
+	AIBrain.tick_cooldowns(_ai_cd, delta)
+	if not _enraged and _fight_t > ENRAGE_TIME:
+		_enrage()
+
+	var to_player := target.global_position - global_position
+	var dist := maxf(to_player.length(), 0.001)
+	if _lunge_t > 0.0:
+		# Charge : fonce sur le joueur bien plus vite qu'en déplacement normal.
+		_lunge_t -= delta
+		velocity = (to_player / dist) * speed * 4.0
+		move_and_slide()
+		_clamp_to_room()
+	elif dist > 200.0:
+		velocity = (to_player / dist) * speed
+		move_and_slide()
+		_clamp_to_room()
+	else:
+		velocity = Vector2.ZERO
+
+	_run_patterns()              # coop-aware (projectiles/invocations routés vers l'hôte)
+	_procedural_anim()
+
+	if _coop:
+		_enemy_sync.rpc(global_position, health)
+
+## Tir d'un projectile de boss (route solo/coop de façon transparente).
+func _fire(d: Vector2, spd: float) -> void:
+	if _coop:
+		var cw := get_tree().get_first_node_in_group("coop_world")
+		if cw:
+			cw.spawn_enemy_projectile(global_position, d, spd, damage, false)
+		return
+	var proj := PROJECTILE_SCENE.instantiate()
+	proj.setup(global_position, d, spd, damage, false)
+	if projectile_parent:
+		projectile_parent.add_child(proj)
+	else:
+		get_parent().add_child(proj)
+
+func _aim_dir() -> Vector2:
+	if target == null or not is_instance_valid(target):
+		return Vector2.RIGHT
+	return (target.global_position - global_position).normalized()
+
+# --- Briques de patterns ---
+func _p_ring(count: int, spd: float, offset := 0.0) -> void:
+	for i in count:
+		var ang := TAU * i / count + offset
+		_fire(Vector2(cos(ang), sin(ang)), spd)
+
+func _p_spread(count: int, spread: float, spd: float) -> void:
+	var base := _aim_dir().angle()
+	for i in count:
+		var t := 0.0 if count == 1 else (float(i) / (count - 1) - 0.5)
+		_fire(Vector2.from_angle(base + t * spread), spd)
+
+func _p_summon() -> void:
+	_spawn_sibling(Enemy.Type.CHASER, global_position + Vector2(100, 0))
+	_spawn_sibling(Enemy.Type.CHASER, global_position + Vector2(-100, 0))
+
+## Patterns d'attaque — SIGNATURE distincte par boss (monde).
+## Déclenche l'enrage : patterns plus rapides, déplacement accéléré, teinte rouge + bannière.
+func _enrage() -> void:
+	_enraged = true
+	speed *= 1.35
+	_base_tint = Color(1.0, 0.35, 0.3)
+	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -70), GameData.L("boss_enraged"), Color(1.0, 0.3, 0.2), 42)
+
+## Patterns du Reflet : il combat comme un joueur poussé à l'extrême — volées visées + anneaux,
+## de plus en plus denses selon la phase, avec invocations d'échos en phases avancées.
+func _reflection_patterns() -> void:
+	var period := 2.0
+	if phase == 2: period = 1.3
+	if phase == 3: period = 0.8
+	if _enraged: period *= 0.7
+	if _atk_t > period:
+		_atk_t = 0.0
+		_spiral_ang += 0.4
+		match phase:
+			1:
+				_p_spread(3, deg_to_rad(30), 320.0)
+			2:
+				_p_ring(10, 260.0, _spiral_ang)
+				_p_spread(3, deg_to_rad(35), 340.0)
+			_:
+				_p_ring(16, 300.0, _spiral_ang)
+				_p_spread(5, deg_to_rad(45), 360.0)
+	# Échos : le reflet s'appelle lui-même en renfort (phases 2+).
+	if _special_t > 6.0 and phase >= 2:
+		_special_t = 0.0
+		_p_summon()
+	# Charge en phase 3 (il fond sur toi comme tu fondrais sur lui).
+	if _lunge_t <= 0.0 and phase == 3 and _special_t > 2.5 and randf() < 0.03:
+		_lunge_t = 0.6
+
+func _run_patterns() -> void:
+	if reflection:
+		_reflection_patterns()
+		return
+	var period := 3.0 if phase == 1 else 1.5
+	if _enraged:
+		period *= 0.6                 # attaques ~40 % plus fréquentes
+	# --- Sélection pilotée par l'IA (profil Go) : attaque variée selon distance/phase + mémoire ---
+	var prof: String = BOSS_PROFILE_NAMES[world_idx] if world_idx >= 0 and world_idx < BOSS_PROFILE_NAMES.size() else ""
+	if prof != "" and AIBrain.has_profile(prof) and target != null and is_instance_valid(target):
+		if _atk_t > period:
+			_atk_t = 0.0
+			var dist := global_position.distance_to(target.global_position)
+			var action := AIBrain.pick_action(prof, dist, phase, _ai_cd, _ai_mem)
+			if not action.is_empty():
+				_execute_boss_action(action)
+		return
+	if _atk_t > period:
+		_atk_t = 0.0
+		match world_idx:
+			0:   # Roi Gobelin : simple triple tir visé.
+				_p_spread(3 if phase == 1 else 5, deg_to_rad(30), 300.0)
+			1:   # Roi Liche : anneau dense.
+				_p_ring(8 if phase == 1 else 16, 250.0)
+			2:   # Reine Démoniaque : spirale tournante.
+				_spiral_ang += 0.5
+				_p_ring(6 if phase == 1 else 10, 260.0, _spiral_ang)
+			3:   # Roi Golem : anneau lent + charge périodique (brute au corps-à-corps).
+				_p_ring(10 if phase == 2 else 6, 200.0)
+			4:   # Aetherax : anneaux jumeaux décalés (mur en expansion).
+				_p_ring(12, 220.0)
+				_p_ring(12, 300.0, deg_to_rad(15))
+			5:   # Le Créateur : alterne spirale et rafale visée.
+				_spiral_ang += 0.4
+				if _second_form:
+					_p_ring(14, 280.0, _spiral_ang)
+					_p_spread(5, deg_to_rad(40), 340.0)
+				elif int(_idle_t) % 2 == 0:
+					_p_ring(10, 260.0, _spiral_ang)
+				else:
+					_p_spread(5, deg_to_rad(40), 320.0)
+			6:   # L'Ombre Primordiale : tout, plus vite.
+				_spiral_ang += 0.6
+				_p_ring(12 if phase == 1 else 18, 300.0, _spiral_ang)
+				_p_spread(3, deg_to_rad(25), 360.0)
+			_:
+				_p_ring(8, 250.0)
+	# Invocations : Liche & Aetherax (& Ombre).
+	if _special_t > 7.0:
+		_special_t = 0.0
+		if world_idx == 1 or world_idx == 4 or world_idx == 6:
+			_p_summon()
+	# Charge : Golem & Ombre foncent sur le joueur en phase 2.
+	if _lunge_t <= 0.0 and phase == 2 and (world_idx == 3 or world_idx == 6):
+		if _special_t > 3.5 and randf() < 0.02:
+			_lunge_t = 0.6
+
+## Exécute l'attaque choisie par l'IA via les patterns existants (type -> pattern).
+## L'animation suit le type d'attaque (pas de coup d'épée sur un sort).
+func _execute_boss_action(action: Dictionary) -> void:
+	var t := String(action.get("type", "ranged"))
+	match t:
+		"ranged":
+			_p_spread(3 if phase == 1 else 5, deg_to_rad(28 + 6 * phase), 300.0 + 20.0 * phase)
+		"aoe":
+			_spiral_ang += 0.45
+			_p_ring(8 + 4 * phase, 230.0 + 20.0 * phase, _spiral_ang)
+		"charge":
+			if _lunge_t <= 0.0:
+				_lunge_t = 0.6
+		"dash":
+			# repositionnement court vers une nouvelle position près du joueur
+			if _lunge_t <= 0.0:
+				_lunge_t = 0.35
+		"summon":
+			_p_summon()
+		_:
+			_p_spread(4, deg_to_rad(32), 310.0)
+
+## Démarre la cinématique d'entrée (appelée par la salle quand le joueur défie le boss).
+var _letterbox: CanvasLayer
+func start_intro() -> void:
+	_in_intro = true
+	_intro_t = INTRO_DUR
+	GameData.play_sfx("sfx_boss_roar", -2.0)   # rugissement d'éveil (SFX généré)
+	_sprite.scale = Vector2(_boss_scale * 0.45, _boss_scale * 0.45)
+	_sprite.modulate = Color(1, 1, 1)
+	_letterbox = GameData.show_letterbox(get_tree().root)   # bandes ciné pendant l'éveil
+	# Illustration IA du boss affichée pendant l'éveil (fondu), retirée avec le letterbox.
+	if _letterbox != null and GameData.has_boss_portrait(world_idx):
+		var tr := TextureRect.new()
+		tr.texture = load(GameData.boss_portrait_path(world_idx))
+		tr.anchor_left = 0.5; tr.anchor_right = 0.5; tr.anchor_top = 0.5; tr.anchor_bottom = 0.5
+		tr.offset_left = -190; tr.offset_right = 190; tr.offset_top = -215; tr.offset_bottom = 165
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.modulate.a = 0.0
+		_letterbox.add_child(tr)
+		create_tween().tween_property(tr, "modulate:a", 1.0, 0.6)
+
+## Animation d'éveil : le boss surgit (montée + grossissement avec rebond) et rugit
+## (pulsations lumineuses + tremblement) sur toute la durée de la cinématique.
+func _intro_anim() -> void:
+	var p := clampf(1.0 - _intro_t / INTRO_DUR, 0.0, 1.0)   # progression 0 -> 1
+	var eased := 1.0 - pow(1.0 - p, 3.0)                    # ease-out cubique
+	var s: float = _boss_scale * lerp(0.45, 1.0, eased)
+	var face := -1.0 if (target and target.global_position.x < global_position.x) else 1.0
+	var shudder := sin(p * 42.0) * (1.0 - p) * 5.0          # tremblement décroissant
+	_sprite.position.y = lerp(30.0, 0.0, eased) + shudder
+	_sprite.scale = Vector2(face * s, s)
+	# Rugissement : éclats lumineux qui s'atténuent quand la forme se stabilise.
+	var glow := (0.5 + 0.5 * sin(p * 20.0)) * (1.0 - eased) * 0.6
+	_sprite.modulate = Color(1, 1, 1).lerp(_base_tint, eased) + Color(glow, glow, glow, 0.0)
+
+func _procedural_anim() -> void:
+	# Image unique animée : lévitation + respiration + regard vers le joueur.
+	var rage := 1.8 if phase >= 2 else 1.0
+	var bob := sin(_idle_t * 2.2 * rage) * 6.0 * rage
+	var breath := 1.0 + sin(_idle_t * 1.6 * rage) * 0.035
+	var face := -1.0 if target.global_position.x < global_position.x else 1.0
+	_sprite.position.y = bob
+	_sprite.scale = Vector2(face * _boss_scale * breath, _boss_scale * breath)
+
+func get_bounds() -> Rect2:
+	# Le Reflet a la stature d'un joueur (humanoïde), pas d'un colosse -> hitbox plus fine.
+	var half := Vector2(70, 95) if reflection else Vector2(115, 115) * _boss_scale
+	return Rect2(global_position - half, half * 2.0)
+
+func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
+	# INVULNÉRABLE tant que le boss n'est pas réveillé (dormant) ou pendant sa
+	# cinématique d'entrée : impossible de le tuer avant qu'il puisse riposter.
+	if not active or _in_intro:
+		return
+	health -= dmg
+	_hurt_flash = 0.12
+	var tpos := global_position + Vector2(0, -60.0)   # au-dessus du grand sprite
+	if crit:
+		GameData.spawn_floating_text(get_parent(), tpos, str(dmg) + " !", Color(1.0, 0.55, 0.15), 38)
+	else:
+		GameData.spawn_floating_text(get_parent(), tpos, str(dmg), Color(1.0, 0.85, 0.3))
+	velocity += knockback * 0.2          # résistance au recul
+	if reflection:
+		# 3 phases : 2/3 puis 1/3 des PV. Chaque passage = réplique + intensification.
+		if phase == 1 and health < max_health * 2 / 3:
+			phase = 2
+			_base_tint = Color(0.85, 0.25, 0.55)
+			phase_changed.emit(2)
+		elif phase == 2 and health < max_health / 3:
+			phase = 3
+			speed *= 1.2
+			_base_tint = Color(1.0, 0.2, 0.25)
+			phase_changed.emit(3)
+	elif phase == 1 and health < max_health / 2:
+		phase = 2
+		_base_tint = Color(1, 0.4, 0.4)
+	# Créateur : seconde forme quand il tombe la première fois.
+	if world_idx == 5 and health <= 0 and not _second_form:
+		health = max_health
+		_second_form = true
+		boss_name = "Le Createur (Forme Finale)"
+		_base_tint = Color(1, 0.4, 1)
+		_boss_scale *= 1.6
+		return
+	if health <= 0:
+		GameData.spawn_shockwave(get_parent(), global_position)              # onde de choc
+		GameData.spawn_dissolve(get_parent(), _sprite, Color(0.85, 0.4, 1.0)) # désagrégation
+		spawn_death_particles(40, 6.0)
+		died.emit(global_position)
+		queue_free()

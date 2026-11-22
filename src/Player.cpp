@@ -19,9 +19,11 @@ Player::Player(const sf::Texture& texture, PlayerClass pClass)
 
     // Initialisation des stats selon la classe
     if (m_class == PlayerClass::Knight) {
-        m_stats = {150, 25.f, 180.f, 10, 5}; 
+        // Guerrier : tank. Beaucoup de vie et d'armure, un peu plus lent.
+        // PAS de dash (voir canEverDash) ni d'attaque à distance.
+        m_stats = {220, 25.f, 165.f, 25, 5};
         m_hasRangedWeapon = false;
-    } 
+    }
     else if (m_class == PlayerClass::Assassin) {
         m_stats = {80, 15.f, 260.f, 5, 25};  
         m_hasRangedWeapon = false;
@@ -125,9 +127,9 @@ void Player::update(float dt, bool up, bool down, bool left, bool right, bool da
         m_isMoving = false;
     }
 
-    // --- DÉCLENCHEMENT DU DASH (toutes les classes) ---
+    // --- DÉCLENCHEMENT DU DASH (Assassin uniquement) ---
     // Le dash offre 0.3s d'invincibilité (via isDashing) et se recharge en 10s.
-    if (dash && m_dashCooldown <= 0.f && !m_isDashing) {
+    if (dash && canEverDash() && m_dashCooldown <= 0.f && !m_isDashing) {
         m_isDashing = true;
         m_dashTimer = 0.3f;                  // Durée du dash = fenêtre d'invincibilité (0.3s)
         m_dashCooldown = m_dashMaxCooldown;

@@ -1,0 +1,697 @@
+extends CharacterBody2D
+class_name Enemy
+## Ennemi. Portage de src/Enemy.{h,cpp}.
+## Un seul script pilote tous les types via `enemy_type`.
+
+signal died(pos: Vector2)
+
+enum Type { WALKER, CHASER, SHOOTER, KAMIKAZE, SLIME, SMALL_SLIME, NECROMANCER, SORCERER }
+
+const PROJECTILE_SCENE := preload("res://scenes/Projectile.tscn")
+const ENEMY_SCENE := preload("res://scenes/enemies/Enemy.tscn")
+
+## Affixes : traits aléatoires qui varient les combats et haussent la difficulté.
+enum Affix { NONE, SWIFT, EXPLOSIVE, VAMPIRIC, SHIELDED }
+
+## Profil comportemental (IA) par type d'ennemi. Les profils sont générés HORS LIGNE par
+## l'outil Go (tools/ai) -> assets/data/ai_profiles.json, puis consommés par AIBrain à
+## l'exécution (sélection d'attaque Utility-AI + mémoire anti-répétition).
+## Seuls les types au répertoire d'attaques varié sont pilotés par l'IA ; KAMIKAZE et les
+## SLIME gardent leur identité codée en dur (rush explosif / sauts) -> pas d'IA identique.
+const ENEMY_PROFILE_NAMES := {
+	Type.WALKER: "goblin",       # mêlée + ruée occasionnelle
+	Type.CHASER: "skeleton",     # mêlée + jet d'os à distance
+	Type.SHOOTER: "shooter",     # flèche / flèche lourde / repositionnement
+	Type.NECROMANCER: "necromancer", # éclair sombre / invocation / téléport
+	Type.SORCERER: "sorcerer",   # boule de feu / zone de feu / nova
+}
+
+@export var enemy_type: int = Type.CHASER
+@export var elite: bool = false      # version renforcée (salles maudites, etc.)
+@export var hp_scale: float = 1.0    # coop : PV mis à l'échelle du nombre de joueurs
+@export var affix: int = Affix.NONE  # trait spécial (véloce / explosif / vampirique / blindé)
+var _shield := 0                     # SHIELDED : coups absorbés restants
+
+var max_health: int = 30
+var health: int = 30
+var speed: float = 80.0
+var damage: int = 10
+var target: Node2D = null            # le joueur (fixé par la Room)
+var projectile_parent: Node = null
+
+var _base_tint := Color.WHITE
+var _last_hit_attack_id := -1
+var _hurt_flash := 0.0
+var _squash_t := 0.0                 # pop d'échelle bref quand l'ennemi est touché (feel)
+var _attack_cd := 0.0
+var _state_t := 0.0                  # timer polyvalent (Slime/Kamikaze)
+var _wander_dir := Vector2.RIGHT
+var _wander_t := 0.0
+var _anim_t := 0.0
+var _frame := 0
+var _frame_count := 1
+var _scale := 2.0
+# Télégraphe d'attaque : temps de préparation avant un tir (le joueur peut réagir).
+var _telegraph_t := 0.0
+var _tel_pos := Vector2.ZERO
+var _tel_spd := 0.0
+var _tel_poison := false
+var _vamp_cd := 0.0                  # VAMPIRIC en coop : cadence le vol de vie au contact
+
+# --- IA runtime (voir ENEMY_PROFILE_NAMES / AIBrain) ---
+var _ai_profile := ""                # nom du profil comportemental (vide = logique héritée)
+var _ai_cd := {}                     # recharges par attaque (mises à jour par AIBrain)
+var _ai_mem := []                    # mémoire court-terme (évite de répéter la même attaque)
+var _lunge_t := 0.0                  # ruée/charge en cours (action IA "charge"/dash)
+var _lunge_dir := Vector2.ZERO
+var _tel_kind := "single"            # tir télégraphié : "single" (visé) | "ring" (gerbe radiale)
+var _attack_anim_t := 0.0            # fenêtre d'animation d'attaque (cast / frappe) — pilote l'anim dessinée
+
+# --- Réseau (coop) : hôte-autoritaire, clients interpolent ---
+var _coop := false
+var _net_pos := Vector2.ZERO
+var _net_health := 1
+
+@onready var _sprite: Sprite2D = $Sprite
+var _eanim: AnimatedSprite2D          # vraie anim dessinée (monstre distinct) selon le type
+var _eanim_prev := Vector2.ZERO
+var _eanim_factor := 0.45             # taille écran selon la cellule du pack (150px -> ~0.45)
+
+func _ready() -> void:
+	_configure_type()
+	add_to_group("enemies")
+	_coop = NetManager.active
+	_net_pos = global_position
+	_net_health = health
+
+## Chemin de texture dédié s'il existe, sinon repli (comme les classes joueur).
+## Déposer sorcerer.png / necromancer.png dans assets/textures/ pour un visuel propre.
+func _tex_or(preferred: String, fallback: String) -> String:
+	return preferred if ResourceLoader.exists(preferred) else fallback
+
+func _configure_type() -> void:
+	var tex_path := "res://assets/textures/chaser.png"
+	_scale = 2.0
+	match enemy_type:
+		Type.WALKER:
+			max_health = 40; speed = 70.0; damage = 10; tex_path = "res://assets/textures/walker.png"
+		Type.CHASER:
+			max_health = 30; speed = 110.0; damage = 15; tex_path = "res://assets/textures/chaser.png"
+		Type.SHOOTER:
+			max_health = 25; speed = 50.0; damage = 10; tex_path = "res://assets/textures/shooter.png"
+		Type.KAMIKAZE:
+			max_health = 15; speed = 180.0; damage = 40; tex_path = "res://assets/textures/chaser.png"
+			_base_tint = Color(1.0, 0.47, 0.47)
+		Type.SLIME:
+			max_health = 60; speed = 40.0; damage = 10; tex_path = "res://assets/textures/chaser.png"; _scale = 2.8
+		Type.SMALL_SLIME:
+			max_health = 20; speed = 80.0; damage = 5; tex_path = "res://assets/textures/chaser.png"; _scale = 1.4
+		Type.NECROMANCER:
+			max_health = 80; speed = 30.0; damage = 15
+			tex_path = _tex_or("res://assets/textures/necromancer.png", "res://assets/textures/shooter.png")
+			_base_tint = Color(0.85, 1.0, 0.85)   # léger (l'anim dessinée porte déjà la couleur toxique)
+		Type.SORCERER:
+			max_health = 45; speed = 60.0; damage = 15
+			tex_path = _tex_or("res://assets/textures/sorcerer.png", "res://assets/textures/shooter.png")
+			_base_tint = Color(1.0, 0.92, 0.82)   # léger (l'anim dessinée porte déjà la couleur de feu)
+	# Difficulté + boucle NG+.
+	var mult := GameData.difficulty_mult() * (1.0 + 0.3 * GameData.loop_count)
+	max_health = int(max_health * mult)
+	damage = int(damage * mult)
+	# Modificateurs NG+ (cumulatifs par palier).
+	if GameData.has_ng_mod("swift"):
+		speed *= 1.15
+	if GameData.has_ng_mod("tough"):
+		max_health = int(max_health * 1.2)
+	# Élite : plus costaud, plus rapide, plus gros, teinté rouge + aura.
+	if elite:
+		max_health = int(max_health * 2.2)
+		damage = int(damage * 1.5)
+		speed *= 1.15
+		_scale *= 1.3
+		# On rehausse la teinte de base vers le rouge/or sans écraser un type déjà coloré.
+		_base_tint = _base_tint.lerp(Color(1.0, 0.4, 0.3), 0.6)
+		_add_elite_aura()
+	# Coop : renforce les PV selon le nombre de joueurs (fixé par SharedWorld au spawn).
+	if hp_scale != 1.0:
+		max_health = maxi(1, int(max_health * hp_scale))
+	# Affixe : effet + halo coloré distinctif.
+	match affix:
+		Affix.SWIFT:
+			speed *= 1.6
+			_add_affix_aura(Color(1.0, 0.85, 0.2, 0.5))
+		Affix.SHIELDED:
+			_shield = 3
+			_add_affix_aura(Color(0.35, 0.7, 1.0, 0.5))
+		Affix.EXPLOSIVE:
+			_add_affix_aura(Color(1.0, 0.5, 0.15, 0.5))
+		Affix.VAMPIRIC:
+			_add_affix_aura(Color(0.85, 0.12, 0.35, 0.5))
+	health = max_health
+
+	# La forme de collision (murs) suit la taille de l'ennemi : sans ça un gros
+	# slime (×2.8) garde le rayon de base et traverse les murs. On n'échelonne
+	# que vers le HAUT (les petits ennemis gardent au moins le rayon de base).
+	if has_node("Collision"):
+		var f := maxf(1.0, _scale / 2.0)
+		$Collision.scale = Vector2(f, f)
+
+	var tex := load(tex_path) as Texture2D
+	if tex:
+		_sprite.texture = tex
+		_sprite.scale = Vector2(_scale, _scale)
+		_sprite.modulate = _base_tint
+		var sz := tex.get_size()
+		_frame_count = int(sz.x / sz.y) if (sz.y > 0 and sz.x > sz.y) else 1
+		_frame_count = max(1, _frame_count)
+		_sprite.hframes = _frame_count
+		# VRAIE normal map : relief par pixel sous la lumière des torches.
+		GameData.apply_normal_map(_sprite, tex_path)
+	_ai_profile = ENEMY_PROFILE_NAMES.get(enemy_type, "")
+	_setup_enemy_anim()
+
+## Jeu d'animations dessinées par type (monstres distincts, Monsters Creatures Fantasy CC0).
+func _char_set_for_type() -> String:
+	match enemy_type:
+		Type.WALKER:      return "goblin"      # gobelin mêlée
+		Type.CHASER:      return "skeleton"    # squelette rapide
+		Type.KAMIKAZE:    return "flying_eye"  # œil volant explosif
+		Type.SLIME:       return "mushroom"    # champignon (gros)
+		Type.SMALL_SLIME: return "mushroom"    # champignon (petit)
+		Type.SHOOTER:     return "skeleton"    # archer squelette
+		Type.SORCERER:    return "sorcerer"    # mage de feu (recolor dessiné du Wizard Pack)
+		Type.NECROMANCER: return "necromancer" # nécromancien toxique (recolor dessiné)
+	return ""
+
+func _setup_enemy_anim() -> void:
+	if not GameData.hd_characters:
+		return
+	var set_name := _char_set_for_type()
+	if set_name == "" or not GameData.has_char_set(set_name):
+		return
+	var frames := GameData.build_char_frames(set_name)
+	if frames == null:
+		return
+	# Les casters (recolors du Wizard Pack) ont une grande cellule (231x190) : facteur réduit
+	# pour une stature comparable aux monstres (cellule 150).
+	if set_name == "sorcerer" or set_name == "necromancer":
+		_eanim_factor = 0.34
+	_eanim = AnimatedSprite2D.new()
+	_eanim.name = "HDAnim"
+	_eanim.sprite_frames = frames
+	_eanim.z_index = _sprite.z_index
+	_eanim.animation = "idle"
+	_eanim.play("idle")
+	add_child(_eanim)
+	_sprite.visible = false            # conservé pour la logique, masqué visuellement
+	_eanim_prev = global_position
+
+## Halo coloré derrière l'ennemi pour signaler un affixe (couleur = type d'affixe).
+func _add_affix_aura(col: Color) -> void:
+	var aura := Sprite2D.new()
+	aura.name = "AffixAura"
+	aura.texture = GameData.light_texture()
+	aura.modulate = col
+	aura.z_index = -1
+	aura.show_behind_parent = true
+	aura.scale = Vector2(2.6, 2.6)
+	add_child(aura)
+
+func _add_elite_aura() -> void:
+	# Halo rouge pulsant derrière l'ennemi pour signaler un élite au premier coup d'œil.
+	var aura := Sprite2D.new()
+	aura.name = "EliteAura"
+	aura.texture = GameData.light_texture()
+	aura.modulate = Color(1.0, 0.25, 0.15, 0.55)
+	aura.z_index = -1
+	aura.show_behind_parent = true
+	aura.scale = Vector2(3.0, 3.0)
+	add_child(aura)
+
+func _physics_process(delta: float) -> void:
+	# Client coop : pas d'IA. On interpole vers l'état diffusé par l'hôte.
+	if _coop and not is_multiplayer_authority():
+		global_position = global_position.lerp(_net_pos, 0.3)
+		if _hurt_flash > 0.0:
+			_hurt_flash -= delta
+			_sprite.modulate = Color(1, 0.4, 0.4) if _hurt_flash > 0.0 else _base_tint
+		_animate(delta)
+		return
+
+	if _hurt_flash > 0.0:
+		_hurt_flash -= delta
+		_sprite.modulate = Color(1, 0.4, 0.4) if _hurt_flash > 0.0 else _base_tint
+
+	# En coop, l'hôte cible le joueur le plus proche.
+	if _coop:
+		target = _nearest_player()
+
+	if target == null or not is_instance_valid(target):
+		return
+
+	var to_player := target.global_position - global_position
+	var dist := to_player.length()
+	var dir := to_player / dist if dist > 0.0 else Vector2.ZERO
+	if _attack_cd > 0.0:
+		_attack_cd -= delta
+	AIBrain.tick_cooldowns(_ai_cd, delta)   # décrémente les recharges par attaque (IA)
+	if _attack_anim_t > 0.0:
+		_attack_anim_t -= delta             # fenêtre d'anim d'attaque (cast / frappe)
+
+	# --- #11 Dernier cycle : le joueur EST la malédiction. Les créatures le FUIENT
+	# et n'osent plus l'attaquer (le vrai combat devient le boss = ton reflet). ---
+	if GameData.is_curse_cycle():
+		velocity = -dir * speed * 1.15
+		move_and_slide()
+		_clamp_to_room()
+		_animate(delta)
+		if _coop:
+			_enemy_sync.rpc(global_position, health)
+		return
+
+	# Télégraphe : bref temps de préparation (clignote, se fige) avant de tirer.
+	if _telegraph_t > 0.0:
+		_telegraph_t -= delta
+		velocity = velocity * 0.6
+		move_and_slide()
+		_clamp_to_room()
+		_animate(delta)
+		_sprite.modulate = Color(1.0, 0.9, 0.3) if int(_telegraph_t * 18.0) % 2 == 0 else _base_tint
+		if _telegraph_t <= 0.0:
+			_sprite.modulate = _base_tint
+			if _tel_kind == "ring":
+				_fire_ring(_tel_spd, _tel_poison)      # gerbe radiale (attaque de zone)
+			else:
+				_fire_at(_tel_pos, _tel_spd, _tel_poison)
+		if _coop:
+			_enemy_sync.rpc(global_position, health)
+		return
+
+	# Ruée / charge / repositionnement rapide (action IA "charge" ou "dash" de rapprochement).
+	if _lunge_t > 0.0:
+		_lunge_t -= delta
+		velocity = _lunge_dir * speed * 3.2
+		move_and_slide()
+		_clamp_to_room()
+		_animate(delta)
+		if not _coop and dist < contact_dist() and target.has_method("take_damage"):
+			target.take_damage(damage, _lunge_dir * 320.0)
+		if _coop:
+			_enemy_sync.rpc(global_position, health)
+		return
+
+	match enemy_type:
+		Type.WALKER, Type.CHASER:
+			velocity = dir * speed
+			# IA : mêlée au contact + attaque dédiée occasionnelle (ruée gobelin / jet d'os squelette).
+			if _attack_cd <= 0.0:
+				_ai_try_attack(dist)
+		Type.SMALL_SLIME:
+			velocity = dir * speed
+		Type.KAMIKAZE:
+			_state_t += delta
+			velocity = dir * (speed * (1.5 if _state_t > 2.0 else 0.5))
+		Type.SLIME:
+			# Déplacement par sauts : impulsion périodique qui s'amortit.
+			_state_t += delta
+			if _state_t > 1.5:
+				velocity = dir * 300.0
+				_state_t = 0.0
+			else:
+				velocity = velocity * 0.9
+		Type.SHOOTER:
+			velocity = dir * speed if dist > 250.0 else Vector2.ZERO
+			# IA : flèche / flèche lourde / repositionnement ; repli = tir simple historique.
+			if _attack_cd <= 0.0:
+				if not _ai_try_attack(dist) and dist < 400.0:
+					_attack_cd = 2.0
+					_start_telegraph(target.global_position, 200.0, false)
+		Type.NECROMANCER:
+			velocity = -dir * speed if dist < 300.0 else Vector2.ZERO
+			# IA : éclair sombre / invocation / téléport ; repli = invocation historique.
+			if _attack_cd <= 0.0:
+				if not _ai_try_attack(dist):
+					_attack_cd = 4.0
+					_spawn_sibling(Type.WALKER, global_position + Vector2(randf_range(-60, 60), randf_range(-60, 60)))
+		Type.SORCERER:
+			if dist < 200.0:
+				velocity = -dir * speed
+			elif dist > 300.0:
+				velocity = dir * speed
+			else:
+				velocity = Vector2.ZERO
+			# IA : boule de feu / zone de feu / nova ; repli = tir empoisonné historique.
+			if _attack_cd <= 0.0:
+				if not _ai_try_attack(dist) and dist < 350.0:
+					_attack_cd = 2.5
+					_start_telegraph(target.global_position, 180.0, true)
+		_:
+			velocity = dir * speed
+
+	move_and_slide()
+	_clamp_to_room()
+	_animate(delta)
+
+	# Dégâts au contact : en SOLO seulement (en coop, chaque joueur gère son propre
+	# contact côté client, cf. Player). Le rayon suit la taille de l'ennemi.
+	if not _coop and dist < contact_dist() and target.has_method("take_damage"):
+		target.take_damage(damage, dir * 250.0)
+		if affix == Affix.VAMPIRIC:                       # se soigne en frappant
+			health = mini(max_health, health + maxi(1, damage / 2))
+	elif _coop and affix == Affix.VAMPIRIC and dist < contact_dist():
+		# Coop : contact/dégâts résolus côté client, mais le vol de vie touche les PV de
+		# l'ennemi (host-autoritaires) -> on le résout ici, borné par un petit cooldown.
+		if _vamp_cd > 0.0:
+			_vamp_cd -= delta
+		else:
+			_vamp_cd = 0.6
+			health = mini(max_health, health + maxi(1, damage / 2))
+
+	# Hôte coop : diffuse position + PV aux clients.
+	if _coop:
+		_enemy_sync.rpc(global_position, health)
+
+## Joueur le plus proche DANS LA MÊME SALLE (coop). En salle unique, tous les joueurs
+## sont dans la salle 0 -> comportement inchangé.
+func _nearest_player() -> Node2D:
+	var my_room := GameData.room_index_at(global_position.x)
+	var best: Node2D = null
+	var bd := INF
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.is_downed or GameData.room_index_at(p.global_position.x) != my_room:
+			continue
+		var d: float = global_position.distance_squared_to(p.global_position)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+@rpc("authority", "unreliable_ordered", "call_remote")
+func _enemy_sync(pos: Vector2, hp: int) -> void:
+	if hp < _net_health:
+		_hurt_flash = 0.15
+		_squash_t = 0.12          # les clients voient aussi le pop (feel identique)
+	_net_health = hp
+	_net_pos = pos
+
+## Feedback de dégâts répliqué chez les clients (coop) : nombre flottant identique au
+## poste hôte (le client n'exécute pas take_damage, il ne verrait rien sans ça).
+@rpc("authority", "unreliable", "call_remote")
+func _net_popup(txt: String, r: float, g: float, b: float, size: int) -> void:
+	if get_parent():
+		GameData.spawn_floating_text(get_parent(), global_position, txt, Color(r, g, b), size)
+
+func _animate(delta: float) -> void:
+	# Pop d'échelle bref quand touché (revient à l'échelle de base ensuite).
+	if _squash_t > 0.0:
+		_squash_t -= delta
+		var k := 1.0 + 0.3 * maxf(_squash_t / 0.12, 0.0)
+		_sprite.scale = Vector2(_scale * k, _scale * k)
+	elif _sprite.scale != Vector2(_scale, _scale):
+		_sprite.scale = Vector2(_scale, _scale)
+	if elite:
+		var aura := get_node_or_null("EliteAura")
+		if aura:
+			var pulse := 3.0 + 0.4 * sin(Time.get_ticks_msec() / 180.0)
+			aura.scale = Vector2(pulse, pulse)
+	_drive_eanim()
+	if _frame_count <= 1:
+		return
+	_anim_t += delta
+	if _anim_t >= 0.12:
+		_anim_t = 0.0
+		_frame = (_frame + 1) % _frame_count
+		_sprite.frame = _frame
+
+## Pilote la vraie anim dessinée de l'ennemi (idle/walk/hurt) — local et distant.
+func _drive_eanim() -> void:
+	if _eanim == null:
+		return
+	# Échelle (reprend le "squash" de _sprite) ; le perso remplit ~la moitié de la
+	# cellule 100px, d'où le facteur ~0.62 pour coller à l'ancien visuel (_scale*32).
+	var base := _scale * _eanim_factor
+	_eanim.scale = _sprite.scale / _scale * base
+	_eanim.modulate = _sprite.modulate          # flash dégât / télégraphe / teinte
+	var moved := global_position.distance_to(_eanim_prev)
+	if absf(global_position.x - _eanim_prev.x) > 0.05:
+		_eanim.flip_h = global_position.x < _eanim_prev.x
+	_eanim_prev = global_position
+	var want := "idle"
+	if _hurt_flash > 0.0:
+		want = "hurt"                                     # être touché interrompt l'attaque
+	elif _attack_anim_t > 0.0 and _eanim.sprite_frames.has_animation("attack"):
+		want = "attack"                                   # cast / frappe (jamais sur un type sans strip)
+	elif moved > 0.3:
+		want = "walk"
+	if _eanim.animation != want or not _eanim.is_playing():
+		_eanim.play(want)
+
+## Amorce un tir télégraphié : l'ennemi se prépare ~0,4 s (clignote) avant de tirer.
+func _start_telegraph(pos: Vector2, spd: float, poison: bool) -> void:
+	_telegraph_t = 0.4
+	_tel_pos = pos
+	_tel_spd = spd
+	_tel_poison = poison
+	_tel_kind = "single"
+	_attack_anim_t = 0.55   # anim d'attaque pour le chemin hérité (SHOOTER/SORCERER sans profil)
+
+## Variante paramétrée (utilisée par l'IA) : `kind` = "single" (visé) ou "ring" (gerbe radiale).
+func _start_telegraph_kind(pos: Vector2, spd: float, poison: bool, kind: String, windup: float = 0.4) -> void:
+	_telegraph_t = maxf(0.2, windup)
+	_tel_pos = pos
+	_tel_spd = spd
+	_tel_poison = poison
+	_tel_kind = kind
+
+func _fire_at(pos: Vector2, spd: float, poison: bool) -> void:
+	_fire_dir((pos - global_position).normalized(), spd, poison)
+
+## Tir dans une direction unitaire donnée (factorisé : visé ou radial, solo + coop).
+func _fire_dir(d: Vector2, spd: float, poison: bool) -> void:
+	if _coop:
+		# Coop : l'hôte spawn le projectile (répliqué). L'IA ne tourne que sur l'hôte.
+		var cw := get_tree().get_first_node_in_group("coop_world")
+		if cw:
+			cw.spawn_enemy_projectile(global_position, d, spd, damage, poison)
+		return
+	var proj := PROJECTILE_SCENE.instantiate()
+	proj.setup(global_position, d, spd, damage, false)
+	proj.is_poison = poison
+	if projectile_parent:
+		projectile_parent.add_child(proj)
+	else:
+		get_parent().add_child(proj)
+
+## Gerbe radiale de projectiles (attaque de zone des casters : nova, nuage de spores…).
+func _fire_ring(spd: float, poison: bool) -> void:
+	var n := 10
+	for i in range(n):
+		var ang := TAU * float(i) / float(n)
+		_fire_dir(Vector2(cos(ang), sin(ang)), spd, poison)
+
+## === IA runtime : sélection + exécution d'attaque via AIBrain ==================
+## Renvoie true si une action a été choisie et lancée (le profil décide quoi faire selon
+## la distance, la mémoire et les recharges). Sinon false -> le type retombe sur sa logique.
+func _ai_try_attack(dist: float) -> bool:
+	if _ai_profile == "" or not AIBrain.has_profile(_ai_profile):
+		return false
+	var prof := AIBrain.get_profile(_ai_profile)
+	if dist > float(prof.get("engage_dist", 600.0)):
+		return false   # hors de portée d'engagement : on ne déclenche rien
+	var action := AIBrain.pick_action(_ai_profile, dist, 1, _ai_cd, _ai_mem)
+	if action.is_empty():
+		return false
+	_execute_enemy_action(action, dist)
+	# Anim d'attaque : cast/frappe visible (un peu plus longue que le windup pour être lisible).
+	_attack_anim_t = maxf(0.3, float(action.get("windup", 0.4)) + 0.15)
+	# Cadence globale : petit temps de récupération (la non-répétition est gérée par AIBrain).
+	_attack_cd = maxf(0.6, float(action.get("windup", 0.4)) + 0.4)
+	return true
+
+## Mappe le TYPE d'attaque (données) vers un comportement concret. L'animation suit le type :
+## un tir télégraphie (figement + flash), une ruée se déplace — jamais d'incohérence.
+func _execute_enemy_action(a: Dictionary, dist: float) -> void:
+	var t := String(a.get("type", "melee"))
+	var nm := String(a.get("name", ""))
+	var to_player := target.global_position - global_position
+	var dir := to_player.normalized() if to_player.length() > 0.0 else Vector2.RIGHT
+	var poison := _ai_profile == "sorcerer"
+	match t:
+		"ranged":
+			_start_telegraph_kind(target.global_position, 210.0, poison, "single", float(a.get("windup", 0.4)))
+		"aoe":
+			_start_telegraph_kind(global_position, 170.0, poison, "ring", float(a.get("windup", 0.6)))
+		"summon":
+			_summon_minion()
+		"dash":
+			_begin_dash(nm, dir)
+		"charge":
+			_begin_lunge(dir)
+		_:
+			pass   # "melee" / "defend" : les dégâts passent par le contact, l'IA ne fait que cadencer
+
+## Invocation (Nécromancien) : fait apparaître un sbire près de l'invocateur.
+func _summon_minion() -> void:
+	var off := Vector2(randf_range(-70, 70), randf_range(-70, 70))
+	_spawn_sibling(Type.CHASER, global_position + off)
+
+func _begin_lunge(dir: Vector2) -> void:
+	_lunge_t = 0.5
+	_lunge_dir = dir
+
+## Déplacement rapide : téléport (blink autour du joueur) ou repositionnement (recul vif).
+func _begin_dash(nm: String, dir: Vector2) -> void:
+	if nm == "teleport" or nm == "phase_shift":
+		var ang := randf() * TAU
+		global_position = target.global_position + Vector2(cos(ang), sin(ang)) * 340.0
+		_clamp_to_room()
+	else:
+		_lunge_t = 0.3
+		_lunge_dir = -dir   # recule pour reprendre ses distances
+
+func _spawn_sibling(type: int, pos: Vector2) -> void:
+	if _coop:
+		var cw := get_tree().get_first_node_in_group("coop_world")
+		if cw:
+			cw.spawn_enemy_at(type, pos)
+		return
+	var e := ENEMY_SCENE.instantiate()
+	e.enemy_type = type
+	e.target = target
+	e.projectile_parent = projectile_parent
+	e.global_position = pos
+	get_parent().call_deferred("add_child", e)
+
+## Affixe EXPLOSIF : détonation à la mort (dégâts de zone au(x) joueur(s) proche(s) + éclat).
+func _affix_explode() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	GameData.play_sfx("sfx_explosion", -4.0)
+	# Coop : la détonation est host-autoritaire. L'hôte route les dégâts chez chaque
+	# propriétaire et diffuse l'éclat sur tous les postes (via le monde coop).
+	if _coop:
+		if is_multiplayer_authority():
+			var cw := get_tree().get_first_node_in_group("coop_world")
+			if cw and cw.has_method("explosion_hit"):
+				cw.explosion_hit(global_position, 120.0, int(damage * 1.5))
+		return
+	# Solo : éclat local + dégâts au(x) joueur(s) proche(s).
+	var flash := Sprite2D.new()
+	flash.texture = GameData.light_texture()
+	flash.modulate = Color(1.0, 0.55, 0.2, 0.9)
+	flash.scale = Vector2(5.0, 5.0)
+	flash.global_position = global_position
+	flash.z_index = 40
+	parent.add_child(flash)
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(flash.queue_free)
+	GameData.spawn_shockwave(parent, global_position)   # distorsion d'onde de choc
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.global_position.distance_to(global_position) < 120.0 and p.has_method("take_damage") and not p.is_invincible():
+			p.take_damage(int(damage * 1.5), (p.global_position - global_position).normalized() * 300.0)
+
+func _clamp_to_room() -> void:
+	var m := GameData.WALL_MARGIN
+	var s := GameData.ROOM_SIZE
+	var ox := GameData.room_index_at(global_position.x) * GameData.room_stride()
+	global_position.x = clampf(global_position.x, ox + m, ox + s.x - m)
+	global_position.y = clampf(global_position.y, m, s.y - m)
+
+func get_bounds() -> Rect2:
+	var half := Vector2(24, 24) * _scale
+	return Rect2(global_position - half, half * 2.0)
+
+## Distance de contact (dégâts) : rayon du joueur (~18) + rayon de l'ennemi qui
+## suit sa taille. Base (_scale 2.0) = 48 px (valeur historique conservée).
+func contact_dist() -> float:
+	return 18.0 + 15.0 * _scale
+
+## Reçoit un coup de mêlée (via attack_id pour ne compter qu'une fois par swing).
+func try_melee_hit(rect: Rect2, dmg: int, aid: int, kb: Vector2, crit: bool = false) -> bool:
+	if aid == _last_hit_attack_id:
+		return false
+	if get_bounds().intersects(rect):
+		_last_hit_attack_id = aid
+		take_damage(dmg, kb, crit)
+		return true
+	return false
+
+func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
+	# Affixe BLINDÉ : absorbe entièrement les premiers coups.
+	if affix == Affix.SHIELDED and _shield > 0:
+		_shield -= 1
+		_hurt_flash = 0.15
+		GameData.play_sfx("hit", -4.0)
+		GameData.spawn_floating_text(get_parent(), global_position, "BLOC", Color(0.45, 0.75, 1.0))
+		if _coop and is_multiplayer_authority():
+			_net_popup.rpc("BLOC", 0.45, 0.75, 1.0, 22)
+		if _shield == 0:
+			var au := get_node_or_null("AffixAura")
+			if au: au.queue_free()          # bouclier brisé
+		return
+	health -= dmg
+	_hurt_flash = 0.15
+	_squash_t = 0.12
+	velocity += knockback
+	if crit:
+		GameData.play_sfx("hit", 3.0)   # coup critique : plus fort
+		GameData.spawn_floating_text(get_parent(), global_position, str(dmg) + " !", Color(1.0, 0.55, 0.15), 34)
+	else:
+		GameData.play_sfx("hit")
+		GameData.spawn_floating_text(get_parent(), global_position, str(dmg), Color(1.0, 0.85, 0.3))
+	# Coop : le nombre de dégâts (host-autoritaire) est répliqué chez les clients pour
+	# qu'ils voient aussi le feedback (ils n'exécutent pas take_damage).
+	if _coop and is_multiplayer_authority():
+		if crit:
+			_net_popup.rpc(str(dmg) + " !", 1.0, 0.55, 0.15, 34)
+		else:
+			_net_popup.rpc(str(dmg), 1.0, 0.85, 0.3, 22)
+	if health <= 0:
+		if affix == Affix.EXPLOSIVE:
+			_affix_explode()
+		if enemy_type == Type.SLIME:
+			# Division en deux petits slimes.
+			_spawn_sibling(Type.SMALL_SLIME, global_position + Vector2(40, 0))
+			_spawn_sibling(Type.SMALL_SLIME, global_position + Vector2(-40, 0))
+		_dissolve_on_death()                             # désagrégation à la mort (shader)
+		spawn_death_particles()
+		died.emit(global_position)
+		queue_free()
+
+## Désagrégation à la mort : utilise la frame dessinée courante si l'anim HD est active,
+## sinon le sprite d'origine.
+func _dissolve_on_death() -> void:
+	if _eanim != null and _eanim.sprite_frames != null:
+		var snap := Sprite2D.new()
+		snap.texture = _eanim.sprite_frames.get_frame_texture(_eanim.animation, _eanim.frame)
+		snap.global_position = _eanim.global_position
+		snap.scale = _eanim.scale
+		snap.flip_h = _eanim.flip_h
+		GameData.spawn_dissolve(get_parent(), snap)
+		snap.queue_free()
+	else:
+		GameData.spawn_dissolve(get_parent(), _sprite)
+
+## Bouffée de particules à la mort (héritée par le Boss).
+func spawn_death_particles(amount: int = 14, scale: float = 3.0) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var p := CPUParticles2D.new()
+	p.position = global_position
+	p.one_shot = true
+	p.emitting = true
+	p.amount = maxi(1, int(amount * GameData.particle_scale()))
+	p.lifetime = 0.5
+	p.explosiveness = 1.0
+	p.spread = 180.0
+	p.initial_velocity_min = 60.0
+	p.initial_velocity_max = 200.0
+	p.gravity = Vector2.ZERO
+	p.scale_amount_min = 2.0
+	p.scale_amount_max = scale
+	p.color = _base_tint
+	p.finished.connect(p.queue_free)
+	parent.call_deferred("add_child", p)

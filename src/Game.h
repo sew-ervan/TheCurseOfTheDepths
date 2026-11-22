@@ -232,6 +232,8 @@ private:
     float m_shakeIntensity;
     float m_hitStopTimer = 0.f;
     float m_roomFade = 0.f;      // fondu noir au changement de salle (1 -> 0)
+    float m_pauseSaveFlash = 0.f; // confirmation "sauvegardé" dans le menu pause
+    int m_draggingSlider = 0;     // slider audio en cours de drag (0=aucun, 1=musique, 2=sfx)
     unsigned int m_runSeed = 0;  // graine RNG de la partie (runs variés + reproductibles)
 
     // Textes UI

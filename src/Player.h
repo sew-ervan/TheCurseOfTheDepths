@@ -75,6 +75,9 @@ public:
     bool isDashing() const { return m_isDashing; }
     bool isInvincible() const { return m_invincibilityTimer > 0.f || m_isDashing; }
 
+    // Seul l'Assassin possède l'esquive (dash).
+    bool canEverDash() const { return m_class == PlayerClass::Assassin; }
+
     // Ratio de recharge du dash (1 = prêt à l'emploi, 0 = vient d'être utilisé).
     float getDashReadyRatio() const {
         if (m_dashMaxCooldown <= 0.f) return 1.f;

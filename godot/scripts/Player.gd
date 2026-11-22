@@ -1,0 +1,932 @@
+extends CharacterBody2D
+class_name Player
+## Joueur. Portage de src/Player.{h,cpp}.
+## Déplacement 8 directions, dash (Assassin seul), mêlée vers la souris, tir (Mage).
+
+signal health_changed(hp: int, max_hp: int)
+signal died
+
+const PLAYER_SCALE := 2.2
+const PROJECTILE_SCENE := preload("res://scenes/Projectile.tscn")
+
+# Stats {max_health, damage, speed, max_armor, crit}
+var max_health: int
+var health: int
+var damage: float
+var speed: float
+var max_armor: int
+var armor: int
+var crit_chance: int
+
+var player_class: int
+var has_ranged: bool = false
+var _class_tint := Color.WHITE
+var _regen_t := 0.0
+var _relic_regen_t := 0.0            # relique « Ankh Régénérant » : régén lente indépendante
+
+# Armes (0 basic, 1 shotgun, 2 laser, 3 boomerang) & objet actif.
+enum Weapon { BASIC, SHOTGUN, LASER, BOOMERANG, PIERCER }
+enum ActiveItem { NONE, MEDKIT, SHIELD, OVERDRIVE, BLINK }
+var weapon_type: int = Weapon.BASIC
+var active_item: int = ActiveItem.NONE
+var relics: Array = []           # reliques passives cumulées (effets appliqués à la prise)
+var _active_cd := 0.0
+var _active_max_cd := 15.0
+var _shield_t := 0.0
+var _overdrive_t := 0.0
+
+# Ressources
+var gold: int = 0
+var keys: int = 0
+var bombs: int = 1
+
+# État
+var facing_left := false
+var is_attacking := false
+var is_dashing := false
+var attack_id := 0                 # incrémenté à chaque coup (évite les multi-hits)
+var _last_move_dir := Vector2.RIGHT
+var _pad_mode := false               # dernier périphérique actif = manette (sinon souris/clavier)
+var _last_mouse_screen := Vector2.ZERO
+var _shake_amp := 0.0                 # secousses d'écran (réglage gameplay)
+var _footprint_t := 0.0               # cadence des traces de pas (réglage gameplay)
+var _revive_ready := false            # déblocage « Amulette de renaissance » (solo, 1×/run)
+var _familiar: Sprite2D               # déblocage « Familier » : allié qui frappe les ennemis
+var _familiar_cd := 0.0
+var _familiar_t := 0.0
+var _slash: Sprite2D                  # visuel d'animation d'attaque de mêlée
+var _attack_dir := Vector2.RIGHT
+var melee_rect := Rect2()
+
+var _invincible_t := 0.0
+var _attack_t := 0.0
+var _shoot_t := 0.0
+var _dash_t := 0.0
+var _dash_cd := 0.0
+var _dash_max_cd := 10.0
+var _anim_t := 0.0
+var _frame := 0
+var _frame_count := 1
+var _afterimg_t := 0.0               # cadence des images rémanentes de dash
+
+var projectile_parent: Node = null  # où déposer les projectiles (fixé par la Room)
+
+# --- Réseau (coop) ---
+var _coop := false
+var _net_id := 0
+var _net_pos := Vector2.ZERO
+var _remote_facing := false
+var _remote_frame := 0
+var is_downed := false           # à terre (coop) : ne bouge plus, un allié peut réanimer
+var carried_by := 0              # id du peer qui nous porte (0 = personne)
+var carrying := 0                # id du peer que JE porte (0 = personne)
+
+@onready var _sprite: Sprite2D = $Sprite
+var _anim: AnimatedSprite2D          # vraies animations dessinées (idle/walk/attack/hurt/death)
+var _hurt_anim_t := 0.0
+var _prev_anim_pos := Vector2.ZERO
+@onready var _camera: Camera2D = $Camera2D
+
+func _ready() -> void:
+	if NetManager.active:
+		_coop = true
+		_net_id = str(name).to_int()
+		if _net_id != 0:
+			set_multiplayer_authority(_net_id)
+	add_to_group("players")
+	_apply_class_stats()
+	_setup_sprite()
+	_apply_unlocks()
+	# #11 Dernier cycle : le joueur EST la malédiction — teinte corrompue + aura sombre.
+	if GameData.is_curse_cycle():
+		_class_tint = _class_tint.lerp(Color(0.7, 0.3, 1.0), 0.6)
+		var caura := Sprite2D.new()
+		caura.texture = GameData.light_texture()
+		caura.modulate = Color(0.5, 0.1, 0.7, 0.5)
+		caura.scale = Vector2(2.8, 2.8)
+		caura.z_index = -1
+		caura.show_behind_parent = true
+		add_child(caura)
+	# Poussière d'ambiance qui dérive doucement autour de la vue (réglage Particules).
+	if GameData.high_particles:
+		var dust := CPUParticles2D.new()
+		dust.amount = 16
+		dust.lifetime = 5.0
+		dust.position = Vector2(0, -220)
+		dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		dust.emission_rect_extents = Vector2(720, 420)
+		dust.direction = Vector2(0.2, 1)
+		dust.spread = 25.0
+		dust.gravity = Vector2(2, 8)
+		dust.initial_velocity_min = 3.0
+		dust.initial_velocity_max = 12.0
+		dust.scale_amount_min = 1.0
+		dust.scale_amount_max = 2.5
+		dust.color = Color(1, 1, 1, 0.10)
+		dust.z_index = 1
+		add_child(dust)
+	# Visuel d'attaque (croissant de slash), masqué au repos.
+	_slash = Sprite2D.new()
+	_slash.texture = GameData.slash_texture()
+	_slash.visible = false
+	_slash.z_index = 3
+	_slash.modulate = _class_tint
+	add_child(_slash)
+	_net_pos = global_position
+
+## Familier : flotte autour du joueur ; en solo, frappe l'ennemi le plus proche.
+func _update_familiar(delta: float) -> void:
+	if _familiar == null or not is_instance_valid(_familiar):
+		return
+	_familiar_t += delta
+	var orbit := Vector2.from_angle(_familiar_t * 1.5) * 64.0
+	_familiar.global_position = _familiar.global_position.lerp(global_position + orbit, 0.12)
+	if _coop:
+		return   # en coop, purement cosmétique (pas de dégât host-autoritaire ici)
+	_familiar_cd -= delta
+	if _familiar_cd > 0.0:
+		return
+	var nearest: Node = null
+	var best := 420.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var d: float = _familiar.global_position.distance_to(e.global_position)
+		if d < best:
+			best = d
+			nearest = e
+	if nearest:
+		_familiar_cd = 1.2
+		var kb: Vector2 = (nearest.global_position - _familiar.global_position).normalized() * 120.0
+		nearest.take_damage(maxi(4, int(damage * 0.4)), kb)
+		var beam := _familiar.create_tween()
+		beam.tween_property(_familiar, "scale", Vector2(0.9, 0.9), 0.08)
+		beam.tween_property(_familiar, "scale", Vector2(0.6, 0.6), 0.15)
+
+## Crée/retire la torche selon le réglage « Lumières dyn. » (basculable en direct).
+var _torch: PointLight2D
+var _torch_t := 0.0
+const TORCH_ENERGY := 1.6
+func apply_dynamic_light() -> void:
+	if GameData.dynamic_lights and _torch == null:
+		_torch = PointLight2D.new()
+		_torch.texture = GameData.light_texture()
+		_torch.texture_scale = 3.2
+		_torch.energy = TORCH_ENERGY
+		_torch.color = Color(1.0, 0.94, 0.82)
+		# Ombres portées dynamiques : la torche projette l'ombre des piliers/murs (occluders).
+		_torch.shadow_enabled = true
+		_torch.shadow_color = Color(0, 0, 0, 0.55)
+		_torch.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+		add_child(_torch)
+	elif not GameData.dynamic_lights and _torch != null:
+		_torch.queue_free()
+		_torch = null
+
+## Déblocages du forgeron appliqués au début d'une descente (perks permanents).
+func _apply_unlocks() -> void:
+	if GameData.is_unlocked("bombs"):
+		bombs += 2
+	if GameData.is_unlocked("relic"):
+		grant_relic(GameData.random_relic())
+	# « Amulette de renaissance » : une auto-résurrection par run (solo).
+	_revive_ready = GameData.is_unlocked("revive")
+	# Stuff conservé du monde précédent (même run, solo) : reliques, arme, objet, bombes, or.
+	if not _coop and not GameData.carried_loadout.is_empty():
+		var l := GameData.carried_loadout
+		for r in l.get("relics", []):
+			grant_relic(r)
+		if int(l.get("weapon", 0)) != 0:
+			set_weapon_type(int(l.get("weapon", 0)))
+		if int(l.get("item", 0)) != 0:
+			set_active_item(int(l.get("item", 0)))
+		bombs = maxi(bombs, int(l.get("bombs", bombs)))
+		gold = int(l.get("gold", 0))
+	# « Familier » : petit allié qui flotte autour du joueur et frappe les ennemis.
+	if GameData.is_unlocked("familiar"):
+		_familiar = Sprite2D.new()
+		_familiar.texture = GameData.light_texture()
+		_familiar.scale = Vector2(0.6, 0.6)
+		_familiar.modulate = Color(0.7, 0.95, 1.0)
+		_familiar.z_index = 2
+		_familiar.global_position = global_position
+		var p := get_parent()
+		if p:
+			p.add_child(_familiar)
+	# Seule la caméra du joueur LOCAL est active.
+	if _coop and not is_multiplayer_authority():
+		_camera.enabled = false
+	else:
+		_camera.make_current()
+		var ox := int(GameData.room_index_at(global_position.x) * GameData.room_stride())
+		_camera.limit_left = ox; _camera.limit_top = 0
+		_camera.limit_right = ox + int(GameData.ROOM_SIZE.x); _camera.limit_bottom = int(GameData.ROOM_SIZE.y)
+	# Torche portée par chaque joueur (éclairage dynamique, solo & coop).
+	# Réglage « Lumières dyn. » : peut être désactivée (et basculée en direct).
+	apply_dynamic_light()
+
+func _apply_class_stats() -> void:
+	_class_tint = Color.WHITE
+	player_class = GameData.selected_class
+	if _coop and NetManager.peers.has(_net_id):
+		player_class = NetManager.peers[_net_id].get("class", player_class)
+	# Rééquilibrage (2026-07) : survivabilité réduite pour que le jeu reste exigeant.
+	# Les textures de classe sont désormais colorées à la source -> tint runtime = BLANC.
+	match player_class:
+		GameData.PlayerClass.KNIGHT:
+			# Polyvalent robuste (débutant), mais plus le tank quasi-invincible d'avant.
+			max_health = 185; damage = 22.0; speed = 165.0; max_armor = 15; crit_chance = 5
+			has_ranged = false
+		GameData.PlayerClass.ASSASSIN:
+			# Canon de verre mobile : esquive, gros crit, très fragile.
+			max_health = 70; damage = 15.0; speed = 250.0; max_armor = 4; crit_chance = 22
+			has_ranged = false
+		GameData.PlayerClass.MAGE:
+			# Le plus fragile : distance native, aucune armure.
+			max_health = 52; damage = 19.0; speed = 200.0; max_armor = 0; crit_chance = 10
+			has_ranged = true
+		GameData.PlayerClass.BERSERKER:
+			# Bruiser agressif : gros dégâts + régén, mais moins encaissant qu'avant.
+			max_health = 140; damage = 30.0; speed = 190.0; max_armor = 7; crit_chance = 15
+			has_ranged = false
+		GameData.PlayerClass.RANGER:
+			# Archer mobile : volée rapide, peu robuste.
+			max_health = 82; damage = 16.0; speed = 220.0; max_armor = 4; crit_chance = 18
+			has_ranged = true
+		GameData.PlayerClass.PALADIN:
+			# Tank sacré : résistant + régén légère, lent, dégâts moyens (plus increvable).
+			max_health = 170; damage = 20.0; speed = 172.0; max_armor = 14; crit_chance = 8
+			has_ranged = false
+	# Bonus permanents du forgeron (méta-progression).
+	max_health += GameData.meta_bonus("health")
+	damage += GameData.meta_bonus("damage")
+	max_armor += GameData.meta_bonus("armor")
+	speed += GameData.meta_bonus("speed")
+	# Déblocage « Œil affûté » : +10% critique.
+	if GameData.is_unlocked("crit"):
+		crit_chance += 10
+	health = max_health
+	armor = max_armor
+
+func _setup_sprite() -> void:
+	# Texture de classe (dédiée si présente) via le helper partagé (cf. GameData).
+	var path := GameData.class_texture_path(player_class)
+	var tex := load(path) as Texture2D
+	if tex == null:
+		path = "res://assets/textures/player.png"
+		tex = load(path) as Texture2D
+	_sprite.texture = tex
+	_sprite.scale = Vector2(PLAYER_SCALE, PLAYER_SCALE)
+	# Bande horizontale de frames carrées (nb = largeur / hauteur).
+	var sz := tex.get_size()
+	_frame_count = int(sz.x / sz.y) if (sz.y > 0 and sz.x > sz.y) else 1
+	_frame_count = max(1, _frame_count)
+	_sprite.hframes = _frame_count
+	_sprite.frame = 0
+	# VRAIE normal map : éclairage par pixel par la torche (si fichier présent + lumières on).
+	GameData.apply_normal_map(_sprite, path)
+	_setup_hd_anim()
+
+## Vraie animation image-par-image (pack dessiné Soldier). Le Sprite2D d'origine reste
+## le porteur logique (frame/facing réseau) mais devient invisible ; _anim affiche l'art.
+## Jeu d'animations dessinées par classe (packs LuizMelo CC0). Repli sur "soldier".
+func _char_set_for_class() -> String:
+	return GameData.class_char_set(player_class)   # source unique (cf. GameData.class_char_set)
+
+func _setup_hd_anim() -> void:
+	if not GameData.hd_characters:
+		return
+	var set_name := _char_set_for_class()
+	if not GameData.has_char_set(set_name):
+		return
+	var frames := GameData.build_char_frames(set_name)
+	if frames == null:
+		return
+	_anim = AnimatedSprite2D.new()
+	_anim.name = "HDAnim"
+	_anim.sprite_frames = frames
+	# Échelle par pack (tailles de cellule différentes : soldier 100px, wizard 190px).
+	var sc := 1.35
+	if set_name == "wizard": sc = 0.58          # cellule 190px (perso grand dans la cellule)
+	elif set_name == "huntress": sc = 1.0       # cellule 150px
+	elif set_name == "martial_hero": sc = 0.72  # cellule 200px
+	elif set_name == "fantasy_warrior": sc = 0.9 # cellule 162px
+	elif set_name == "hero_knight": sc = 0.78    # cellule 180px
+	_anim.scale = Vector2(sc, sc)
+	_anim.offset = Vector2(0, -10)     # cale les pieds près de l'origine du joueur
+	_anim.z_index = _sprite.z_index
+	_anim.animation = "idle"
+	_anim.play("idle")
+	add_child(_anim)
+	_sprite.visible = false            # conservé pour la logique réseau, masqué visuellement
+	_prev_anim_pos = global_position
+
+func can_ever_dash() -> bool:
+	# Assassin par défaut, OU déblocage « Bottes lestes » pour toutes les classes.
+	return player_class == GameData.PlayerClass.ASSASSIN or GameData.is_unlocked("dash")
+
+func is_invincible() -> bool:
+	return _invincible_t > 0.0 or is_dashing
+
+func _physics_process(delta: float) -> void:
+	# Joueur distant : on n'exécute pas l'input ; la position vient du réseau.
+	if _coop and not is_multiplayer_authority():
+		global_position = global_position.lerp(_net_pos, 0.25)
+		_sprite.flip_h = _remote_facing
+		_sprite.frame = _remote_frame
+		facing_left = _remote_facing
+		_drive_anim()                 # vraie anim dessinée côté distant (basée position lissée)
+		return
+
+	# À terre : figé. Si personne ne me porte, je diffuse ma position ; si un allié me
+	# porte, c'est LUI qui pilote ma position (net_carried_pos), je ne diffuse pas.
+	if _coop and is_downed:
+		if carried_by == 0:
+			velocity = Vector2.ZERO
+			move_and_slide()
+			_net_sync.rpc(global_position, facing_left, _frame, false, attack_id, melee_rect)
+		return
+
+	_tick_timers(delta)
+	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var moving := dir.length() > 0.01
+	if moving:
+		dir = dir.normalized()
+		_last_move_dir = dir
+		if not is_dashing:
+			facing_left = dir.x < 0.0
+
+	# --- Dash (Assassin) : 0.3s d'invincibilité, recharge 10s ---
+	if Input.is_action_just_pressed("dash") and can_ever_dash() and _dash_cd <= 0.0 and not is_dashing:
+		is_dashing = true
+		_dash_t = 0.3
+		_dash_cd = _dash_max_cd * 0.7
+		GameData.play_sfx("sfx_dash", -5.0)
+		if not moving:
+			_last_move_dir = Vector2.LEFT if facing_left else Vector2.RIGHT
+
+	if is_dashing:
+		_dash_t -= delta
+		velocity = _last_move_dir * speed * 3.5
+		# Traînée d'images rémanentes (feel du dash de l'Assassin).
+		_afterimg_t -= delta
+		if _afterimg_t <= 0.0:
+			_afterimg_t = 0.04
+			_spawn_afterimage()
+		if _dash_t <= 0.0:
+			is_dashing = false
+	else:
+		velocity = dir * (speed * (1.5 if _overdrive_t > 0.0 else 1.0))
+		_animate(delta, moving)
+
+	move_and_slide()
+	_clamp_to_room()
+	_update_visual()
+	_update_camera_room()   # suit le joueur s'il change de salle (ex. salle de boss)
+	_update_shake(delta)
+	_flicker_torch(delta)
+	_update_familiar(delta)
+	if GameData.footprints and moving and not is_dashing:
+		_footprint_t -= delta
+		if _footprint_t <= 0.0:
+			_footprint_t = 0.2
+			_spawn_footprint()
+
+	# --- Visée intelligente (manette OU souris) ---
+	# Détection du périphérique actif : un mouvement de souris bascule en mode souris ;
+	# une entrée MANETTE (stick de visée OU stick de déplacement) bascule en mode manette.
+	# IMPORTANT : on lit les VRAIS axes de la manette (pas `dir`, qui fusionne clavier+manette),
+	# sinon bouger au clavier basculerait à tort en mode manette et l'attaque ne viserait plus la souris.
+	var aim_stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	var move_stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	var pad_aiming := aim_stick.length() > 0.3
+	var mouse_screen := get_viewport().get_mouse_position()
+	if _last_mouse_screen.distance_to(mouse_screen) > 2.0:
+		_pad_mode = false
+	_last_mouse_screen = mouse_screen
+	if pad_aiming or move_stick.length() > 0.4:
+		_pad_mode = true
+	# Cible de visée : stick droit > (manette sans visée) direction de déplacement > souris.
+	var target: Vector2
+	if pad_aiming:
+		target = global_position + aim_stick.normalized() * 200.0
+	elif _pad_mode:
+		target = global_position + _last_move_dir * 200.0
+	else:
+		target = get_global_mouse_position()
+	# Assistance de visée (manette) : biais vers l'ennemi le plus proche dans l'axe visé.
+	if _pad_mode:
+		target = _aim_assist(target)
+	if Input.is_action_pressed("attack"):
+		attack(target)
+	# Tir : gâchette/bouton, OU au stick droit pour les classes à distance (twin-stick).
+	if Input.is_action_pressed("shoot") or (pad_aiming and has_ranged):
+		shoot(target)
+	if Input.is_action_just_pressed("active_item"):
+		use_active_item()
+
+	# Dégâts au contact des ennemis (coop) : chaque joueur les subit chez lui
+	# (santé propriétaire-autoritaire ; positions des ennemis synchronisées).
+	if _coop and not is_invincible():
+		for e in get_tree().get_nodes_in_group("enemies"):
+			var reach: float = e.contact_dist() if e.has_method("contact_dist") else 46.0
+			if global_position.distance_to(e.global_position) < reach:
+				take_damage(int(e.damage), (global_position - e.global_position).normalized() * 250.0)
+				break
+
+	# Si je porte un allié, je pilote sa position (au-dessus de moi).
+	if _coop and carrying != 0:
+		var ally := get_parent().get_node_or_null(str(carrying))
+		if ally:
+			ally.net_carried_pos.rpc(global_position + Vector2(0, -54))
+
+	# Diffuse ma position/état d'attaque aux autres joueurs (l'hôte s'en sert pour
+	# résoudre la mêlée contre les ennemis).
+	if _coop:
+		_net_sync.rpc(global_position, facing_left, _frame, is_attacking, attack_id, melee_rect)
+
+@rpc("authority", "unreliable_ordered", "call_remote")
+func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int, mrect: Rect2) -> void:
+	_net_pos = pos
+	_remote_facing = facing
+	_remote_frame = frame
+	is_attacking = attacking
+	attack_id = aid
+	melee_rect = mrect
+
+func _tick_timers(delta: float) -> void:
+	if _invincible_t > 0.0: _invincible_t -= delta
+	if _hurt_anim_t > 0.0: _hurt_anim_t -= delta
+	if _attack_t > 0.0: _attack_t -= delta
+	else: is_attacking = false
+	if _shoot_t > 0.0: _shoot_t -= delta
+	if _dash_cd > 0.0: _dash_cd -= delta
+	if _active_cd > 0.0: _active_cd -= delta
+	if _shield_t > 0.0: _shield_t -= delta
+	if _overdrive_t > 0.0: _overdrive_t -= delta
+	# Berserker & Paladin : régénération passive (le Paladin, plus lent mais plus tanky).
+	if (player_class == GameData.PlayerClass.BERSERKER or player_class == GameData.PlayerClass.PALADIN) \
+			and health > 0 and health < max_health:
+		_regen_t += delta
+		if _regen_t >= 1.0:
+			_regen_t = 0.0
+			heal(1 if player_class == GameData.PlayerClass.PALADIN else 2)
+	# Relique « Ankh Régénérant » : régén lente pour TOUTE classe (cumulable avec ci-dessus).
+	if "regen" in relics and health > 0 and health < max_health:
+		_relic_regen_t += delta
+		if _relic_regen_t >= 2.0:
+			_relic_regen_t = 0.0
+			heal(1)
+
+func _animate(delta: float, moving: bool) -> void:
+	if moving:
+		_anim_t += delta
+		if _anim_t >= 0.08:
+			_anim_t = 0.0
+			_frame = (_frame + 1) % _frame_count
+		_sprite.frame = _frame
+	else:
+		_frame = 0
+		_sprite.frame = 0
+
+func _clamp_to_room() -> void:
+	var m := GameData.WALL_MARGIN
+	var s := GameData.ROOM_SIZE
+	var ox := GameData.room_index_at(global_position.x) * GameData.room_stride()
+	global_position.x = clampf(global_position.x, ox + m, ox + s.x - m)
+	global_position.y = clampf(global_position.y, m, s.y - m)
+
+## Recale les limites de la caméra locale sur la salle courante (suit les changements
+## de salle, ex. téléportation vers la salle de boss en coop).
+func _update_camera_room() -> void:
+	if not _camera.is_current():
+		return
+	var ox := int(GameData.room_index_at(global_position.x) * GameData.room_stride())
+	_camera.limit_left = ox
+	_camera.limit_right = ox + int(GameData.ROOM_SIZE.x)
+
+func _update_visual() -> void:
+	if is_downed:
+		_drive_anim()
+		return                     # apparence "à terre" gérée par net_set_downed
+	_sprite.flip_h = facing_left
+	if is_dashing:
+		_sprite.modulate = Color(0.6, 0.6, 1.0, 0.7)
+	elif _invincible_t > 0.0:
+		_sprite.modulate = Color(1, 0.4, 0.4) if int(_invincible_t * 10) % 2 == 0 else _class_tint
+	else:
+		_sprite.modulate = _class_tint
+	_drive_anim()
+
+## Pilote la vraie animation dessinée à partir de l'état du joueur (local ET distant :
+## le "déplacement" est mesuré sur le déplacement réel de position, valable pour la
+## position réseau lissée comme pour le mouvement local).
+func _drive_anim() -> void:
+	if _anim == null:
+		return
+	_anim.flip_h = facing_left
+	_anim.modulate = _sprite.modulate          # reprend teinte classe/dash/invuln
+	_anim.rotation = _sprite.rotation          # couché quand à terre
+	var moved := global_position.distance_to(_prev_anim_pos)
+	_prev_anim_pos = global_position
+	var want := "idle"
+	if is_downed:
+		want = "death"
+	elif _hurt_anim_t > 0.0:
+		want = "hurt"
+	elif is_attacking or _attack_t > 0.0:
+		want = "attack"
+	elif moved > 0.4:
+		want = "walk"
+	if _anim.animation != want or not _anim.is_playing():
+		_anim.play(want)
+
+func attack(target: Vector2) -> void:
+	if is_dashing or _attack_t > 0.0:
+		return
+	is_attacking = true
+	attack_id += 1
+	GameData.play_sfx("attack")
+	if "lifesteal" in relics:            # Amulette Vampirique : soin à chaque coup
+		heal(2)
+	var spd := 0.2 if player_class == GameData.PlayerClass.ASSASSIN else 0.4
+	_attack_t = spd
+	var dir := (target - global_position).normalized()
+	_attack_dir = dir
+	var center := global_position + dir * 30.0
+	melee_rect = Rect2(center - Vector2(20, 20), Vector2(40, 40))
+	_play_slash(dir, spd)
+
+## Animation de slash : le croissant balaie dans la direction visée puis s'estompe.
+func _play_slash(dir: Vector2, dur: float) -> void:
+	if _slash == null or not is_instance_valid(_slash):
+		return
+	var a := dir.angle()
+	_slash.position = dir * 30.0
+	_slash.rotation = a - 0.6
+	_slash.scale = Vector2(0.9, 0.9)
+	_slash.modulate = Color(_class_tint.r, _class_tint.g, _class_tint.b, 0.95)
+	_slash.visible = true
+	var tw := _slash.create_tween()
+	tw.tween_property(_slash, "rotation", a + 0.6, dur)
+	tw.parallel().tween_property(_slash, "scale", Vector2(1.35, 1.35), dur)
+	tw.parallel().tween_property(_slash, "modulate:a", 0.0, dur)
+	tw.tween_callback(func(): _slash.visible = false)
+
+func can_shoot() -> bool:
+	return has_ranged and _shoot_t <= 0.0
+
+## Coup critique : selon crit_chance (%). Vrai = dégâts doublés + feedback (gros nombre orange).
+func roll_crit() -> bool:
+	return crit_chance > 0 and randi() % 100 < crit_chance
+
+var _shot_crit := false        # le tir courant est-il critique (propagé au projectile)
+
+func shoot(target: Vector2) -> void:
+	if is_dashing or not can_shoot():
+		return
+	var dir := (target - global_position).normalized()
+	_muzzle_flash(dir)                    # éclat de départ au canon (feel du tir)
+	var dmg := int(damage * (1.5 if _overdrive_t > 0.0 else 1.0))
+	_shot_crit = roll_crit()
+	if _shot_crit:
+		dmg = int(dmg * 2.0)
+	var cooldown := 0.5
+	# Relique Œil Multiple : 2 projectiles latéraux en plus (toutes armes).
+	if "multishot" in relics:
+		_spawn_proj(dir.rotated(0.22), 400.0, dmg)
+		_spawn_proj(dir.rotated(-0.22), 400.0, dmg)
+	# Rôdeur : volée de 3 flèches rapide (arme de base).
+	if player_class == GameData.PlayerClass.RANGER and weapon_type == Weapon.BASIC:
+		for a in [-0.13, 0.0, 0.13]:
+			_spawn_proj(dir.rotated(a), 480.0, dmg, 0, false, true)
+		cooldown = 0.35
+		if _overdrive_t > 0.0:
+			cooldown *= 0.5
+		_shoot_t = cooldown
+		return
+	match weapon_type:
+		Weapon.SHOTGUN:
+			cooldown = 0.8
+			for i in 4:
+				var spread := randf_range(-0.25, 0.25)
+				_spawn_proj(dir.rotated(spread), 380.0, dmg)
+		Weapon.LASER:
+			cooldown = 0.3
+			_spawn_proj(dir, 800.0, dmg)
+		Weapon.BOOMERANG:
+			cooldown = 0.6
+			_spawn_proj(dir, 320.0, dmg, 4)
+		Weapon.PIERCER:
+			# Trait perforant : rapide, traverse les ennemis.
+			cooldown = 0.45
+			_spawn_proj(dir, 700.0, dmg, 0, true)
+		_:
+			_spawn_proj(dir, 400.0, dmg)
+	if _overdrive_t > 0.0:
+		cooldown *= 0.5
+	_shoot_t = cooldown
+
+## En solo : spawn local. En coop : demande à l'hôte de spawner (host-autoritaire).
+func _spawn_proj(dir: Vector2, spd: float, dmg: int, bounces: int = 0, piercing := false, arrow := false) -> void:
+	if _coop:
+		var cw := get_tree().get_first_node_in_group("coop_world")
+		if cw:
+			if multiplayer.is_server():
+				cw.request_projectile(global_position, dir, spd, dmg, bounces, _net_id, arrow, _shot_crit)   # hôte : direct
+			else:
+				cw.rpc_id(1, "request_projectile", global_position, dir, spd, dmg, bounces, _net_id, arrow, _shot_crit)
+		return
+	var proj := PROJECTILE_SCENE.instantiate()
+	proj.setup(global_position, dir, spd, dmg, true)
+	proj.bounces_left = bounces
+	proj.piercing = piercing
+	proj.arrow = arrow
+	proj.crit = _shot_crit
+	if projectile_parent:
+		projectile_parent.add_child(proj)
+	else:
+		get_parent().add_child(proj)
+
+func set_weapon_type(t: int) -> void:
+	weapon_type = t
+	has_ranged = true
+
+func set_active_item(t: int) -> void:
+	active_item = t
+	_active_cd = 0.0
+
+## Reçoit une relique passive : effet appliqué immédiatement (les stats se cumulent).
+func grant_relic(id: String) -> void:
+	relics.append(id)
+	GameData.play_sfx("sfx_powerup", -3.0)   # SFX d'obtention de relique (généré)
+	match id:
+		"speed": speed += 40.0
+		"health": max_health += 40; health += 40; health_changed.emit(health, max_health)
+		"damage": damage += 8.0
+		"crit": crit_chance += 15
+		"armor": max_armor += 8; armor += 8
+		# "multishot"/"lifesteal" : drapeaux lus dans shoot()/attack()
+
+## Assistance de visée (manette) : si un ennemi est proche et grossièrement dans l'axe
+## visé, oriente légèrement la cible vers lui (tir/mêlée plus permissifs au stick).
+func _aim_assist(target: Vector2) -> Vector2:
+	var aim_dir := (target - global_position)
+	if aim_dir.length() < 1.0:
+		return target
+	aim_dir = aim_dir.normalized()
+	var best: Node2D = null
+	var best_dot := 0.62                         # ~52° de tolérance
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var to_e: Vector2 = e.global_position - global_position
+		var d := to_e.length()
+		if d < 24.0 or d > 700.0:
+			continue
+		var dot := aim_dir.dot(to_e / d)
+		if dot > best_dot:
+			best_dot = dot
+			best = e
+	if best:
+		return target.lerp(best.global_position, 0.55)
+	return target
+
+## Objet actif prêt à l'emploi (pour l'indicateur HUD).
+func active_item_ready() -> bool:
+	return active_item != ActiveItem.NONE and _active_cd <= 0.0
+
+## Secondes de recharge restantes (arrondi haut).
+func active_item_cooldown() -> int:
+	return int(ceil(_active_cd))
+
+func use_active_item() -> void:
+	if active_item == ActiveItem.NONE or _active_cd > 0.0:
+		return
+	match active_item:
+		ActiveItem.MEDKIT: heal(40); _active_max_cd = 20.0
+		ActiveItem.SHIELD: _shield_t = 5.0; _active_max_cd = 15.0
+		ActiveItem.OVERDRIVE: _overdrive_t = 4.0; _active_max_cd = 25.0
+		ActiveItem.BLINK:
+			# Clignotement : téléportation dans la direction de visée + brève invincibilité.
+			global_position += _last_move_dir * 260.0
+			_clamp_to_room()
+			_invincible_t = 0.6
+			_active_max_cd = 8.0
+	_active_cd = _active_max_cd
+
+## Trace de pas éphémère (réglage « Traces de pas ») : petite marque qui s'estompe.
+func _spawn_footprint() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var fp := Sprite2D.new()
+	fp.texture = GameData.light_texture()
+	fp.global_position = global_position + Vector2(randf_range(-4, 4), 14)
+	fp.scale = Vector2(0.35, 0.22)
+	fp.modulate = Color(0.15, 0.12, 0.1, 0.5)
+	fp.z_index = -2
+	parent.add_child(fp)
+	var tw := fp.create_tween()
+	tw.tween_property(fp, "modulate:a", 0.0, 0.9)
+	tw.tween_callback(fp.queue_free)
+
+## Image rémanente pendant le dash : un fantôme du sprite qui s'estompe (traînée).
+func _spawn_afterimage() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = _sprite.texture
+	g.hframes = _sprite.hframes
+	g.frame = _sprite.frame
+	g.flip_h = _sprite.flip_h
+	g.scale = _sprite.scale
+	g.global_position = global_position
+	g.modulate = Color(0.6, 0.7, 1.0, 0.5)
+	g.z_index = -1
+	parent.add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(g.queue_free)
+
+## Éclat lumineux bref au canon quand on tire (feel du tir, classes à distance).
+func _muzzle_flash(dir: Vector2) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var f := Sprite2D.new()
+	f.texture = GameData.light_texture()
+	f.modulate = Color(1.0, 0.9, 0.6, 0.9)
+	f.scale = Vector2(0.8, 0.8)
+	f.global_position = global_position + dir * 34.0
+	f.z_index = 4
+	parent.add_child(f)
+	var tw := f.create_tween()
+	tw.tween_property(f, "scale", Vector2(1.4, 1.4), 0.08)
+	tw.parallel().tween_property(f, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(f.queue_free)
+
+## Vacillement de la torche : légère variation d'énergie (flamme vivante).
+func _flicker_torch(delta: float) -> void:
+	if _torch == null or not is_instance_valid(_torch):
+		return
+	_torch_t += delta
+	var f := 0.88 + 0.12 * (0.6 * sin(_torch_t * 11.0) + 0.4 * sin(_torch_t * 23.0 + 1.3))
+	_torch.energy = TORCH_ENERGY * f
+
+## Secousse de la caméra (réglage « Secousses écran »), déclenchée sur dégât/explosion.
+func shake(amp: float) -> void:
+	if GameData.screen_shake:
+		_shake_amp = maxf(_shake_amp, amp)
+
+func _update_shake(delta: float) -> void:
+	if _camera == null:
+		return
+	if _shake_amp > 0.05:
+		_camera.offset = Vector2(randf_range(-_shake_amp, _shake_amp), randf_range(-_shake_amp, _shake_amp))
+		_shake_amp = move_toward(_shake_amp, 0.0, delta * 55.0)
+	elif _camera.offset != Vector2.ZERO:
+		_camera.offset = Vector2.ZERO
+
+func take_damage(dmg: int, knockback: Vector2) -> void:
+	if is_invincible() or is_downed:
+		return
+	if is_attacking and _attack_t > 0.2:  # parry en plein swing
+		return
+	if _shield_t > 0.0:                    # bouclier : encaisse un coup
+		_shield_t = 0.0
+		_invincible_t = 1.0
+		return
+	var final_dmg := dmg
+	if armor > 0:
+		var mitigated: int = min(final_dmg, armor * 5)
+		armor -= max(1, mitigated / 5)
+		final_dmg -= mitigated
+	if final_dmg > 0:
+		health -= final_dmg
+		velocity += knockback
+		shake(9.0)
+		GameData.rumble(0.3, 0.6, 0.22)      # vibration manette sur dégât
+		GameData.break_combo()               # se faire toucher casse le combo de kills
+		GameData.spawn_floating_text(get_parent(), global_position, "-%d" % final_dmg, Color(1.0, 0.35, 0.3), 26)
+		_hurt_anim_t = 0.3                   # déclenche l'anim "hurt" dessinée
+	_invincible_t = 1.0
+	health_changed.emit(health, max_health)
+	if health <= 0:
+		if _coop:
+			health = 0
+			net_set_downed.rpc(true)     # coop : à terre (pas mort) ; un allié peut réanimer
+		elif _revive_ready:
+			# Déblocage « Amulette de renaissance » : une résurrection par run (solo).
+			_revive_ready = false
+			health = int(max_health * 0.5)
+			_invincible_t = 2.0
+			shake(16.0)
+			GameData.play_sfx("collect")
+			health_changed.emit(health, max_health)
+		else:
+			died.emit()
+
+# --- À terre / réanimation (coop) ---
+@rpc("authority", "reliable", "call_local")
+func net_set_downed(state: bool) -> void:
+	is_downed = state
+	if state:
+		_sprite.modulate = Color(0.45, 0.45, 0.5, 0.85)
+		_sprite.rotation = PI / 2.0            # couché
+	else:
+		_sprite.modulate = Color.WHITE
+		_sprite.rotation = 0.0
+	if _anim != null:
+		_anim.modulate = _sprite.modulate
+		_anim.rotation = _sprite.rotation
+
+## Vrai si l'appel RPC courant vient de l'hôte (id 1) ou est local (id 0). Sécurise
+## les RPC pilotés par l'hôte : sans ça, tout client pourrait les appeler (ex. net_hit
+## avec des dégâts arbitraires sur n'importe quel joueur → triche/instakill).
+func _from_host() -> bool:
+	return multiplayer.get_remote_sender_id() <= 1
+
+## Appelé par l'hôte (rpc_id) sur le propriétaire du joueur à terre pour le relever.
+## Dégât infligé via le réseau (tir ami résolu par l'hôte) : appliqué chez le propriétaire.
+@rpc("any_peer", "reliable")
+func net_hit(dmg: int, kb: Vector2) -> void:
+	if not _from_host():                 # seul l'hôte résout les dégâts réseau
+		return
+	take_damage(clampi(dmg, 0, 500), kb) # borne : anti-valeur absurde (proj forgé)
+
+## Soin réseau (repos au nettoyage d'une salle en coop). Piloté par l'hôte ; la valeur
+## est bornée à max_health par heal() chez le propriétaire.
+@rpc("any_peer", "reliable")
+func net_heal(amount: int) -> void:
+	if not _from_host():
+		return
+	heal(clampi(amount, 0, 500))
+
+## Repositionne le joueur (changement de salle en coop). Piloté par l'hôte.
+@rpc("any_peer", "reliable")
+func net_teleport(pos: Vector2) -> void:
+	if not _from_host():
+		return
+	global_position = pos
+	_net_pos = pos
+
+@rpc("any_peer", "reliable")
+func net_revive() -> void:
+	if not _from_host() or not is_downed:
+		return
+	health = maxi(1, int(max_health * 0.5))
+	_invincible_t = 1.5
+	net_set_downed.rpc(false)
+	health_changed.emit(health, max_health)
+
+# --- Porter un allié (coop) ---
+@rpc("any_peer", "unreliable_ordered", "call_local")
+func net_carried_pos(pos: Vector2) -> void:
+	# Seul mon porteur (ou moi en local) peut piloter ma position.
+	var s := multiplayer.get_remote_sender_id()
+	if s != 0 and s != carried_by:
+		return
+	global_position = pos
+	_net_pos = pos
+
+@rpc("any_peer", "reliable", "call_local")
+func net_set_carried_by(cid: int) -> void:
+	if not _from_host():
+		return
+	carried_by = cid
+
+@rpc("any_peer", "reliable", "call_local")
+func net_set_carrying(tid: int) -> void:
+	if not _from_host():
+		return
+	carrying = tid
+
+## Relique offerte par l'hôte (salle trésor/défi/maudite en coop). Piloté par l'hôte.
+@rpc("any_peer", "reliable")
+func net_grant_relic(id: String) -> void:
+	if not _from_host():
+		return
+	grant_relic(id)
+
+func heal(amount: int) -> void:
+	# Modificateur NG+ « Soins réduits ».
+	if GameData.has_ng_mod("scarce"):
+		amount = int(amount * 0.7)
+	health = min(health + amount, max_health)
+	health_changed.emit(health, max_health)
+
+func add_gold(amount: int) -> void:
+	# Relique « Bourse du Gredin » : +50% sur les gains d'or.
+	if amount > 0 and "greed" in relics:
+		amount = int(amount * 1.5)
+	gold = max(0, gold + amount)
+
+func add_keys(amount: int) -> void:
+	keys += amount
+
+func add_bomb() -> void:
+	bombs += 1
+
+func try_use_bomb() -> bool:
+	if bombs > 0:
+		bombs -= 1
+		return true
+	return false

@@ -46,7 +46,7 @@ make
 > ⚠️ Le code utilise l'API **SFML 2.x** (pas 3.x).
 > Après modification d'un fichier d'en-tête (`.h`), faire un build propre : `rm -rf obj && bash build.sh`.
 
-L'exécutable produit est `ForsakenDepthsV1.exe`.
+L'exécutable produit est `TheCurseOfTheDepths.exe`.
 
 ## 📦 Distribution
 
