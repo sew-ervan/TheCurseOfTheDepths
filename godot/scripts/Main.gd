@@ -914,7 +914,11 @@ func _show_lobby() -> void:
 		start_btn.add_theme_font_size_override("font_size", 24)
 		if NetManager.all_ready():
 			start_btn.text = GameData.L("start")
-			start_btn.pressed.connect(func(): NetManager.start_game())
+			# Désactive dès le clic (retour visuel + anti double-lancement) puis démarre.
+			start_btn.pressed.connect(func():
+				start_btn.disabled = true
+				start_btn.text = GameData.L("launching")
+				NetManager.start_game())
 		else:
 			start_btn.text = GameData.L("waiting_ready")
 			start_btn.disabled = true

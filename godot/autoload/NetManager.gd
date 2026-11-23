@@ -215,6 +215,8 @@ func all_ready() -> bool:
 func start_game() -> void:
 	if not is_host:
 		return
+	if started:          # anti double-lancement : une session déjà démarrée ne se relance pas
+		return
 	session_seed = randi()
 	rpc("_do_start", session_seed)
 

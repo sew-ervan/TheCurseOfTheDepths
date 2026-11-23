@@ -1777,6 +1777,7 @@ const STRINGS := {
 	"conn_failed": {"fr": "Connexion échouée", "en": "Connection failed"},
 	"leave_lobby": {"fr": "Quitter le salon", "en": "Leave lobby"},
 	"waiting_ready": {"fr": "En attente que tous soient prêts…", "en": "Waiting for everyone to be ready…"},
+	"launching": {"fr": "Lancement…", "en": "Launching…"},
 	"friendly_fire": {"fr": "Tir ami", "en": "Friendly fire"},
 	"credits": {"fr": "Crédits", "en": "Credits"},
 	"licenses": {"fr": "Licences", "en": "Licenses"},
