@@ -1244,6 +1244,16 @@ func _show_controls() -> void:
 	dev.add_theme_font_size_override("font_size", GameData.fs(17))
 	dev.add_theme_color_override("font_color", UI.OK_GREEN if pad_name != "" else UI.TEXT_DIM)
 	v.add_child(dev)
+	# Choix MANUEL du jeu d'icônes (Auto suit la manette détectée).
+	var fam_vals := ["auto", "xbox", "ps", "nintendo"]
+	v.add_child(_opt_dropdown(GameData.L("opt_icon_family"),
+		[GameData.L("icon_auto"), "Xbox", "PlayStation", "Nintendo"],
+		maxi(0, fam_vals.find(GameData.gamepad_icon_override)),
+		func(idx):
+			GameData.gamepad_icon_override = fam_vals[idx]
+			GameData.save_settings()
+			GameData._update_gamepad_indicator()
+			call_deferred("_show_controls")))
 	# Ligne d'entête : Action | Clavier | Manette
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", GameData.fs(16))

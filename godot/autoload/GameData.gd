@@ -1240,6 +1240,7 @@ func save_settings() -> void:
 	c.set_value("controls", "binds", key_binds)
 	c.set_value("controls", "joy_binds", joy_binds)
 	c.set_value("controls", "deadzone", stick_deadzone)
+	c.set_value("controls", "icon_family", gamepad_icon_override)
 	c.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -1282,6 +1283,8 @@ func load_settings() -> void:
 		for action in joy_binds:
 			_apply_joy_bind(action, joy_binds[action])
 		stick_deadzone = clampf(float(c.get_value("controls", "deadzone", 0.2)), 0.05, 0.6)
+		var iff := String(c.get_value("controls", "icon_family", "auto"))
+		gamepad_icon_override = iff if iff in ["auto", "xbox", "ps", "nintendo"] else "auto"
 		apply_deadzone()
 
 func save_meta() -> void:
@@ -1643,12 +1646,59 @@ const JOY_BUTTON_ICON := {
 	JOY_BUTTON_DPAD_UP: "dpad_up", JOY_BUTTON_DPAD_DOWN: "dpad_down",
 	JOY_BUTTON_DPAD_LEFT: "dpad_left", JOY_BUTTON_DPAD_RIGHT: "dpad_right",
 }
+## Choix MANUEL du jeu d'icônes : "auto" (suit la manette détectée) ou xbox/ps/nintendo.
+var gamepad_icon_override := "auto"
+
+## Famille d'icônes EFFECTIVE : override manuel si défini, sinon la manette détectée.
+## Replis : "" / "generic" -> "xbox" (jeu par défaut, dossier racine).
+func active_icon_family() -> String:
+	var f := gamepad_icon_override
+	if f == "auto":
+		f = gamepad_family()
+	if f == "" or f == "generic":
+		f = "xbox"
+	return f
+
+## Sous-dossier d'icônes d'une famille ("" = racine = jeu Xbox/générique).
+func _icon_dir(fam: String) -> String:
+	match fam:
+		"ps": return "ps/"
+		"nintendo": return "nintendo/"
+		_: return ""
+
 func joy_button_icon(button: int) -> Texture2D:
 	var n: String = JOY_BUTTON_ICON.get(button, "")
 	if n == "":
 		return null
-	var p := "res://assets/ui/gamepad/%s.png" % n
+	var fam := active_icon_family()
+	var p := "res://assets/ui/gamepad/%s%s.png" % [_icon_dir(fam), n]
+	if not ResourceLoader.exists(p):
+		p = "res://assets/ui/gamepad/%s.png" % n   # repli jeu racine (Xbox)
 	return load(p) if ResourceLoader.exists(p) else null
+
+## Étiquettes TEXTE des boutons par famille (prompts HUD/tuto). Nintendo : A/B/X/Y
+## échangés par rapport à la position physique ; PlayStation : symboles géométriques.
+const JOY_LABELS_FAMILY := {
+	"xbox": {
+		JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+		JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+		JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start", JOY_BUTTON_GUIDE: "Guide",
+	},
+	"ps": {
+		JOY_BUTTON_A: "✕", JOY_BUTTON_B: "○", JOY_BUTTON_X: "□", JOY_BUTTON_Y: "△",
+		JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1",
+		JOY_BUTTON_BACK: "Share", JOY_BUTTON_START: "Options", JOY_BUTTON_GUIDE: "PS",
+	},
+	"nintendo": {
+		JOY_BUTTON_A: "B", JOY_BUTTON_B: "A", JOY_BUTTON_X: "Y", JOY_BUTTON_Y: "X",
+		JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R",
+		JOY_BUTTON_BACK: "-", JOY_BUTTON_START: "+", JOY_BUTTON_GUIDE: "Home",
+	},
+}
+## Libellé texte d'un bouton adapté à la famille active (repli sur les noms Xbox).
+func joy_button_label(button: int) -> String:
+	var m: Dictionary = JOY_LABELS_FAMILY.get(active_icon_family(), {})
+	return m.get(button, joy_button_name(button))
 
 ## Index du bouton de manette associé à une action (bind courant ou défaut), -1 si aucun.
 func current_joy_button(action: String) -> int:
@@ -1661,11 +1711,11 @@ func current_joy_button(action: String) -> int:
 
 func current_joy_name(action: String) -> String:
 	if joy_binds.has(action):
-		return joy_button_name(joy_binds[action])
+		return joy_button_label(joy_binds[action])   # libellé adapté à la famille active
 	# Défaut : premier bouton de manette déclaré dans l'InputMap.
 	for ev in InputMap.action_get_events(action):
 		if ev is InputEventJoypadButton:
-			return joy_button_name(ev.button_index)
+			return joy_button_label(ev.button_index)
 	return "—"
 
 ## Détection de CONFLIT : renvoie l'action qui utilise déjà cette touche (hors `action`), ou "".
@@ -1902,6 +1952,8 @@ const STRINGS := {
 	"opt_damage_numbers": {"fr": "Nombres de dégâts", "en": "Damage numbers"},
 	"opt_minimap": {"fr": "Mini-carte", "en": "Minimap"},
 	"opt_deadzone": {"fr": "Zone morte (sticks)", "en": "Stick deadzone"},
+	"opt_icon_family": {"fr": "Icônes de manette", "en": "Gamepad icons"},
+	"icon_auto": {"fr": "Auto (détectée)", "en": "Auto (detected)"},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
 	"mouse_binds": {"fr": "Souris — Attaque : Clic gauche   ·   Tir : Clic droit", "en": "Mouse — Attack: Left click   ·   Shoot: Right click"},
