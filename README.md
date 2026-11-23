@@ -1,77 +1,37 @@
 # The Curse of the Depths
 
-Un **rogue-lite d'action en vue de dessus**, développé en **C++ / SFML**.
-Explorez 6 mondes, affrontez 6 boss, et recommencez en boucle (New Game+) de plus en plus difficile.
+Rogue-lite d'action en vue de dessus — **version Godot 4.7 / GDScript**, portage et évolution
+d'un prototype C++/SFML d'origine.
 
 > Créé par **Ervan34**.
 
 ---
 
-## ✨ Fonctionnalités
+## Structure du dépôt
 
-- 6 mondes / 6 boss avec lore évolutif et boucle New Game+ (difficulté croissante)
-- 3 classes jouables (Chevalier, Assassin, Mage) avec dash et styles distincts
-- Génération de salles, ennemis variés, boutique, forgeron, autels, défis
-- Effets modernes : Bloom, éclairage d'ambiance, hit-stop, particules, fondu de transition
-- Affichage adaptatif 16:9 (letterbox) compatible toutes résolutions
-- Audio CC0 par contexte (mondes / boss)
-- 100 % clavier-souris, options de réglages complètes (vidéo / audio / gameplay / touches)
+- **`godot/`** — le jeu actuel (Godot 4.7, GDScript). C'est le projet principal.
+  - `godot/tools/` — outils **hors-ligne en Go** (génération de données : profils d'IA,
+    succès → JSON lus par le jeu au runtime) + scripts de test et de prévisualisation.
+  - `godot/assets/`, `godot/scripts/`, `godot/autoload/`, `godot/scenes/` — contenu du jeu.
+- **`legacy/`** — ancien prototype **C++ / SFML** (archivé, conservé pour référence historique).
 
-## 🎮 Commandes (par défaut)
+## Build / exécution (Godot)
 
-| Action | Touche |
-|---|---|
-| Déplacement | `Z` `Q` `S` `D` |
-| Viser | Souris |
-| Attaque (épée) | Clic gauche |
-| Tir | Clic droit |
-| Esquive (dash) | `Espace` |
-| Interagir | `E` |
-| Bombe | `F` |
-| Inventaire | `Tab` |
-| Pause | `Échap` |
+Ouvrir le dossier `godot/` avec **Godot 4.7**, ou exporter en ligne de commande avec le
+préréglage *Windows Desktop* (voir `godot/export_presets.cfg`).
 
-## 🛠️ Compilation (Windows / MinGW)
+Les outils Go se régénèrent depuis `godot/tools/<outil>/` (`go run .`), produisant les JSON
+de données embarqués dans l'export.
 
-Prérequis : **MSYS2 / MinGW-w64 (ucrt64)** avec **g++** et **SFML 2.6.x**.
+## Fonctionnalités
 
-```bash
-# Build (script de secours fiable)
-bash build.sh
+- Plusieurs mondes et boss à lore évolutif, boucle New Game+ à difficulté croissante
+- Classes jouables, dash, génération de salles, boutique / forgeron / autels / défis
+- Coopératif LAN, système de succès, run quotidienne
+- Options complètes (vidéo, audio, accessibilité, remap clavier/souris/manette)
+- Icônes et libellés **adaptatifs selon la manette** (Xbox / PlayStation / Nintendo)
 
-# ou via make
-make
-```
+## Licences des ressources
 
-> ⚠️ Le code utilise l'API **SFML 2.x** (pas 3.x).
-> Après modification d'un fichier d'en-tête (`.h`), faire un build propre : `rm -rf obj && bash build.sh`.
-
-L'exécutable produit est `TheCurseOfTheDepths.exe`.
-
-## 📦 Distribution
-
-```bash
-bash package.sh   # assemble release/TheCurseOfTheDepths/ (exe + DLL + assets + README)
-```
-
-Le dossier `release/` est **portable** (aucune installation requise sur la machine du joueur).
-
-## 📁 Structure
-
-```
-src/        Code source C++ (.cpp / .h)
-assets/     Textures, sons, polices, shaders, icône, crédits
-tools/      Petits utilitaires (découpe de sprites)
-build.sh    Script de compilation
-package.sh  Script de distribution
-Makefile    Cible de build alternative
-app.rc      Ressource Windows (icône + métadonnées)
-```
-
-## 📜 Crédits & licences
-
-Code et contenu original : **© Ervan34**.
-
-Le jeu utilise des ressources libres de la communauté **OpenGameArt** sous licences
-**CC0** et **CC-BY 3.0** (musiques, certains sprites). Le détail complet des auteurs
-et des licences se trouve dans [`assets/CREDITS.txt`](assets/CREDITS.txt).
+Les packs d'assets tiers utilisés sont sous licences compatibles avec une distribution
+commerciale (p. ex. CC0). Voir les crédits en jeu et les fichiers de licence associés.
