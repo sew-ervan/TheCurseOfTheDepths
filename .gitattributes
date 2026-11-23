@@ -1,0 +1,3 @@
+# Exclut l'ancien prototype C++/SFML archivé des statistiques de langage GitHub
+# (le projet actuel est Godot/GDScript + outils Go sous godot/).
+legacy/** linguist-vendored
