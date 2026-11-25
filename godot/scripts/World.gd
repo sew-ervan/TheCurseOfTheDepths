@@ -558,9 +558,15 @@ var _glow_env: WorldEnvironment
 var _amb_base := Color.WHITE
 var _post_layer: CanvasLayer          # couche de post-traitement (shaders) — null si désactivé
 var _fog_layer: CanvasLayer           # couche de brume volumétrique (shaders)
+## Couleur ambiante du monde = base (sombre/clair) × luminosité réglable (70..130 %).
+func _world_ambient() -> Color:
+	var bf := clampf(GameData.brightness / 100.0, 0.6, 1.4)
+	var base := Color(0.68, 0.68, 0.78) if GameData.dark_lighting else Color.WHITE
+	return Color(base.r * bf, base.g * bf, base.b * bf, 1.0)
+
 func _setup_lighting() -> void:
 	_amb = CanvasModulate.new()
-	_amb_base = Color(0.68, 0.68, 0.78) if GameData.dark_lighting else Color.WHITE
+	_amb_base = _world_ambient()
 	_amb.color = _amb_base
 	add_child(_amb)
 	if GameData.shaders_enabled:
@@ -616,7 +622,8 @@ func _set_fog(on: bool) -> void:
 ## Ré-applique en direct Éclairage + Shaders (hot-swap depuis les Réglages en pause).
 func apply_video_settings() -> void:
 	if _amb:
-		_amb.color = Color(0.68, 0.68, 0.78) if GameData.dark_lighting else Color.WHITE
+		_amb_base = _world_ambient()
+		_amb.color = _amb_base
 	if GameData.shaders_enabled and _glow_env == null:
 		_glow_env = GameData.build_glow_env()
 		add_child(_glow_env)

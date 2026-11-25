@@ -781,7 +781,7 @@ func _flicker_torch(delta: float) -> void:
 ## Secousse de la caméra (réglage « Secousses écran »), déclenchée sur dégât/explosion.
 func shake(amp: float) -> void:
 	if GameData.screen_shake:
-		_shake_amp = maxf(_shake_amp, amp)
+		_shake_amp = maxf(_shake_amp, amp * GameData.shake_intensity / 100.0)   # intensité réglable
 
 func _update_shake(delta: float) -> void:
 	if _camera == null:

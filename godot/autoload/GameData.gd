@@ -161,6 +161,12 @@ var text_scale: float = 1.0       # 0.85 / 1.0 / 1.2 / 1.4 (taille des textes d'
 var colorblind: int = 0           # 0 aucun, 1 protanopie, 2 deutéranopie, 3 tritanopie
 const TEXT_SCALES := [0.85, 1.0, 1.2, 1.4]
 var rumble_enabled: bool = true   # vibration manette (confort)
+# --- Enrichissement des réglages (options réellement fonctionnelles) ---
+var show_fps: bool = false          # compteur de FPS (coin haut-gauche)
+var shake_intensity: float = 100.0  # intensité des secousses d'écran (0..150 %, 100 = normal)
+var ui_volume: float = 50.0         # volume des sons d'INTERFACE (séparé des SFX)
+var rumble_intensity: float = 100.0 # intensité de la vibration manette (0..150 %)
+var brightness: float = 100.0       # luminosité du monde (70..130 %)
 const DISPLAY_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]  # legacy
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const FPS_VALUES := [30, 60, 144, 0]
@@ -276,6 +282,29 @@ func _process(delta: float) -> void:
 		_combo_t -= delta
 		if _combo_t <= 0.0:
 			combo = 0
+	_update_fps_counter()
+
+## Compteur de FPS optionnel (coin haut-gauche), créé à la demande.
+var _fps_layer: CanvasLayer
+var _fps_label: Label
+func _update_fps_counter() -> void:
+	if not show_fps:
+		if _fps_layer != null:
+			_fps_layer.visible = false
+		return
+	if _fps_layer == null:
+		_fps_layer = CanvasLayer.new()
+		_fps_layer.layer = 90
+		add_child(_fps_layer)
+		_fps_label = Label.new()
+		_fps_label.position = Vector2(12, 8)
+		_fps_label.add_theme_font_size_override("font_size", 18)
+		_fps_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+		_fps_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		_fps_label.add_theme_constant_override("outline_size", 4)
+		_fps_layer.add_child(_fps_label)
+	_fps_layer.visible = true
+	_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 func run_elapsed_sec() -> int:
 	if run_stats.is_empty():
 		return 0
@@ -373,8 +402,9 @@ func play_sfx(name: String, volume_db: float = 0.0) -> void:
 	p.play()
 
 ## Petit son d'UI (navigation/validation des menus), plus discret.
+## Volume d'interface réglable séparément des SFX (50 = défaut).
 func play_ui() -> void:
-	play_sfx("collect", -8.0)
+	play_sfx("collect", -8.0 + (ui_volume - 50.0) * 0.26)
 
 func apply_audio_volumes() -> void:
 	var mi := AudioServer.get_bus_index("Music")
@@ -511,12 +541,13 @@ func gamepad_family(device: int = -1) -> String:
 
 ## Vibration de la manette (si connectée et réglage activé).
 func rumble(weak: float, strong: float, dur: float) -> void:
-	if not rumble_enabled:
+	if not rumble_enabled or rumble_intensity <= 0.0:
 		return
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():
 		return
-	Input.start_joy_vibration(pads[0], weak, strong, dur)
+	var k := rumble_intensity / 100.0        # intensité réglable
+	Input.start_joy_vibration(pads[0], clampf(weak * k, 0.0, 1.0), clampf(strong * k, 0.0, 1.0), dur)
 
 func gamepad_family_color(fam: String) -> Color:
 	match fam:
@@ -1234,6 +1265,11 @@ func save_settings() -> void:
 	c.set_value("gameplay", "screen_shake", screen_shake)
 	c.set_value("gameplay", "hit_stop", hit_stop)
 	c.set_value("gameplay", "footprints", footprints)
+	c.set_value("gameplay", "shake_intensity", shake_intensity)
+	c.set_value("gameplay", "rumble_intensity", rumble_intensity)
+	c.set_value("audio", "ui_volume", ui_volume)
+	c.set_value("interface", "show_fps", show_fps)
+	c.set_value("interface", "brightness", brightness)
 	c.set_value("access", "text_scale", text_scale)
 	c.set_value("access", "colorblind", colorblind)
 	c.set_value("gameplay", "rumble", rumble_enabled)
@@ -1270,6 +1306,11 @@ func load_settings() -> void:
 		screen_shake = bool(c.get_value("gameplay", "screen_shake", true))
 		hit_stop = bool(c.get_value("gameplay", "hit_stop", true))
 		footprints = bool(c.get_value("gameplay", "footprints", true))
+		shake_intensity = clampf(float(c.get_value("gameplay", "shake_intensity", 100.0)), 0.0, 150.0)
+		rumble_intensity = clampf(float(c.get_value("gameplay", "rumble_intensity", 100.0)), 0.0, 150.0)
+		ui_volume = clampf(float(c.get_value("audio", "ui_volume", 50.0)), 0.0, 100.0)
+		show_fps = bool(c.get_value("interface", "show_fps", false))
+		brightness = clampf(float(c.get_value("interface", "brightness", 100.0)), 70.0, 130.0)
 		text_scale = clampf(float(c.get_value("access", "text_scale", 1.0)), 0.85, 1.4)
 		colorblind = clampi(int(c.get_value("access", "colorblind", 0)), 0, 3)
 		rumble_enabled = bool(c.get_value("gameplay", "rumble", true))
@@ -1955,6 +1996,11 @@ const STRINGS := {
 	"opt_deadzone": {"fr": "Zone morte (sticks)", "en": "Stick deadzone"},
 	"opt_icon_family": {"fr": "Icônes de manette", "en": "Gamepad icons"},
 	"icon_auto": {"fr": "Auto (détectée)", "en": "Auto (detected)"},
+	"opt_ui_volume": {"fr": "Volume interface", "en": "UI volume"},
+	"opt_shake_intensity": {"fr": "Intensité des secousses", "en": "Shake intensity"},
+	"opt_rumble_intensity": {"fr": "Intensité de la vibration", "en": "Rumble intensity"},
+	"opt_show_fps": {"fr": "Compteur de FPS", "en": "FPS counter"},
+	"opt_brightness": {"fr": "Luminosité", "en": "Brightness"},
 	"lab_title": {"fr": "LE LABORATOIRE", "en": "THE LABORATORY"},
 	"lab_btn": {"fr": "Laboratoire (secret)", "en": "Laboratory (secret)"},
 	"lab_warn": {"fr": "Réglages expérimentaux — effets visuels/sonores inhabituels. N'affecte ni les sauvegardes, ni les commandes, ni le multijoueur.", "en": "Experimental settings — unusual visual/audio effects. Does not affect saves, controls or multiplayer."},

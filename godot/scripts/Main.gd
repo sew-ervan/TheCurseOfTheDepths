@@ -1131,6 +1131,8 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(val): GameData.music_volume = val; GameData.apply_audio_volumes()))
 			v.add_child(_slider_row(GameData.L("sfx"), GameData.sfx_volume,
 				func(val): GameData.sfx_volume = val; GameData.apply_audio_volumes()))
+			v.add_child(_slider_row(GameData.L("opt_ui_volume"), GameData.ui_volume,
+				func(val): GameData.ui_volume = val; GameData.play_ui()))   # aperçu sonore au glissement
 		2:   # ---------------- GAMEPLAY ----------------
 			v.add_child(_opt_dropdown(GameData.L("language"), ["Français", "English"],
 				(1 if GameData.language == GameData.Language.EN else 0),
@@ -1143,6 +1145,10 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(): GameData.footprints = not GameData.footprints))
 			v.add_child(_opt_toggle(GameData.L("opt_rumble"), GameData.rumble_enabled,
 				func(): GameData.rumble_enabled = not GameData.rumble_enabled; GameData.rumble(0.4, 0.6, 0.2)))
+			v.add_child(_slider_row(GameData.L("opt_shake_intensity"), GameData.shake_intensity,
+				func(val): GameData.shake_intensity = val, "%", 0.0, 150.0))
+			v.add_child(_slider_row(GameData.L("opt_rumble_intensity"), GameData.rumble_intensity,
+				func(val): GameData.rumble_intensity = val; GameData.rumble(0.4, 0.6, 0.2), "%", 0.0, 150.0))
 			v.add_child(_menu_action(GameData.L("controls"), _show_controls))
 			v.add_child(_menu_action(GameData.L("tuto_show"), func(): _show_tutorial(func(): _show_settings())))
 		3:   # ---------------- INTERFACE ----------------
@@ -1161,6 +1167,10 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(): GameData.show_minimap = not GameData.show_minimap))
 			v.add_child(_opt_toggle(GameData.L("opt_hdchars"), GameData.hd_characters,
 				func(): GameData.hd_characters = not GameData.hd_characters))
+			v.add_child(_opt_toggle(GameData.L("opt_show_fps"), GameData.show_fps,
+				func(): GameData.show_fps = not GameData.show_fps))
+			v.add_child(_slider_row(GameData.L("opt_brightness"), GameData.brightness,
+				func(val): GameData.brightness = val; GameData.apply_live_video(), "%", 70.0, 130.0))
 		_:   # ---------------- VIDÉO ----------------
 			v.add_child(_opt_dropdown(GameData.L("opt_window_mode"),
 				[GameData.L("win_windowed"), GameData.L("win_borderless"), GameData.L("win_fullscreen")],
@@ -1501,7 +1511,7 @@ func _input(event: InputEvent) -> void:
 			_set_joy_visual(_control_joy_btns[a], a)
 		get_viewport().set_input_as_handled()
 
-func _slider_row(text: String, value: float, cb: Callable, suffix := "%") -> Control:
+func _slider_row(text: String, value: float, cb: Callable, suffix := "%", min_v := 0.0, max_v := 100.0) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	var l := Label.new()
@@ -1510,7 +1520,7 @@ func _slider_row(text: String, value: float, cb: Callable, suffix := "%") -> Con
 	l.add_theme_font_size_override("font_size", GameData.fs(24))
 	h.add_child(l)
 	var s := HSlider.new()
-	s.min_value = 0; s.max_value = 100; s.value = value
+	s.min_value = min_v; s.max_value = max_v; s.value = value; s.step = 1
 	s.custom_minimum_size = Vector2(GameData.fs(300), GameData.fs(30))
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(s)
