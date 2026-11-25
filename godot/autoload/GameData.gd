@@ -2077,6 +2077,7 @@ const STRINGS := {
 	"rp_coop": {"fr": "En coopération", "en": "In co-op"},
 	"rp_daily": {"fr": "Run quotidienne", "en": "Daily run"},
 	"rp_players": {"fr": "joueur(s)", "en": "player(s)"},
+	"host_tag": {"fr": "HÔTE", "en": "HOST"},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
 	"mouse_binds": {"fr": "Souris — Attaque : Clic gauche   ·   Tir : Clic droit", "en": "Mouse — Attack: Left click   ·   Shoot: Right click"},

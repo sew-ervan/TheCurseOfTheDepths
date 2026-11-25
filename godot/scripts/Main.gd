@@ -13,6 +13,8 @@ var _state: int = State.MENU
 var _current: Node = null      # hub ou donjon en cours
 var _ui: CanvasLayer = null    # écran d'UI courant
 var _secret_taps := 0          # compteur de découverte du Laboratoire (coin bas-droit)
+var _lobby_fx: CanvasLayer = null   # ambiance PERSISTANTE du lobby (survit aux refreshes)
+var _lobby_peer_count := -1         # suivi arrivées/départs (sons + réactions)
 
 ## Clics successifs sur le coin secret du menu : au 7e, débloque le Laboratoire.
 func _on_secret_tap() -> void:
@@ -121,6 +123,7 @@ func _clear_ui() -> void:
 func _show_menu() -> void:
 	_state = State.MENU
 	_clear_current()
+	_clear_lobby_ambience()
 	get_tree().paused = false
 	DiscordPresence.set_presence(GameData.L("rp_menu"))
 	GameData.play_music("res://assets/sounds/music_menu.ogg", "res://assets/sounds/music_1.ogg")
@@ -992,16 +995,87 @@ func _show_join() -> void:
 	_ui = layer
 	_focus_first(v)
 
+## Ambiance PERSISTANTE du lobby (fond dégradé, braises, torches, musique).
+## Créée une seule fois en entrant dans le lobby → survit aux reconstructions de l'UI
+## (évite tout scintillement du décor quand un joueur change de classe / se met prêt).
+func _ensure_lobby_ambience() -> void:
+	if _lobby_fx != null and is_instance_valid(_lobby_fx):
+		return
+	_lobby_fx = CanvasLayer.new()
+	_lobby_fx.layer = 9                      # sous l'UI du lobby (overlay = 10)
+	_lobby_fx.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_lobby_fx)
+	# Fond dégradé vertical (violet sombre -> presque noir).
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.10, 0.07, 0.14))
+	grad.set_color(1, Color(0.03, 0.03, 0.05))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill_from = Vector2(0.5, 0.0); gt.fill_to = Vector2(0.5, 1.0)
+	gt.width = 256; gt.height = 256
+	var bg := TextureRect.new()
+	bg.texture = gt
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lobby_fx.add_child(bg)
+	# Braises qui montent (particules d'ambiance).
+	var emb := CPUParticles2D.new()
+	emb.amount = 40
+	emb.lifetime = 6.0
+	emb.position = Vector2(640, 760)
+	emb.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	emb.emission_rect_extents = Vector2(680, 10)
+	emb.direction = Vector2(0, -1)
+	emb.gravity = Vector2(0, -12)
+	emb.initial_velocity_min = 10.0; emb.initial_velocity_max = 30.0
+	emb.scale_amount_min = 1.5; emb.scale_amount_max = 3.5
+	emb.color = Color(1.0, 0.6, 0.25, 0.7)
+	emb.z_index = 1
+	_lobby_fx.add_child(emb)
+	# Deux halos de torche qui pulsent (gauche/droite).
+	for sx in [180.0, 1100.0]:
+		var glow := Sprite2D.new()
+		glow.texture = GameData.light_texture()
+		glow.position = Vector2(sx, 230)
+		glow.modulate = Color(1.0, 0.55, 0.2, 0.5)
+		glow.scale = Vector2(2.2, 2.2)
+		_lobby_fx.add_child(glow)
+		var tw := glow.create_tween().set_loops()
+		tw.tween_property(glow, "modulate:a", 0.32, 1.1).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(glow, "modulate:a", 0.55, 1.1).set_trans(Tween.TRANS_SINE)
+	GameData.play_music("res://assets/sounds/music_menu.ogg", "res://assets/sounds/music.ogg")
+
+func _clear_lobby_ambience() -> void:
+	if _lobby_fx != null and is_instance_valid(_lobby_fx):
+		_lobby_fx.queue_free()
+	_lobby_fx = null
+	_lobby_peer_count = -1
+
 func _show_lobby() -> void:
 	_state = State.LOBBY
 	DiscordPresence.set_presence(GameData.L("rp_lobby"), GameData.L("rp_lobby_sub"))
+	_ensure_lobby_ambience()
+	# Sons d'arrivée / départ (comparaison du nombre de joueurs entre deux refreshes).
+	var n := NetManager.peers.size()
+	if _lobby_peer_count >= 0 and n != _lobby_peer_count:
+		GameData.play_sfx("collect" if n > _lobby_peer_count else "hit", -4.0)
+	_lobby_peer_count = n
 	_clear_ui()
 	var layer := _overlay()
+	# Fond de l'overlay semi-transparent → laisse voir l'ambiance (braises, torches) derrière.
+	for c in layer.get_children():
+		if c is ColorRect:
+			(c as ColorRect).color = Color(0.03, 0.03, 0.05, 0.42)
+			break
 	var v := layer.get_node("Back/V")
 	var title := Label.new()
 	title.text = GameData.L("lobby")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", UI.GOLD_L)
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	title.add_theme_constant_override("shadow_offset_y", 3)
 	v.add_child(title)
 	# Aperçu des skins : UN emplacement par joueur, espacement régulier, reconstruit À CHAQUE
 	# refresh sous _ui (queue_free'd par _clear_ui) → aucune superposition ni skin résiduel,
@@ -1011,7 +1085,7 @@ func _show_lobby() -> void:
 	skins.alignment = BoxContainer.ALIGNMENT_CENTER
 	for id in NetManager.peers:
 		var pr: Dictionary = NetManager.peers[id]
-		skins.add_child(_lobby_skin_slot(int(pr.get("class", 0)), String(pr.get("name", "?")), bool(pr.get("ready", false))))
+		skins.add_child(_lobby_skin_slot(int(id), pr))
 	v.add_child(skins)
 	# Choix de classe (5 classes).
 	var hb := HBoxContainer.new()
@@ -1084,23 +1158,51 @@ func _show_lobby() -> void:
 	_ui = layer
 	_focus_first(v)
 
-## Un emplacement d'aperçu de skin (anim de classe dessinée + nom + état), de taille fixe.
-## L'AnimatedSprite2D est enfant d'un Control dimensionné → placé par le HBox (emplacement
-## propre, espacement régulier), et libéré avec l'UI (pas de résidu au refresh/changement).
-func _lobby_skin_slot(class_idx: int, pname: String, ready: bool) -> Control:
-	# Emplacement = panneau bordé (design system) ; bordure VERTE si prêt → lecture de groupe claire.
+## Un emplacement d'aperçu de joueur VIVANT : perso animé (idle + respiration + fioritures
+## occasionnelles décalées), socle, halo si prêt, repère « hôte », titre de succès, nom,
+## classe, état. Reconstruit à chaque refresh (pas de résidu). `pr` = données du peer.
+func _lobby_skin_slot(id: int, pr: Dictionary) -> Control:
+	var class_idx := int(pr.get("class", 0))
+	var pname := String(pr.get("name", "?"))
+	var ready := bool(pr.get("ready", false))
+	var title := String(pr.get("title", ""))
+	var is_host := (id == 1)
+	# Panneau bordé : vert si prêt, or si hôte, neutre sinon → lecture de groupe immédiate.
 	var panel := PanelContainer.new()
 	var psb := StyleBoxFlat.new()
 	psb.bg_color = Color(0.11, 0.10, 0.15, 0.92)
-	psb.border_color = UI.OK_GREEN if ready else Color(0.42, 0.4, 0.32, 0.7)
-	psb.set_border_width_all(2)
+	psb.border_color = UI.OK_GREEN if ready else (UI.GOLD if is_host else Color(0.42, 0.4, 0.32, 0.7))
+	psb.set_border_width_all(3 if (ready or is_host) else 2)
 	psb.set_corner_radius_all(8)
 	psb.set_content_margin_all(GameData.fs(8))
 	panel.add_theme_stylebox_override("panel", psb)
 	var slot := VBoxContainer.new()
-	slot.custom_minimum_size = Vector2(150, 172)
+	slot.custom_minimum_size = Vector2(150, 188)
+	# Repère « hôte » (chef de groupe).
+	var host_lbl := Label.new()
+	host_lbl.text = GameData.L("host_tag") if is_host else " "
+	host_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host_lbl.add_theme_font_size_override("font_size", GameData.fs(13))
+	host_lbl.add_theme_color_override("font_color", UI.GOLD_L)
+	slot.add_child(host_lbl)
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(150, 118)
+	# Socle (ombre au sol) sous les pieds.
+	var ped := ColorRect.new()
+	ped.color = Color(0, 0, 0, 0.28)
+	ped.size = Vector2(84, 16); ped.position = Vector2(33, 104)
+	box.add_child(ped)
+	# Halo VERT derrière le perso si prêt (effet visuel discret autour du sélectionné).
+	if ready:
+		var glow := Sprite2D.new()
+		glow.texture = GameData.light_texture()
+		glow.position = Vector2(75, 70)
+		glow.modulate = Color(0.4, 0.95, 0.5, 0.45)
+		glow.scale = Vector2(1.5, 1.5)
+		box.add_child(glow)
+		var gtw := glow.create_tween().set_loops()
+		gtw.tween_property(glow, "scale", Vector2(1.7, 1.7), 0.8).set_trans(Tween.TRANS_SINE)
+		gtw.tween_property(glow, "scale", Vector2(1.5, 1.5), 0.8).set_trans(Tween.TRANS_SINE)
 	var set_name := GameData.class_char_set(class_idx)
 	if GameData.hd_characters and GameData.has_char_set(set_name):
 		var frames := GameData.build_char_frames(set_name)
@@ -1111,8 +1213,6 @@ func _lobby_skin_slot(class_idx: int, pname: String, ready: bool) -> Control:
 			a.play("idle")
 			a.centered = false
 			var ft := frames.get_frame_texture("idle", 0)
-			# Normalisation sur la BOÎTE ENGLOBANTE OPAQUE (les cellules ont des marges variables) :
-			# chaque classe remplit ~112 px de haut, boîte centrée en x, pieds posés en bas de la zone.
 			if ft != null:
 				var img := ft.get_image()
 				var used := img.get_used_rect()
@@ -1123,6 +1223,7 @@ func _lobby_skin_slot(class_idx: int, pname: String, ready: bool) -> Control:
 					75.0 - (float(used.position.x) + float(used.size.x) * 0.5) * sc,
 					112.0 - float(used.position.y + used.size.y) * sc)
 			box.add_child(a)
+			_animate_lobby_char(a, frames)
 	slot.add_child(box)
 	var nl := Label.new()
 	nl.text = pname
@@ -1130,13 +1231,20 @@ func _lobby_skin_slot(class_idx: int, pname: String, ready: bool) -> Control:
 	nl.add_theme_font_size_override("font_size", GameData.fs(18))
 	nl.add_theme_color_override("font_color", UI.TEXT)
 	slot.add_child(nl)
+	# Titre de succès (le cas échéant).
+	if title != "":
+		var tl := Label.new()
+		tl.text = title
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.add_theme_font_size_override("font_size", GameData.fs(12))
+		tl.add_theme_color_override("font_color", Color(0.8, 0.7, 0.95))
+		slot.add_child(tl)
 	var cl := Label.new()
 	cl.text = GameData.class_display(class_idx)
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cl.add_theme_font_size_override("font_size", GameData.fs(15))
 	cl.add_theme_color_override("font_color", UI.AMBER)
 	slot.add_child(cl)
-	# État prêt / en attente (indicateur fiable, coloré).
 	var st := Label.new()
 	st.text = GameData.L("ready") if ready else GameData.L("not_ready")
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1144,7 +1252,38 @@ func _lobby_skin_slot(class_idx: int, pname: String, ready: bool) -> Control:
 	st.add_theme_color_override("font_color", UI.OK_GREEN if ready else UI.TEXT_DIM)
 	slot.add_child(st)
 	panel.add_child(slot)
+	# Apparition : léger pop + fondu (réaction à l'arrivée / au refresh).
+	panel.modulate = Color(1, 1, 1, 0)
+	panel.pivot_offset = Vector2(79, 100)
+	panel.scale = Vector2(0.85, 0.85)
+	var ptw := panel.create_tween().set_parallel(true)
+	ptw.tween_property(panel, "modulate:a", 1.0, 0.25)
+	ptw.tween_property(panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return panel
+
+## Donne vie à un perso du lobby : respiration (petit balancement vertical, phase aléatoire)
+## + fioritures occasionnelles décalées (joue « attack » puis revient à idle), si disponible.
+func _animate_lobby_char(a: AnimatedSprite2D, frames: SpriteFrames) -> void:
+	var base_y := a.position.y
+	var bob := a.create_tween().set_loops()
+	bob.tween_interval(randf() * 1.2)                       # phase décalée → pas tous synchrones
+	bob.tween_property(a, "position:y", base_y - 3.0, 1.1).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(a, "position:y", base_y, 1.1).set_trans(Tween.TRANS_SINE)
+	if not frames.has_animation("attack"):
+		return
+	# Au bout de l'attaque, on repart en idle (attack est non-bouclée).
+	a.animation_finished.connect(func():
+		if a.animation != "idle":
+			a.play("idle"))
+	var t := Timer.new()
+	t.one_shot = false
+	t.autostart = true                                     # démarre à l'entrée dans l'arbre
+	t.wait_time = randf_range(4.0, 9.0)                     # fioriture occasionnelle, décalée
+	t.timeout.connect(func():
+		if is_instance_valid(a) and a.animation == "idle":
+			a.play("attack")
+		t.wait_time = randf_range(5.0, 11.0))
+	a.add_child(t)
 
 func _on_players_changed() -> void:
 	if _state == State.LOBBY:
@@ -1166,6 +1305,7 @@ func _start_coop() -> void:
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
+	_clear_lobby_ambience()
 	get_tree().paused = false
 	DiscordPresence.set_presence(GameData.L("rp_coop"), "%d %s" % [NetManager.peers.size(), GameData.L("rp_players")])
 	# Route vers le mode choisi par l'hôte (synchronisé) : partagé ou énigmes.

@@ -35,6 +35,12 @@ func _local_name() -> String:
 		return Social.player_name.substr(0, 24)
 	return "Joueur %d" % (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1)
 
+## Titre de succès actif (texte affichable), ou "" — transmis aux autres pour le lobby.
+func _local_title() -> String:
+	if GameData.active_title == "":
+		return ""
+	return GameData.title_text(GameData.active_title).substr(0, 28)
+
 ## Vrai uniquement si GodotSteam est installé (singleton "Steam"). Permet de basculer
 ## le transport ENet (LAN) vers SteamMultiplayerPeer (online) sans casser sans l'extension.
 ## Voir godot/STEAM_INTEGRATION.md. Tout le reste (RPC, CoopWorld) est agnostique au transport.
@@ -52,7 +58,8 @@ func host_game() -> String:
 	started = false
 	active = true
 	peers = {1: {"name": _local_name(), "class": GameData.selected_class, "ready": false,
-		"code": Social.player_code, "score": Social.best_score(), "loop": Social.best_loop()}}
+		"code": Social.player_code, "score": Social.best_score(), "loop": Social.best_loop(),
+		"title": _local_title()}}
 	players_changed.emit()
 	return ""
 
@@ -94,7 +101,7 @@ func _on_peer_disconnected(id: int) -> void:
 func _on_connected_to_server() -> void:
 	# Côté client : s'enregistrer auprès de l'hôte (avec code d'ami + meilleur score).
 	rpc_id(1, "_register_me", _local_name(), GameData.selected_class,
-		Social.player_code, Social.best_score(), Social.best_loop())
+		Social.player_code, Social.best_score(), Social.best_loop(), _local_title())
 
 func _on_connection_failed() -> void:
 	leave()
@@ -116,7 +123,7 @@ func _on_server_disconnected() -> void:
 const CLASS_COUNT := 6
 
 @rpc("any_peer", "reliable")
-func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0) -> void:
+func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0, title := "") -> void:
 	if not is_host:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -129,6 +136,7 @@ func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0)
 		"code": str(code).substr(0, 9),
 		"score": clampi(int(score), 0, 100_000_000),
 		"loop": clampi(int(loop), 0, 100_000),
+		"title": str(title).substr(0, 28),
 	}
 	_broadcast_peers()
 
