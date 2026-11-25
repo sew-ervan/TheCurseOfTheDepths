@@ -25,6 +25,7 @@ AIBrain="*res://autoload/AIBrain.gd"
 UI="*res://autoload/UI.gd"
 Secret="*res://autoload/Secret.gd"
 FriendsClient="*res://autoload/FriendsClient.gd"
+DiscordPresence="*res://autoload/DiscordPresence.gd"
 
 [display]
 

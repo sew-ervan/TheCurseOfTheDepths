@@ -122,6 +122,7 @@ func _show_menu() -> void:
 	_state = State.MENU
 	_clear_current()
 	get_tree().paused = false
+	DiscordPresence.set_presence(GameData.L("rp_menu"))
 	GameData.play_music("res://assets/sounds/music_menu.ogg", "res://assets/sounds/music_1.ogg")
 	var opts: Array = []
 	if GameData.has_run():
@@ -189,6 +190,9 @@ func _start_dungeon() -> void:
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
+	DiscordPresence.set_presence(
+		GameData.L("rp_daily") if GameData.daily_mode else GameData.L("rp_solo"),
+		GameData.class_display(GameData.selected_class))
 	GameData.clear_run()          # nouvelle partie : on efface l'ancienne sauvegarde
 	# Run quotidienne = graine du jour (même donjon pour tous, scoré) ; sinon aléatoire.
 	GameData.run_seed = GameData.daily_seed() if GameData.daily_mode else randi()
@@ -990,6 +994,7 @@ func _show_join() -> void:
 
 func _show_lobby() -> void:
 	_state = State.LOBBY
+	DiscordPresence.set_presence(GameData.L("rp_lobby"), GameData.L("rp_lobby_sub"))
 	_clear_ui()
 	var layer := _overlay()
 	var v := layer.get_node("Back/V")
@@ -1162,6 +1167,7 @@ func _start_coop() -> void:
 	_clear_ui()
 	_clear_current()
 	get_tree().paused = false
+	DiscordPresence.set_presence(GameData.L("rp_coop"), "%d %s" % [NetManager.peers.size(), GameData.L("rp_players")])
 	# Route vers le mode choisi par l'hôte (synchronisé) : partagé ou énigmes.
 	var scene := COOP_PUZZLE_SCENE if NetManager.coop_mode == 1 else COOP_SCENE
 	_current = scene.instantiate()
