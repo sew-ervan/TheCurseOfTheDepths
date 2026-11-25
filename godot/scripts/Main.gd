@@ -65,6 +65,10 @@ func _ready() -> void:
 	FriendsClient.request_failed.connect(func(w):
 		_friends_status = String(w)
 		if _friends_open: _show_friends(false))
+	# Objectif quotidien accompli → notification + son.
+	GameData.daily_objective_done.connect(func(reward):
+		GameData.play_sfx("sfx_powerup", 0.0)
+		_show_toast(GameData.L("daily_obj_done") % reward))
 	_show_menu()
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
@@ -399,8 +403,12 @@ func _show_daily_briefing() -> void:
 	for m in c.get("mods", []):
 		mod_names.append(GameData.ng_mod_label(String(m)))
 	v.add_child(_daily_line(GameData.L("daily_mods_lbl"), ", ".join(mod_names) if not mod_names.is_empty() else "—"))
-	# Objectif.
-	v.add_child(_daily_line(GameData.L("daily_objective_lbl"), GameData.daily_objective()))
+	# Objectif + récompense.
+	var obj_txt := GameData.daily_objective()
+	var rew := int(c.get("objective_reward", 0))
+	if rew > 0:
+		obj_txt += "   (+%d %s)" % [rew, GameData.L("gold")]
+	v.add_child(_daily_line(GameData.L("daily_objective_lbl"), obj_txt))
 	v.add_child(HSeparator.new())
 	# Temps avant rotation + meilleur score du jour.
 	var secs := GameData.daily_seconds_left()
@@ -440,6 +448,7 @@ func _begin_daily(c: Dictionary) -> void:
 	for m in c.get("mods", []):
 		mm.append(String(m))
 	GameData.daily_mods = mm
+	GameData.reset_daily_objective()   # suivi de l'objectif remis à zéro pour ce défi
 	_start_dungeon()     # directement dans le donjon avec la config imposée (graine du défi)
 
 ## Ligne « libellé : valeur » centrée (briefing quotidien).

@@ -255,6 +255,8 @@ func reset_run_stats() -> void:
 	_combo_t = 0.0
 func stat_add(key: String, amount: int = 1) -> void:
 	run_stats[key] = int(run_stats.get(key, 0)) + amount
+	if daily_mode:
+		check_daily_objective()   # suivi de l'objectif du jour (seuils)
 
 # --- Combo de kills : enchaîner des éliminations rapides fait monter un multiplicateur.
 const COMBO_WINDOW := 3.0
@@ -1470,6 +1472,66 @@ func daily_objective() -> String:
 		return ""
 	return String(c.get("objective_en" if language == Language.EN else "objective_fr", ""))
 
+# --- Suivi INDIVIDUEL de l'objectif du jour (validation réelle via les stats de run) ---
+signal daily_objective_done(reward)
+var _daily_obj_done := false
+
+## Réinitialise le suivi au début d'un défi quotidien.
+func reset_daily_objective() -> void:
+	_daily_obj_done = false
+
+## Valeur courante de l'objectif selon son type (stats de run / progression).
+func _daily_obj_current() -> int:
+	var c := daily_config()
+	match String(c.get("objective_type", "")):
+		"rooms":  return int(run_stats.get("rooms", 0))
+		"kills":  return int(run_stats.get("kills", 0))
+		"gold":   return int(run_stats.get("gold", 0))
+		"reach_world": return current_world() + 1
+		"boss", "boss_no_dmg": return 1 if _daily_obj_done else 0
+		_: return 0
+
+## État complet de l'objectif du jour (pour l'UI / HUD).
+func daily_obj_state() -> Dictionary:
+	var c := daily_config()
+	if c.is_empty():
+		return {}
+	var tgt := int(c.get("objective_target", 1))
+	return {
+		"type": String(c.get("objective_type", "")),
+		"name": daily_objective(),
+		"target": tgt,
+		"reward": int(c.get("objective_reward", 0)),
+		"cur": mini(_daily_obj_current(), tgt),
+		"done": _daily_obj_done,
+	}
+
+## Vérifie les objectifs à base de seuil (rooms/kills/gold/reach_world).
+func check_daily_objective() -> void:
+	if not daily_mode or _daily_obj_done:
+		return
+	var c := daily_config()
+	var t := String(c.get("objective_type", ""))
+	if t in ["rooms", "kills", "gold", "reach_world"]:
+		if _daily_obj_current() >= int(c.get("objective_target", 1)):
+			_mark_daily_done()
+
+## Événement de boss vaincu : valide les objectifs « boss » et « boss sans dégât ».
+func _daily_boss_event(no_hit: bool) -> void:
+	if not daily_mode or _daily_obj_done:
+		return
+	var t := String(daily_config().get("objective_type", ""))
+	if t == "boss" or (t == "boss_no_dmg" and no_hit):
+		_mark_daily_done()
+
+func _mark_daily_done() -> void:
+	_daily_obj_done = true
+	var reward := int(daily_config().get("objective_reward", 0))
+	if reward > 0:
+		meta_gold += reward
+		save_meta()
+	daily_objective_done.emit(reward)
+
 ## Score d'une descente à partir de run_stats (kills, salles, or, profondeur, temps).
 func compute_run_score() -> int:
 	var s := run_stats
@@ -1620,6 +1682,7 @@ func register_boss_beaten(world_idx: int, no_hit: bool) -> void:
 		meta_add("no_hit_bosses")
 	if nightmare_mode:
 		meta_mark("reflection_beaten")
+	_daily_boss_event(no_hit)          # objectif du jour « boss » / « boss sans dégât »
 	check_achievements()
 func register_class_played(class_idx: int) -> void:
 	meta_mark("class_%d" % clampi(class_idx, 0, 5))
@@ -1631,6 +1694,8 @@ func register_class_played(class_idx: int) -> void:
 func register_world_reached(world_idx: int) -> void:
 	meta_mark("world_%d" % clampi(world_idx, 0, 6))
 	meta_max("max_world", world_idx)
+	if daily_mode:
+		check_daily_objective()        # objectif du jour « atteindre le monde N »
 
 ## Table de stats APLATIE (méta persistantes + run courante + dérivées) évaluée par les conditions.
 func _eval_stats() -> Dictionary:
@@ -2070,6 +2135,9 @@ const STRINGS := {
 	"daily_start": {"fr": "Lancer le défi", "en": "Start the challenge"},
 	"daily_best_today": {"fr": "Ton meilleur score du jour : %d", "en": "Your best score today: %d"},
 	"daily_none": {"fr": "Aucun défi disponible (catalogue manquant).", "en": "No challenge available (missing catalog)."},
+	"daily_obj_done": {"fr": "Objectif du jour accompli !  +%d or", "en": "Daily objective complete!  +%d gold"},
+	"daily_obj_hud": {"fr": "Défi : %s  (%d/%d)", "en": "Challenge: %s  (%d/%d)"},
+	"daily_obj_hud_done": {"fr": "Défi accompli : %s ✓", "en": "Challenge complete: %s ✓"},
 	"rp_menu": {"fr": "Dans le menu principal", "en": "In the main menu"},
 	"rp_lobby": {"fr": "Dans un salon", "en": "In a lobby"},
 	"rp_lobby_sub": {"fr": "Prépare une partie", "en": "Preparing a game"},

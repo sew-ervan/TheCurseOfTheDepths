@@ -8,8 +8,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2095789679
     },
     {
@@ -20,8 +23,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3190163822
     },
     {
@@ -31,8 +37,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 4262083694
     },
     {
@@ -43,8 +52,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1048088986
     },
     {
@@ -54,8 +66,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2265496217
     },
     {
@@ -66,8 +81,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3345992073
     },
     {
@@ -78,8 +96,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 128122008
     },
     {
@@ -91,8 +112,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1217642903
     },
     {
@@ -104,8 +128,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2431219352
     },
     {
@@ -115,7 +142,10 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
       "objective_en": "Reach world 3",
       "seed": 294877559
     },
@@ -126,7 +156,10 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 1375746679
     },
@@ -137,8 +170,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2468093302
     },
     {
@@ -148,8 +184,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3540992646
     },
     {
@@ -161,8 +200,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 460886402
     },
     {
@@ -173,8 +215,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1544862322
     },
     {
@@ -185,8 +230,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1551413666
     },
     {
@@ -196,8 +244,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1559243937
     },
     {
@@ -208,8 +259,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2777856929
     },
     {
@@ -221,8 +275,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3858203297
     },
     {
@@ -232,8 +289,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 647603617
     },
     {
@@ -243,8 +303,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1727874719
     },
     {
@@ -255,8 +318,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2943431584
     },
     {
@@ -268,8 +334,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 806226558
     },
     {
@@ -280,8 +349,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1885892988
     },
     {
@@ -292,8 +364,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2972097146
     },
     {
@@ -304,8 +379,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 4187109771
     },
     {
@@ -317,8 +395,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 972356233
     },
     {
@@ -328,8 +409,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2055864185
     },
     {
@@ -339,8 +423,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 4211572393
     },
     {
@@ -350,8 +437,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 61364650
     },
     {
@@ -363,8 +453,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1142440105
     },
     {
@@ -376,8 +469,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2221675433
     },
     {
@@ -389,8 +485,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3306093223
     },
     {
@@ -401,8 +500,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 92555685
     },
     {
@@ -412,8 +514,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1307984531
     },
     {
@@ -424,8 +529,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3466540947
     },
     {
@@ -436,8 +544,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 250738306
     },
     {
@@ -449,7 +560,10 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 1327563666
     },
@@ -460,7 +574,10 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 2549957266
     },
@@ -471,8 +588,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3631104914
     },
     {
@@ -482,8 +602,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3642300545
     },
     {
@@ -493,8 +616,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 427217585
     },
     {
@@ -506,8 +632,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 580532653
     },
     {
@@ -517,8 +646,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1653620909
     },
     {
@@ -529,8 +661,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2734185405
     },
     {
@@ -541,8 +676,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3818125996
     },
     {
@@ -554,8 +692,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 738124203
     },
     {
@@ -566,8 +707,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1813917339
     },
     {
@@ -578,8 +722,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3977332635
     },
     {
@@ -591,8 +738,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 762339979
     },
     {
@@ -602,8 +752,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1980487578
     },
     {
@@ -615,8 +768,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3062385306
     },
     {
@@ -627,8 +783,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 4143214999
     },
     {
@@ -640,8 +799,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2006192838
     },
     {
@@ -652,7 +814,10 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
       "objective_en": "Reach world 3",
       "seed": 3085463477
     },
@@ -663,8 +828,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3232521908
     },
     {
@@ -674,8 +842,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 17118645
     },
     {
@@ -685,8 +856,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1098511556
     },
     {
@@ -697,8 +871,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2181762229
     },
     {
@@ -709,8 +886,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3396488115
     },
     {
@@ -720,8 +900,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 187005092
     },
     {
@@ -733,8 +916,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2341941154
     },
     {
@@ -744,8 +930,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3422322848
     },
     {
@@ -756,8 +945,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 344998814
     },
     {
@@ -769,8 +961,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1426534559
     },
     {
@@ -781,8 +976,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1436152734
     },
     {
@@ -792,8 +990,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2517648588
     },
     {
@@ -805,8 +1006,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2658400702
     },
     {
@@ -817,7 +1021,10 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
       "objective_en": "Collect 500 gold in one run",
       "seed": 3742843068
     },
@@ -828,8 +1035,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 528170957
     },
     {
@@ -841,8 +1051,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1609657547
     },
     {
@@ -852,8 +1065,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2828540347
     },
     {
@@ -863,7 +1079,10 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
       "objective_en": "Reach world 3",
       "seed": 3908210855
     },
@@ -875,8 +1094,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 706722727
     },
     {
@@ -888,8 +1110,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2851942566
     },
     {
@@ -901,8 +1126,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 3933477286
     },
     {
@@ -912,8 +1140,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 856373414
     },
     {
@@ -923,8 +1154,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1936592294
     },
     {
@@ -934,8 +1168,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 4087954598
     },
     {
@@ -946,8 +1183,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 882217941
     },
     {
@@ -957,8 +1197,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1022599876
     },
     {
@@ -970,8 +1213,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2106018241
     },
     {
@@ -982,8 +1228,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3188111568
     },
     {
@@ -994,8 +1243,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 4280662992
     },
     {
@@ -1005,8 +1257,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1192823503
     },
     {
@@ -1018,8 +1273,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2271620528
     },
     {
@@ -1029,8 +1287,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3356638384
     },
     {
@@ -1040,8 +1301,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1216371120
     },
     {
@@ -1053,8 +1317,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2432129215
     },
     {
@@ -1065,8 +1332,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3516629422
     },
     {
@@ -1077,8 +1347,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 300921518
     },
     {
@@ -1089,8 +1362,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 312752554
     },
     {
@@ -1100,8 +1376,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1525991386
     },
     {
@@ -1113,8 +1392,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1534069978
     },
     {
@@ -1126,8 +1408,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2618491336
     },
     {
@@ -1137,8 +1422,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3698823384
     },
     {
@@ -1150,8 +1438,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 487902168
     },
     {
@@ -1162,8 +1453,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1702507736
     },
     {
@@ -1175,8 +1469,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2784459192
     },
     {
@@ -1187,8 +1484,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3868293303
     },
     {
@@ -1198,8 +1498,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1727887799
     },
     {
@@ -1209,8 +1512,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2946117827
     },
     {
@@ -1220,8 +1526,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 4028150211
     },
     {
@@ -1233,8 +1542,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1885993137
     },
     {
@@ -1245,8 +1557,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2970537442
     },
     {
@@ -1256,8 +1571,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 4186037472
     },
     {
@@ -1269,8 +1587,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 4196186082
     },
     {
@@ -1280,8 +1601,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 982001376
     },
     {
@@ -1292,7 +1616,10 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
       "objective_en": "Collect 500 gold in one run",
       "seed": 2061859297
     },
@@ -1304,8 +1631,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3274199263
     },
     {
@@ -1317,8 +1647,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 67330527
     },
     {
@@ -1329,8 +1662,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1149009612
     },
     {
@@ -1340,8 +1676,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2232087996
     },
     {
@@ -1351,8 +1690,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 225715387
     },
     {
@@ -1362,8 +1704,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1319170507
     },
     {
@@ -1373,8 +1718,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2390743243
     },
     {
@@ -1384,8 +1732,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2398255547
     },
     {
@@ -1396,8 +1747,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3482287849
     },
     {
@@ -1408,8 +1762,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 402956777
     },
     {
@@ -1421,8 +1778,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 404082920
     },
     {
@@ -1433,8 +1793,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1494437877
     },
     {
@@ -1445,8 +1808,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2574615268
     },
     {
@@ -1457,8 +1823,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3793443301
     },
     {
@@ -1468,8 +1837,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 578173139
     },
     {
@@ -1479,7 +1851,10 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
       "objective_en": "Collect 500 gold in one run",
       "seed": 1670972882
     },
@@ -1491,8 +1866,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2743971523
     },
     {
@@ -1504,8 +1882,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 737149394
     },
     {
@@ -1515,8 +1896,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1821619923
     },
     {
@@ -1527,8 +1911,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3975858642
     },
     {
@@ -1540,8 +1927,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 762837954
     },
     {
@@ -1552,8 +1942,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1980581102
     },
     {
@@ -1563,8 +1956,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3060824046
     },
     {
@@ -1574,8 +1970,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3072612076
     },
     {
@@ -1585,8 +1984,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 4152110588
     },
     {
@@ -1597,7 +1999,10 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 1072100588
     },
@@ -1609,8 +2014,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2156109804
     },
     {
@@ -1621,8 +2029,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 3237843676
     },
     {
@@ -1632,8 +2043,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 27351003
     },
     {
@@ -1644,8 +2058,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1109044426
     },
     {
@@ -1655,8 +2072,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3395946459
     },
     {
@@ -1668,8 +2088,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 185931990
     },
     {
@@ -1680,8 +2103,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 193037271
     },
     {
@@ -1691,8 +2117,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1277002245
     },
     {
@@ -1704,8 +2133,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2492589814
     },
     {
@@ -1715,8 +2147,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3572306932
     },
     {
@@ -1726,8 +2161,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3592007414
     },
     {
@@ -1739,8 +2177,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 368218628
     },
     {
@@ -1751,8 +2192,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1583641845
     },
     {
@@ -1763,8 +2207,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2668951539
     },
     {
@@ -1775,8 +2222,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3749454561
     },
     {
@@ -1787,8 +2237,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 529998816
     },
     {
@@ -1800,8 +2253,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2826469088
     },
     {
@@ -1812,8 +2268,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3907808223
     },
     {
@@ -1823,8 +2282,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1771124445
     },
     {
@@ -1836,8 +2298,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2851417055
     },
     {
@@ -1847,8 +2312,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3944216333
     },
     {
@@ -1858,8 +2326,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 856393725
     },
     {
@@ -1871,8 +2342,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1936138492
     },
     {
@@ -1882,7 +2356,10 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 1947288588
     },
@@ -1895,8 +2372,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3028694793
     },
     {
@@ -1907,8 +2387,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 4238016520
     },
     {
@@ -1918,8 +2401,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1032160488
     },
     {
@@ -1929,8 +2415,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2111914983
     },
     {
@@ -1941,8 +2430,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3197982439
     },
     {
@@ -1952,8 +2444,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1191130087
     },
     {
@@ -1963,8 +2458,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2272129255
     },
     {
@@ -1975,8 +2473,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2281993191
     },
     {
@@ -1986,8 +2487,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3362143461
     },
     {
@@ -1998,8 +2502,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 287520789
     },
     {
@@ -2010,8 +2517,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1366571794
     },
     {
@@ -2022,8 +2532,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2448485889
     },
     {
@@ -2035,8 +2548,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2458608913
     },
     {
@@ -2047,8 +2563,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 3673703440
     },
     {
@@ -2060,8 +2579,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 462491408
     },
     {
@@ -2071,8 +2593,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1543693808
     },
     {
@@ -2082,8 +2607,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2624558320
     },
     {
@@ -2093,8 +2621,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3708645359
     },
     {
@@ -2105,8 +2636,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1701925119
     },
     {
@@ -2117,8 +2651,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 3860298735
     },
     {
@@ -2128,8 +2665,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 646567146
     },
     {
@@ -2141,8 +2681,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1726936555
     },
     {
@@ -2153,8 +2696,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2937222425
     },
     {
@@ -2165,8 +2711,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 4026090521
     },
     {
@@ -2176,8 +2725,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 812252425
     },
     {
@@ -2188,8 +2740,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 822432281
     },
     {
@@ -2201,7 +2756,10 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
       "objective_en": "Collect 500 gold in one run",
       "seed": 2036496665
     },
@@ -2213,8 +2771,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3130922007
     },
     {
@@ -2225,8 +2786,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 4203230456
     },
     {
@@ -2237,8 +2801,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 988100084
     },
     {
@@ -2249,7 +2816,10 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 2206749940
     },
@@ -2260,8 +2830,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 66848258
     },
     {
@@ -2271,8 +2844,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 69418243
     },
     {
@@ -2282,8 +2858,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1158691313
     },
     {
@@ -2295,8 +2874,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2372108323
     },
     {
@@ -2306,8 +2888,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3456716066
     },
     {
@@ -2318,8 +2903,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 243110946
     },
     {
@@ -2329,8 +2917,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1336120609
     },
     {
@@ -2342,8 +2933,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1335307809
     },
     {
@@ -2353,8 +2947,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2548823325
     },
     {
@@ -2365,8 +2962,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3633731612
     },
     {
@@ -2377,7 +2977,10 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
       "objective_en": "Collect 500 gold in one run",
       "seed": 418583307
     },
@@ -2390,8 +2993,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1499866875
     },
     {
@@ -2401,8 +3007,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2719036922
     },
     {
@@ -2412,8 +3021,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 577668363
     },
     {
@@ -2423,8 +3035,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2735940106
     },
     {
@@ -2434,8 +3049,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 3817101051
     },
     {
@@ -2446,8 +3064,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 737199657
     },
     {
@@ -2457,8 +3078,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1822175017
     },
     {
@@ -2469,8 +3093,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2901610021
     },
     {
@@ -2480,8 +3107,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 3986432309
     },
     {
@@ -2493,8 +3123,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 4127972901
     },
     {
@@ -2504,8 +3137,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 912732964
     },
     {
@@ -2517,8 +3153,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1996734995
     },
     {
@@ -2528,8 +3167,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3078590739
     },
     {
@@ -2540,8 +3182,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2566148
     },
     {
@@ -2553,8 +3198,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1082836754
     },
     {
@@ -2566,8 +3214,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2163586578
     },
     {
@@ -2578,8 +3229,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3256942354
     },
     {
@@ -2589,8 +3243,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 33695246
     },
     {
@@ -2601,8 +3258,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1248768814
     },
     {
@@ -2612,8 +3272,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2332504622
     },
     {
@@ -2623,8 +3286,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3412737837
     },
     {
@@ -2634,8 +3300,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 194938429
     },
     {
@@ -2646,8 +3315,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 344096556
     },
     {
@@ -2657,8 +3329,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1425422381
     },
     {
@@ -2669,8 +3344,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2509877020
     },
     {
@@ -2681,8 +3359,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3589983772
     },
     {
@@ -2694,8 +3375,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 522065687
     },
     {
@@ -2706,8 +3390,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1594147864
     },
     {
@@ -2717,8 +3404,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 527546134
     },
     {
@@ -2729,8 +3419,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1611679255
     },
     {
@@ -2740,8 +3433,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2826396485
     },
     {
@@ -2751,7 +3447,10 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
       "objective_en": "Reach world 3",
       "seed": 3903033399
     },
@@ -2762,8 +3461,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 697319222
     },
     {
@@ -2774,8 +3476,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1778198582
     },
     {
@@ -2785,8 +3490,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1922602821
     },
     {
@@ -2798,8 +3506,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3003647541
     },
     {
@@ -2809,8 +3520,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 4084141361
     },
     {
@@ -2821,7 +3535,10 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
       "objective_en": "Reach world 3",
       "seed": 872917025
     },
@@ -2834,8 +3551,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1952746271
     },
     {
@@ -2846,8 +3566,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3173196319
     },
     {
@@ -2857,8 +3580,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3179709726
     },
     {
@@ -2868,8 +3594,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1038745631
     },
     {
@@ -2879,8 +3608,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2123839262
     },
     {
@@ -2891,8 +3623,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3338764110
     },
     {
@@ -2902,8 +3637,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 128693821
     },
     {
@@ -2913,8 +3651,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1209341756
     },
     {
@@ -2924,8 +3665,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2289041481
     },
     {
@@ -2935,8 +3679,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2433403721
     },
     {
@@ -2946,8 +3693,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3514861128
     },
     {
@@ -2957,8 +3707,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 303925032
     },
     {
@@ -2970,8 +3723,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1385415719
     },
     {
@@ -2981,8 +3737,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2599878439
     },
     {
@@ -2993,8 +3752,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3676061223
     },
     {
@@ -3006,7 +3768,10 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
       "objective_en": "Collect 500 gold in one run",
       "seed": 1543341862
     },
@@ -3018,8 +3783,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3697739814
     },
     {
@@ -3029,8 +3797,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 622211878
     },
     {
@@ -3041,8 +3812,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1701917778
     },
     {
@@ -3052,8 +3826,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2794833746
     },
     {
@@ -3064,8 +3841,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3867284545
     },
     {
@@ -3076,8 +3856,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 653156177
     },
     {
@@ -3087,8 +3870,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 798534738
     },
     {
@@ -3099,8 +3885,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1878402896
     },
     {
@@ -3111,8 +3900,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2955361841
     },
     {
@@ -3122,8 +3914,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 4044162351
     },
     {
@@ -3134,8 +3929,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 963732528
     },
     {
@@ -3146,8 +3944,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 973549371
     },
     {
@@ -3159,8 +3960,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2055876668
     },
     {
@@ -3171,8 +3975,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 4222062890
     },
     {
@@ -3184,8 +3991,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1133130795
     },
     {
@@ -3195,8 +4005,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2213840730
     },
     {
@@ -3206,8 +4019,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3298821209
     },
     {
@@ -3217,8 +4033,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 84869194
     },
     {
@@ -3228,8 +4047,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1299457368
     },
     {
@@ -3240,8 +4062,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1309751897
     },
     {
@@ -3252,8 +4077,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2389545303
     },
     {
@@ -3263,8 +4091,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3474977861
     },
     {
@@ -3276,8 +4107,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 394005299
     },
     {
@@ -3287,8 +4121,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1475656244
     },
     {
@@ -3299,8 +4136,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3633872194
     },
     {
@@ -3311,8 +4151,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 419072066
     },
     {
@@ -3324,8 +4167,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2577466675
     },
     {
@@ -3335,8 +4181,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3792310882
     },
     {
@@ -3347,8 +4196,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 578240866
     },
     {
@@ -3360,8 +4212,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1662090849
     },
     {
@@ -3372,8 +4227,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2742781281
     },
     {
@@ -3384,8 +4242,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3961604702
     },
     {
@@ -3395,8 +4256,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3969078108
     },
     {
@@ -3406,8 +4270,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 754545244
     },
     {
@@ -3419,8 +4286,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1846965579
     },
     {
@@ -3431,8 +4301,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3053979707
     },
     {
@@ -3442,8 +4315,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3060813627
     },
     {
@@ -3455,8 +4331,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 4145241675
     },
     {
@@ -3467,8 +4346,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 929590603
     },
     {
@@ -3479,8 +4361,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3215551034
     },
     {
@@ -3492,8 +4377,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 8792682
     },
     {
@@ -3503,8 +4391,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1089358182
     },
     {
@@ -3516,8 +4407,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2173846118
     },
     {
@@ -3527,8 +4421,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3389155701
     },
     {
@@ -3538,8 +4435,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 187585636
     },
     {
@@ -3550,8 +4450,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 186003812
     },
     {
@@ -3562,8 +4465,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1265797716
     },
     {
@@ -3574,8 +4480,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2349743444
     },
     {
@@ -3587,8 +4496,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3565019204
     },
     {
@@ -3599,8 +4511,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 1419467603
     },
     {
@@ -3610,8 +4525,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2509906512
     },
     {
@@ -3623,8 +4541,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3589609807
     },
     {
@@ -3634,8 +4555,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1587360335
     },
     {
@@ -3646,8 +4570,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 2667217261
     },
     {
@@ -3657,8 +4584,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3748164206
     },
     {
@@ -3670,8 +4600,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 538461549
     },
     {
@@ -3681,7 +4614,10 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 1752327806
     },
@@ -3694,8 +4630,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2837131628
     },
     {
@@ -3706,8 +4645,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2843738733
     },
     {
@@ -3717,8 +4659,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3925175132
     },
     {
@@ -3729,7 +4674,10 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 848839257
     },
@@ -3742,8 +4690,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1929052504
     },
     {
@@ -3753,8 +4704,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1940163160
     },
     {
@@ -3764,8 +4718,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3021115223
     },
     {
@@ -3775,8 +4732,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1014238807
     },
     {
@@ -3788,8 +4748,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2097817991
     },
     {
@@ -3799,8 +4762,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3179821687
     },
     {
@@ -3811,8 +4777,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 4263857014
     },
     {
@@ -3822,8 +4791,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 1049367157
     },
     {
@@ -3833,8 +4805,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 2264071045
     },
     {
@@ -3844,8 +4819,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 3341038209
     },
     {
@@ -3857,8 +4835,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3356010864
     },
     {
@@ -3869,8 +4850,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 142165088
     },
     {
@@ -3882,8 +4866,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 1359647583
     },
     {
@@ -3894,8 +4881,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 3513674334
     },
     {
@@ -3905,8 +4895,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 312288607
     },
     {
@@ -3916,8 +4909,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1383739487
     },
     {
@@ -3928,8 +4924,11 @@
         "swift"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3673561951
     },
     {
@@ -3940,8 +4939,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 462551694
     },
     {
@@ -3953,8 +4955,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1543316362
     },
     {
@@ -3966,8 +4971,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2618935929
     },
     {
@@ -3979,7 +4987,10 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
       "objective_en": "Collect 500 gold in one run",
       "seed": 3842685833
     },
@@ -3990,8 +5001,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 628230280
     },
     {
@@ -4003,8 +5017,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 1712744328
     },
     {
@@ -4014,8 +5031,11 @@
         "greed"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1719258728
     },
     {
@@ -4025,8 +5045,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 2812230504
     },
     {
@@ -4036,8 +5059,11 @@
         "swift"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 4019341416
     },
     {
@@ -4047,8 +5073,11 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Enchaîne un combo de 10 éliminations",
-      "objective_en": "Chain a 10-kill combo",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 4025805671
     },
     {
@@ -4059,8 +5088,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 816447334
     },
     {
@@ -4072,8 +5104,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1896040547
     },
     {
@@ -4083,8 +5118,11 @@
         "tough"
       ],
       "difficulty": 1,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 4184983906
     },
     {
@@ -4095,8 +5133,11 @@
         "elites"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 973962131
     },
     {
@@ -4107,8 +5148,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2053863569
     },
     {
@@ -4118,8 +5162,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "boss",
+      "objective_target": 1,
+      "objective_reward": 70,
+      "objective_fr": "Vaincre le boss du monde",
+      "objective_en": "Defeat the world boss",
       "seed": 3140414338
     },
     {
@@ -4129,8 +5176,11 @@
         "scarce"
       ],
       "difficulty": 0,
-      "objective_fr": "Accumule 500 d'or en une run",
-      "objective_en": "Collect 500 gold in one run",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 58969233
     },
     {
@@ -4141,8 +5191,11 @@
         "scarce"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 1139610514
     },
     {
@@ -4153,8 +5206,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
       "seed": 2224035984
     },
     {
@@ -4165,8 +5221,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2231805809
     },
     {
@@ -4176,8 +5235,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 3450356335
     },
     {
@@ -4188,7 +5250,10 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_type": "boss_no_dmg",
+      "objective_target": 1,
+      "objective_reward": 120,
+      "objective_fr": "Vaincre un boss sans subir de dégât",
       "objective_en": "Beat a boss without taking damage",
       "seed": 1310277997
     },
@@ -4201,8 +5266,11 @@
         "swift"
       ],
       "difficulty": 1,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2389411964
     },
     {
@@ -4214,7 +5282,10 @@
         "greed"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
       "objective_en": "Reach world 3",
       "seed": 3473892220
     },
@@ -4226,8 +5297,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 394537067
     },
     {
@@ -4237,8 +5311,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 2551759257
     },
     {
@@ -4249,8 +5326,11 @@
         "elites"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 3633832091
     },
     {
@@ -4260,8 +5340,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 418588569
     },
     {
@@ -4272,8 +5355,11 @@
         "greed"
       ],
       "difficulty": 0,
-      "objective_fr": "Termine le monde en moins de 12 minutes",
-      "objective_en": "Clear the world in under 12 minutes",
+      "objective_type": "kills",
+      "objective_target": 60,
+      "objective_reward": 50,
+      "objective_fr": "Éliminer 60 ennemis",
+      "objective_en": "Defeat 60 enemies",
       "seed": 1512031370
     },
     {
@@ -4284,8 +5370,11 @@
         "scarce"
       ],
       "difficulty": 1,
-      "objective_fr": "Atteins le monde 3",
-      "objective_en": "Reach world 3",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 2717674392
     },
     {
@@ -4295,8 +5384,11 @@
         "tough"
       ],
       "difficulty": 2,
-      "objective_fr": "Vaincs un boss sans subir de dégât",
-      "objective_en": "Beat a boss without taking damage",
+      "objective_type": "gold",
+      "objective_target": 500,
+      "objective_reward": 40,
+      "objective_fr": "Amasser 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
       "seed": 3798993048
     },
     {
@@ -4307,8 +5399,11 @@
         "elites"
       ],
       "difficulty": 0,
-      "objective_fr": "Survis à la classe imposée jusqu'au boss",
-      "objective_en": "Survive the forced class to the boss",
+      "objective_type": "rooms",
+      "objective_target": 15,
+      "objective_reward": 50,
+      "objective_fr": "Nettoyer 15 salles",
+      "objective_en": "Clear 15 rooms",
       "seed": 588472725
     },
     {
@@ -4319,8 +5414,11 @@
         "tough"
       ],
       "difficulty": 0,
-      "objective_fr": "Nettoie au moins 15 salles",
-      "objective_en": "Clear at least 15 rooms",
+      "objective_type": "reach_world",
+      "objective_target": 3,
+      "objective_reward": 60,
+      "objective_fr": "Atteindre le monde 3",
+      "objective_en": "Reach world 3",
       "seed": 595058820
     }
   ],

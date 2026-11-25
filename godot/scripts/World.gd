@@ -535,6 +535,14 @@ func _update_objective() -> void:
 	else:
 		line = "%s  (%s %d/%d)" % [GameData.L("obj_explore"), GameData.L("obj_rooms"), cleared, total]
 	_obj_label.text = "▶ " + GameData.L("objective") + " : " + line
+	# Défi quotidien : objectif suivi avec progression (actualisé aux événements de salle).
+	if GameData.daily_mode:
+		var ds := GameData.daily_obj_state()
+		if not ds.is_empty():
+			if bool(ds.get("done", false)):
+				_obj_label.text += "\n★ " + GameData.L("daily_obj_hud_done") % ds.get("name", "")
+			else:
+				_obj_label.text += "\n★ " + GameData.L("daily_obj_hud") % [ds.get("name", ""), int(ds.get("cur", 0)), int(ds.get("target", 1))]
 
 func get_run_gold() -> int:
 	return _player.gold if (_player and is_instance_valid(_player)) else 0

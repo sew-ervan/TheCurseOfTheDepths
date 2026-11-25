@@ -22,25 +22,36 @@ const (
 // Modificateurs : ids alignés sur GameData.NGPLUS_MODS (effets gameplay déjà implémentés).
 var MODS = []string{"swift", "tough", "scarce", "elites", "greed"}
 
-// Objectifs (affichés) : défis thématiques, bilingues.
-var OBJECTIVES = [][2]string{
-	{"Atteins le monde 3", "Reach world 3"},
-	{"Vaincs un boss sans subir de dégât", "Beat a boss without taking damage"},
-	{"Termine le monde en moins de 12 minutes", "Clear the world in under 12 minutes"},
-	{"Nettoie au moins 15 salles", "Clear at least 15 rooms"},
-	{"Accumule 500 d'or en une run", "Collect 500 gold in one run"},
-	{"Survis à la classe imposée jusqu'au boss", "Survive the forced class to the boss"},
-	{"Enchaîne un combo de 10 éliminations", "Chain a 10-kill combo"},
+// Objectif STRUCTURÉ : suivi réel côté jeu via type + cible (pas seulement un texte).
+// Types tracés par GameData : reach_world, boss, boss_no_dmg, rooms, gold, kills.
+type Objective struct {
+	Type   string
+	Target int
+	Fr     string
+	En     string
+	Reward int // or bonus à la complétion
+}
+
+var OBJECTIVES = []Objective{
+	{"reach_world", 3, "Atteindre le monde 3", "Reach world 3", 60},
+	{"boss_no_dmg", 1, "Vaincre un boss sans subir de dégât", "Beat a boss without taking damage", 120},
+	{"rooms", 15, "Nettoyer 15 salles", "Clear 15 rooms", 50},
+	{"gold", 500, "Amasser 500 d'or en une run", "Collect 500 gold in one run", 40},
+	{"kills", 60, "Éliminer 60 ennemis", "Defeat 60 enemies", 50},
+	{"boss", 1, "Vaincre le boss du monde", "Defeat the world boss", 70},
 }
 
 type Challenge struct {
-	Day         int      `json:"day"`
-	Class       int      `json:"class"`
-	Mods        []string `json:"mods"`
-	Difficulty  int      `json:"difficulty"` // 0 facile, 1 normal, 2 difficile
-	ObjectiveFr string   `json:"objective_fr"`
-	ObjectiveEn string   `json:"objective_en"`
-	Seed        int64    `json:"seed"`
+	Day           int      `json:"day"`
+	Class         int      `json:"class"`
+	Mods          []string `json:"mods"`
+	Difficulty    int      `json:"difficulty"` // 0 facile, 1 normal, 2 difficile
+	ObjectiveType string   `json:"objective_type"`
+	ObjectiveTgt  int      `json:"objective_target"`
+	ObjectiveRew  int      `json:"objective_reward"`
+	ObjectiveFr   string   `json:"objective_fr"`
+	ObjectiveEn   string   `json:"objective_en"`
+	Seed          int64    `json:"seed"`
 }
 
 // PRNG déterministe pour un jour donné (indépendant de l'OS / de la version de Go).
@@ -74,13 +85,16 @@ func gen(day int) Challenge {
 	// Graine de donjon du jour : déterministe, distincte de l'index.
 	seed := int64(r.Uint32())
 	return Challenge{
-		Day:         day,
-		Class:       class,
-		Mods:        mods,
-		Difficulty:  diff,
-		ObjectiveFr: obj[0],
-		ObjectiveEn: obj[1],
-		Seed:        seed,
+		Day:           day,
+		Class:         class,
+		Mods:          mods,
+		Difficulty:    diff,
+		ObjectiveType: obj.Type,
+		ObjectiveTgt:  obj.Target,
+		ObjectiveRew:  obj.Reward,
+		ObjectiveFr:   obj.Fr,
+		ObjectiveEn:   obj.En,
+		Seed:          seed,
 	}
 }
 
