@@ -1,31 +1,104 @@
 extends Node
 ## Rich Presence Discord via la passerelle Go locale (server/discord/).
-## Le jeu ne peut pas parler à l'IPC Discord directement : il POSTe son état sur
-## http://127.0.0.1:8077/presence et la passerelle le relaie à Discord.
+## Le jeu POSTe son état sur http://127.0.0.1:8077/presence ; la passerelle le relaie
+## à Discord. Configuration CENTRALISÉE dans user://discord.cfg (aucune fausse valeur
+## dans le dépôt). Si activé + Client ID fourni, la passerelle est lancée AVEC le jeu
+## et arrêtée proprement à la fermeture. Dégradation propre si Discord/passerelle absent :
+## le lancement du jeu n'est JAMAIS bloqué.
 ##
-## Dégradation PROPRE : si la passerelle n'est pas lancée, les requêtes localhost
-## échouent en silence — aucun impact sur le jeu, le lancement n'est jamais bloqué.
-## Pour afficher réellement : lancer `discord-presence --client-id <ID>` (voir README).
-## Join/Spectate NON implémentés (non simulés) : exigent des secrets de session.
+## Join/Spectate : NON implémentés (non simulés). Ils exigent des « secrets » de session
+## et des callbacks Discord ; prérequis documentés dans server/discord/README.md.
 
+const CFG := "user://discord.cfg"
 const ENDPOINT := "http://127.0.0.1:8077/presence"
+
+var enabled := false
+var client_id := ""              # Application (Client) ID Discord — fourni par le développeur
+var helper_path := ""            # chemin de discord-presence(.exe) ; vide = auto (à côté du jeu)
 
 var _http: HTTPRequest
 var _last := ""
+var _last_body := {}
+var _helper_pid := -1
+var _session_start := 0
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
 	add_child(_http)
 	_http.timeout = 2.0
+	_session_start = int(Time.get_unix_time_from_system())
+	_load()
+	if enabled and client_id != "":
+		_launch_helper()
+
+func _load() -> void:
+	var c := ConfigFile.new()
+	if c.load(CFG) != OK:
+		return
+	enabled = bool(c.get_value("discord", "enabled", false))
+	client_id = String(c.get_value("discord", "client_id", ""))
+	helper_path = String(c.get_value("discord", "helper_path", ""))
+
+func _save() -> void:
+	var c := ConfigFile.new()
+	c.set_value("discord", "enabled", enabled)
+	c.set_value("discord", "client_id", client_id)
+	c.set_value("discord", "helper_path", helper_path)
+	c.save(CFG)
+
+## Configuration depuis le jeu (sans fausse valeur par défaut).
+func configure(p_enabled: bool, p_client_id: String, p_helper := "") -> void:
+	enabled = p_enabled
+	client_id = p_client_id.strip_edges()
+	helper_path = p_helper.strip_edges()
+	_save()
+
+## Emplacement de la passerelle : configuré, sinon à côté de l'exécutable du jeu.
+func _resolve_helper() -> String:
+	if helper_path != "" and FileAccess.file_exists(helper_path):
+		return helper_path
+	var exe := "discord-presence.exe" if OS.get_name() == "Windows" else "discord-presence"
+	var beside := OS.get_executable_path().get_base_dir().path_join(exe)
+	if FileAccess.file_exists(beside):
+		return beside
+	return ""
+
+## Lance la passerelle Go avec le Client ID (non bloquant). Ne fait rien si introuvable.
+func _launch_helper() -> void:
+	var path := _resolve_helper()
+	if path == "":
+		push_warning("[Discord] passerelle introuvable (voir server/discord/README.md)")
+		return
+	_helper_pid = OS.create_process(path, ["--client-id", client_id])
+	# Re-poste l'état courant une fois la passerelle probablement prête.
+	var tmr := get_tree().create_timer(1.5)
+	tmr.timeout.connect(func(): if _last_body.size() > 0: _send(_last_body))
+
+## Arrêt propre de la passerelle à la fermeture du jeu.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		_stop_helper()
+
+func _exit_tree() -> void:
+	_stop_helper()
+
+func _stop_helper() -> void:
+	if _helper_pid > 0:
+		OS.kill(_helper_pid)
+		_helper_pid = -1
 
 ## Met à jour l'activité (details = ligne du haut, state = ligne du bas). Idempotent.
 func set_presence(details: String, state := "") -> void:
 	var key := details + "|" + state
 	if key == _last:
-		return                          # pas de changement -> on n'inonde pas la passerelle
+		return
 	_last = key
-	var body := {"details": details, "state": state,
-		"large_image": "logo", "large_text": "The Curse of the Depths"}
-	# Fire-and-forget : si la passerelle est absente, l'échec est silencieux.
+	_last_body = {"details": details, "state": state,
+		"large_image": "logo", "large_text": "The Curse of the Depths",
+		"start_ts": _session_start}       # durée de session (affichée par Discord)
+	_send(_last_body)
+
+func _send(body: Dictionary) -> void:
+	# Fire-and-forget : si la passerelle est absente, l'échec est silencieux (jamais bloquant).
 	_http.request(ENDPOINT, PackedStringArray(["Content-Type: application/json"]),
 		HTTPClient.METHOD_POST, JSON.stringify(body))

@@ -159,11 +159,15 @@ func main() {
 			Details    string `json:"details"`
 			LargeImage string `json:"large_image"`
 			LargeText  string `json:"large_text"`
+			StartTs    int64  `json:"start_ts"`
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		a := activity{State: body.State, Details: body.Details}
 		if body.LargeImage != "" {
 			a.Assets = map[string]string{"large_image": body.LargeImage, "large_text": body.LargeText}
+		}
+		if body.StartTs > 0 {
+			a.Timestamps = map[string]int64{"start": body.StartTs} // durée de session
 		}
 		d.setActivity(a)
 		w.WriteHeader(204)
