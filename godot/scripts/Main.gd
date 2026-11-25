@@ -15,6 +15,8 @@ var _ui: CanvasLayer = null    # écran d'UI courant
 var _secret_taps := 0          # compteur de découverte du Laboratoire (coin bas-droit)
 var _lobby_fx: CanvasLayer = null   # ambiance PERSISTANTE du lobby (survit aux refreshes)
 var _lobby_peer_count := -1         # suivi arrivées/départs (sons + réactions)
+var _friends_open := false          # l'écran Amis (en ligne) est-il affiché ?
+var _friends_status := ""           # dernier état de connexion au service d'amis
 
 ## Clics successifs sur le coin secret du menu : au 7e, débloque le Laboratoire.
 func _on_secret_tap() -> void:
@@ -56,6 +58,13 @@ func _ready() -> void:
 	NetManager.connection_failed.connect(_on_net_failed)
 	NetManager.host_left.connect(_on_host_left)
 	GameData.achievement_unlocked.connect(_on_achievement_unlocked)
+	# Service d'amis en ligne : rafraîchit l'écran Amis à chaque état / erreur reçus.
+	FriendsClient.state_updated.connect(func(_s):
+		_friends_status = "connected"
+		if _friends_open: _show_friends(false))
+	FriendsClient.request_failed.connect(func(w):
+		_friends_status = String(w)
+		if _friends_open: _show_friends(false))
 	_show_menu()
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
@@ -569,97 +578,193 @@ func _fill_daily(v: VBoxContainer) -> void:
 		v.add_child(h)
 
 ## Écran « Mes amis » : ton code partageable, ton pseudo, ajout par code, liste + suppression.
-func _show_friends() -> void:
+## Écran AMIS — branché sur le service en ligne (FriendsClient). Garde une voie de
+## configuration locale (URL du serveur) pour les tests. Ne bloque jamais si le serveur
+## est indisponible : un bandeau d'état clair est toujours affiché.
+func _show_friends(initial := true) -> void:
+	_friends_open = true
 	_clear_ui()
-	var panel := GameData.build_menu_panel(self, GameData.L("friends_title"), 14, 680.0)
+	var panel := GameData.build_menu_panel(self, GameData.L("friends_title"), 16, 700.0)
 	var v: VBoxContainer = panel.body
-	panel.close.pressed.connect(_show_leaderboard)
-	# Ton code d'ami (partageable) + copie.
-	var codeh := HBoxContainer.new()
-	codeh.add_theme_constant_override("separation", 10)
-	var cl := Label.new()
-	cl.text = GameData.L("my_code") + " :"
-	cl.add_theme_font_size_override("font_size", GameData.fs(18))
-	codeh.add_child(cl)
-	var code := Label.new()
-	code.text = Social.player_code
+	panel.close.text = GameData.L("back")
+	panel.close.pressed.connect(func(): _friends_open = false; _show_leaderboard())
+	# Bandeau d'état de connexion (toujours visible).
+	v.add_child(_friends_status_line())
+	v.add_child(HSeparator.new())
+	if not FriendsClient.enabled():
+		_build_friends_setup(v)
+		_ui = panel.layer
+		return
+	# --- Connecté : mon code + pseudo ---
+	var st: Dictionary = FriendsClient.last_state
+	var me: Dictionary = st.get("me", {})
+	var codeh := HBoxContainer.new(); codeh.add_theme_constant_override("separation", 10)
+	var cl := Label.new(); cl.text = GameData.L("my_code") + " :"
+	cl.add_theme_font_size_override("font_size", GameData.fs(18)); codeh.add_child(cl)
+	var code := Label.new(); code.text = String(me.get("code", FriendsClient.my_code))
 	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	code.add_theme_font_size_override("font_size", GameData.fs(26))
-	code.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
-	codeh.add_child(code)
-	var copy := Button.new()
-	copy.text = GameData.L("copy")
-	_style_menu_button(copy)
-	copy.pressed.connect(func(): DisplayServer.clipboard_set(Social.player_code); copy.text = GameData.L("copied"))
+	code.add_theme_font_size_override("font_size", GameData.fs(24))
+	code.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0)); codeh.add_child(code)
+	var copy := UI.make_button(GameData.L("copy"), 120, 40, 18)
+	copy.pressed.connect(func(): DisplayServer.clipboard_set(FriendsClient.my_code); copy.text = GameData.L("copied"))
 	codeh.add_child(copy)
 	v.add_child(codeh)
-	# Ton pseudo (éditable).
-	var nameh := HBoxContainer.new()
-	nameh.add_theme_constant_override("separation", 10)
-	var nl := Label.new()
-	nl.text = GameData.L("my_name") + " :"
-	nl.add_theme_font_size_override("font_size", GameData.fs(18))
-	nameh.add_child(nl)
-	var ne := LineEdit.new()
-	ne.text = Social.player_name
-	ne.max_length = 20
+	var nameh := HBoxContainer.new(); nameh.add_theme_constant_override("separation", 10)
+	var nl := Label.new(); nl.text = GameData.L("my_name") + " :"
+	nl.add_theme_font_size_override("font_size", GameData.fs(18)); nameh.add_child(nl)
+	var ne := LineEdit.new(); ne.text = FriendsClient.my_name; ne.max_length = 20
 	ne.custom_minimum_size = Vector2(GameData.fs(280), 0)
-	ne.text_submitted.connect(func(t): Social.set_player_name(t))
-	ne.focus_exited.connect(func(): Social.set_player_name(ne.text))
-	nameh.add_child(ne)
-	v.add_child(nameh)
-	v.add_child(_lb_note(GameData.L("friends_hint")))
-	v.add_child(HSeparator.new())
-	# Ajouter un ami par code.
-	var addh := HBoxContainer.new()
-	addh.add_theme_constant_override("separation", 8)
-	var codee := LineEdit.new()
-	codee.placeholder_text = GameData.L("friend_code_ph")
-	codee.custom_minimum_size = Vector2(GameData.fs(210), 0)
-	addh.add_child(codee)
-	var namee := LineEdit.new()
-	namee.placeholder_text = GameData.L("friend_name_ph")
-	namee.max_length = 20
-	namee.custom_minimum_size = Vector2(GameData.fs(180), 0)
-	addh.add_child(namee)
-	var addb := Button.new()
-	addb.text = GameData.L("add")
-	_style_menu_button(addb)
+	ne.text_submitted.connect(func(t): FriendsClient.set_username(t))
+	ne.focus_exited.connect(func(): FriendsClient.set_username(ne.text))
+	nameh.add_child(ne); v.add_child(nameh)
+	# --- Ajouter un ami par code ---
+	var addh := HBoxContainer.new(); addh.add_theme_constant_override("separation", 8)
+	var codee := LineEdit.new(); codee.placeholder_text = GameData.L("friend_code_ph")
+	codee.custom_minimum_size = Vector2(GameData.fs(260), 0); addh.add_child(codee)
+	var addb := UI.make_button(GameData.L("add"), 150, 40, 18)
 	addb.pressed.connect(func():
-		if Social.add_friend(codee.text, namee.text):
-			_show_friends()
-		else:
-			codee.text = ""
-			codee.placeholder_text = GameData.L("bad_code"))
-	addh.add_child(addb)
-	v.add_child(addh)
-	v.add_child(HSeparator.new())
-	# Liste d'amis.
-	if Social.friends.is_empty():
+		if codee.text.strip_edges() != "":
+			FriendsClient.add_friend(codee.text.strip_edges())
+			_friends_status = "request_sent")
+	addh.add_child(addb); v.add_child(addh)
+	# --- Demandes reçues ---
+	var incoming: Array = st.get("incoming", [])
+	if not incoming.is_empty():
+		v.add_child(_friends_header(GameData.L("fr_incoming")))
+		for req in incoming:
+			var rc := String((req as Dictionary).get("code", ""))
+			var rn := String((req as Dictionary).get("name", rc))
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
+			var l := Label.new(); l.text = "%s (%s)" % [rn, rc]; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l.add_theme_font_size_override("font_size", GameData.fs(17)); h.add_child(l)
+			var acc := UI.make_button(GameData.L("fr_accept"), 110, 36, 16)
+			acc.add_theme_color_override("font_color", UI.OK_GREEN)
+			acc.pressed.connect(func(): FriendsClient.respond(rc, true))
+			h.add_child(acc)
+			var ref := UI.make_button(GameData.L("fr_refuse"), 110, 36, 16)
+			ref.pressed.connect(func(): FriendsClient.respond(rc, false))
+			h.add_child(ref); v.add_child(h)
+	# --- Invitations reçues ---
+	var invites_any = st.get("invites", [])
+	var invites: Array = invites_any if invites_any is Array else []
+	if not invites.is_empty():
+		v.add_child(_friends_header(GameData.L("fr_invites")))
+		for inv in invites:
+			var fromn := String((inv as Dictionary).get("from_name", "?"))
+			var join := String((inv as Dictionary).get("join", ""))
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
+			var l := Label.new(); l.text = GameData.L("fr_invite_from") % fromn
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l.add_theme_font_size_override("font_size", GameData.fs(17)); h.add_child(l)
+			var jb := UI.make_button(GameData.L("fr_join"), 140, 36, 16)
+			jb.add_theme_color_override("font_color", UI.OK_GREEN)
+			jb.pressed.connect(func():
+				if join != "" and NetManager.join_game(join) == "":
+					_friends_open = false; _show_lobby())
+			h.add_child(jb); v.add_child(h)
+	# --- Liste d'amis (statut en ligne + activité) ---
+	v.add_child(_friends_header(GameData.L("fr_my_friends")))
+	var friends: Array = st.get("friends", [])
+	if friends.is_empty():
 		v.add_child(_lb_note(GameData.L("no_friends")))
 	else:
-		for c in Social.friends:
-			var f = Social.friends[c]
-			var h := HBoxContainer.new()
-			h.add_theme_constant_override("separation", 10)
-			var nm := Label.new()
-			nm.text = "%s  (%s)" % [str(f.get("name", c)), c]
-			nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			nm.add_theme_font_size_override("font_size", GameData.fs(18))
-			h.add_child(nm)
-			var sc := Label.new()
-			sc.text = str(int(f.get("score", 0)))
-			sc.add_theme_font_size_override("font_size", GameData.fs(18))
-			sc.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6))
-			h.add_child(sc)
-			var rm := Button.new()
-			rm.text = "✕"
-			_style_menu_button(rm)
-			var cc: String = c
-			rm.pressed.connect(func(): Social.remove_friend(cc); _show_friends())
-			h.add_child(rm)
-			v.add_child(h)
+		for fr in friends:
+			v.add_child(_friend_row(fr as Dictionary))
+	v.add_child(HSeparator.new())
+	v.add_child(_menu_action(GameData.L("fr_change_server"), func(): FriendsClient.set_server(""); _friends_status = ""; _show_friends(false)))
 	_ui = panel.layer
+	if initial:
+		FriendsClient.refresh()   # tire l'état à l'ouverture (déclenche un rebuild via le signal)
+
+## Bandeau d'état coloré du service d'amis.
+func _friends_status_line() -> Control:
+	var l := Label.new()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", GameData.fs(16))
+	var txt := ""
+	var col := UI.TEXT_DIM
+	if not FriendsClient.enabled():
+		if _friends_status.begins_with("http") or _friends_status == "net" or _friends_status == "register":
+			txt = GameData.L("fr_unavailable"); col = UI.DANGER
+		else:
+			txt = GameData.L("fr_offline")
+	elif _friends_status == "request_sent":
+		txt = GameData.L("fr_request_sent"); col = UI.OK_GREEN
+	elif _friends_status.begins_with("http") or _friends_status == "net":
+		txt = GameData.L("fr_unavailable"); col = UI.DANGER
+	elif FriendsClient.last_state.is_empty():
+		txt = GameData.L("fr_connecting"); col = UI.AMBER
+	else:
+		txt = GameData.L("fr_connected"); col = UI.OK_GREEN
+	l.text = txt
+	l.add_theme_color_override("font_color", col)
+	return l
+
+## Section de CONFIGURATION (pas encore connecté) : URL du serveur + pseudo + connexion.
+func _build_friends_setup(v: VBoxContainer) -> void:
+	v.add_child(_lb_note(GameData.L("fr_setup_hint")))
+	var urlh := HBoxContainer.new(); urlh.add_theme_constant_override("separation", 8)
+	var ul := Label.new(); ul.text = GameData.L("fr_server_url") + " :"
+	ul.add_theme_font_size_override("font_size", GameData.fs(16)); urlh.add_child(ul)
+	var ue := LineEdit.new()
+	ue.text = FriendsClient.server_url if FriendsClient.server_url != "" else "http://127.0.0.1:8080"
+	ue.custom_minimum_size = Vector2(GameData.fs(320), 0); urlh.add_child(ue)
+	v.add_child(urlh)
+	var nh := HBoxContainer.new(); nh.add_theme_constant_override("separation", 8)
+	var pl := Label.new(); pl.text = GameData.L("my_name") + " :"
+	pl.add_theme_font_size_override("font_size", GameData.fs(16)); nh.add_child(pl)
+	var pe := LineEdit.new(); pe.text = Social.player_name if Social.player_name != "Joueur" else ""
+	pe.placeholder_text = GameData.L("friend_name_ph"); pe.max_length = 20
+	pe.custom_minimum_size = Vector2(GameData.fs(260), 0); nh.add_child(pe)
+	v.add_child(nh)
+	var cb := UI.make_button(GameData.L("fr_connect"), 320, 46, 20)
+	cb.add_theme_color_override("font_color", UI.OK_GREEN)
+	cb.pressed.connect(func():
+		_friends_status = ""
+		FriendsClient.set_server(ue.text.strip_edges())
+		if FriendsClient.token != "":
+			FriendsClient.refresh()             # déjà inscrit : on récupère l'état
+		else:
+			FriendsClient.register(pe.text if pe.text != "" else "Joueur")
+		_show_friends(false))
+	v.add_child(cb)
+
+func _friends_header(txt: String) -> Control:
+	var h := UI.header_label(txt)
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return h
+
+## Une ligne d'ami : pastille en ligne/hors ligne, nom, activité, inviter, retirer.
+func _friend_row(f: Dictionary) -> Control:
+	var code := String(f.get("code", ""))
+	var online := bool(f.get("online", false))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
+	var dot := ColorRect.new(); dot.custom_minimum_size = Vector2(12, 12)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.color = UI.OK_GREEN if online else Color(0.4, 0.4, 0.45)
+	h.add_child(dot)
+	var nm := Label.new()
+	var act := String(f.get("activity", ""))
+	nm.text = String(f.get("name", code)) + ("  —  " + act if (online and act != "") else "")
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.add_theme_font_size_override("font_size", GameData.fs(17))
+	nm.add_theme_color_override("font_color", UI.TEXT if online else UI.TEXT_DIM)
+	h.add_child(nm)
+	# Inviter (envoie mon adresse de session LAN) — utile surtout quand j'héberge.
+	var inv := UI.make_button(GameData.L("fr_invite"), 100, 34, 15)
+	inv.pressed.connect(func(): FriendsClient.invite(code, _local_ip()); inv.text = GameData.L("fr_invited"))
+	h.add_child(inv)
+	var rm := UI.make_button("✕", 44, 34, 16)
+	rm.pressed.connect(func(): FriendsClient.remove_friend(code))
+	h.add_child(rm)
+	return h
+
+## Meilleure adresse LAN locale (pour les invitations), repli sur 127.0.0.1.
+func _local_ip() -> String:
+	for a in IP.get_local_addresses():
+		if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254"):
+			return a
+	return "127.0.0.1"
 
 const ACH_CAT_LABELS := {
 	"progression": {"fr": "Progression", "en": "Progression"},

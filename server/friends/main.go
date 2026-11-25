@@ -355,11 +355,15 @@ func (s *Store) handleState(w http.ResponseWriter, r *http.Request) {
 			incoming = append(incoming, FriendView{Code: t.ID, Name: t.Name, Online: s.online(t)})
 		}
 	}
+	invites := p.Invites
+	if invites == nil {
+		invites = []Invite{} // jamais null : le client attend un tableau
+	}
 	resp := map[string]interface{}{
 		"me":       map[string]string{"code": p.ID, "name": p.Name},
 		"friends":  friends,
 		"incoming": incoming,
-		"invites":  p.Invites,
+		"invites":  invites,
 	}
 	writeJSON(w, 200, resp)
 }
