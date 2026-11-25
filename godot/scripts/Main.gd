@@ -161,6 +161,7 @@ func _show_menu() -> void:
 
 func _show_difficulty() -> void:
 	GameData.daily_mode = false        # partie normale (pas la run quotidienne)
+	GameData.daily_mods = []           # purge des modificateurs imposés du défi
 	GameData.clear_loadout()           # nouvelle partie : on repart sans stuff hérité
 	_state = State.DIFFICULTY
 	_ui = _make_screen(GameData.L("difficulty"), [
@@ -304,6 +305,7 @@ func _end_daily(title: String, bg: Color) -> void:
 	GameData.unlock_achievement("daily_warrior")
 	GameData.check_achievements()
 	GameData.daily_mode = false
+	GameData.daily_mods = []
 	var lines := _run_stat_lines()
 	lines.append("")
 	lines.append("%s : %d" % [GameData.L("score"), score])
@@ -347,7 +349,109 @@ func _run_stat_lines() -> Array:
 func _start_daily() -> void:
 	GameData.daily_mode = true
 	GameData.clear_loadout()
-	_start_hub(GameData.Difficulty.MEDIUM)
+	_show_daily_briefing()
+
+## Présentation du défi du jour (classe imposée, modificateurs, objectif, difficulté,
+## temps avant rotation, meilleur score). Le défi se lance directement dans le donjon
+## avec la configuration déterministe (générée par tools/daily, identique pour tous).
+func _show_daily_briefing() -> void:
+	var c := GameData.daily_config()
+	if c.is_empty():
+		# Catalogue absent : repli sur l'ancien comportement (hub + classe libre).
+		_start_hub(GameData.Difficulty.MEDIUM)
+		return
+	_clear_ui()
+	var panel := GameData.build_menu_panel(self, GameData.L("daily_briefing"), 12, 680.0)
+	var v: VBoxContainer = panel.body
+	# Classe imposée (icône + nom).
+	var cls := int(c.get("class", 0))
+	var crow := HBoxContainer.new(); crow.alignment = BoxContainer.ALIGNMENT_CENTER
+	crow.add_theme_constant_override("separation", 12)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(GameData.fs(56), GameData.fs(56))
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var itex := load(GameData.class_icon_path(cls)) as Texture2D
+	if itex: icon.texture = itex
+	crow.add_child(icon)
+	crow.add_child(_daily_kv(GameData.L("daily_class_forced"), GameData.class_display(cls)))
+	v.add_child(crow)
+	# Difficulté.
+	var diff_names := [GameData.L("easy"), GameData.L("normal"), GameData.L("hard")]
+	v.add_child(_daily_line(GameData.L("daily_difficulty_lbl"), diff_names[clampi(int(c.get("difficulty", 1)), 0, 2)]))
+	# Modificateurs imposés.
+	var mod_names: Array = []
+	for m in c.get("mods", []):
+		mod_names.append(GameData.ng_mod_label(String(m)))
+	v.add_child(_daily_line(GameData.L("daily_mods_lbl"), ", ".join(mod_names) if not mod_names.is_empty() else "—"))
+	# Objectif.
+	v.add_child(_daily_line(GameData.L("daily_objective_lbl"), GameData.daily_objective()))
+	v.add_child(HSeparator.new())
+	# Temps avant rotation + meilleur score du jour.
+	var secs := GameData.daily_seconds_left()
+	var rot := Label.new()
+	rot.text = GameData.L("daily_next_rotation") % [secs / 3600, (secs % 3600) / 60]
+	rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot.add_theme_font_size_override("font_size", GameData.fs(18))
+	rot.add_theme_color_override("font_color", UI.BLUE)
+	v.add_child(rot)
+	var best := int(GameData.daily_scores.get(GameData.today_key(), 0))
+	if best > 0:
+		var bl := Label.new()
+		bl.text = GameData.L("daily_best_today") % best
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.add_theme_font_size_override("font_size", GameData.fs(16))
+		bl.add_theme_color_override("font_color", UI.AMBER)
+		v.add_child(bl)
+	# Lancer.
+	var start := UI.make_button(GameData.L("daily_start"), 360, 50, 24)
+	start.add_theme_color_override("font_color", UI.OK_GREEN)
+	start.pressed.connect(func(): _begin_daily(c))
+	v.add_child(start)
+	# Classement du jour.
+	var lb := UI.make_button(GameData.L("leaderboard"), 360, 42, 20)
+	lb.pressed.connect(_show_leaderboard)
+	v.add_child(lb)
+	panel.close.text = GameData.L("back")
+	panel.close.pressed.connect(func(): GameData.daily_mode = false; _show_menu())
+	_ui = panel.layer
+	start.grab_focus()
+
+## Applique la config du jour (classe/modificateurs/difficulté imposés) et lance le donjon.
+func _begin_daily(c: Dictionary) -> void:
+	GameData.selected_class = clampi(int(c.get("class", 0)), 0, GameData.CLASS_COUNT - 1)
+	GameData.difficulty = clampi(int(c.get("difficulty", 1)), 0, 2)
+	var mm: Array = []
+	for m in c.get("mods", []):
+		mm.append(String(m))
+	GameData.daily_mods = mm
+	_start_dungeon()     # directement dans le donjon avec la config imposée (graine du défi)
+
+## Ligne « libellé : valeur » centrée (briefing quotidien).
+func _daily_line(label: String, value: String) -> Control:
+	var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 10)
+	var l := Label.new(); l.text = label + " :"
+	l.add_theme_font_size_override("font_size", GameData.fs(19))
+	l.add_theme_color_override("font_color", UI.TEXT_DIM)
+	h.add_child(l)
+	var val := Label.new(); val.text = value
+	val.add_theme_font_size_override("font_size", GameData.fs(20))
+	val.add_theme_color_override("font_color", UI.TEXT)
+	h.add_child(val)
+	return h
+
+## Bloc vertical « libellé / valeur » (classe imposée).
+func _daily_kv(label: String, value: String) -> Control:
+	var vb := VBoxContainer.new()
+	var l := Label.new(); l.text = label
+	l.add_theme_font_size_override("font_size", GameData.fs(15))
+	l.add_theme_color_override("font_color", UI.TEXT_DIM)
+	vb.add_child(l)
+	var val := Label.new(); val.text = value
+	val.add_theme_font_size_override("font_size", GameData.fs(24))
+	val.add_theme_color_override("font_color", UI.GOLD_L)
+	vb.add_child(val)
+	return vb
 
 ## Classement local : meilleurs scores des runs quotidiennes, par date (récent en haut).
 ## Classement DYNAMIQUE : onglets Amis (toi + amis) / Perso (tes runs) / Quotidien.

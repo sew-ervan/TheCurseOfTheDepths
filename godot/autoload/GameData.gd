@@ -319,6 +319,7 @@ var _current_music := ""
 func _ready() -> void:
 	_setup_input_map()
 	load_ach_catalog()          # catalogue de succès (généré par tools/achievements)
+	load_daily_catalog()        # défis quotidiens (générés par tools/daily)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
 	_setup_audio_buses()
@@ -1419,7 +1420,55 @@ func today_key() -> String:
 	return "%04d-%02d-%02d" % [d.year, d.month, d.day]
 
 func daily_seed() -> int:
+	var c := daily_config()
+	if not c.is_empty():
+		return abs(int(c.get("seed", 0)))        # graine déterministe du défi (Go)
 	return abs(hash("daily:" + today_key()))
+
+# ------------------------------------------------------------------ défis quotidiens (Go)
+## Catalogue déterministe généré par tools/daily (main.go) -> assets/data/daily_challenges.json.
+var daily_catalog: Array = []     # liste de configs {day,class,mods,difficulty,objective_*,seed}
+var daily_days: int = 0
+var daily_mods: Array = []         # modificateurs imposés par le défi du jour (en cours de run)
+
+func load_daily_catalog() -> void:
+	var path := "res://assets/data/daily_challenges.json"
+	if not FileAccess.file_exists(path):
+		push_warning("[GameData] daily_challenges.json absent")
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var data = JSON.parse_string(f.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var ch = data.get("challenges", [])
+	daily_catalog = ch if ch is Array else []
+	daily_days = maxi(1, int(data.get("days", daily_catalog.size())))
+
+## Jours écoulés depuis l'époque Unix en UTC : identique pour tous les joueurs à une date donnée.
+func today_day() -> int:
+	return int(Time.get_unix_time_from_system()) / 86400
+
+## Config du défi du jour (ou {} si catalogue absent). Rotation = today_day modulo le nombre de défis.
+func daily_config() -> Dictionary:
+	if daily_catalog.is_empty():
+		return {}
+	var idx: int = today_day() % daily_catalog.size()
+	var c = daily_catalog[idx]
+	return c if c is Dictionary else {}
+
+## Secondes avant la prochaine rotation (minuit UTC).
+func daily_seconds_left() -> int:
+	var now := int(Time.get_unix_time_from_system())
+	return 86400 - (now % 86400)
+
+## Objectif affiché du défi du jour (langue courante).
+func daily_objective() -> String:
+	var c := daily_config()
+	if c.is_empty():
+		return ""
+	return String(c.get("objective_en" if language == Language.EN else "objective_fr", ""))
 
 ## Score d'une descente à partir de run_stats (kills, salles, or, profondeur, temps).
 func compute_run_score() -> int:
@@ -1446,6 +1495,10 @@ func ngplus_tier() -> int:
 
 ## ids des modificateurs actifs (un de plus par palier NG+, cumulatifs).
 func active_ng_mods() -> Array:
+	# En défi quotidien, les modificateurs IMPOSÉS priment (les effets gameplay
+	# existants réagissent déjà à has_ng_mod, qui lit cette liste).
+	if daily_mode and not daily_mods.is_empty():
+		return daily_mods.duplicate()
 	var out: Array = []
 	for i in mini(ngplus_tier(), NGPLUS_MODS.size()):
 		out.append(NGPLUS_MODS[i]["id"])
@@ -2008,6 +2061,15 @@ const STRINGS := {
 	"lab_warn_audio": {"fr": "effet sonore inhabituel", "en": "unusual audio effect"},
 	"lab_reset": {"fr": "Tout réinitialiser", "en": "Reset all"},
 	"lab_unlocked": {"fr": "Laboratoire débloqué !", "en": "Laboratory unlocked!"},
+	"daily_briefing": {"fr": "RUN QUOTIDIENNE", "en": "DAILY RUN"},
+	"daily_class_forced": {"fr": "Classe imposée", "en": "Forced class"},
+	"daily_mods_lbl": {"fr": "Modificateurs", "en": "Modifiers"},
+	"daily_objective_lbl": {"fr": "Objectif", "en": "Objective"},
+	"daily_difficulty_lbl": {"fr": "Difficulté", "en": "Difficulty"},
+	"daily_next_rotation": {"fr": "Prochain défi dans %dh %02dm", "en": "Next challenge in %dh %02dm"},
+	"daily_start": {"fr": "Lancer le défi", "en": "Start the challenge"},
+	"daily_best_today": {"fr": "Ton meilleur score du jour : %d", "en": "Your best score today: %d"},
+	"daily_none": {"fr": "Aucun défi disponible (catalogue manquant).", "en": "No challenge available (missing catalog)."},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
 	"mouse_binds": {"fr": "Souris — Attaque : Clic gauche   ·   Tir : Clic droit", "en": "Mouse — Attack: Left click   ·   Shoot: Right click"},

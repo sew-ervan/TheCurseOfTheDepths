@@ -1,0 +1,4329 @@
+{
+  "challenges": [
+    {
+      "day": 0,
+      "class": 4,
+      "mods": [
+        "greed",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2095789679
+    },
+    {
+      "day": 1,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3190163822
+    },
+    {
+      "day": 2,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 4262083694
+    },
+    {
+      "day": 3,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1048088986
+    },
+    {
+      "day": 4,
+      "class": 3,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2265496217
+    },
+    {
+      "day": 5,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3345992073
+    },
+    {
+      "day": 6,
+      "class": 1,
+      "mods": [
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 128122008
+    },
+    {
+      "day": 7,
+      "class": 5,
+      "mods": [
+        "swift",
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1217642903
+    },
+    {
+      "day": 8,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "elites",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2431219352
+    },
+    {
+      "day": 9,
+      "class": 1,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 294877559
+    },
+    {
+      "day": 10,
+      "class": 3,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1375746679
+    },
+    {
+      "day": 11,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 2468093302
+    },
+    {
+      "day": 12,
+      "class": 2,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3540992646
+    },
+    {
+      "day": 13,
+      "class": 5,
+      "mods": [
+        "greed",
+        "swift",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 460886402
+    },
+    {
+      "day": 14,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1544862322
+    },
+    {
+      "day": 15,
+      "class": 3,
+      "mods": [
+        "swift",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1551413666
+    },
+    {
+      "day": 16,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1559243937
+    },
+    {
+      "day": 17,
+      "class": 5,
+      "mods": [
+        "greed",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2777856929
+    },
+    {
+      "day": 18,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "swift",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3858203297
+    },
+    {
+      "day": 19,
+      "class": 4,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 647603617
+    },
+    {
+      "day": 20,
+      "class": 2,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1727874719
+    },
+    {
+      "day": 21,
+      "class": 4,
+      "mods": [
+        "elites",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2943431584
+    },
+    {
+      "day": 22,
+      "class": 5,
+      "mods": [
+        "greed",
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 806226558
+    },
+    {
+      "day": 23,
+      "class": 0,
+      "mods": [
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1885892988
+    },
+    {
+      "day": 24,
+      "class": 3,
+      "mods": [
+        "elites",
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2972097146
+    },
+    {
+      "day": 25,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 4187109771
+    },
+    {
+      "day": 26,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "greed",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 972356233
+    },
+    {
+      "day": 27,
+      "class": 2,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 2055864185
+    },
+    {
+      "day": 28,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 4211572393
+    },
+    {
+      "day": 29,
+      "class": 4,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 61364650
+    },
+    {
+      "day": 30,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1142440105
+    },
+    {
+      "day": 31,
+      "class": 2,
+      "mods": [
+        "elites",
+        "swift",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2221675433
+    },
+    {
+      "day": 32,
+      "class": 0,
+      "mods": [
+        "tough",
+        "swift",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3306093223
+    },
+    {
+      "day": 33,
+      "class": 0,
+      "mods": [
+        "swift",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 92555685
+    },
+    {
+      "day": 34,
+      "class": 0,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1307984531
+    },
+    {
+      "day": 35,
+      "class": 5,
+      "mods": [
+        "greed",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3466540947
+    },
+    {
+      "day": 36,
+      "class": 2,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 250738306
+    },
+    {
+      "day": 37,
+      "class": 0,
+      "mods": [
+        "greed",
+        "elites",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1327563666
+    },
+    {
+      "day": 38,
+      "class": 4,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2549957266
+    },
+    {
+      "day": 39,
+      "class": 5,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3631104914
+    },
+    {
+      "day": 40,
+      "class": 1,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3642300545
+    },
+    {
+      "day": 41,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 427217585
+    },
+    {
+      "day": 42,
+      "class": 1,
+      "mods": [
+        "greed",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 580532653
+    },
+    {
+      "day": 43,
+      "class": 5,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1653620909
+    },
+    {
+      "day": 44,
+      "class": 1,
+      "mods": [
+        "greed",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2734185405
+    },
+    {
+      "day": 45,
+      "class": 5,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3818125996
+    },
+    {
+      "day": 46,
+      "class": 3,
+      "mods": [
+        "swift",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 738124203
+    },
+    {
+      "day": 47,
+      "class": 5,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1813917339
+    },
+    {
+      "day": 48,
+      "class": 5,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3977332635
+    },
+    {
+      "day": 49,
+      "class": 1,
+      "mods": [
+        "tough",
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 762339979
+    },
+    {
+      "day": 50,
+      "class": 5,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1980487578
+    },
+    {
+      "day": 51,
+      "class": 5,
+      "mods": [
+        "greed",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3062385306
+    },
+    {
+      "day": 52,
+      "class": 5,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 4143214999
+    },
+    {
+      "day": 53,
+      "class": 5,
+      "mods": [
+        "greed",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2006192838
+    },
+    {
+      "day": 54,
+      "class": 3,
+      "mods": [
+        "greed",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3085463477
+    },
+    {
+      "day": 55,
+      "class": 5,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 3232521908
+    },
+    {
+      "day": 56,
+      "class": 0,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 17118645
+    },
+    {
+      "day": 57,
+      "class": 3,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1098511556
+    },
+    {
+      "day": 58,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2181762229
+    },
+    {
+      "day": 59,
+      "class": 5,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3396488115
+    },
+    {
+      "day": 60,
+      "class": 1,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 187005092
+    },
+    {
+      "day": 61,
+      "class": 4,
+      "mods": [
+        "tough",
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2341941154
+    },
+    {
+      "day": 62,
+      "class": 1,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3422322848
+    },
+    {
+      "day": 63,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 344998814
+    },
+    {
+      "day": 64,
+      "class": 5,
+      "mods": [
+        "elites",
+        "tough",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1426534559
+    },
+    {
+      "day": 65,
+      "class": 4,
+      "mods": [
+        "swift",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1436152734
+    },
+    {
+      "day": 66,
+      "class": 4,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2517648588
+    },
+    {
+      "day": 67,
+      "class": 2,
+      "mods": [
+        "tough",
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2658400702
+    },
+    {
+      "day": 68,
+      "class": 5,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3742843068
+    },
+    {
+      "day": 69,
+      "class": 4,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 528170957
+    },
+    {
+      "day": 70,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "greed",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1609657547
+    },
+    {
+      "day": 71,
+      "class": 4,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2828540347
+    },
+    {
+      "day": 72,
+      "class": 0,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3908210855
+    },
+    {
+      "day": 73,
+      "class": 4,
+      "mods": [
+        "elites",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 706722727
+    },
+    {
+      "day": 74,
+      "class": 2,
+      "mods": [
+        "tough",
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2851942566
+    },
+    {
+      "day": 75,
+      "class": 2,
+      "mods": [
+        "tough",
+        "greed",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 3933477286
+    },
+    {
+      "day": 76,
+      "class": 2,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 856373414
+    },
+    {
+      "day": 77,
+      "class": 4,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 1936592294
+    },
+    {
+      "day": 78,
+      "class": 1,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 4087954598
+    },
+    {
+      "day": 79,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 882217941
+    },
+    {
+      "day": 80,
+      "class": 2,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1022599876
+    },
+    {
+      "day": 81,
+      "class": 3,
+      "mods": [
+        "greed",
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2106018241
+    },
+    {
+      "day": 82,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3188111568
+    },
+    {
+      "day": 83,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 4280662992
+    },
+    {
+      "day": 84,
+      "class": 2,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1192823503
+    },
+    {
+      "day": 85,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "elites",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2271620528
+    },
+    {
+      "day": 86,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3356638384
+    },
+    {
+      "day": 87,
+      "class": 1,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1216371120
+    },
+    {
+      "day": 88,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "tough",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2432129215
+    },
+    {
+      "day": 89,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3516629422
+    },
+    {
+      "day": 90,
+      "class": 1,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 300921518
+    },
+    {
+      "day": 91,
+      "class": 5,
+      "mods": [
+        "tough",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 312752554
+    },
+    {
+      "day": 92,
+      "class": 5,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1525991386
+    },
+    {
+      "day": 93,
+      "class": 1,
+      "mods": [
+        "swift",
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1534069978
+    },
+    {
+      "day": 94,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "elites",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 2618491336
+    },
+    {
+      "day": 95,
+      "class": 1,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3698823384
+    },
+    {
+      "day": 96,
+      "class": 4,
+      "mods": [
+        "elites",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 487902168
+    },
+    {
+      "day": 97,
+      "class": 3,
+      "mods": [
+        "elites",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1702507736
+    },
+    {
+      "day": 98,
+      "class": 1,
+      "mods": [
+        "greed",
+        "swift",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2784459192
+    },
+    {
+      "day": 99,
+      "class": 1,
+      "mods": [
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3868293303
+    },
+    {
+      "day": 100,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1727887799
+    },
+    {
+      "day": 101,
+      "class": 0,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2946117827
+    },
+    {
+      "day": 102,
+      "class": 3,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 4028150211
+    },
+    {
+      "day": 103,
+      "class": 5,
+      "mods": [
+        "elites",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1885993137
+    },
+    {
+      "day": 104,
+      "class": 3,
+      "mods": [
+        "elites",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2970537442
+    },
+    {
+      "day": 105,
+      "class": 1,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 4186037472
+    },
+    {
+      "day": 106,
+      "class": 2,
+      "mods": [
+        "swift",
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 4196186082
+    },
+    {
+      "day": 107,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 982001376
+    },
+    {
+      "day": 108,
+      "class": 5,
+      "mods": [
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 2061859297
+    },
+    {
+      "day": 109,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3274199263
+    },
+    {
+      "day": 110,
+      "class": 4,
+      "mods": [
+        "elites",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 67330527
+    },
+    {
+      "day": 111,
+      "class": 0,
+      "mods": [
+        "swift",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1149009612
+    },
+    {
+      "day": 112,
+      "class": 0,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2232087996
+    },
+    {
+      "day": 113,
+      "class": 4,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 225715387
+    },
+    {
+      "day": 114,
+      "class": 4,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1319170507
+    },
+    {
+      "day": 115,
+      "class": 2,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2390743243
+    },
+    {
+      "day": 116,
+      "class": 4,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2398255547
+    },
+    {
+      "day": 117,
+      "class": 2,
+      "mods": [
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3482287849
+    },
+    {
+      "day": 118,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 402956777
+    },
+    {
+      "day": 119,
+      "class": 2,
+      "mods": [
+        "swift",
+        "elites",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 404082920
+    },
+    {
+      "day": 120,
+      "class": 4,
+      "mods": [
+        "swift",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1494437877
+    },
+    {
+      "day": 121,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2574615268
+    },
+    {
+      "day": 122,
+      "class": 4,
+      "mods": [
+        "elites",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3793443301
+    },
+    {
+      "day": 123,
+      "class": 4,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 578173139
+    },
+    {
+      "day": 124,
+      "class": 3,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1670972882
+    },
+    {
+      "day": 125,
+      "class": 2,
+      "mods": [
+        "greed",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2743971523
+    },
+    {
+      "day": 126,
+      "class": 2,
+      "mods": [
+        "swift",
+        "tough",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 737149394
+    },
+    {
+      "day": 127,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1821619923
+    },
+    {
+      "day": 128,
+      "class": 5,
+      "mods": [
+        "tough",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3975858642
+    },
+    {
+      "day": 129,
+      "class": 3,
+      "mods": [
+        "swift",
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 762837954
+    },
+    {
+      "day": 130,
+      "class": 4,
+      "mods": [
+        "tough",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1980581102
+    },
+    {
+      "day": 131,
+      "class": 3,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3060824046
+    },
+    {
+      "day": 132,
+      "class": 1,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3072612076
+    },
+    {
+      "day": 133,
+      "class": 5,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 4152110588
+    },
+    {
+      "day": 134,
+      "class": 2,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1072100588
+    },
+    {
+      "day": 135,
+      "class": 1,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2156109804
+    },
+    {
+      "day": 136,
+      "class": 1,
+      "mods": [
+        "swift",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 3237843676
+    },
+    {
+      "day": 137,
+      "class": 3,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 27351003
+    },
+    {
+      "day": 138,
+      "class": 5,
+      "mods": [
+        "greed",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1109044426
+    },
+    {
+      "day": 139,
+      "class": 1,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3395946459
+    },
+    {
+      "day": 140,
+      "class": 4,
+      "mods": [
+        "swift",
+        "tough",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 185931990
+    },
+    {
+      "day": 141,
+      "class": 4,
+      "mods": [
+        "tough",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 193037271
+    },
+    {
+      "day": 142,
+      "class": 3,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 1277002245
+    },
+    {
+      "day": 143,
+      "class": 1,
+      "mods": [
+        "swift",
+        "greed",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2492589814
+    },
+    {
+      "day": 144,
+      "class": 0,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3572306932
+    },
+    {
+      "day": 145,
+      "class": 5,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3592007414
+    },
+    {
+      "day": 146,
+      "class": 4,
+      "mods": [
+        "greed",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 368218628
+    },
+    {
+      "day": 147,
+      "class": 2,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 1583641845
+    },
+    {
+      "day": 148,
+      "class": 2,
+      "mods": [
+        "swift",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2668951539
+    },
+    {
+      "day": 149,
+      "class": 0,
+      "mods": [
+        "swift",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3749454561
+    },
+    {
+      "day": 150,
+      "class": 2,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 529998816
+    },
+    {
+      "day": 151,
+      "class": 0,
+      "mods": [
+        "tough",
+        "swift",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2826469088
+    },
+    {
+      "day": 152,
+      "class": 0,
+      "mods": [
+        "swift",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3907808223
+    },
+    {
+      "day": 153,
+      "class": 2,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1771124445
+    },
+    {
+      "day": 154,
+      "class": 2,
+      "mods": [
+        "swift",
+        "tough",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2851417055
+    },
+    {
+      "day": 155,
+      "class": 0,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3944216333
+    },
+    {
+      "day": 156,
+      "class": 0,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 856393725
+    },
+    {
+      "day": 157,
+      "class": 4,
+      "mods": [
+        "swift",
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1936138492
+    },
+    {
+      "day": 158,
+      "class": 2,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1947288588
+    },
+    {
+      "day": 159,
+      "class": 2,
+      "mods": [
+        "greed",
+        "elites",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3028694793
+    },
+    {
+      "day": 160,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 4238016520
+    },
+    {
+      "day": 161,
+      "class": 2,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1032160488
+    },
+    {
+      "day": 162,
+      "class": 2,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2111914983
+    },
+    {
+      "day": 163,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3197982439
+    },
+    {
+      "day": 164,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1191130087
+    },
+    {
+      "day": 165,
+      "class": 0,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2272129255
+    },
+    {
+      "day": 166,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2281993191
+    },
+    {
+      "day": 167,
+      "class": 0,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3362143461
+    },
+    {
+      "day": 168,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 287520789
+    },
+    {
+      "day": 169,
+      "class": 2,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1366571794
+    },
+    {
+      "day": 170,
+      "class": 4,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2448485889
+    },
+    {
+      "day": 171,
+      "class": 3,
+      "mods": [
+        "tough",
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2458608913
+    },
+    {
+      "day": 172,
+      "class": 3,
+      "mods": [
+        "greed",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3673703440
+    },
+    {
+      "day": 173,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "tough",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 462491408
+    },
+    {
+      "day": 174,
+      "class": 3,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1543693808
+    },
+    {
+      "day": 175,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2624558320
+    },
+    {
+      "day": 176,
+      "class": 1,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3708645359
+    },
+    {
+      "day": 177,
+      "class": 1,
+      "mods": [
+        "greed",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1701925119
+    },
+    {
+      "day": 178,
+      "class": 1,
+      "mods": [
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3860298735
+    },
+    {
+      "day": 179,
+      "class": 1,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 646567146
+    },
+    {
+      "day": 180,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "greed",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1726936555
+    },
+    {
+      "day": 181,
+      "class": 5,
+      "mods": [
+        "elites",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2937222425
+    },
+    {
+      "day": 182,
+      "class": 1,
+      "mods": [
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 4026090521
+    },
+    {
+      "day": 183,
+      "class": 5,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 812252425
+    },
+    {
+      "day": 184,
+      "class": 5,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 822432281
+    },
+    {
+      "day": 185,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "greed",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 2036496665
+    },
+    {
+      "day": 186,
+      "class": 0,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3130922007
+    },
+    {
+      "day": 187,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 4203230456
+    },
+    {
+      "day": 188,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 988100084
+    },
+    {
+      "day": 189,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2206749940
+    },
+    {
+      "day": 190,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 66848258
+    },
+    {
+      "day": 191,
+      "class": 2,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 69418243
+    },
+    {
+      "day": 192,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1158691313
+    },
+    {
+      "day": 193,
+      "class": 2,
+      "mods": [
+        "greed",
+        "swift",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2372108323
+    },
+    {
+      "day": 194,
+      "class": 4,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3456716066
+    },
+    {
+      "day": 195,
+      "class": 2,
+      "mods": [
+        "elites",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 243110946
+    },
+    {
+      "day": 196,
+      "class": 0,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1336120609
+    },
+    {
+      "day": 197,
+      "class": 2,
+      "mods": [
+        "swift",
+        "greed",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1335307809
+    },
+    {
+      "day": 198,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2548823325
+    },
+    {
+      "day": 199,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3633731612
+    },
+    {
+      "day": 200,
+      "class": 2,
+      "mods": [
+        "greed",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 418583307
+    },
+    {
+      "day": 201,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "elites",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1499866875
+    },
+    {
+      "day": 202,
+      "class": 0,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2719036922
+    },
+    {
+      "day": 203,
+      "class": 4,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 577668363
+    },
+    {
+      "day": 204,
+      "class": 0,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2735940106
+    },
+    {
+      "day": 205,
+      "class": 2,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3817101051
+    },
+    {
+      "day": 206,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 737199657
+    },
+    {
+      "day": 207,
+      "class": 2,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1822175017
+    },
+    {
+      "day": 208,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2901610021
+    },
+    {
+      "day": 209,
+      "class": 5,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3986432309
+    },
+    {
+      "day": 210,
+      "class": 4,
+      "mods": [
+        "greed",
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 4127972901
+    },
+    {
+      "day": 211,
+      "class": 2,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 912732964
+    },
+    {
+      "day": 212,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 1996734995
+    },
+    {
+      "day": 213,
+      "class": 0,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3078590739
+    },
+    {
+      "day": 214,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2566148
+    },
+    {
+      "day": 215,
+      "class": 3,
+      "mods": [
+        "greed",
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1082836754
+    },
+    {
+      "day": 216,
+      "class": 3,
+      "mods": [
+        "swift",
+        "elites",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2163586578
+    },
+    {
+      "day": 217,
+      "class": 0,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3256942354
+    },
+    {
+      "day": 218,
+      "class": 1,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 33695246
+    },
+    {
+      "day": 219,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1248768814
+    },
+    {
+      "day": 220,
+      "class": 5,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 2332504622
+    },
+    {
+      "day": 221,
+      "class": 3,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3412737837
+    },
+    {
+      "day": 222,
+      "class": 5,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 194938429
+    },
+    {
+      "day": 223,
+      "class": 1,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 344096556
+    },
+    {
+      "day": 224,
+      "class": 3,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1425422381
+    },
+    {
+      "day": 225,
+      "class": 3,
+      "mods": [
+        "tough",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 2509877020
+    },
+    {
+      "day": 226,
+      "class": 1,
+      "mods": [
+        "elites",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3589983772
+    },
+    {
+      "day": 227,
+      "class": 1,
+      "mods": [
+        "elites",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 522065687
+    },
+    {
+      "day": 228,
+      "class": 5,
+      "mods": [
+        "elites",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1594147864
+    },
+    {
+      "day": 229,
+      "class": 4,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 527546134
+    },
+    {
+      "day": 230,
+      "class": 5,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1611679255
+    },
+    {
+      "day": 231,
+      "class": 5,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2826396485
+    },
+    {
+      "day": 232,
+      "class": 3,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3903033399
+    },
+    {
+      "day": 233,
+      "class": 2,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 697319222
+    },
+    {
+      "day": 234,
+      "class": 1,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 1778198582
+    },
+    {
+      "day": 235,
+      "class": 3,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1922602821
+    },
+    {
+      "day": 236,
+      "class": 4,
+      "mods": [
+        "greed",
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3003647541
+    },
+    {
+      "day": 237,
+      "class": 0,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 4084141361
+    },
+    {
+      "day": 238,
+      "class": 4,
+      "mods": [
+        "swift",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 872917025
+    },
+    {
+      "day": 239,
+      "class": 4,
+      "mods": [
+        "swift",
+        "elites",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1952746271
+    },
+    {
+      "day": 240,
+      "class": 1,
+      "mods": [
+        "greed",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3173196319
+    },
+    {
+      "day": 241,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3179709726
+    },
+    {
+      "day": 242,
+      "class": 2,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1038745631
+    },
+    {
+      "day": 243,
+      "class": 0,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2123839262
+    },
+    {
+      "day": 244,
+      "class": 2,
+      "mods": [
+        "swift",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3338764110
+    },
+    {
+      "day": 245,
+      "class": 2,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 128693821
+    },
+    {
+      "day": 246,
+      "class": 2,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1209341756
+    },
+    {
+      "day": 247,
+      "class": 2,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2289041481
+    },
+    {
+      "day": 248,
+      "class": 4,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2433403721
+    },
+    {
+      "day": 249,
+      "class": 2,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3514861128
+    },
+    {
+      "day": 250,
+      "class": 0,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 303925032
+    },
+    {
+      "day": 251,
+      "class": 4,
+      "mods": [
+        "elites",
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1385415719
+    },
+    {
+      "day": 252,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2599878439
+    },
+    {
+      "day": 253,
+      "class": 1,
+      "mods": [
+        "swift",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3676061223
+    },
+    {
+      "day": 254,
+      "class": 1,
+      "mods": [
+        "tough",
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1543341862
+    },
+    {
+      "day": 255,
+      "class": 2,
+      "mods": [
+        "tough",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3697739814
+    },
+    {
+      "day": 256,
+      "class": 2,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 622211878
+    },
+    {
+      "day": 257,
+      "class": 2,
+      "mods": [
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1701917778
+    },
+    {
+      "day": 258,
+      "class": 0,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2794833746
+    },
+    {
+      "day": 259,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 3867284545
+    },
+    {
+      "day": 260,
+      "class": 1,
+      "mods": [
+        "elites",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 653156177
+    },
+    {
+      "day": 261,
+      "class": 5,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 798534738
+    },
+    {
+      "day": 262,
+      "class": 5,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 1878402896
+    },
+    {
+      "day": 263,
+      "class": 1,
+      "mods": [
+        "greed",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2955361841
+    },
+    {
+      "day": 264,
+      "class": 5,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 4044162351
+    },
+    {
+      "day": 265,
+      "class": 5,
+      "mods": [
+        "greed",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 963732528
+    },
+    {
+      "day": 266,
+      "class": 3,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 973549371
+    },
+    {
+      "day": 267,
+      "class": 5,
+      "mods": [
+        "elites",
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2055876668
+    },
+    {
+      "day": 268,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 4222062890
+    },
+    {
+      "day": 269,
+      "class": 3,
+      "mods": [
+        "elites",
+        "tough",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1133130795
+    },
+    {
+      "day": 270,
+      "class": 3,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2213840730
+    },
+    {
+      "day": 271,
+      "class": 1,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3298821209
+    },
+    {
+      "day": 272,
+      "class": 0,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 84869194
+    },
+    {
+      "day": 273,
+      "class": 3,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1299457368
+    },
+    {
+      "day": 274,
+      "class": 5,
+      "mods": [
+        "tough",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1309751897
+    },
+    {
+      "day": 275,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2389545303
+    },
+    {
+      "day": 276,
+      "class": 2,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3474977861
+    },
+    {
+      "day": 277,
+      "class": 4,
+      "mods": [
+        "tough",
+        "greed",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 394005299
+    },
+    {
+      "day": 278,
+      "class": 3,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1475656244
+    },
+    {
+      "day": 279,
+      "class": 2,
+      "mods": [
+        "elites",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3633872194
+    },
+    {
+      "day": 280,
+      "class": 3,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 419072066
+    },
+    {
+      "day": 281,
+      "class": 0,
+      "mods": [
+        "elites",
+        "greed",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2577466675
+    },
+    {
+      "day": 282,
+      "class": 0,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 3792310882
+    },
+    {
+      "day": 283,
+      "class": 2,
+      "mods": [
+        "tough",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 578240866
+    },
+    {
+      "day": 284,
+      "class": 2,
+      "mods": [
+        "scarce",
+        "elites",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1662090849
+    },
+    {
+      "day": 285,
+      "class": 4,
+      "mods": [
+        "swift",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2742781281
+    },
+    {
+      "day": 286,
+      "class": 2,
+      "mods": [
+        "elites",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3961604702
+    },
+    {
+      "day": 287,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3969078108
+    },
+    {
+      "day": 288,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 754545244
+    },
+    {
+      "day": 289,
+      "class": 4,
+      "mods": [
+        "scarce",
+        "elites",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 1846965579
+    },
+    {
+      "day": 290,
+      "class": 2,
+      "mods": [
+        "swift",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3053979707
+    },
+    {
+      "day": 291,
+      "class": 3,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3060813627
+    },
+    {
+      "day": 292,
+      "class": 2,
+      "mods": [
+        "elites",
+        "greed",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 4145241675
+    },
+    {
+      "day": 293,
+      "class": 0,
+      "mods": [
+        "swift",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 929590603
+    },
+    {
+      "day": 294,
+      "class": 2,
+      "mods": [
+        "swift",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3215551034
+    },
+    {
+      "day": 295,
+      "class": 3,
+      "mods": [
+        "elites",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 8792682
+    },
+    {
+      "day": 296,
+      "class": 5,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1089358182
+    },
+    {
+      "day": 297,
+      "class": 0,
+      "mods": [
+        "greed",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2173846118
+    },
+    {
+      "day": 298,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3389155701
+    },
+    {
+      "day": 299,
+      "class": 3,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 187585636
+    },
+    {
+      "day": 300,
+      "class": 1,
+      "mods": [
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 186003812
+    },
+    {
+      "day": 301,
+      "class": 0,
+      "mods": [
+        "elites",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1265797716
+    },
+    {
+      "day": 302,
+      "class": 1,
+      "mods": [
+        "swift",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2349743444
+    },
+    {
+      "day": 303,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "greed",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3565019204
+    },
+    {
+      "day": 304,
+      "class": 3,
+      "mods": [
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1419467603
+    },
+    {
+      "day": 305,
+      "class": 3,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 2509906512
+    },
+    {
+      "day": 306,
+      "class": 3,
+      "mods": [
+        "swift",
+        "elites",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3589609807
+    },
+    {
+      "day": 307,
+      "class": 2,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1587360335
+    },
+    {
+      "day": 308,
+      "class": 3,
+      "mods": [
+        "elites",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 2667217261
+    },
+    {
+      "day": 309,
+      "class": 1,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3748164206
+    },
+    {
+      "day": 310,
+      "class": 3,
+      "mods": [
+        "elites",
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 538461549
+    },
+    {
+      "day": 311,
+      "class": 5,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1752327806
+    },
+    {
+      "day": 312,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "swift",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2837131628
+    },
+    {
+      "day": 313,
+      "class": 5,
+      "mods": [
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2843738733
+    },
+    {
+      "day": 314,
+      "class": 2,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3925175132
+    },
+    {
+      "day": 315,
+      "class": 3,
+      "mods": [
+        "greed",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 848839257
+    },
+    {
+      "day": 316,
+      "class": 3,
+      "mods": [
+        "swift",
+        "greed",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1929052504
+    },
+    {
+      "day": 317,
+      "class": 5,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1940163160
+    },
+    {
+      "day": 318,
+      "class": 3,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 3021115223
+    },
+    {
+      "day": 319,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 1014238807
+    },
+    {
+      "day": 320,
+      "class": 1,
+      "mods": [
+        "tough",
+        "swift",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2097817991
+    },
+    {
+      "day": 321,
+      "class": 2,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3179821687
+    },
+    {
+      "day": 322,
+      "class": 0,
+      "mods": [
+        "swift",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 4263857014
+    },
+    {
+      "day": 323,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1049367157
+    },
+    {
+      "day": 324,
+      "class": 1,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2264071045
+    },
+    {
+      "day": 325,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 3341038209
+    },
+    {
+      "day": 326,
+      "class": 2,
+      "mods": [
+        "tough",
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 3356010864
+    },
+    {
+      "day": 327,
+      "class": 2,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 142165088
+    },
+    {
+      "day": 328,
+      "class": 2,
+      "mods": [
+        "greed",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1359647583
+    },
+    {
+      "day": 329,
+      "class": 2,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3513674334
+    },
+    {
+      "day": 330,
+      "class": 4,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 312288607
+    },
+    {
+      "day": 331,
+      "class": 2,
+      "mods": [
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1383739487
+    },
+    {
+      "day": 332,
+      "class": 4,
+      "mods": [
+        "tough",
+        "swift"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3673561951
+    },
+    {
+      "day": 333,
+      "class": 0,
+      "mods": [
+        "tough",
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 462551694
+    },
+    {
+      "day": 334,
+      "class": 1,
+      "mods": [
+        "swift",
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1543316362
+    },
+    {
+      "day": 335,
+      "class": 0,
+      "mods": [
+        "tough",
+        "swift",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2618935929
+    },
+    {
+      "day": 336,
+      "class": 2,
+      "mods": [
+        "swift",
+        "tough",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 3842685833
+    },
+    {
+      "day": 337,
+      "class": 4,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 628230280
+    },
+    {
+      "day": 338,
+      "class": 4,
+      "mods": [
+        "tough",
+        "elites",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 1712744328
+    },
+    {
+      "day": 339,
+      "class": 1,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 1719258728
+    },
+    {
+      "day": 340,
+      "class": 2,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2812230504
+    },
+    {
+      "day": 341,
+      "class": 2,
+      "mods": [
+        "swift"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 4019341416
+    },
+    {
+      "day": 342,
+      "class": 0,
+      "mods": [
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Enchaîne un combo de 10 éliminations",
+      "objective_en": "Chain a 10-kill combo",
+      "seed": 4025805671
+    },
+    {
+      "day": 343,
+      "class": 1,
+      "mods": [
+        "swift",
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 816447334
+    },
+    {
+      "day": 344,
+      "class": 1,
+      "mods": [
+        "greed",
+        "scarce",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1896040547
+    },
+    {
+      "day": 345,
+      "class": 1,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 4184983906
+    },
+    {
+      "day": 346,
+      "class": 4,
+      "mods": [
+        "greed",
+        "elites"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 973962131
+    },
+    {
+      "day": 347,
+      "class": 2,
+      "mods": [
+        "elites",
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2053863569
+    },
+    {
+      "day": 348,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 3140414338
+    },
+    {
+      "day": 349,
+      "class": 3,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Accumule 500 d'or en une run",
+      "objective_en": "Collect 500 gold in one run",
+      "seed": 58969233
+    },
+    {
+      "day": 350,
+      "class": 5,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1139610514
+    },
+    {
+      "day": 351,
+      "class": 5,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 2224035984
+    },
+    {
+      "day": 352,
+      "class": 0,
+      "mods": [
+        "tough",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2231805809
+    },
+    {
+      "day": 353,
+      "class": 3,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3450356335
+    },
+    {
+      "day": 354,
+      "class": 1,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 1310277997
+    },
+    {
+      "day": 355,
+      "class": 3,
+      "mods": [
+        "tough",
+        "elites",
+        "swift"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 2389411964
+    },
+    {
+      "day": 356,
+      "class": 0,
+      "mods": [
+        "tough",
+        "scarce",
+        "greed"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 3473892220
+    },
+    {
+      "day": 357,
+      "class": 4,
+      "mods": [
+        "elites",
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 394537067
+    },
+    {
+      "day": 358,
+      "class": 4,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 2551759257
+    },
+    {
+      "day": 359,
+      "class": 5,
+      "mods": [
+        "greed",
+        "elites"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3633832091
+    },
+    {
+      "day": 360,
+      "class": 1,
+      "mods": [
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 418588569
+    },
+    {
+      "day": 361,
+      "class": 2,
+      "mods": [
+        "tough",
+        "greed"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Termine le monde en moins de 12 minutes",
+      "objective_en": "Clear the world in under 12 minutes",
+      "seed": 1512031370
+    },
+    {
+      "day": 362,
+      "class": 4,
+      "mods": [
+        "greed",
+        "scarce"
+      ],
+      "difficulty": 1,
+      "objective_fr": "Atteins le monde 3",
+      "objective_en": "Reach world 3",
+      "seed": 2717674392
+    },
+    {
+      "day": 363,
+      "class": 3,
+      "mods": [
+        "tough"
+      ],
+      "difficulty": 2,
+      "objective_fr": "Vaincs un boss sans subir de dégât",
+      "objective_en": "Beat a boss without taking damage",
+      "seed": 3798993048
+    },
+    {
+      "day": 364,
+      "class": 1,
+      "mods": [
+        "greed",
+        "elites"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Survis à la classe imposée jusqu'au boss",
+      "objective_en": "Survive the forced class to the boss",
+      "seed": 588472725
+    },
+    {
+      "day": 365,
+      "class": 0,
+      "mods": [
+        "scarce",
+        "tough"
+      ],
+      "difficulty": 0,
+      "objective_fr": "Nettoie au moins 15 salles",
+      "objective_en": "Clear at least 15 rooms",
+      "seed": 595058820
+    }
+  ],
+  "days": 366,
+  "version": 1
+}
