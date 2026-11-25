@@ -12,6 +12,38 @@ enum State { MENU, DIFFICULTY, HUB, PLAYING, GAMEOVER, VICTORY, LOBBY }
 var _state: int = State.MENU
 var _current: Node = null      # hub ou donjon en cours
 var _ui: CanvasLayer = null    # écran d'UI courant
+var _secret_taps := 0          # compteur de découverte du Laboratoire (coin bas-droit)
+
+## Clics successifs sur le coin secret du menu : au 7e, débloque le Laboratoire.
+func _on_secret_tap() -> void:
+	_secret_taps += 1
+	GameData.play_ui()
+	if _secret_taps >= 7 and not Secret.unlocked:
+		Secret.unlock_lab()
+		GameData.play_sfx("sfx_powerup", 0.0)
+		_show_toast(GameData.L("lab_unlocked"))
+		_show_menu()   # rafraîchit (retire le coin secret, le Laboratoire apparaît dans Réglages)
+
+## Petite bannière éphémère centrée en haut (réutilisée pour divers messages).
+func _show_toast(msg: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var lbl := Label.new()
+	lbl.text = msg
+	lbl.add_theme_font_size_override("font_size", GameData.fs(26))
+	lbl.add_theme_color_override("font_color", Color(0.8, 0.95, 0.6))
+	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	lbl.add_theme_constant_override("outline_size", 6)
+	lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	lbl.offset_left = -300; lbl.offset_right = 300; lbl.offset_top = 40
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(lbl)
+	add_child(layer)
+	var tw := layer.create_tween()
+	tw.tween_interval(2.0)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(layer.queue_free)
 
 func _ready() -> void:
 	# ALWAYS : les menus (et la capture de remap manette) doivent répondre même quand
@@ -114,7 +146,18 @@ func _show_menu() -> void:
 	sub.offset_top = -42
 	sub.offset_right = -14
 	sub.offset_bottom = -12
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(sub)
+	# Secret à découvrir : coin bas-droit cliqué 7× -> débloque le Laboratoire.
+	if not Secret.unlocked:
+		var hot := Button.new()
+		hot.flat = true
+		hot.focus_mode = Control.FOCUS_NONE
+		hot.modulate = Color(1, 1, 1, 0)        # invisible
+		hot.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		hot.offset_left = -64; hot.offset_top = -64; hot.offset_right = -6; hot.offset_bottom = -6
+		hot.pressed.connect(_on_secret_tap)
+		_ui.add_child(hot)
 
 func _show_difficulty() -> void:
 	GameData.daily_mode = false        # partie normale (pas la run quotidienne)
@@ -1146,6 +1189,13 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 			v.add_child(_opt_toggle(GameData.L("opt_hdchars"), GameData.hd_characters,
 				func(): GameData.hd_characters = not GameData.hd_characters))
 
+	# Accès au Laboratoire (options secrètes) — visible seulement une fois découvert.
+	if Secret.unlocked:
+		var sep2 := Control.new(); sep2.custom_minimum_size = Vector2(0, 6); v.add_child(sep2)
+		var lab := UI.make_button(GameData.L("lab_btn"), 360, 44, 20)
+		lab.add_theme_color_override("font_color", Color(0.75, 0.95, 0.6))
+		lab.pressed.connect(_show_secret)
+		v.add_child(lab)
 	panel.close.text = GameData.L("back")
 	panel.close.pressed.connect(func():
 		GameData.save_settings()
@@ -1157,6 +1207,103 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 			_show_menu())
 	_ui = layer
 	_focus_first(v)
+
+## Écran du « Laboratoire » : options secrètes par catégorie (effets réels, isolés).
+func _show_secret() -> void:
+	_clear_ui()
+	var panel := GameData.build_menu_panel(self, GameData.L("lab_title"), 20, 720.0)
+	var layer: CanvasLayer = panel.layer
+	layer.layer = 110          # au-dessus du post-traitement (95) → reste lisible
+	var v: VBoxContainer = panel.body
+	# Avertissement général.
+	var warn := Label.new()
+	warn.text = GameData.L("lab_warn")
+	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warn.custom_minimum_size = Vector2(GameData.fs(640), 0)
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warn.add_theme_font_size_override("font_size", GameData.fs(15))
+	warn.add_theme_color_override("font_color", Color(0.95, 0.7, 0.4))
+	v.add_child(warn)
+	# Légende des pastilles d'avertissement.
+	var legend := HBoxContainer.new(); legend.alignment = BoxContainer.ALIGNMENT_CENTER
+	legend.add_theme_constant_override("separation", 18)
+	legend.add_child(_warn_legend(Color(0.9, 0.35, 0.33), GameData.L("lab_warn_photo")))
+	legend.add_child(_warn_legend(Color(0.45, 0.65, 0.95), GameData.L("lab_warn_audio")))
+	v.add_child(legend)
+	v.add_child(HSeparator.new())
+	# Options par catégorie.
+	for cat in Secret.CAT_ORDER:
+		var ch := UI.header_label(Secret.cat_name(cat))
+		v.add_child(ch)
+		for id in Secret.CATALOG:
+			if Secret.CATALOG[id]["cat"] == cat:
+				v.add_child(_secret_row(id))
+	v.add_child(HSeparator.new())
+	var reset := UI.make_button(GameData.L("lab_reset"), 360, 42, 20)
+	reset.add_theme_color_override("font_color", UI.DANGER)
+	reset.pressed.connect(func(): Secret.reset_all(); _show_secret())
+	v.add_child(reset)
+	panel.close.text = GameData.L("back")
+	panel.close.pressed.connect(_show_settings)
+	_ui = layer
+	_focus_first(v)
+
+## Pastille de légende (couleur + texte).
+func _warn_legend(col: Color, txt: String) -> Control:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6)
+	var dot := ColorRect.new(); dot.color = col; dot.custom_minimum_size = Vector2(12, 12)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(dot)
+	var l := Label.new(); l.text = txt
+	l.add_theme_font_size_override("font_size", GameData.fs(14))
+	l.add_theme_color_override("font_color", UI.TEXT_DIM)
+	h.add_child(l)
+	return h
+
+## Une ligne d'option du Laboratoire : pastille d'alerte + nom (+ desc en infobulle) + contrôle.
+func _secret_row(id: String) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", GameData.fs(12))
+	# Pastille d'avertissement (rouge = photo, bleu = audio, sinon vide).
+	var warn: String = Secret.opt_warn(id)
+	var dot := ColorRect.new()
+	dot.custom_minimum_size = Vector2(12, 12)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.color = Color(0.9, 0.35, 0.33) if warn == "photo" else (Color(0.45, 0.65, 0.95) if warn == "audio" else Color(0, 0, 0, 0))
+	h.add_child(dot)
+	var name := Label.new()
+	name.text = Secret.opt_name(id)
+	name.tooltip_text = Secret.opt_desc(id)
+	name.custom_minimum_size = Vector2(GameData.fs(240), 0)
+	name.add_theme_font_size_override("font_size", GameData.fs(20))
+	h.add_child(name)
+	if Secret.CATALOG[id]["type"] == "toggle":
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(GameData.fs(120), GameData.fs(40))
+		b.add_theme_font_size_override("font_size", GameData.fs(20))
+		b.text = GameData.L("on_lbl") if bool(Secret.get_val(id)) else GameData.L("off_lbl")
+		_style_menu_button(b)
+		b.pressed.connect(func():
+			Secret.set_val(id, not bool(Secret.get_val(id)))
+			b.text = GameData.L("on_lbl") if bool(Secret.get_val(id)) else GameData.L("off_lbl"))
+		h.add_child(b)
+	else:
+		var s := HSlider.new()
+		s.min_value = 0; s.max_value = 100; s.value = float(Secret.get_val(id))
+		s.custom_minimum_size = Vector2(GameData.fs(240), GameData.fs(30))
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(s)
+		var vl := Label.new()
+		vl.text = "%d" % int(Secret.get_val(id))
+		vl.custom_minimum_size = Vector2(GameData.fs(44), 0)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		vl.add_theme_font_size_override("font_size", GameData.fs(18))
+		vl.add_theme_color_override("font_color", UI.AMBER)
+		s.value_changed.connect(func(val):
+			Secret.set_val(id, val)
+			vl.text = "%d" % int(val))
+		h.add_child(vl)
+	return h
 
 # --- Helpers d'options de réglages (option cyclique / interrupteur / action) ---
 func _opt_cycle(label: String, value_text: String, change_cb: Callable) -> Control:

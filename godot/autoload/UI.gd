@@ -63,6 +63,20 @@ func style_button(btn: Button, big := false) -> void:
 			t.tween_property(btn, "scale", Vector2.ONE, 0.08))
 		btn.mouse_entered.connect(btn.grab_focus)
 		btn.pivot_offset = btn.custom_minimum_size * 0.5
+	# « Laboratoire » : gigotement + arc-en-ciel (effets interface absurdes).
+	if Secret.jiggle():
+		btn.pivot_offset = btn.custom_minimum_size * 0.5
+		var jt := btn.create_tween().set_loops()
+		jt.tween_property(btn, "rotation", 0.045, 0.12).set_trans(Tween.TRANS_SINE)
+		jt.tween_property(btn, "rotation", -0.045, 0.12).set_trans(Tween.TRANS_SINE)
+	if Secret.rainbow_ui():
+		_rainbow_loop(btn)
+
+## Boucle arc-en-ciel infinie sur le modulate d'un contrôle (titres/boutons du Laboratoire).
+func _rainbow_loop(ctrl: Control) -> void:
+	var t := ctrl.create_tween().set_loops()
+	for h in [0.0, 0.16, 0.33, 0.5, 0.66, 0.83]:
+		t.tween_property(ctrl, "modulate", Color.from_hsv(h, 0.55, 1.0), 0.35)
 
 ## Fabrique un bouton stylé prêt à l'emploi.
 func make_button(text: String, w := 360, h := 50, font := 26) -> Button:
@@ -80,6 +94,8 @@ func title_label(text: String, size := 48) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", GameData.fs(size))
 	l.add_theme_color_override("font_color", GOLD_L)
+	if Secret.rainbow_ui():
+		_rainbow_loop(l)
 	return l
 
 ## En-tête de section (bleu, plus petit).

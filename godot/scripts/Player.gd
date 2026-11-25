@@ -274,7 +274,7 @@ func _setup_sprite() -> void:
 		path = "res://assets/textures/player.png"
 		tex = load(path) as Texture2D
 	_sprite.texture = tex
-	_sprite.scale = Vector2(PLAYER_SCALE, PLAYER_SCALE)
+	_sprite.scale = Vector2(PLAYER_SCALE, PLAYER_SCALE) * Secret.player_scale()   # « Laboratoire » : taille (solo)
 	# Bande horizontale de frames carrées (nb = largeur / hauteur).
 	var sz := tex.get_size()
 	_frame_count = int(sz.x / sz.y) if (sz.y > 0 and sz.x > sz.y) else 1
@@ -374,7 +374,11 @@ func _physics_process(delta: float) -> void:
 		if _dash_t <= 0.0:
 			is_dashing = false
 	else:
-		velocity = dir * (speed * (1.5 if _overdrive_t > 0.0 else 1.0))
+		var target_vel := dir * (speed * (1.5 if _overdrive_t > 0.0 else 1.0))
+		if Secret.slippery():
+			velocity = velocity.lerp(target_vel, 0.06)   # « Laboratoire » : inertie glissante (solo)
+		else:
+			velocity = target_vel
 		_animate(delta, moving)
 
 	move_and_slide()
@@ -576,6 +580,8 @@ func can_shoot() -> bool:
 
 ## Coup critique : selon crit_chance (%). Vrai = dégâts doublés + feedback (gros nombre orange).
 func roll_crit() -> bool:
+	if Secret.always_crit():
+		return true
 	return crit_chance > 0 and randi() % 100 < crit_chance
 
 var _shot_crit := false        # le tir courant est-il critique (propagé au projectile)

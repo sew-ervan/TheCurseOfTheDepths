@@ -369,6 +369,7 @@ func play_sfx(name: String, volume_db: float = 0.0) -> void:
 	_sfx_idx = (_sfx_idx + 1) % _sfx_players.size()
 	p.stream = SFX[name]
 	p.volume_db = volume_db
+	p.pitch_scale = Secret.pitch_mult(true)   # « Laboratoire » : pitch/aléa éventuel
 	p.play()
 
 ## Petit son d'UI (navigation/validation des menus), plus discret.
@@ -1954,6 +1955,13 @@ const STRINGS := {
 	"opt_deadzone": {"fr": "Zone morte (sticks)", "en": "Stick deadzone"},
 	"opt_icon_family": {"fr": "Icônes de manette", "en": "Gamepad icons"},
 	"icon_auto": {"fr": "Auto (détectée)", "en": "Auto (detected)"},
+	"lab_title": {"fr": "LE LABORATOIRE", "en": "THE LABORATORY"},
+	"lab_btn": {"fr": "Laboratoire (secret)", "en": "Laboratory (secret)"},
+	"lab_warn": {"fr": "Réglages expérimentaux — effets visuels/sonores inhabituels. N'affecte ni les sauvegardes, ni les commandes, ni le multijoueur.", "en": "Experimental settings — unusual visual/audio effects. Does not affect saves, controls or multiplayer."},
+	"lab_warn_photo": {"fr": "effet visuel intense (photosensibilité)", "en": "intense visual effect (photosensitivity)"},
+	"lab_warn_audio": {"fr": "effet sonore inhabituel", "en": "unusual audio effect"},
+	"lab_reset": {"fr": "Tout réinitialiser", "en": "Reset all"},
+	"lab_unlocked": {"fr": "Laboratoire débloqué !", "en": "Laboratory unlocked!"},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
 	"mouse_binds": {"fr": "Souris — Attaque : Clic gauche   ·   Tir : Clic droit", "en": "Mouse — Attack: Left click   ·   Shoot: Right click"},
@@ -2535,7 +2543,7 @@ func spawn_floating_text(parent: Node, pos: Vector2, text: String, color: Color 
 	lbl.text = text
 	lbl.position = pos + Vector2(randf_range(-8, 8), -10)
 	lbl.z_index = 60
-	lbl.add_theme_font_size_override("font_size", size)
+	lbl.add_theme_font_size_override("font_size", int(size * Secret.dmg_text_scale()))
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_constant_override("outline_size", 5)
 	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))

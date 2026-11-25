@@ -23,6 +23,7 @@ NetManager="*res://autoload/NetManager.gd"
 Social="*res://autoload/Social.gd"
 AIBrain="*res://autoload/AIBrain.gd"
 UI="*res://autoload/UI.gd"
+Secret="*res://autoload/Secret.gd"
 
 [display]
 
