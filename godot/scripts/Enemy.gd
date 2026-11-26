@@ -66,6 +66,8 @@ var _lunge_t := 0.0                  # ruée/charge en cours (action IA "charge"
 var _lunge_dir := Vector2.ZERO
 var _tel_kind := "single"            # tir télégraphié : "single" (visé) | "ring" (gerbe radiale)
 var _attack_anim_t := 0.0            # fenêtre d'animation d'attaque (cast / frappe) — pilote l'anim dessinée
+var _flank_side := (1.0 if randf() < 0.5 else -1.0)   # côté de contournement (comportement par famille)
+var _flee_t := 0.0                   # fuite brève quand l'ennemi est acculé (PV bas)
 
 # --- Réseau (coop) : hôte-autoritaire, clients interpolent ---
 var _coop := false
@@ -300,10 +302,25 @@ func _physics_process(delta: float) -> void:
 			_enemy_sync.rpc(global_position, health)
 		return
 
+	# Fuite brève quand l'ennemi est acculé (PV bas) — « comportement en difficulté ».
+	if _flee_t > 0.0:
+		_flee_t -= delta
+		velocity = -dir * speed * 1.1
+		move_and_slide(); _clamp_to_room(); _animate(delta)
+		if _coop:
+			_enemy_sync.rpc(global_position, health)
+		return
+	var perp := Vector2(-dir.y, dir.x) * _flank_side   # vecteur de contournement (famille)
+
 	match enemy_type:
-		Type.WALKER, Type.CHASER:
+		Type.WALKER:
 			velocity = dir * speed
-			# IA : mêlée au contact + attaque dédiée occasionnelle (ruée gobelin / jet d'os squelette).
+			if _attack_cd <= 0.0:
+				_ai_try_attack(dist)
+		Type.CHASER:
+			# Contournement : approche en arc à mi-portée (plus dur à toucher en ligne droite).
+			var blend := clampf((280.0 - dist) / 280.0, 0.0, 0.6) if dist < 280.0 else 0.0
+			velocity = dir.lerp(perp, blend).normalized() * speed
 			if _attack_cd <= 0.0:
 				_ai_try_attack(dist)
 		Type.SMALL_SLIME:
@@ -320,10 +337,16 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity = velocity * 0.9
 		Type.SHOOTER:
-			velocity = dir * speed if dist > 250.0 else Vector2.ZERO
+			# Kiting : garde sa distance idéale (recule si trop près, strafe à mi-portée).
+			if dist < 180.0:
+				velocity = -dir * speed
+			elif dist > 340.0:
+				velocity = dir * speed
+			else:
+				velocity = perp * speed * 0.6
 			# IA : flèche / flèche lourde / repositionnement ; repli = tir simple historique.
 			if _attack_cd <= 0.0:
-				if not _ai_try_attack(dist) and dist < 400.0:
+				if not _ai_try_attack(dist) and dist < 420.0:
 					_attack_cd = 2.0
 					_start_telegraph(target.global_position, 200.0, false)
 		Type.NECROMANCER:
@@ -632,6 +655,10 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 			if au: au.queue_free()          # bouclier brisé
 		return
 	health -= dmg
+	# Acculé : un ennemi de mêlée à bas PV peut brièvement reculer (panique contextuelle).
+	if _flee_t <= 0.0 and health > 0 and health < max_health * 0.18 \
+			and (enemy_type == Type.WALKER or enemy_type == Type.CHASER) and randf() < 0.45:
+		_flee_t = 0.7
 	_hurt_flash = 0.15
 	_squash_t = 0.12
 	velocity += knockback
