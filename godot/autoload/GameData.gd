@@ -1343,6 +1343,7 @@ func save_meta() -> void:
 	c.set_value("meta", "meta_stats", meta_stats)
 	c.set_value("meta", "earned_titles", earned_titles)
 	c.set_value("meta", "active_title", active_title)
+	c.set_value("meta", "found_lore", found_lore)
 	for k in meta_upgrades:
 		c.set_value("upgrades", k, meta_upgrades[k])
 	c.save(META_PATH)
@@ -1366,6 +1367,8 @@ func load_meta() -> void:
 		var et = c.get_value("meta", "earned_titles", [])
 		earned_titles = et if et is Array else []
 		active_title = String(c.get_value("meta", "active_title", ""))
+		var fl = c.get_value("meta", "found_lore", [])
+		found_lore = fl if fl is Array else []
 		for k in meta_upgrades:
 			meta_upgrades[k] = maxi(0, int(c.get_value("upgrades", k, 0)))
 
@@ -1683,6 +1686,7 @@ func register_boss_beaten(world_idx: int, no_hit: bool) -> void:
 	if nightmare_mode:
 		meta_mark("reflection_beaten")
 	_daily_boss_event(no_hit)          # objectif du jour « boss » / « boss sans dégât »
+	discover_lore("boss_%d" % clampi(world_idx, 0, 6))   # fragment de lore du boss
 	check_achievements()
 func register_class_played(class_idx: int) -> void:
 	meta_mark("class_%d" % clampi(class_idx, 0, 5))
@@ -1694,8 +1698,68 @@ func register_class_played(class_idx: int) -> void:
 func register_world_reached(world_idx: int) -> void:
 	meta_mark("world_%d" % clampi(world_idx, 0, 6))
 	meta_max("max_world", world_idx)
+	discover_lore("world_%d" % clampi(world_idx, 0, 6))   # fragment de lore du lieu
 	if daily_mode:
 		check_daily_objective()        # objectif du jour « atteindre le monde N »
+
+# ------------------------------------------------------------------ Lore / Codex
+signal lore_discovered(id)
+var found_lore: Array = []   # ids des fragments découverts (persistant)
+
+## Fragments de lore : narration environnementale découverte par la progression.
+## Chaque LIEU (world_N) se révèle en l'atteignant ; chaque BOSS (boss_N) en le vainquant.
+const LORE_FRAGMENTS := {
+	"world_0": {"fr": ["Les Cavernes de Fortune", "On raconte qu'il suffit de descendre pour s'enrichir. Les os qui tapissent l'entrée racontent une autre histoire : personne n'est jamais remonté les poches pleines."],
+		"en": ["The Caverns of Fortune", "They say one need only descend to grow rich. The bones lining the entrance tell another tale: none ever climbed back out with full pockets."]},
+	"world_1": {"fr": ["Les Catacombes sans Fin", "Ici, la mort fut abolie — non par miracle, mais par malédiction. Les morts ne reposent pas : ils attendent, patients, que tu les rejoignes."],
+		"en": ["The Endless Catacombs", "Here death was abolished — not by miracle, but by curse. The dead do not rest: they wait, patient, for you to join them."]},
+	"world_2": {"fr": ["Les Jardins de Chair", "Un parfum doux masque la pourriture. Chaque âme qui s'attarde y laisse sa marque — et en emporte une autre, battant sous la peau."],
+		"en": ["The Gardens of Flesh", "A sweet scent masks the rot. Every soul that lingers leaves its mark — and carries away another, beating beneath the skin."]},
+	"world_3": {"fr": ["Le Seuil de Pierre", "De vastes gardiens furent façonnés pour tenir cette porte. Ils n'ont jamais demandé à exister. Comme toi, ils obéissent à une volonté qui les dépasse."],
+		"en": ["The Stone Threshold", "Vast guardians were shaped to hold this gate. They never asked to exist. Like you, they obey a will beyond them."]},
+	"world_4": {"fr": ["La Spirale d'Aetherax", "Le temps s'y replie sur lui-même. Les inscriptions murales se répètent, identiques, à des siècles d'intervalle. Tu les as déjà lues. Tu les reliras."],
+		"en": ["Aetherax's Spiral", "Here time folds upon itself. The wall-carvings repeat, identical, centuries apart. You have read them before. You will read them again."]},
+	"world_5": {"fr": ["L'Atelier du Créateur", "Tout, ici, a été conçu : les monstres, les pièges, l'espoir que tu ressens. Un puits sans fond où l'on croit monter en descendant."],
+		"en": ["The Creator's Workshop", "Everything here was designed: the monsters, the traps, the hope you feel. A bottomless pit where one believes they climb by descending."]},
+	"world_6": {"fr": ["Sous le Créateur", "Il n'y a pas de nom pour ce qui vit plus bas. Le Créateur lui-même n'était qu'une porte. Tu n'aurais pas dû la franchir."],
+		"en": ["Beneath the Creator", "There is no name for what dwells below. The Creator itself was only a door. You should not have opened it."]},
+	"boss_0": {"fr": ["Le Roi Gobelin", "Jadis un simple pilleur, il descendit si profond qu'il oublia le chemin du retour. Sa couronne est faite des dents de ceux qu'il a devancés."],
+		"en": ["The Goblin King", "Once a mere looter, he delved so deep he forgot the way back. His crown is made of the teeth of those he outlasted."]},
+	"boss_1": {"fr": ["Le Roi Liche", "Un érudit qui chercha à vaincre la mort. Il réussit. C'est précisément là son châtiment : ne plus jamais finir."],
+		"en": ["The Lich King", "A scholar who sought to defeat death. He succeeded. That, precisely, is his punishment: to never end again."]},
+	"boss_2": {"fr": ["La Reine Démoniaque", "Elle n'enchaîne personne : elle offre. Chaque pacte semble un cadeau, jusqu'à ce que l'on sente la marque battre, et comprenne qu'on lui appartient."],
+		"en": ["The Demon Queen", "She chains no one: she offers. Each pact seems a gift, until you feel the mark beat, and realize you are hers."]},
+	"boss_3": {"fr": ["Le Roi Golem", "Le plus ancien gardien. Il a vu passer des milliers d'aventuriers. Il se souvient de chacun. Il espère, à chaque fêlure, que ce sera la dernière."],
+		"en": ["The Golem King", "The oldest guardian. He has watched thousands of adventurers pass. He remembers each. With every crack, he hopes it will be his last."]},
+	"boss_4": {"fr": ["Aetherax l'Infini", "Il ne garde pas une porte : il garde la boucle. Le détruire ne change rien. Il existe à travers chaque répétition, indifférent, éternel."],
+		"en": ["Aetherax the Endless", "He guards no door: he guards the loop. Destroying him changes nothing. He exists across every repetition, indifferent, eternal."]},
+	"boss_5": {"fr": ["Le Créateur", "Il te connaît. Il t'a vu vaincre et recommencer d'innombrables fois. Sa tristesse n'est pas feinte : il sait ce que tu refuses encore de voir."],
+		"en": ["The Creator", "He knows you. He has watched you win and begin again countless times. His sorrow is not feigned: he knows what you still refuse to see."]},
+	"boss_6": {"fr": ["L'Ombre Primordiale", "Avant le Créateur, avant la boucle, avant les mots : elle était. On ne la vainc pas. On ne fait que retarder son silence."],
+		"en": ["The Primordial Shadow", "Before the Creator, before the loop, before words: it was. One does not defeat it. One only delays its silence."]},
+}
+const LORE_ORDER := ["world_0", "boss_0", "world_1", "boss_1", "world_2", "boss_2",
+	"world_3", "boss_3", "world_4", "boss_4", "world_5", "boss_5", "world_6", "boss_6"]
+
+func discover_lore(id: String) -> void:
+	if not LORE_FRAGMENTS.has(id) or found_lore.has(id):
+		return
+	found_lore.append(id)
+	save_meta()
+	lore_discovered.emit(id)
+
+func lore_title(id: String) -> String:
+	var f: Dictionary = LORE_FRAGMENTS.get(id, {})
+	var a: Array = f.get("en" if language == Language.EN else "fr", ["", ""])
+	return a[0]
+
+func lore_text(id: String) -> String:
+	var f: Dictionary = LORE_FRAGMENTS.get(id, {})
+	var a: Array = f.get("en" if language == Language.EN else "fr", ["", ""])
+	return a[1]
+
+func has_lore(id: String) -> bool:
+	return found_lore.has(id)
 
 ## Table de stats APLATIE (méta persistantes + run courante + dérivées) évaluée par les conditions.
 func _eval_stats() -> Dictionary:
@@ -2146,6 +2210,10 @@ const STRINGS := {
 	"rp_daily": {"fr": "Run quotidienne", "en": "Daily run"},
 	"rp_players": {"fr": "joueur(s)", "en": "player(s)"},
 	"host_tag": {"fr": "HÔTE", "en": "HOST"},
+	"codex": {"fr": "Codex", "en": "Codex"},
+	"lore_found": {"fr": "Fragment de lore : %s", "en": "Lore fragment: %s"},
+	"lore_locked": {"fr": "Fragment non découvert", "en": "Undiscovered fragment"},
+	"codex_progress": {"fr": "Fragments : %d / %d", "en": "Fragments: %d / %d"},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
 	"mouse_binds": {"fr": "Souris — Attaque : Clic gauche   ·   Tir : Clic droit", "en": "Mouse — Attack: Left click   ·   Shoot: Right click"},

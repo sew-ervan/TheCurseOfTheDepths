@@ -81,6 +81,10 @@ func _ready() -> void:
 		_show_toast(GameData.L("daily_obj_done") % reward))
 	# Emotes de lobby (locales en solo, diffusées en coop).
 	NetManager.emote_received.connect(_play_lobby_emote)
+	# Fragment de lore découvert → notification.
+	GameData.lore_discovered.connect(func(id):
+		GameData.play_sfx("collect", 2.0)
+		_show_toast(GameData.L("lore_found") % GameData.lore_title(id)))
 	_show_menu()
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
@@ -160,6 +164,7 @@ func _show_menu() -> void:
 	opts.append({"text": GameData.L("multiplayer"), "cb": _show_multiplayer})
 	opts.append({"text": GameData.L("leaderboard"), "cb": _show_leaderboard})
 	opts.append({"text": GameData.L("achievements"), "cb": _show_achievements})
+	opts.append({"text": GameData.L("codex"), "cb": _show_codex})
 	opts.append({"text": GameData.L("settings"), "cb": _show_settings})
 	opts.append({"text": GameData.L("credits"), "cb": _show_credits})
 	opts.append({"text": GameData.L("quit"), "cb": _confirm_quit})
@@ -1639,6 +1644,44 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 			_show_menu())
 	_ui = layer
 	_focus_first(v)
+
+## Codex : fragments de lore découverts (narration environnementale par la progression).
+func _show_codex() -> void:
+	_clear_ui()
+	var panel := GameData.build_menu_panel(self, GameData.L("codex"), 18, 720.0)
+	var v: VBoxContainer = panel.body
+	panel.close.pressed.connect(_show_menu)
+	var prog := Label.new()
+	prog.text = GameData.L("codex_progress") % [GameData.found_lore.size(), GameData.LORE_FRAGMENTS.size()]
+	prog.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prog.add_theme_font_size_override("font_size", GameData.fs(17))
+	prog.add_theme_color_override("font_color", UI.AMBER)
+	v.add_child(prog)
+	v.add_child(HSeparator.new())
+	for id in GameData.LORE_ORDER:
+		var found := GameData.has_lore(id)
+		var card := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.11, 0.10, 0.15, 0.9)
+		sb.border_color = UI.GOLD if found else Color(0.3, 0.3, 0.36, 0.6)
+		sb.set_border_width_all(1); sb.set_corner_radius_all(8); sb.set_content_margin_all(GameData.fs(10))
+		card.add_theme_stylebox_override("panel", sb)
+		var cv := VBoxContainer.new()
+		var tl := Label.new()
+		tl.text = GameData.lore_title(id) if found else "???"
+		tl.add_theme_font_size_override("font_size", GameData.fs(19))
+		tl.add_theme_color_override("font_color", UI.GOLD_L if found else UI.TEXT_DIM)
+		cv.add_child(tl)
+		var bl := Label.new()
+		bl.text = GameData.lore_text(id) if found else GameData.L("lore_locked")
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.custom_minimum_size = Vector2(GameData.fs(640), 0)
+		bl.add_theme_font_size_override("font_size", GameData.fs(15))
+		bl.add_theme_color_override("font_color", UI.TEXT if found else Color(0.5, 0.5, 0.56))
+		cv.add_child(bl)
+		card.add_child(cv)
+		v.add_child(card)
+	_ui = panel.layer
 
 ## Écran du « Laboratoire » : options secrètes par catégorie (effets réels, isolés).
 func _show_secret() -> void:
