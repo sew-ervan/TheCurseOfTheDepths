@@ -76,12 +76,28 @@ var _mage_charge := 0         # passif Mage : compteur de « Canalisation » (4e
 # sous-dégâts en coop pour un joueur ayant ramassé une relique de dégâts.
 var swing_dmg := 0
 var swing_crit := false
+var _rage_announced := false  # Berserker : grondement de Rage joué une fois au passage à bas PV
 
 ## Multiplicateur de dégâts du passif de classe (Berserker « Rage » : +50 % à bas PV).
 func class_atk_mult() -> float:
 	if player_class == GameData.PlayerClass.BERSERKER and max_health > 0:
 		return 1.0 + 0.5 * clampf(1.0 - float(health) / float(max_health), 0.0, 1.0)
 	return 1.0
+
+## SFX de mêlée selon la classe (identité : coup lourd d'acier vs taillade vive).
+func _melee_sfx() -> String:
+	match player_class:
+		GameData.PlayerClass.ASSASSIN: return "sfx_slash_light"
+		GameData.PlayerClass.KNIGHT, GameData.PlayerClass.PALADIN, GameData.PlayerClass.BERSERKER:
+			return "sfx_melee_heavy"
+		_: return "attack"
+
+## SFX de tir selon la classe (sort arcanique / flèche / trait générique).
+func _shoot_sfx() -> String:
+	match player_class:
+		GameData.PlayerClass.MAGE: return "sfx_magic"
+		GameData.PlayerClass.RANGER: return "sfx_arrow"
+		_: return "sfx_shoot"
 
 ## Consomme la « Frappe de l'ombre » (Assassin) : vrai une seule fois après un dash.
 func consume_shadow_strike() -> bool:
@@ -593,7 +609,10 @@ func attack(target: Vector2) -> void:
 	var smult := 2.6 if shadow else (2.0 if swing_crit else 1.0)
 	smult *= class_atk_mult()
 	swing_dmg = int(damage * smult)
-	GameData.play_sfx("attack")
+	# Identité sonore par classe (mêlée lourde / taillade vive) + proc « Frappe de l'ombre ».
+	GameData.play_sfx(_melee_sfx())
+	if shadow:
+		GameData.play_sfx("sfx_shadow", -3.0)
 	if "lifesteal" in relics:            # Amulette Vampirique : soin à chaque coup
 		heal(2)
 	var spd := 0.2 if player_class == GameData.PlayerClass.ASSASSIN else 0.4
@@ -636,6 +655,7 @@ func shoot(target: Vector2) -> void:
 		return
 	var dir := (target - global_position).normalized()
 	_muzzle_flash(dir)                    # éclat de départ au canon (feel du tir)
+	GameData.play_sfx(_shoot_sfx(), -4.0) # identité sonore du tir par classe
 	var dmg := int(damage * (1.5 if _overdrive_t > 0.0 else 1.0) * class_atk_mult())
 	_shot_crit = roll_crit()
 	# Passif MAGE « Canalisation » : chaque 4e projectile est un critique garanti (rythme).
@@ -758,9 +778,9 @@ func use_active_item() -> void:
 	if active_item == ActiveItem.NONE or _active_cd > 0.0:
 		return
 	match active_item:
-		ActiveItem.MEDKIT: heal(40); _active_max_cd = 20.0
-		ActiveItem.SHIELD: _shield_t = 5.0; _active_max_cd = 15.0
-		ActiveItem.OVERDRIVE: _overdrive_t = 4.0; _active_max_cd = 25.0
+		ActiveItem.MEDKIT: heal(40); _active_max_cd = 20.0; GameData.play_sfx("sfx_holy", -2.0)
+		ActiveItem.SHIELD: _shield_t = 5.0; _active_max_cd = 15.0; GameData.play_sfx("sfx_shield", -2.0)
+		ActiveItem.OVERDRIVE: _overdrive_t = 4.0; _active_max_cd = 25.0; GameData.play_sfx("sfx_powerup", -3.0)
 		ActiveItem.BLINK:
 			# Clignotement : téléportation dans la direction de visée + brève invincibilité.
 			global_position += _last_move_dir * 260.0
@@ -847,10 +867,12 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 	if is_invincible() or is_downed:
 		return
 	if is_attacking and _attack_t > 0.2:  # parry en plein swing
+		GameData.play_sfx("sfx_shield", -6.0)   # cliquetis de parade
 		return
 	if _shield_t > 0.0:                    # bouclier : encaisse un coup
 		_shield_t = 0.0
 		_invincible_t = 1.0
+		GameData.play_sfx("sfx_shield", -1.0)   # bouclier qui encaisse
 		return
 	var final_dmg := dmg
 	if armor > 0:
@@ -862,6 +884,11 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 		final_dmg = int(final_dmg * 0.65)
 	if final_dmg > 0:
 		health -= final_dmg
+		# Berserker : grondement de Rage au passage sous 50 % de PV (le passif s'intensifie).
+		if player_class == GameData.PlayerClass.BERSERKER and not _rage_announced \
+				and health > 0 and health < max_health * 0.5:
+			_rage_announced = true
+			GameData.play_sfx("sfx_rage", -3.0)
 		velocity += knockback
 		shake(9.0)
 		GameData.rumble(0.3, 0.6, 0.22)      # vibration manette sur dégât

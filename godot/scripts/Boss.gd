@@ -560,6 +560,8 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 		return
 	health -= dmg
 	_hurt_flash = 0.12
+	# Impact sur un boss : thud grave et lourd (identité « on frappe un colosse »).
+	GameData.play_sfx("sfx_crit" if crit else "sfx_hit_boss", -4.0 if crit else -7.0)
 	var tpos := global_position + Vector2(0, -60.0)   # au-dessus du grand sprite
 	if crit:
 		GameData.spawn_floating_text(get_parent(), tpos, str(dmg) + " !", Color(1.0, 0.55, 0.15), 38)

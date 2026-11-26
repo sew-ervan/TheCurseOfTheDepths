@@ -383,6 +383,21 @@ const SFX := {
 	"sfx_blip": preload("res://assets/sounds/sfx_blip.wav"),
 	"sfx_dash": preload("res://assets/sounds/sfx_dash.wav"),
 	"sfx_boss_roar": preload("res://assets/sounds/sfx_boss_roar.wav"),
+	# SFX ORIGINAUX synthétisés hors ligne (tools/sfxgen, Go — CC0). Identité par classe
+	# (mêlée lourde/légère, flèche, sort, lumière, ombre, bouclier) + variété d'impacts.
+	"sfx_melee_heavy": preload("res://assets/sounds/sfx_melee_heavy.wav"),
+	"sfx_slash_light": preload("res://assets/sounds/sfx_slash_light.wav"),
+	"sfx_arrow": preload("res://assets/sounds/sfx_arrow.wav"),
+	"sfx_magic": preload("res://assets/sounds/sfx_magic.wav"),
+	"sfx_holy": preload("res://assets/sounds/sfx_holy.wav"),
+	"sfx_rage": preload("res://assets/sounds/sfx_rage.wav"),
+	"sfx_shadow": preload("res://assets/sounds/sfx_shadow.wav"),
+	"sfx_shield": preload("res://assets/sounds/sfx_shield.wav"),
+	"sfx_impact_light": preload("res://assets/sounds/sfx_impact_light.wav"),
+	"sfx_impact_heavy": preload("res://assets/sounds/sfx_impact_heavy.wav"),
+	"sfx_crit": preload("res://assets/sounds/sfx_crit.wav"),
+	"sfx_hit_boss": preload("res://assets/sounds/sfx_hit_boss.wav"),
+	"sfx_kill": preload("res://assets/sounds/sfx_kill.wav"),
 }
 var _sfx_players: Array = []
 var _sfx_idx := 0
@@ -408,7 +423,9 @@ func play_sfx(name: String, volume_db: float = 0.0) -> void:
 	p.play()
 
 ## Sons fréquents qui gagnent une micro-variation de hauteur (anti-répétition).
-const VARIED_SFX := ["hit", "attack", "collect", "sfx_dash", "coin"]
+const VARIED_SFX := ["hit", "attack", "collect", "sfx_dash", "coin",
+	"sfx_melee_heavy", "sfx_slash_light", "sfx_arrow", "sfx_magic",
+	"sfx_impact_light", "sfx_impact_heavy", "sfx_crit", "sfx_kill"]
 
 ## Petit son d'UI (navigation/validation des menus), plus discret.
 ## Volume d'interface réglable séparément des SFX (50 = défaut).

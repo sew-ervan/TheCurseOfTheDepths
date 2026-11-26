@@ -13,6 +13,19 @@ Musique : mintodog (https://opengameart.org/users/mintodog)
   Récupérées sur OpenGameArt.org — merci de respecter la licence indiquée
   sur chaque page (CC0 / CC-BY selon les pistes).
 
+Effets sonores (SFX) :
+  - Sons ORIGINAUX synthétisés hors ligne par l'outil maison « tools/sfxgen »
+    (Go, bibliothèque standard uniquement : oscillateurs + enveloppes + bruit).
+    100 % code maison -> licence CC0, aucune ressource externe, aucun service
+    payant. Régénérables à l'identique (déterministes) :
+        cd godot/tools/sfxgen && go run . ../../assets/sounds
+    Fichiers : sfx_melee_heavy, sfx_slash_light, sfx_arrow, sfx_magic, sfx_holy,
+    sfx_rage, sfx_shadow, sfx_shield, sfx_impact_light, sfx_impact_heavy,
+    sfx_crit, sfx_hit_boss, sfx_kill (identité par classe + variété d'impacts).
+  - Les SFX plus anciens (attack, hit, collect, sfx_coin, sfx_shoot, sfx_dash,
+    sfx_explosion, sfx_powerup, sfx_blip, sfx_boss_roar, room_clear, room_fail)
+    sont générés/libres de droits (algorithme type sfxr, outils libres).
+
 Graphismes personnages : LuizMelo — « Tiny RPG Character Asset Pack »
   (Soldier & Orc), distribué gratuitement sur itch.io. Sprites adaptés
   (recadrage, mise au format, différenciation des classes).

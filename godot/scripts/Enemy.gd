@@ -663,7 +663,7 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	_squash_t = 0.12
 	velocity += knockback
 	if crit:
-		GameData.play_sfx("hit", 3.0)   # coup critique : plus fort
+		GameData.play_sfx("sfx_crit", -1.0)   # coup critique : ping métallique brillant distinct
 		if GameData.hit_stop and not _coop:
 			GameData.do_hit_stop(0.3, 0.045)   # micro arrêt sur image bref : crit percutant (solo)
 		if GameData.damage_numbers:
@@ -686,6 +686,7 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 			# Division en deux petits slimes.
 			_spawn_sibling(Type.SMALL_SLIME, global_position + Vector2(40, 0))
 			_spawn_sibling(Type.SMALL_SLIME, global_position + Vector2(-40, 0))
+		GameData.play_sfx("sfx_kill", -7.0)              # petit « pop » d'élimination
 		_dissolve_on_death()                             # désagrégation à la mort (shader)
 		spawn_death_particles()
 		died.emit(global_position)
