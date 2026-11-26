@@ -89,20 +89,20 @@ func class_char_set(idx: int) -> String:
 
 # Explications détaillées par classe (affichées au campement près des statues).
 const CLASS_DESC_FR := [
-	"GUERRIER — Le pilier\nPV 185 · Dégâts 22 · Armure 15 · Vitesse 165\nMêlée équilibrée, résistant. Idéal pour débuter : pardonne les erreurs.\n+ Encaisse bien   − Lent, ni distance ni esquive",
-	"ASSASSIN — La lame véloce\nPV 70 · Dégâts 15 · Crit 22% · Vitesse 250\nSeule classe avec ESQUIVE (Espace). Très rapide, gros critiques, mais fragile.\n+ Mobilité & burst critique   − PV faibles, punitif",
-	"MAGE — Le canon de verre\nPV 52 · Dégâts 19 · Vitesse 200 · À DISTANCE\nAttaque à distance dès le départ. Contrôle l'espace mais s'effondre au contact.\n+ Distance native   − Le plus fragile, aucune armure",
-	"BERSERKER — La brute\nPV 140 · Dégâts 30 · Armure 7 · Vitesse 190 · RÉGÉN\nMeilleurs dégâts de mêlée + régénération passive. Ultra-agressif.\n+ Dégâts & soin passif   − Ni distance ni esquive",
-	"RÔDEUR — L'archer mobile\nPV 82 · Dégâts 16 · Crit 18% · Vitesse 220 · À DISTANCE\nTire une volée de 3 flèches. Rapide et polyvalent, mais peu robuste.\n+ Cadence & mobilité   − PV modestes",
-	"PALADIN — Le rempart sacré\nPV 170 · Dégâts 20 · Armure 14 · Vitesse 172 · RÉGÉN\nTank par excellence : grosse vie, armure ET régénération. Lent mais tenace.\n+ Survie maximale   − Lent, dégâts moyens",
+	"GUERRIER — Le pilier\nPV 185 · Dégâts 22 · Armure 15 · Vitesse 165\nMêlée équilibrée, résistant. Idéal pour débuter : pardonne les erreurs.\nPassif « Garde » : dégâts subis réduits (-35 %) sous 40 % de PV.\n+ Encaisse bien   − Lent, ni distance ni esquive",
+	"ASSASSIN — La lame véloce\nPV 70 · Dégâts 15 · Crit 22% · Vitesse 250\nSeule classe avec ESQUIVE (Espace). Très rapide, gros critiques, mais fragile.\nPassif « Frappe de l'ombre » : la 1re attaque après un dash est CRITIQUE.\n+ Mobilité & burst critique   − PV faibles, punitif",
+	"MAGE — Le canon de verre\nPV 52 · Dégâts 19 · Vitesse 200 · À DISTANCE\nAttaque à distance dès le départ. Contrôle l'espace mais s'effondre au contact.\nPassif « Canalisation » : chaque 4e projectile est un critique garanti.\n+ Distance native   − Le plus fragile, aucune armure",
+	"BERSERKER — La brute\nPV 140 · Dégâts 30 · Armure 7 · Vitesse 190 · RÉGÉN\nMeilleurs dégâts de mêlée + régénération passive. Ultra-agressif.\nPassif « Rage » : plus tes PV sont bas, plus tu frappes fort (jusqu'à +50 %).\n+ Dégâts & soin passif   − Ni distance ni esquive",
+	"RÔDEUR — L'archer mobile\nPV 82 · Dégâts 16 · Crit 18% · Vitesse 220 · À DISTANCE\nTire une volée de 3 flèches à cadence rapide. Rapide et polyvalent.\n+ Cadence & mobilité   − PV modestes",
+	"PALADIN — Le rempart sacré\nPV 170 · Dégâts 20 · Armure 14 · Vitesse 172 · RÉGÉN\nTank par excellence : grosse vie, armure ET régénération. Lent mais tenace.\nPassif « Lumière » : soin à chaque élimination.\n+ Survie maximale   − Lent, dégâts moyens",
 ]
 const CLASS_DESC_EN := [
-	"KNIGHT — The Pillar\nHP 185 · DMG 22 · Armor 15 · Speed 165\nBalanced melee, tough. Great for beginners: forgives mistakes.\n+ Soaks damage well   − Slow, no ranged or dash",
-	"ASSASSIN — The Swift Blade\nHP 70 · DMG 15 · Crit 22% · Speed 250\nOnly class with DASH (Space). Very fast, high crit, but fragile.\n+ Mobility & crit burst   − Low HP, punishing",
-	"MAGE — The Glass Cannon\nHP 52 · DMG 19 · Speed 200 · RANGED\nRanged from the start. Controls space but collapses on contact.\n+ Native ranged   − Frailest, no armor",
-	"BERSERKER — The Brute\nHP 140 · DMG 30 · Armor 7 · Speed 190 · REGEN\nHighest melee damage + passive regen. Ultra-aggressive.\n+ Damage & self-heal   − No ranged or dash",
-	"RANGER — The Mobile Archer\nHP 82 · DMG 16 · Crit 18% · Speed 220 · RANGED\nFires a 3-arrow volley. Fast and versatile, but not sturdy.\n+ Fire rate & mobility   − Modest HP",
-	"PALADIN — The Holy Bulwark\nHP 170 · DMG 20 · Armor 14 · Speed 172 · REGEN\nThe ultimate tank: big HP, armor AND regen. Slow but resilient.\n+ Maximum survival   − Slow, average damage",
+	"KNIGHT — The Pillar\nHP 185 · DMG 22 · Armor 15 · Speed 165\nBalanced melee, tough. Great for beginners: forgives mistakes.\nPassive 'Guard': incoming damage reduced (-35%) below 40% HP.\n+ Soaks damage well   − Slow, no ranged or dash",
+	"ASSASSIN — The Swift Blade\nHP 70 · DMG 15 · Crit 22% · Speed 250\nOnly class with DASH (Space). Very fast, high crit, but fragile.\nPassive 'Shadow Strike': first attack after a dash is a CRIT.\n+ Mobility & crit burst   − Low HP, punishing",
+	"MAGE — The Glass Cannon\nHP 52 · DMG 19 · Speed 200 · RANGED\nRanged from the start. Controls space but collapses on contact.\nPassive 'Channel': every 4th projectile is a guaranteed crit.\n+ Native ranged   − Frailest, no armor",
+	"BERSERKER — The Brute\nHP 140 · DMG 30 · Armor 7 · Speed 190 · REGEN\nHighest melee damage + passive regen. Ultra-aggressive.\nPassive 'Rage': the lower your HP, the harder you hit (up to +50%).\n+ Damage & self-heal   − No ranged or dash",
+	"RANGER — The Mobile Archer\nHP 82 · DMG 16 · Crit 18% · Speed 220 · RANGED\nFires a fast 3-arrow volley. Fast and versatile.\n+ Fire rate & mobility   − Modest HP",
+	"PALADIN — The Holy Bulwark\nHP 170 · DMG 20 · Armor 14 · Speed 172 · REGEN\nThe ultimate tank: big HP, armor AND regen. Slow but resilient.\nPassive 'Light': heal on every kill.\n+ Maximum survival   − Slow, average damage",
 ]
 func class_desc(idx: int) -> String:
 	var arr := CLASS_DESC_EN if language == Language.EN else CLASS_DESC_FR

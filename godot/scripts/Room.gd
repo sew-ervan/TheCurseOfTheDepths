@@ -426,6 +426,9 @@ func _spawn_enemy(is_elite: bool = false) -> void:
 		GameData.stat_add("kills")
 		GameData.register_kill()          # combo de kills
 		GameData.meta_add("total_kills")  # compteur persistant (succès)
+		# Passif PALADIN « Lumière » : soin à chaque élimination.
+		if player and is_instance_valid(player) and player.player_class == GameData.PlayerClass.PALADIN:
+			player.heal(4)
 		if make_elite:
 			GameData.stat_add("elites")
 			GameData.meta_add("total_elite_kills")
@@ -840,8 +843,13 @@ func _check_new_hazards(delta: float) -> void:
 func _apply_melee() -> void:
 	if not player.is_attacking:
 		return
-	var crit: bool = player.roll_crit()
-	var mdmg := int(player.damage * (2.0 if crit else 1.0))
+	# Frappe de l'ombre (Assassin, après dash) : critique garanti + bonus.
+	var shadow: bool = player.has_method("consume_shadow_strike") and player.consume_shadow_strike()
+	var crit: bool = shadow or player.roll_crit()
+	var mult := 2.6 if shadow else (2.0 if crit else 1.0)
+	# Rage (Berserker) et autres multiplicateurs de passif de classe.
+	mult *= player.class_atk_mult() if player.has_method("class_atk_mult") else 1.0
+	var mdmg := int(player.damage * mult)
 	for c in get_children():
 		if c.is_in_group("enemies"):
 			var dir: Vector2 = (c.global_position - player.global_position).normalized()

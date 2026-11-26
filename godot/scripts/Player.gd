@@ -64,6 +64,22 @@ var _shoot_t := 0.0
 var _dash_t := 0.0
 var _dash_cd := 0.0
 var _dash_max_cd := 10.0
+var _shadow_ready := false    # passif Assassin : prochaine attaque critique (après dash)
+var _shadow_t := 0.0
+var _mage_charge := 0         # passif Mage : compteur de « Canalisation » (4e tir critique)
+
+## Multiplicateur de dégâts du passif de classe (Berserker « Rage » : +50 % à bas PV).
+func class_atk_mult() -> float:
+	if player_class == GameData.PlayerClass.BERSERKER and max_health > 0:
+		return 1.0 + 0.5 * clampf(1.0 - float(health) / float(max_health), 0.0, 1.0)
+	return 1.0
+
+## Consomme la « Frappe de l'ombre » (Assassin) : vrai une seule fois après un dash.
+func consume_shadow_strike() -> bool:
+	if _shadow_ready:
+		_shadow_ready = false
+		return true
+	return false
 var _anim_t := 0.0
 var _frame := 0
 var _frame_count := 1
@@ -362,6 +378,10 @@ func _physics_process(delta: float) -> void:
 		GameData.play_sfx("sfx_dash", -5.0)
 		if not moving:
 			_last_move_dir = Vector2.LEFT if facing_left else Vector2.RIGHT
+		# Passif ASSASSIN « Frappe de l'ombre » : la prochaine attaque après un dash est critique.
+		if player_class == GameData.PlayerClass.ASSASSIN:
+			_shadow_ready = true
+			_shadow_t = 0.7
 
 	if is_dashing:
 		_dash_t -= delta
@@ -463,6 +483,9 @@ func _tick_timers(delta: float) -> void:
 	else: is_attacking = false
 	if _shoot_t > 0.0: _shoot_t -= delta
 	if _dash_cd > 0.0: _dash_cd -= delta
+	if _shadow_t > 0.0:
+		_shadow_t -= delta
+		if _shadow_t <= 0.0: _shadow_ready = false   # fenêtre de Frappe de l'ombre expirée
 	if _active_cd > 0.0: _active_cd -= delta
 	if _shield_t > 0.0: _shield_t -= delta
 	if _overdrive_t > 0.0: _overdrive_t -= delta
@@ -591,8 +614,14 @@ func shoot(target: Vector2) -> void:
 		return
 	var dir := (target - global_position).normalized()
 	_muzzle_flash(dir)                    # éclat de départ au canon (feel du tir)
-	var dmg := int(damage * (1.5 if _overdrive_t > 0.0 else 1.0))
+	var dmg := int(damage * (1.5 if _overdrive_t > 0.0 else 1.0) * class_atk_mult())
 	_shot_crit = roll_crit()
+	# Passif MAGE « Canalisation » : chaque 4e projectile est un critique garanti (rythme).
+	if player_class == GameData.PlayerClass.MAGE:
+		_mage_charge += 1
+		if _mage_charge >= 4:
+			_mage_charge = 0
+			_shot_crit = true
 	if _shot_crit:
 		dmg = int(dmg * 2.0)
 	var cooldown := 0.5
@@ -806,6 +835,9 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 		var mitigated: int = min(final_dmg, armor * 5)
 		armor -= max(1, mitigated / 5)
 		final_dmg -= mitigated
+	# Passif GUERRIER « Garde » : dégâts réduits sous 40 % de PV (dernier rempart).
+	if player_class == GameData.PlayerClass.KNIGHT and health < max_health * 0.4:
+		final_dmg = int(final_dmg * 0.65)
 	if final_dmg > 0:
 		health -= final_dmg
 		velocity += knockback
