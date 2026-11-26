@@ -33,11 +33,13 @@ var classes = []Class{
 	// Dash (survie) + Frappe de l'ombre (crit garanti périodique) ≈ +15 % DPS burst.
 	{"Assassin", 70, 15, 250, 4, 22, 2.0, 1.15, 1.25, false, true},
 	// Canalisation (1 crit /4 tirs) ≈ +12 % DPS ; distance = survie situationnelle.
-	{"Mage", 58, 19, 200, 0, 10, 1.6, 1.12, 1.05, true, false},
+	// (Dégâts 19->21 : sim moteur + ce modèle concordent sur un DPS trop bas.)
+	{"Mage", 58, 21, 200, 0, 10, 1.6, 1.12, 1.05, true, false},
 	// Rage (jusqu'à +50 % à bas PV) ≈ +18 % DPS moyen + régén ≈ +12 % survie.
 	{"Berserker", 140, 27, 190, 7, 15, 1.4, 1.18, 1.12, false, false},
-	// Volée de 3 flèches rapides (cadence) ≈ DPS via AtkRate ; distance.
-	{"Rôdeur", 82, 16, 220, 4, 18, 2.6, 1.00, 1.05, true, false},
+	// Volée de 3 flèches à 50 % (après équilibrage) ≈ 1,5× une frappe -> DpsPass 1.5 ;
+	// cadence 1/0.35s. (Le modèle sous-estimait le Rôdeur : la sim moteur l'a révélé à +114 %.)
+	{"Rôdeur", 82, 16, 220, 4, 18, 2.86, 1.50, 1.05, true, false},
 	// Lumière (soin à chaque kill) + régén + grosse armure ≈ +22 % survie.
 	{"Paladin", 170, 20, 172, 14, 8, 1.3, 1.00, 1.22, false, false},
 }

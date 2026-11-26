@@ -281,8 +281,9 @@ func _apply_class_stats() -> void:
 			max_health = 70; damage = 15.0; speed = 250.0; max_armor = 4; crit_chance = 22
 			has_ranged = false
 		GameData.PlayerClass.MAGE:
-			# Le plus fragile : distance native, aucune armure. (PV 52->58 : équilibrage, outil Go.)
-			max_health = 58; damage = 19.0; speed = 200.0; max_armor = 0; crit_chance = 10
+			# Le plus fragile : distance native, aucune armure. (PV 52->58 ; dégâts 19->21 :
+			# sim moteur + outil Go concordent -> DPS et survie les plus bas, léger coup de pouce.)
+			max_health = 58; damage = 21.0; speed = 200.0; max_armor = 0; crit_chance = 10
 			has_ranged = true
 		GameData.PlayerClass.BERSERKER:
 			# Bruiser agressif : gros dégâts + régén. (Dégâts 30->27 : équilibrage, outil Go.)
@@ -671,10 +672,13 @@ func shoot(target: Vector2) -> void:
 	if "multishot" in relics:
 		_spawn_proj(dir.rotated(0.22), 400.0, dmg)
 		_spawn_proj(dir.rotated(-0.22), 400.0, dmg)
-	# Rôdeur : volée de 3 flèches rapide (arme de base).
+	# Rôdeur : volée de 3 flèches rapide (arme de base). Équilibrage (sim moteur : le Rôdeur
+	# sortait à +114 % du DPS médian avec 3 flèches à PLEIN dégât) -> chaque flèche à 50 % des
+	# dégâts : la volée reste gratifiante (~1,5× une frappe) sans écraser les autres classes.
 	if player_class == GameData.PlayerClass.RANGER and weapon_type == Weapon.BASIC:
+		var arrow_dmg: int = maxi(1, int(dmg * 0.5))
 		for a in [-0.13, 0.0, 0.13]:
-			_spawn_proj(dir.rotated(a), 480.0, dmg, 0, false, true)
+			_spawn_proj(dir.rotated(a), 480.0, arrow_dmg, 0, false, true)
 		cooldown = 0.35
 		if _overdrive_t > 0.0:
 			cooldown *= 0.5
