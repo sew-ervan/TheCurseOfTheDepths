@@ -664,6 +664,8 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	velocity += knockback
 	if crit:
 		GameData.play_sfx("hit", 3.0)   # coup critique : plus fort
+		if GameData.hit_stop and not _coop:
+			GameData.do_hit_stop(0.3, 0.045)   # micro arrêt sur image bref : crit percutant (solo)
 		if GameData.damage_numbers:
 			GameData.spawn_floating_text(get_parent(), global_position, str(dmg) + " !", Color(1.0, 0.55, 0.15), 34)
 	else:
