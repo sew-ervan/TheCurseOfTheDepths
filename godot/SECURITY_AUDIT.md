@@ -42,9 +42,17 @@ cf. mission). Priorité : **ne pas compromettre les autres joueurs ni l'état pa
 les faux positifs** (un build légitime puissant n'est jamais signalé).
 
 **Journal de sécurité** (`GameData.sec_log` / `sec_summary` / `sec_peer_score` / `sec_report_player`) :
-tampon circulaire borné (200 derniers), compteurs par type, score de suspicion par peer. **Aucune
-donnée personnelle ni secret** — seulement type d'événement, id de peer (nombre), détail technique.
-Pas de rotation disque (local, en mémoire). Signalement MANUEL possible (Phase 9), jamais de bannissement.
+tampon circulaire borné (200 derniers) en mémoire, compteurs par type, score de suspicion par peer.
+**Aucune donnée personnelle ni secret** — seulement type d'événement, id de peer (nombre), détail
+technique. Signalement MANUEL possible (Phase 9), jamais de bannissement.
+
+**Persistance disque (Phase 8/20)** : chaque événement est aussi écrit dans `user://security.log`
+(une ligne `horodatage\tévénement\tpeer=N\tdétail`), pour l'analyse POST-incident. **Rotation + limite
+de stockage** : à 256 KiB le fichier devient l'archive `security.log.1` (l'ancienne est écrasée) →
+**~512 KiB au total maximum**, jamais de croissance disque non bornée (y compris sous flood, borné en
+plus par la rareté des anomalies). I/O robuste (tout échec ignoré ; la mémoire reste la source). En
+jeu normal (aucune anomalie), **zéro écriture disque**. *Vérifié par `test_anticheat.gd` : écriture,
+contenu, rotation (archive créée + fichier courant réinitialisé), tous OK.*
 
 **Détections câblées (hôte)** — chacune corrige/borne ET journalise, sans punir :
 

@@ -351,17 +351,56 @@ var _sec_events: Array = []       # [{t:int, ev:String, peer:int, detail:String}
 var _sec_counts: Dictionary = {}  # ev -> nombre cumulé d'occurrences
 var _sec_peer_strikes: Dictionary = {} # peer -> score de suspicion cumulé (jamais un bannissement)
 
+## Journal sur disque (Phase 8/20) : persistance pour analyse POST-incident, avec ROTATION et
+## LIMITE DE STOCKAGE (jamais de croissance disque non bornée). 1 fichier courant + 1 archive
+## -> ~512 KiB au total maximum. N'écrit AUCUNE donnée personnelle ni secret (type d'événement,
+## id de peer numérique, détail technique uniquement).
+const SEC_FILE := "user://security.log"
+const SEC_FILE_PREV := "user://security.log.1"
+const SEC_FILE_MAX := 256 * 1024   # 256 KiB par fichier -> ~512 KiB avec l'archive
+
 ## Enregistre un événement de sécurité. `peer` = id réseau concerné (0 = local/inconnu).
 ## N'applique AUCUNE sanction : simple trace exploitable pour analyse.
 func sec_log(ev: String, peer: int = 0, detail: String = "") -> void:
-	_sec_events.append({"t": int(Time.get_unix_time_from_system()), "ev": ev, "peer": peer, "detail": detail})
+	var t := int(Time.get_unix_time_from_system())
+	_sec_events.append({"t": t, "ev": ev, "peer": peer, "detail": detail})
 	if _sec_events.size() > SEC_LOG_MAX:
 		_sec_events.pop_front()
 	_sec_counts[ev] = int(_sec_counts.get(ev, 0)) + 1
 	if peer > 1:                                   # les clients (>1) accumulent un score de suspicion
 		_sec_peer_strikes[peer] = int(_sec_peer_strikes.get(peer, 0)) + 1
+	_sec_write_disk(t, ev, peer, detail)
 	if OS.is_debug_build() or ("--secdebug" in OS.get_cmdline_args()):
 		print("[SEC] ev=%s peer=%d %s" % [ev, peer, detail])
+
+## Ajoute une ligne au journal disque, avec rotation si le fichier courant dépasse la limite.
+## Robuste : tout échec d'I/O est ignoré (le journal mémoire reste la source primaire).
+func _sec_write_disk(t: int, ev: String, peer: int, detail: String) -> void:
+	# `detail` est déjà technique (nombres) mais on retire tabulations/sauts de ligne par sûreté.
+	var safe := detail.replace("\t", " ").replace("\n", " ").substr(0, 200)
+	var line := "%d\t%s\tpeer=%d\t%s\n" % [t, ev, peer, safe]
+	# Rotation : si le fichier courant atteint la limite, il devient l'archive (écrase l'ancienne).
+	if FileAccess.file_exists(SEC_FILE):
+		var fr := FileAccess.open(SEC_FILE, FileAccess.READ)
+		if fr != null:
+			var sz := fr.get_length()
+			fr.close()
+			if sz >= SEC_FILE_MAX:
+				var da := DirAccess.open("user://")
+				if da != null:
+					if da.file_exists("security.log.1"):
+						da.remove("security.log.1")
+					da.rename("security.log", "security.log.1")
+	var f: FileAccess
+	if FileAccess.file_exists(SEC_FILE):
+		f = FileAccess.open(SEC_FILE, FileAccess.READ_WRITE)
+		if f != null:
+			f.seek_end()
+	else:
+		f = FileAccess.open(SEC_FILE, FileAccess.WRITE)
+	if f != null:
+		f.store_string(line)
+		f.close()
 
 ## Résumé des compteurs par type d'événement (pour un rapport / une revue).
 func sec_summary() -> Dictionary:

@@ -55,6 +55,28 @@ func _initialize() -> void:
 	_check("pic isolé (téléport de porte) NON signalé (anti faux positif)", int(gd._sec_counts.get("speed_anomaly", 0)) == before2)
 
 	p.queue_free(); p2.queue_free()
+
+	# 4. Journal DISQUE + rotation + limite de stockage (Phase 8/20).
+	var dir := DirAccess.open("user://")
+	if dir.file_exists("security.log"): dir.remove("security.log")
+	if dir.file_exists("security.log.1"): dir.remove("security.log.1")
+	gd.sec_log("disk_test", 2, "x=1")
+	_check("journal écrit sur disque", FileAccess.file_exists(gd.SEC_FILE))
+	var content := FileAccess.get_file_as_string(gd.SEC_FILE)
+	_check("la ligne disque contient l'événement", content.contains("disk_test") and content.contains("peer=2"))
+	# Rotation : pré-remplir au-delà de la limite, puis un log doit basculer vers l'archive.
+	var big := FileAccess.open(gd.SEC_FILE, FileAccess.WRITE)
+	big.store_string("A".repeat(gd.SEC_FILE_MAX + 10))
+	big.close()
+	gd.sec_log("rot_test", 2, "y=2")
+	_check("rotation : archive .1 créée", FileAccess.file_exists(gd.SEC_FILE_PREV))
+	var cur := FileAccess.open(gd.SEC_FILE, FileAccess.READ)
+	_check("rotation : fichier courant réinitialisé (borné)", cur != null and cur.get_length() < gd.SEC_FILE_MAX)
+	if cur != null: cur.close()
+	# Nettoyage des fichiers de test.
+	if dir.file_exists("security.log"): dir.remove("security.log")
+	if dir.file_exists("security.log.1"): dir.remove("security.log.1")
+
 	print("---------------------------------------------")
 	print("FAILS: %d" % _fails)
 	quit()
