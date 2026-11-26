@@ -322,8 +322,15 @@ func _on_enemy_died() -> void:
 func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounces: int, owner_id: int, arrow: bool = false, crit: bool = false) -> void:
 	if not multiplayer.is_server():
 		return
-	# Bornes défensives : un client forgeant l'appel ne peut pas créer de projectile
-	# aux valeurs absurdes (dégâts/vitesse énormes, rebonds infinis).
+	# Bornes défensives : un client forgeant l'appel ne peut pas créer de projectile aux valeurs
+	# absurdes. Anti-triche (Phase 3) : on corrige l'attribution usurpée + on journalise, sans sanction.
+	var sender := multiplayer.get_remote_sender_id()
+	var forged: bool = spd > 2000.0 or spd < 0.0 or dmg > 500 or dmg < 0 or bounces > 8 or bounces < 0
+	if sender != 0 and owner_id != sender:
+		owner_id = sender
+		forged = true
+	if forged:
+		GameData.sec_log("proj_forged", sender, "spd=%.0f dmg=%d b=%d" % [spd, dmg, bounces])
 	$ProjectileSpawner.spawn({
 		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
 		"spd": clampf(spd, 0.0, 2000.0), "dmg": clampi(dmg, 0, 500),
@@ -533,6 +540,7 @@ func request_carry(carrier_id: int, target_id: int) -> void:
 	# client pouvait piloter le portage d'autres joueurs (sender ≠ carrier) -> grief.
 	var sender := multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != carrier_id:
+		GameData.sec_log("carry_spoof", sender, "claimed_carrier=%d" % carrier_id)
 		return
 	_apply_carry(carrier_id, target_id)
 

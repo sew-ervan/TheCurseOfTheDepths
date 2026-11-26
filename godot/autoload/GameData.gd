@@ -340,6 +340,42 @@ func launch_step(step: String, detail: String = "") -> void:
 		else:
 			print("[LAUNCH] %s" % step)
 
+# --- Journal de sécurité / anti-triche (Phase 3) ------------------------------
+## Tampon circulaire BORNÉ d'événements de sécurité suspects (RPC forgés, valeurs hors
+## plage, anomalies de déplacement…). Objectif : COMPRENDRE un incident, PAS sanctionner
+## automatiquement. On ne stocke AUCUNE donnée personnelle ni secret : seulement un type
+## d'événement, un identifiant de peer (nombre) et un détail technique non sensible. Rotation :
+## garde les SEC_LOG_MAX derniers (anti-croissance mémoire). Local au poste (ici, l'hôte).
+const SEC_LOG_MAX := 200
+var _sec_events: Array = []       # [{t:int, ev:String, peer:int, detail:String}]
+var _sec_counts: Dictionary = {}  # ev -> nombre cumulé d'occurrences
+var _sec_peer_strikes: Dictionary = {} # peer -> score de suspicion cumulé (jamais un bannissement)
+
+## Enregistre un événement de sécurité. `peer` = id réseau concerné (0 = local/inconnu).
+## N'applique AUCUNE sanction : simple trace exploitable pour analyse.
+func sec_log(ev: String, peer: int = 0, detail: String = "") -> void:
+	_sec_events.append({"t": int(Time.get_unix_time_from_system()), "ev": ev, "peer": peer, "detail": detail})
+	if _sec_events.size() > SEC_LOG_MAX:
+		_sec_events.pop_front()
+	_sec_counts[ev] = int(_sec_counts.get(ev, 0)) + 1
+	if peer > 1:                                   # les clients (>1) accumulent un score de suspicion
+		_sec_peer_strikes[peer] = int(_sec_peer_strikes.get(peer, 0)) + 1
+	if OS.is_debug_build() or ("--secdebug" in OS.get_cmdline_args()):
+		print("[SEC] ev=%s peer=%d %s" % [ev, peer, detail])
+
+## Résumé des compteurs par type d'événement (pour un rapport / une revue).
+func sec_summary() -> Dictionary:
+	return {"counts": _sec_counts.duplicate(), "peer_strikes": _sec_peer_strikes.duplicate(), "total": _sec_events.size()}
+
+## Score de suspicion d'un peer (nombre d'événements suspects attribués). Jamais un bannissement
+## automatique : sert à prioriser une revue manuelle / un signalement.
+func sec_peer_score(peer: int) -> int:
+	return int(_sec_peer_strikes.get(peer, 0))
+
+## Signalement MANUEL d'un joueur (Phase 9) : enregistre une plainte, sans sanction.
+func sec_report_player(peer: int, reason: String = "manual") -> void:
+	sec_log("player_reported", peer, reason)
+
 func _ready() -> void:
 	launch_debug = OS.is_debug_build() or ("--launchdebug" in OS.get_cmdline_args())
 	_setup_input_map()

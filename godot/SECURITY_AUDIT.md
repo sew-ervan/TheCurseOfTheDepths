@@ -33,6 +33,37 @@ Revérifiés sûrs cette passe : `_set_class_rpc` / `_set_ready_rpc` (host-only 
 bornée), `request_pull_lever` (index `i`/`k` bornés, levier déjà tiré ignoré). Les RPC `net_add_gold` /
 `net_grant_relic` / `net_boss_hazard` (ajoutés récemment) sont hôte-autoritaires (`_from_host` / `authority`).
 
+## Anti-triche & journalisation (Phase 3)
+
+Modèle **hôte-autoritaire** : un client ne peut déjà plus léser autrui (RPC durcis). Cette phase
+ajoute l'**observation + journalisation** des comportements anormaux, côté hôte, **sans sanction
+automatique** (le modèle de menace « client local modifié » ne peut jamais être rendu inviolable —
+cf. mission). Priorité : **ne pas compromettre les autres joueurs ni l'état partagé**, et **éviter
+les faux positifs** (un build légitime puissant n'est jamais signalé).
+
+**Journal de sécurité** (`GameData.sec_log` / `sec_summary` / `sec_peer_score` / `sec_report_player`) :
+tampon circulaire borné (200 derniers), compteurs par type, score de suspicion par peer. **Aucune
+donnée personnelle ni secret** — seulement type d'événement, id de peer (nombre), détail technique.
+Pas de rotation disque (local, en mémoire). Signalement MANUEL possible (Phase 9), jamais de bannissement.
+
+**Détections câblées (hôte)** — chacune corrige/borne ET journalise, sans punir :
+
+| Vecteur | Détection | Barrière dure |
+|---|---|---|
+| `_net_sync` : coup de mêlée résolu par le propriétaire (archi parité passifs) | `swing_forged` si `sdmg` absurde | **borne `sdmg ≤ 5000`** côté hôte (build légitime < ~1000) |
+| `_net_sync` : position du propriétaire | `speed_anomaly` si vitesse impossible **soutenue** (5 syncs consécutifs) | — (détection ; correction de position = travail futur, mouvement serveur-autoritaire) |
+| `request_projectile` : `owner_id` client | `proj_forged` + **attribution corrigée** (`owner_id = sender`) | anti-usurpation de crédit + bornes dmg/spd/rebonds |
+| `_emote_rpc` | `emote_oob` (index forgé qui aurait crashé) | index invalide ignoré |
+| `request_carry` | `carry_spoof` (expéditeur ≠ porteur) | rejeté |
+
+**Anti faux positif** : la vitesse exige une anomalie **soutenue** (un pic isolé — téléport de
+porte, dash, lag — est toléré) ; la borne de coup (5000) est très au-dessus de tout build réel.
+*Vérifié par `tools/test_anticheat.gd` (FAILS 0) : coup 99999 signalé, coup 300 NON signalé,
+vitesse soutenue signalée, téléport isolé NON signalé, journal borné, score de suspicion.*
+
+**Reste à faire (anti-triche)** : correction serveur-autoritaire de la position (au-delà de la
+détection), tests réels 2 machines avec un client modifié, seuils à affiner en playtest.
+
 ## Robustesse des sauvegardes
 
 Les fichiers `settings.cfg` / `meta.cfg` (locaux) peuvent être corrompus ou édités à la main.

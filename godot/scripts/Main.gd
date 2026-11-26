@@ -1468,6 +1468,7 @@ func _play_lobby_emote(id, e) -> void:
 	# les postes (l'emote est diffusée en call_local). On ignore tout index invalide.
 	var ei := int(e)
 	if ei < 0 or ei >= EMOTES.size():
+		GameData.sec_log("emote_oob", int(id), "e=%d" % ei)   # index forgé (aurait crashé) : ignoré
 		return
 	var slot = _lobby_slots.get(int(id))
 	if slot == null or not is_instance_valid(slot):

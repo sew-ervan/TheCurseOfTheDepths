@@ -496,15 +496,51 @@ func _physics_process(delta: float) -> void:
 	if _coop:
 		_net_sync.rpc(global_position, facing_left, _frame, is_attacking, attack_id, melee_rect, swing_dmg, swing_crit)
 
+## Anti-triche (Phase 3). L'hôte reçoit du propriétaire sa position ET son coup de mêlée résolu
+## (architecture de parité des passifs). Un client MODIFIÉ peut forger ces valeurs. L'hôte pose
+## donc une BORNE de sécurité (très généreuse : jamais atteinte par un build légitime) et
+## JOURNALISE l'anomalie — SANS sanction automatique. Ne touche pas le solo (attack() local).
+const AC_MAX_SWING := 5000    # coup de mêlée absurde au-delà (reliques empilées restent < ~1000)
+const AC_MAX_SPEED := 1400.0  # px/s : course (~250) + dash/recul très au-dessus -> suspect si SOUTENU
+var _ac_last_pos := Vector2.ZERO
+var _ac_last_t := 0.0
+var _ac_move_strikes := 0
+
+## `now` : horodatage en secondes ; -1 = lire l'horloge (le défaut en jeu). Paramétrable pour les tests.
+func _ac_check(pos: Vector2, sdmg: int, now: float = -1.0) -> void:
+	if sdmg > AC_MAX_SWING or sdmg < 0:
+		GameData.sec_log("swing_forged", _net_id, "sdmg=%d" % sdmg)
+	if now < 0.0:
+		now = float(Time.get_ticks_msec()) / 1000.0
+	# Vitesse impossible SOUTENUE : un pic isolé (téléport de porte, dash, lag) est ignoré ;
+	# seuls 5 syncs consécutifs au-dessus du plafond déclenchent une trace (anti faux positif).
+	if _ac_last_t > 0.0:
+		var dt := now - _ac_last_t
+		if dt > 0.02 and dt < 1.0:
+			var sp := _ac_last_pos.distance_to(pos) / dt
+			if sp > AC_MAX_SPEED:
+				_ac_move_strikes += 1
+				if _ac_move_strikes >= 5:
+					GameData.sec_log("speed_anomaly", _net_id, "v=%.0f" % sp)
+					_ac_move_strikes = 0
+			else:
+				_ac_move_strikes = 0
+	_ac_last_pos = pos
+	_ac_last_t = now
+
 @rpc("authority", "unreliable_ordered", "call_remote")
 func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int, mrect: Rect2, sdmg: int = 0, scrit: bool = false) -> void:
+	var host: bool = NetManager.active and multiplayer.is_server()
+	if host:
+		_ac_check(pos, sdmg)          # observe + journalise (sans sanction)
 	_net_pos = pos
 	_remote_facing = facing
 	_remote_frame = frame
 	is_attacking = attacking
 	attack_id = aid
 	melee_rect = mrect
-	swing_dmg = sdmg          # coup résolu par le propriétaire -> l'hôte l'applique tel quel
+	# Coup résolu par le propriétaire -> l'hôte l'applique, mais BORNÉ (barrière dure anti-forge).
+	swing_dmg = clampi(sdmg, 0, AC_MAX_SWING) if host else sdmg
 	swing_crit = scrit
 
 func _tick_timers(delta: float) -> void:

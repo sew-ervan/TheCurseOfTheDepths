@@ -755,6 +755,16 @@ func _make_boss(data: Dictionary) -> Node:
 func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounces: int, owner_id: int, arrow: bool = false, crit: bool = false) -> void:
 	if not multiplayer.is_server():
 		return
+	# Anti-triche (Phase 3) : détecte les valeurs forgées (hors plage) et l'usurpation
+	# d'attribution (un client ne peut tirer qu'EN SON PROPRE NOM). On corrige + on journalise,
+	# on NE sanctionne PAS. Les clampf/clampi ci-dessous restent la barrière dure.
+	var sender := multiplayer.get_remote_sender_id()
+	var forged: bool = spd > 2000.0 or spd < 0.0 or dmg > 500 or dmg < 0 or bounces > 8 or bounces < 0
+	if sender != 0 and owner_id != sender:
+		owner_id = sender
+		forged = true
+	if forged:
+		GameData.sec_log("proj_forged", sender, "spd=%.0f dmg=%d b=%d" % [spd, dmg, bounces])
 	$ProjectileSpawner.spawn({
 		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
 		"spd": clampf(spd, 0.0, 2000.0), "dmg": clampi(dmg, 0, 500),
