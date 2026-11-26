@@ -256,12 +256,12 @@ func _apply_class_stats() -> void:
 			max_health = 70; damage = 15.0; speed = 250.0; max_armor = 4; crit_chance = 22
 			has_ranged = false
 		GameData.PlayerClass.MAGE:
-			# Le plus fragile : distance native, aucune armure.
-			max_health = 52; damage = 19.0; speed = 200.0; max_armor = 0; crit_chance = 10
+			# Le plus fragile : distance native, aucune armure. (PV 52->58 : équilibrage, outil Go.)
+			max_health = 58; damage = 19.0; speed = 200.0; max_armor = 0; crit_chance = 10
 			has_ranged = true
 		GameData.PlayerClass.BERSERKER:
-			# Bruiser agressif : gros dégâts + régén, mais moins encaissant qu'avant.
-			max_health = 140; damage = 30.0; speed = 190.0; max_armor = 7; crit_chance = 15
+			# Bruiser agressif : gros dégâts + régén. (Dégâts 30->27 : équilibrage, outil Go.)
+			max_health = 140; damage = 27.0; speed = 190.0; max_armor = 7; crit_chance = 15
 			has_ranged = false
 		GameData.PlayerClass.RANGER:
 			# Archer mobile : volée rapide, peu robuste.
