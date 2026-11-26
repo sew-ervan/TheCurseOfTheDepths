@@ -94,10 +94,9 @@ func _add_tiled(tex: Texture2D, pos: Vector2, size: Vector2, z: int) -> void:
 	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	spr.region_enabled = true
 	spr.region_rect = Rect2(Vector2.ZERO, size)
-	# Tuile-matériau (CanvasTexture) : la VRAIE normal map + les torches gèrent le relief,
-	# donc on n'applique PAS le shader de relief approximatif (qui ignorerait la normale).
-	if GameData.shaders_enabled and not (tex is CanvasTexture):
-		spr.material = GameData.tile_relief_material()   # relief sur anciennes tuiles plates
+	# Relief : géré par les VRAIES normal maps (CanvasTexture) + torches quand l'éclairage
+	# dynamique est actif. Le shader de relief approximatif hérité n'est plus appliqué (il
+	# assombrissait les tuiles plates sous le pipeline HDR sans torche -> donjon noir).
 	add_child(spr)
 
 func _build_walls() -> void:

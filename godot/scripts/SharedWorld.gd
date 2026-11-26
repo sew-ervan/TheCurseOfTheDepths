@@ -109,27 +109,30 @@ func _build_room_shell() -> void:
 	_amb = CanvasModulate.new()
 	_amb.color = Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
 	add_child(_amb)
-	if GameData.shaders_enabled:
+	if GameData.world_fx():
 		_glow_env = GameData.build_glow_env()
 		add_child(_glow_env)
 		if get_viewport(): get_viewport().use_hdr_2d = true
+	elif get_viewport():
+		get_viewport().use_hdr_2d = false   # réinitialise l'état viewport laissé par une autre scène
 
 func apply_video_settings() -> void:
 	if _amb:
 		_amb.color = Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
-	if GameData.shaders_enabled and _glow_env == null:
+	if GameData.world_fx() and _glow_env == null:
 		_glow_env = GameData.build_glow_env()
 		add_child(_glow_env)
 		if get_viewport(): get_viewport().use_hdr_2d = true
-	elif not GameData.shaders_enabled and _glow_env != null:
+	elif not GameData.world_fx() and _glow_env != null:
 		_glow_env.queue_free()
 		_glow_env = null
-	if GameData.shaders_enabled and _post_layer == null:
+		if get_viewport(): get_viewport().use_hdr_2d = false   # sinon la scène reste écrasée en noir
+	if GameData.world_fx() and _post_layer == null:
 		_post_layer = GameData.build_post_layer(_world_idx)
 		add_child(_post_layer)
 		_fog_layer = GameData.build_fog_layer(_world_idx)
 		add_child(_fog_layer)
-	elif not GameData.shaders_enabled and _post_layer != null:
+	elif not GameData.world_fx() and _post_layer != null:
 		_post_layer.queue_free()
 		_post_layer = null
 		if _fog_layer != null:
@@ -145,8 +148,8 @@ func _add_tiled(tex: Texture2D, pos: Vector2, size: Vector2, z: int) -> void:
 	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	spr.region_enabled = true
 	spr.region_rect = Rect2(Vector2.ZERO, size)
-	if GameData.shaders_enabled and not (tex is CanvasTexture):
-		spr.material = GameData.tile_relief_material()   # relief sur anciennes tuiles plates
+	# Relief géré par les vraies normal maps + torches (le shader de relief hérité
+	# assombrissait les tuiles plates sous le pipeline HDR sans torche -> plus appliqué).
 	add_child(spr)
 
 func _wall(pos: Vector2, size: Vector2) -> void:

@@ -151,6 +151,14 @@ var shaders_enabled: bool = true # effet de glow (WorldEnvironment)
 var high_particles: bool = true  # densité de particules (hautes/basses)
 var dark_lighting: bool = true   # ambiance sombre (torche) vs éclairage complet
 var dynamic_lights: bool = true  # torche du joueur (PointLight2D)
+
+## Les effets « cinématiques » du monde (HDR 2D + glow + étalonnage post) ÉCLAIRCISSENT les
+## zones éclairées mais ASSOMBRISSENT le reste : ils ont besoin de la torche dynamique pour
+## éclairer la scène. Sans elle (dynamic_lights OFF), le pipeline HDR écrase le donjon en NOIR
+## (bug « la musique joue mais rien ne s'affiche »). On couple donc ces effets à la torche :
+## pas de torche -> rendu plat lumineux (toujours jouable), au lieu d'un écran noir.
+func world_fx() -> bool:
+	return shaders_enabled and dynamic_lights
 var hd_characters: bool = true   # vraies animations dessinées (pack Soldier) pour le joueur
 # --- Réglages GAMEPLAY (feel, repris de la version SFML) ---
 var screen_shake: bool = true

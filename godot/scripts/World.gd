@@ -53,7 +53,7 @@ func _ready() -> void:
 		GameData.combo_milestone.connect(_on_combo_milestone)
 	_setup_lighting()
 	var _biome := 6 if GameData.nightmare_mode else GameData.current_world()
-	if GameData.shaders_enabled:
+	if GameData.world_fx():
 		_post_layer = GameData.build_post_layer(_biome)
 		add_child(_post_layer)
 		_fog_layer = GameData.build_fog_layer(_biome)
@@ -583,10 +583,12 @@ func _setup_lighting() -> void:
 	_amb_base = _world_ambient()
 	_amb.color = _amb_base
 	add_child(_amb)
-	if GameData.shaders_enabled:
+	if GameData.world_fx():
 		_glow_env = GameData.build_glow_env()
 		add_child(_glow_env)
 		if get_viewport(): get_viewport().use_hdr_2d = true
+	elif get_viewport():
+		get_viewport().use_hdr_2d = false   # réinitialise l'état viewport laissé par une autre scène
 
 ## Modificateur « salle obscure » : certaines salles normales (monde 3+) sont assombries
 ## (atmosphère + légère difficulté, la torche du joueur prend son importance). Déterministe.
@@ -642,21 +644,22 @@ func apply_video_settings() -> void:
 	if _amb:
 		_amb_base = _world_ambient()
 		_amb.color = _amb_base
-	if GameData.shaders_enabled and _glow_env == null:
+	if GameData.world_fx() and _glow_env == null:
 		_glow_env = GameData.build_glow_env()
 		add_child(_glow_env)
 		if get_viewport(): get_viewport().use_hdr_2d = true
-	elif not GameData.shaders_enabled and _glow_env != null:
+	elif not GameData.world_fx() and _glow_env != null:
 		_glow_env.queue_free()
 		_glow_env = null
+		if get_viewport(): get_viewport().use_hdr_2d = false   # sinon la scène reste écrasée en noir
 	# Couche de post-traitement : apparaît/disparaît avec le réglage Shaders.
-	if GameData.shaders_enabled and _post_layer == null:
+	if GameData.world_fx() and _post_layer == null:
 		var biome := 6 if GameData.nightmare_mode else GameData.current_world()
 		_post_layer = GameData.build_post_layer(biome)
 		add_child(_post_layer)
 		_fog_layer = GameData.build_fog_layer(biome)
 		add_child(_fog_layer)
-	elif not GameData.shaders_enabled and _post_layer != null:
+	elif not GameData.world_fx() and _post_layer != null:
 		_post_layer.queue_free()
 		_post_layer = null
 		if _fog_layer != null:

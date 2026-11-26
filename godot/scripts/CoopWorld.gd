@@ -67,22 +67,25 @@ func _build_arena() -> void:
 	_amb = CanvasModulate.new()
 	_amb.color = Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
 	add_child(_amb)
-	if GameData.shaders_enabled:
+	if GameData.world_fx():
 		_glow_env = GameData.build_glow_env()
 		add_child(_glow_env)
 		if get_viewport(): get_viewport().use_hdr_2d = true
+	elif get_viewport():
+		get_viewport().use_hdr_2d = false   # réinitialise l'état viewport laissé par une autre scène
 
 ## Ré-applique en direct Éclairage + Shaders (hot-swap depuis les Réglages en pause).
 func apply_video_settings() -> void:
 	if _amb:
 		_amb.color = Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
-	if GameData.shaders_enabled and _glow_env == null:
+	if GameData.world_fx() and _glow_env == null:
 		_glow_env = GameData.build_glow_env()
 		add_child(_glow_env)
 		if get_viewport(): get_viewport().use_hdr_2d = true
-	elif not GameData.shaders_enabled and _glow_env != null:
+	elif not GameData.world_fx() and _glow_env != null:
 		_glow_env.queue_free()
 		_glow_env = null
+		if get_viewport(): get_viewport().use_hdr_2d = false   # sinon la scène reste écrasée en noir
 
 ## Génère le monde (déterministe via la graine de session) : chaque poste obtient les
 ## MÊMES salles, donc les mêmes noms/contenu. Le boss suit le monde courant.
