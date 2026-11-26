@@ -29,6 +29,7 @@ const ENEMY_PROFILE_NAMES := {
 @export var enemy_type: int = Type.CHASER
 @export var elite: bool = false      # version renforcée (salles maudites, etc.)
 @export var hp_scale: float = 1.0    # coop : PV mis à l'échelle du nombre de joueurs
+@export var dmg_scale: float = 1.0   # coop : dégâts mis à l'échelle (événement « Fil du rasoir »)
 @export var affix: int = Affix.NONE  # trait spécial (véloce / explosif / vampirique / blindé)
 var _shield := 0                     # SHIELDED : coups absorbés restants
 
@@ -120,6 +121,9 @@ func _configure_type() -> void:
 	var mult := GameData.difficulty_mult() * (1.0 + 0.3 * GameData.loop_count)
 	max_health = int(max_health * mult)
 	damage = int(damage * mult)
+	# Événement coop « Fil du rasoir » : ennemis plus dangereux (parité avec le solo +40 %).
+	if dmg_scale != 1.0:
+		damage = maxi(1, int(damage * dmg_scale))
 	# Modificateurs NG+ (cumulatifs par palier).
 	if GameData.has_ng_mod("swift"):
 		speed *= 1.15

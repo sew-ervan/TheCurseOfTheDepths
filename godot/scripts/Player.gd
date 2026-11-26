@@ -999,6 +999,14 @@ func net_grant_relic(id: String) -> void:
 		return
 	grant_relic(id)
 
+## Or offert par l'hôte (événements de salle coop : cache / salle dorée / marchand).
+## Piloté par l'hôte ; appliqué chez le propriétaire (l'or est une ressource locale au joueur).
+@rpc("any_peer", "reliable")
+func net_add_gold(amount: int) -> void:
+	if not _from_host():
+		return
+	add_gold(clampi(amount, 0, 500))
+
 func heal(amount: int) -> void:
 	# Modificateur NG+ « Soins réduits ».
 	if GameData.has_ng_mod("scarce"):

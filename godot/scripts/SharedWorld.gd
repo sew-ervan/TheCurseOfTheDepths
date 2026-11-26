@@ -30,6 +30,7 @@ var _room_type := WorldGenerator.RoomType.START
 var _room_cleared := false            # salle de combat nettoyée (ou salle sûre)
 var _room_populated := false          # contenu réellement spawné (évite un « vide » prématuré)
 var _room_reward := false             # cette salle offre une relique à sa complétion
+var _room_event := ""                 # événement de salle actif (récompense appliquée au nettoyage)
 var _doors_open := false
 var _depth := 0                       # nb de salles de combat nettoyées (échelle de difficulté)
 var _won := false
@@ -561,6 +562,7 @@ func _host_populate_room(entered_dir: int) -> void:
 	var room := _room_at(_grid)
 	var already: bool = room.get("cleared", false)
 	_room_reward = false
+	_room_event = ""
 	match _room_type:
 		WorldGenerator.RoomType.BOSS:
 			if already:
@@ -606,6 +608,9 @@ func _finish_room(combat: bool) -> void:
 			_to_owner(p, "net_heal", [35])       # repos d'équipe après un combat
 		if _room_reward:
 			_grant_team_relic()
+		if _room_event != "":                    # récompense/pacte de l'événement de salle
+			_apply_event_reward(_room_event)
+			_room_event = ""
 
 func _grant_team_relic() -> void:
 	var id := GameData.random_relic()
@@ -613,18 +618,50 @@ func _grant_team_relic() -> void:
 		_to_owner(p, "net_grant_relic", [id])
 	net_toast.rpc("✦ %s" % GameData.relic_name(id))
 
+## Récompense coop d'un événement de salle, appliquée au nettoyage (hôte).
+## Pas de structure physique en coop (donjon partagé épuré) : l'effet passe par le canal
+## d'équipe existant (relique / soin / or), au plus près de la sémantique solo.
+##  - blessing (« Autel béni »)   -> relique d'équipe gratuite
+##  - bargain  (« Pacte interdit ») -> relique d'équipe + prix en PV (après le repos)
+##  - gilded   (« Salle dorée »)   -> gros butin d'or pour l'équipe
+##  - cache    (« Cache secrète ») -> or pour l'équipe
+##  - merchant (« Caravane »)      -> ravitaillement : soin + un peu d'or
+##  - glass    (« Fil du rasoir ») -> or bonus (le danger a déjà été subi dans la vague)
+func _apply_event_reward(ev: String) -> void:
+	var players := get_tree().get_nodes_in_group("players")
+	match ev:
+		"blessing":
+			_grant_team_relic()
+		"bargain":
+			_grant_team_relic()
+			for p in players:                      # le prix du pacte, payé APRÈS le repos (non létal)
+				_to_owner(p, "net_hit", [maxi(1, int(p.max_health * 0.2)), Vector2.ZERO])
+		"gilded":                                # la bannière a déjà été affichée à l'entrée
+			for p in players: _to_owner(p, "net_add_gold", [randi_range(25, 40)])
+		"cache":
+			for p in players: _to_owner(p, "net_add_gold", [randi_range(15, 25)])
+		"merchant":
+			for p in players:
+				_to_owner(p, "net_heal", [20])
+				_to_owner(p, "net_add_gold", [randi_range(12, 20)])
+		"glass":
+			for p in players: _to_owner(p, "net_add_gold", [randi_range(18, 30)])
+
 func _spawn_wave(extra: int, elite_bonus: float) -> void:
 	var s := GameData.ROOM_SIZE
 	var pool := _coop_pool()
 	# Événement de salle (variété, seedé -> identique sur tous les postes). Volet COMBAT en coop.
 	var ev: String = _room_at(_grid).get("event", "")
+	_room_event = ev                         # récompense/pacte appliqué au nettoyage (_finish_room)
 	var ev_afx := -1                         # affixe forcé (volatile) : -1 = aucun
 	var force_elite := false
+	var dmg_scale := 1.0                      # « Fil du rasoir » : ennemis plus dangereux
 	match ev:
 		"ambush", "dark": extra += 2
 		"horde": extra += 4
 		"elite_pack": force_elite = true; extra += 2
 		"volatile": ev_afx = Enemy.Affix.EXPLOSIVE
+		"glass": dmg_scale = 1.4
 	if ev == "lore":
 		var lid := "world_%d" % _world_idx
 		if not GameData.has_lore(lid): GameData.discover_lore(lid)
@@ -647,7 +684,7 @@ func _spawn_wave(extra: int, elite_bonus: float) -> void:
 		$EnemySpawner.spawn({
 			"t": pool[randi() % pool.size()], "id": _enemy_uid,
 			"x": randf_range(250, s.x - 250), "y": randf_range(220, s.y * 0.55),
-			"el": is_el, "hp": hp, "afx": afx,
+			"el": is_el, "hp": hp, "afx": afx, "dm": dmg_scale,
 		})
 		_enemy_uid += 1
 
@@ -684,6 +721,7 @@ func _make_enemy(data: Dictionary) -> Node:
 	e.enemy_type = data.t
 	e.elite = data.get("el", false)
 	e.hp_scale = data.get("hp", 1.0)
+	e.dmg_scale = data.get("dm", 1.0)
 	e.affix = data.get("afx", 0)
 	e.name = "e%d" % data.id
 	e.position = Vector2(data.x, data.y)
