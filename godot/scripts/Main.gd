@@ -1463,6 +1463,12 @@ func _animate_lobby_char(a: AnimatedSprite2D, frames: SpriteFrames) -> void:
 func _play_lobby_emote(id, e) -> void:
 	if _state != State.LOBBY:
 		return
+	# Sécurité : l'index d'emote vient d'un RPC `any_peer` (client potentiellement malveillant).
+	# Sans cette borne, un `_emote_rpc(9999)` forgé indexait EMOTES hors limites -> crash de TOUS
+	# les postes (l'emote est diffusée en call_local). On ignore tout index invalide.
+	var ei := int(e)
+	if ei < 0 or ei >= EMOTES.size():
+		return
 	var slot = _lobby_slots.get(int(id))
 	if slot == null or not is_instance_valid(slot):
 		return

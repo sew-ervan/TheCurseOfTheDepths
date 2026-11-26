@@ -22,6 +22,17 @@ Le risque venait des `@rpc("any_peer", …)`, appelables par n'importe quel clie
 Déjà sûrs (vérifiés) : `request_pull_lever` / `net_set_lever` / `net_collect_key` / `net_set_gates`
 (index validés, boucles bornées par `mini`), `request_carry` (`get_node_or_null`, états vérifiés).
 
+### Nouvelle passe RPC (2e audit)
+
+| RPC | Faille | Risque | Correctif |
+|-----|--------|--------|-----------|
+| `_emote_rpc` → `_play_lobby_emote` | **index d'emote non borné** : `EMOTES[int(e)]` indexé hors limites par un `_emote_rpc(9999)` forgé → **crash de TOUS les postes** (emote diffusée `call_local`) | **Élevé (DoS)** | borne `0 ≤ e < EMOTES.size()` au point d'usage ; index invalide ignoré |
+| `request_carry` | **expéditeur non validé** : un client pouvait déclencher le portage d'AUTRES joueurs (`sender ≠ carrier_id`) | Faible (grief) | on ne déclenche que SON propre portage (`sender == carrier_id`) |
+
+Revérifiés sûrs cette passe : `_set_class_rpc` / `_set_ready_rpc` (host-only + expéditeur ∈ peers + classe
+bornée), `request_pull_lever` (index `i`/`k` bornés, levier déjà tiré ignoré). Les RPC `net_add_gold` /
+`net_grant_relic` / `net_boss_hazard` (ajoutés récemment) sont hôte-autoritaires (`_from_host` / `authority`).
+
 ## Robustesse des sauvegardes
 
 Les fichiers `settings.cfg` / `meta.cfg` (locaux) peuvent être corrompus ou édités à la main.

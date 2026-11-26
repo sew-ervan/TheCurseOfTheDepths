@@ -529,6 +529,11 @@ func _nearest_downed_ally(me: Node2D) -> Node2D:
 func request_carry(carrier_id: int, target_id: int) -> void:
 	if not multiplayer.is_server():
 		return
+	# Autorité : on ne peut déclencher QUE SON PROPRE portage. Sans cette vérification, un
+	# client pouvait piloter le portage d'autres joueurs (sender ≠ carrier) -> grief.
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != carrier_id:
+		return
 	_apply_carry(carrier_id, target_id)
 
 ## Hôte : met à jour l'état porteur/porté (via RPC sur les deux joueurs).
