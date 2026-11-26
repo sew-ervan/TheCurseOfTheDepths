@@ -279,6 +279,9 @@ func _apply_class_stats() -> void:
 	# Déblocage « Œil affûté » : +10% critique.
 	if GameData.is_unlocked("crit"):
 		crit_chance += 10
+	# Présage de run (boon) : bonus de dégâts / vitesse éventuel.
+	damage *= GameData.omen_dmg_mult()
+	speed *= GameData.omen_speed_mult()
 	health = max_health
 	armor = max_armor
 
@@ -957,6 +960,8 @@ func add_gold(amount: int) -> void:
 	# Relique « Bourse du Gredin » : +50% sur les gains d'or.
 	if amount > 0 and "greed" in relics:
 		amount = int(amount * 1.5)
+	if amount > 0:
+		amount = int(amount * GameData.omen_gold_mult())   # présage « Nuée vorace »
 	gold = max(0, gold + amount)
 
 func add_keys(amount: int) -> void:

@@ -197,6 +197,7 @@ func _show_difficulty() -> void:
 	GameData.daily_mode = false        # partie normale (pas la run quotidienne)
 	GameData.daily_mods = []           # purge des modificateurs imposés du défi
 	GameData.clear_loadout()           # nouvelle partie : on repart sans stuff hérité
+	GameData.roll_run_omen()           # présage éventuel pour cette run (variété)
 	_state = State.DIFFICULTY
 	_ui = _make_screen(GameData.L("difficulty"), [
 		{"text": GameData.L("easy"), "cb": func(): _start_hub(GameData.Difficulty.EASY)},

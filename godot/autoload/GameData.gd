@@ -1567,7 +1567,52 @@ func active_ng_mods() -> Array:
 	var out: Array = []
 	for i in mini(ngplus_tier(), NGPLUS_MODS.size()):
 		out.append(NGPLUS_MODS[i]["id"])
+	# Présage de run : son « bane » s'ajoute aux modificateurs actifs.
+	if run_omen.has("bane") and not out.has(run_omen["bane"]):
+		out.append(run_omen["bane"])
 	return out
+
+# ------------------------------------------------------------------ Présages (variété)
+## Présage = modificateur de run tiré à l'entrée du donjon : une contrainte (bane, via
+## les effets de modificateurs EXISTANTS) compensée par un bonus (boon). Varie les parties.
+var run_omen: Dictionary = {}     # {bane, boon, fr, en} ou vide
+var omen_relic_given := false     # relique de départ du présage « Famine » déjà accordée ?
+
+const OMENS := [
+	{"bane": "elites", "boon": "gold",  "fr": "Nuée vorace — plus d'élites, mais +50 % d'or", "en": "Ravenous swarm — more elites, but +50% gold"},
+	{"bane": "tough",  "boon": "dmg",   "fr": "Chair coriace — ennemis endurcis, mais +20 % de dégâts", "en": "Tough flesh — hardened foes, but +20% damage"},
+	{"bane": "scarce", "boon": "relic", "fr": "Famine — soins réduits, mais une relique au départ", "en": "Famine — scarce healing, but a starting relic"},
+	{"bane": "swift",  "boon": "speed", "fr": "Tempête — ennemis plus rapides, mais +15 % de vitesse", "en": "Storm — swifter foes, but +15% move speed"},
+]
+
+## Tire un présage pour la run (40 % de chance), hors quotidien / nocturne. Idempotent par run.
+func roll_run_omen() -> void:
+	run_omen = {}
+	omen_relic_given = false
+	if daily_mode or nightmare_mode:
+		return
+	if randf() < 0.4:
+		run_omen = OMENS[randi() % OMENS.size()]
+
+func omen_text() -> String:
+	if run_omen.is_empty():
+		return ""
+	return String(run_omen.get("en" if language == Language.EN else "fr", ""))
+
+func _omen_boon() -> String:
+	return String(run_omen.get("boon", ""))
+
+func omen_gold_mult() -> float:
+	return 1.5 if _omen_boon() == "gold" else 1.0
+
+func omen_dmg_mult() -> float:
+	return 1.2 if _omen_boon() == "dmg" else 1.0
+
+func omen_speed_mult() -> float:
+	return 1.15 if _omen_boon() == "speed" else 1.0
+
+func omen_start_relic() -> bool:
+	return _omen_boon() == "relic"
 
 func has_ng_mod(id: String) -> bool:
 	return id in active_ng_mods()

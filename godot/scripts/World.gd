@@ -63,6 +63,12 @@ func _ready() -> void:
 	if not GameData.pending_run.is_empty():
 		_apply_run(GameData.pending_run)
 		GameData.pending_run = {}
+	# Présage de run : annonce (une fois) + relique de départ éventuelle (« Famine »).
+	if not GameData.run_omen.is_empty() and not GameData.omen_relic_given:
+		GameData.omen_relic_given = true
+		_toast("✦ " + GameData.omen_text())
+		if GameData.omen_start_relic() and _player != null:
+			_player.grant_relic(GameData.random_relic())
 	else:
 		_load_room(Vector2i(0, 0), GameData.ROOM_SIZE * 0.5)
 	_on_health_changed(_player.health, _player.max_health)
