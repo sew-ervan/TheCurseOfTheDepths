@@ -60,7 +60,26 @@ func generate_world(world_idx: int, difficulty: int, seed: int = 0) -> Array:
 		r.east = _is_pos_occupied(r.gx + 1, r.gy, world)
 		r.west = _is_pos_occupied(r.gx - 1, r.gy, world)
 
+	# 6. Événements de salle (variété) : affectés aux salles NORMALES, SEEDÉS via _rng ->
+	#    reproductibles à graine égale (parité solo/coop, reprise de partie).
+	for r in world:
+		if r.type == RoomType.NORMAL:
+			r["event"] = _roll_event(world_idx)
+
 	return world
+
+## Tire un événement éligible au monde courant (ou "" = aucun), pondéré par fréquence.
+func _roll_event(world_idx: int) -> String:
+	if _rng.randf() >= GameData.EVENT_CHANCE:
+		return ""
+	var pool: Array = []
+	for id in GameData.ROOM_EVENTS:
+		var e: Dictionary = GameData.ROOM_EVENTS[id]
+		if world_idx < int(e.get("min_world", 0)):
+			continue
+		for i in int(e.get("weight", 1)):
+			pool.append(id)
+	return pool[_rng.randi() % pool.size()] if not pool.is_empty() else ""
 
 func _add_special(world: Array, world_idx: int, type: int, force_far: bool = false) -> void:
 	var attempts := 0

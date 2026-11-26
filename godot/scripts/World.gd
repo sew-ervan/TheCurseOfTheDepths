@@ -605,6 +605,10 @@ func _apply_room_ambient(data: Dictionary) -> void:
 			data["fog"] = not data["dark"] and GameData.current_world() >= 1 and roll >= 0.80
 		dark = data.get("dark", false)
 		fog = data.get("fog", false)
+	# Événement de salle « Ténèbres » : force l'obscurité (identité de la rencontre).
+	if data.get("event", "") == "dark":
+		dark = true
+		fog = false
 	_amb.color = _amb_base.darkened(0.5) if dark else _amb_base
 	_set_fog(fog)
 	if dark:

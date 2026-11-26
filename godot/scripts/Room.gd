@@ -25,6 +25,7 @@ var _pickups: Array = []           # [{node, kind, value}]  kind = "gold"/"heal"
 var _crates: Array = []            # [{rect, node, hp}]
 var _chests: Array = []            # [{rect, node, opened}]
 var _has_merchant := false
+var _glass := false                # événement « Fil du rasoir » : + dégâts ennemis / + or
 var _merchant_rect := Rect2()
 var _has_casino := false
 var _casino_rect := Rect2()
@@ -64,6 +65,7 @@ func _ready() -> void:
 	_build_hazards()
 	_build_secrets()
 	_spawn_contents()
+	_apply_room_event()
 	_cleared = _count_enemies() == 0
 	if _cleared:
 		room_data["cleared"] = true
@@ -342,6 +344,10 @@ func _build_secrets() -> void:
 		return
 	var s := GameData.ROOM_SIZE
 	var center := Vector2(rng.randf_range(320, s.x - 320), rng.randf_range(320, s.y - 320))
+	_spawn_secret_wall(center, rng)
+
+## Crée un mur cassable (à la bombe) cachant une récompense, à `center`.
+func _spawn_secret_wall(center: Vector2, rng: RandomNumberGenerator) -> void:
 	var size := Vector2(110, 110)
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -392,6 +398,59 @@ func _spawn_contents() -> void:
 		WorldGenerator.RoomType.SHOP:
 			_spawn_merchant()
 			_spawn_casino()
+
+## Applique l'événement de la salle (variété). Les combats se greffent SUR le contenu existant ;
+## les événements structurels (marchand, autel, bénédiction) n'apparaissent que s'il n'y en a
+## pas déjà. Ne se déclenche jamais sur une salle déjà nettoyée (revisite).
+func _apply_room_event() -> void:
+	if room_data.get("cleared", false):
+		return
+	var ev: String = room_data.get("event", "")
+	if ev == "":
+		return
+	match ev:
+		"ambush", "dark":
+			for i in randi_range(2, 3): _spawn_enemy()
+		"horde":
+			for i in 4: _spawn_enemy()
+		"elite_pack":
+			_spawn_enemy(true)
+			for i in 2: _spawn_enemy()
+		"cache":
+			var s := GameData.ROOM_SIZE
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash("cache,%d,%d,%d" % [room_data.get("gx", 0), room_data.get("gy", 0), GameData.run_seed])
+			_spawn_secret_wall(Vector2(rng.randf_range(340, s.x - 340), rng.randf_range(340, s.y - 340)), rng)
+		"lore":
+			_event_lore()
+		"merchant":
+			if not _has_merchant: _spawn_merchant()
+		"blessing":
+			if _pedestal.is_empty(): _spawn_relic_pedestal()
+		"gilded":
+			for i in 3: _spawn_crate()
+		"bargain":
+			if _altar.is_empty(): _spawn_devil_altar()
+		"glass":
+			_glass = true
+			for c in get_children():
+				if c.is_in_group("enemies"):
+					c.damage = int(c.damage * 1.4)
+		"volatile":
+			for c in get_children():
+				if c.is_in_group("enemies"):
+					c.affix = Enemy.Affix.EXPLOSIVE
+	# Bannière de feedback (identité de l'événement), au centre-haut de la salle.
+	var lbl := GameData.event_label(ev)
+	if lbl != "":
+		var s := GameData.ROOM_SIZE
+		GameData.spawn_floating_text(self, Vector2(s.x * 0.5, s.y * 0.4), lbl, GameData.event_color(ev), 32)
+
+## Événement « Murmure ancien » : découvre un fragment de lore du biome courant.
+func _event_lore() -> void:
+	var id := "world_%d" % GameData.current_world()
+	if not GameData.has_lore(id):
+		GameData.discover_lore(id)
 
 func _spawn_enemy(is_elite: bool = false) -> void:
 	var e := ENEMY_SCENE.instantiate()
@@ -680,6 +739,9 @@ func _drop_loot(pos: Vector2, is_boss: bool, is_elite: bool = false) -> void:
 			_spawn_pickup(pos, "heal", 10)
 		elif r < 0.58:
 			_spawn_pickup(pos, "bomb", 1)
+	# Événement « Fil du rasoir » : risque accru récompensé par de l'or supplémentaire.
+	if _glass and not is_boss:
+		_spawn_pickup(pos + Vector2(randf_range(-30, 30), randf_range(-30, 30)), "gold", randi_range(4, 9))
 
 func _check_cleared() -> void:
 	if not _cleared and _count_enemies() == 0:

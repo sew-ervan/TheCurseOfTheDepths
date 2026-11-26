@@ -1864,6 +1864,59 @@ func lore_text(id: String) -> String:
 func has_lore(id: String) -> bool:
 	return found_lore.has(id)
 
+# ------------------------------------------------------------------ événements de salle
+## Événements de salle : variété à l'échelle de la rencontre (en plus des présages de run).
+## Chaque entrée : cat (catégorie), min_world (profondeur requise), weight (fréquence relative).
+## L'affectation est SEEDÉE dans WorldGenerator -> reproductible à graine égale (parité solo/coop,
+## reprise de partie). Les effets sont appliqués par Room (solo) et SharedWorld (coop, combat).
+const EVENT_CHANCE := 0.33
+const ROOM_EVENTS := {
+	# Combat
+	"ambush":     {"cat": "combat", "min_world": 0, "weight": 5},
+	"horde":      {"cat": "combat", "min_world": 0, "weight": 4},
+	"elite_pack": {"cat": "combat", "min_world": 1, "weight": 4},
+	# Exploration
+	"cache":      {"cat": "explore", "min_world": 0, "weight": 4},
+	"lore":       {"cat": "explore", "min_world": 0, "weight": 3},
+	# Récompense
+	"merchant":   {"cat": "reward", "min_world": 1, "weight": 2},
+	"blessing":   {"cat": "reward", "min_world": 1, "weight": 2},
+	"gilded":     {"cat": "reward", "min_world": 0, "weight": 3},
+	# Risque / décision
+	"bargain":    {"cat": "risk", "min_world": 2, "weight": 2},
+	"glass":      {"cat": "risk", "min_world": 1, "weight": 2},
+	# Environnemental (identité de biome plus marquée aux mondes profonds)
+	"volatile":   {"cat": "env", "min_world": 2, "weight": 3},
+	"dark":       {"cat": "env", "min_world": 1, "weight": 3},
+}
+
+## Libellé localisé court d'un événement (bannière en jeu). fr/en inline (hors grande table L).
+func event_label(id: String) -> String:
+	var fr := {
+		"ambush": "Embuscade !", "horde": "Déferlante", "elite_pack": "Meute d'élite",
+		"cache": "Cache secrète", "lore": "Murmure ancien", "merchant": "Marchand errant",
+		"blessing": "Bénédiction", "gilded": "Salle dorée", "bargain": "Pacte tentant",
+		"glass": "Fil du rasoir", "volatile": "Air instable", "dark": "Ténèbres",
+	}
+	var en := {
+		"ambush": "Ambush!", "horde": "Onslaught", "elite_pack": "Elite pack",
+		"cache": "Hidden cache", "lore": "Ancient whisper", "merchant": "Wandering merchant",
+		"blessing": "Blessing", "gilded": "Gilded room", "bargain": "Tempting pact",
+		"glass": "Razor's edge", "volatile": "Volatile air", "dark": "Darkness",
+	}
+	var d: Dictionary = en if language == Language.EN else fr
+	return d.get(id, "")
+
+## Couleur de la bannière d'événement (par catégorie).
+func event_color(id: String) -> Color:
+	match ROOM_EVENTS.get(id, {}).get("cat", ""):
+		"combat": return Color(1.0, 0.45, 0.35)
+		"explore": return Color(0.6, 0.85, 1.0)
+		"reward": return Color(1.0, 0.85, 0.35)
+		"risk": return Color(0.85, 0.4, 0.9)
+		"env": return Color(0.65, 0.95, 0.65)
+		_: return Color.WHITE
+
 ## Table de stats APLATIE (méta persistantes + run courante + dérivées) évaluée par les conditions.
 func _eval_stats() -> Dictionary:
 	var s := meta_stats.duplicate(true)

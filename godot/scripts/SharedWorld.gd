@@ -616,6 +616,20 @@ func _grant_team_relic() -> void:
 func _spawn_wave(extra: int, elite_bonus: float) -> void:
 	var s := GameData.ROOM_SIZE
 	var pool := _coop_pool()
+	# Événement de salle (variété, seedé -> identique sur tous les postes). Volet COMBAT en coop.
+	var ev: String = _room_at(_grid).get("event", "")
+	var ev_afx := -1                         # affixe forcé (volatile) : -1 = aucun
+	var force_elite := false
+	match ev:
+		"ambush", "dark": extra += 2
+		"horde": extra += 4
+		"elite_pack": force_elite = true; extra += 2
+		"volatile": ev_afx = Enemy.Affix.EXPLOSIVE
+	if ev == "lore":
+		var lid := "world_%d" % _world_idx
+		if not GameData.has_lore(lid): GameData.discover_lore(lid)
+	if ev != "" and GameData.event_label(ev) != "":
+		net_toast.rpc(GameData.event_label(ev))
 	var count := 4 + _n + _world_idx + _depth + extra
 	var hp: float = 0.7 + 0.3 * _n
 	# Plus on est nombreux, plus les ennemis spéciaux (élites/affixes) sont fréquents.
@@ -624,9 +638,11 @@ func _spawn_wave(extra: int, elite_bonus: float) -> void:
 		elite_chance += 0.15
 	var afx_chance: float = min(0.05 + 0.03 * _world_idx + 0.03 * GameData.loop_count + 0.04 * (_n - 1), 0.35)
 	for k in count:
-		var is_el: bool = _world_idx >= 1 and randf() < elite_chance
+		var is_el: bool = (force_elite and k == 0) or (_world_idx >= 1 and randf() < elite_chance)
 		var afx := 0
-		if not is_el and _world_idx >= 1 and randf() < afx_chance:
+		if ev_afx >= 0 and not is_el:
+			afx = ev_afx                  # événement « Air instable » : tous explosifs
+		elif not is_el and _world_idx >= 1 and randf() < afx_chance:
 			afx = 1 + randi() % 4
 		$EnemySpawner.spawn({
 			"t": pool[randi() % pool.size()], "id": _enemy_uid,
