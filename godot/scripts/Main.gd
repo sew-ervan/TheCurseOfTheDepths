@@ -17,6 +17,16 @@ var _lobby_fx: CanvasLayer = null   # ambiance PERSISTANTE du lobby (survit aux 
 var _lobby_peer_count := -1         # suivi arrivées/départs (sons + réactions)
 var _friends_open := false          # l'écran Amis (en ligne) est-il affiché ?
 var _friends_status := ""           # dernier état de connexion au service d'amis
+var _lobby_slots: Dictionary = {}   # id du joueur -> panneau de son emplacement (pour les emotes)
+
+## Emotes du lobby (texte court + couleur ; pas de glyphe à risque).
+const EMOTES := [
+	["Salut !", "Hi!", Color(0.6, 0.9, 1.0)],
+	["GG", "GG", Color(0.95, 0.8, 0.3)],
+	["Prêt !", "Ready!", Color(0.5, 0.95, 0.5)],
+	["Haha !", "Haha!", Color(1.0, 0.7, 0.4)],
+	["GL HF", "GL HF", Color(0.85, 0.7, 1.0)],
+]
 
 ## Clics successifs sur le coin secret du menu : au 7e, débloque le Laboratoire.
 func _on_secret_tap() -> void:
@@ -69,6 +79,8 @@ func _ready() -> void:
 	GameData.daily_objective_done.connect(func(reward):
 		GameData.play_sfx("sfx_powerup", 0.0)
 		_show_toast(GameData.L("daily_obj_done") % reward))
+	# Emotes de lobby (locales en solo, diffusées en coop).
+	NetManager.emote_received.connect(_play_lobby_emote)
 	_show_menu()
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
@@ -1197,9 +1209,12 @@ func _show_lobby() -> void:
 	var skins := HBoxContainer.new()
 	skins.add_theme_constant_override("separation", 18)
 	skins.alignment = BoxContainer.ALIGNMENT_CENTER
+	_lobby_slots.clear()
 	for id in NetManager.peers:
 		var pr: Dictionary = NetManager.peers[id]
-		skins.add_child(_lobby_skin_slot(int(id), pr))
+		var slot := _lobby_skin_slot(int(id), pr)
+		_lobby_slots[int(id)] = slot
+		skins.add_child(slot)
 	v.add_child(skins)
 	# Choix de classe (5 classes).
 	var hb := HBoxContainer.new()
@@ -1211,6 +1226,21 @@ func _show_lobby() -> void:
 		cb.pressed.connect(func(): NetManager.set_class(i))
 		hb.add_child(cb)
 	v.add_child(hb)
+	# Emotes (sociales) : chaque emote joue une bulle + une fioriture sur ton perso (diffusée en coop).
+	var eh := HBoxContainer.new()
+	eh.add_theme_constant_override("separation", 6)
+	eh.alignment = BoxContainer.ALIGNMENT_CENTER
+	var en := GameData.language == GameData.Language.EN
+	for ei in EMOTES.size():
+		var eb := Button.new()
+		eb.text = EMOTES[ei][1 if en else 0]
+		eb.add_theme_font_size_override("font_size", GameData.fs(15))
+		eb.custom_minimum_size = Vector2(GameData.fs(92), GameData.fs(34))
+		_style_menu_button(eb)
+		var idx := ei
+		eb.pressed.connect(func(): NetManager.send_emote(idx))
+		eh.add_child(eb)
+	v.add_child(eh)
 	# Prêt.
 	var myid := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
 	var my_ready: bool = NetManager.peers.get(myid, {}).get("ready", false)
@@ -1338,6 +1368,7 @@ func _lobby_skin_slot(id: int, pr: Dictionary) -> Control:
 					112.0 - float(used.position.y + used.size.y) * sc)
 			box.add_child(a)
 			_animate_lobby_char(a, frames)
+			panel.set_meta("sprite", a)   # pour les fioritures d'emote
 	slot.add_child(box)
 	var nl := Label.new()
 	nl.text = pname
@@ -1398,6 +1429,33 @@ func _animate_lobby_char(a: AnimatedSprite2D, frames: SpriteFrames) -> void:
 			a.play("attack")
 		t.wait_time = randf_range(5.0, 11.0))
 	a.add_child(t)
+
+## Affiche une emote au-dessus de l'emplacement du joueur `id` + fioriture du perso.
+func _play_lobby_emote(id, e) -> void:
+	if _state != State.LOBBY:
+		return
+	var slot = _lobby_slots.get(int(id))
+	if slot == null or not is_instance_valid(slot):
+		return
+	GameData.play_sfx("collect", -2.0)
+	var en := GameData.language == GameData.Language.EN
+	var bubble := Label.new()
+	bubble.top_level = true           # ignore la mise en page du conteneur → position libre
+	bubble.text = EMOTES[int(e)][1 if en else 0]
+	bubble.add_theme_font_size_override("font_size", GameData.fs(22))
+	bubble.add_theme_color_override("font_color", EMOTES[int(e)][2])
+	bubble.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	bubble.add_theme_constant_override("outline_size", 6)
+	slot.add_child(bubble)
+	bubble.global_position = slot.global_position + Vector2(GameData.fs(30), -GameData.fs(18))
+	var tw := bubble.create_tween()
+	tw.tween_property(bubble, "global_position:y", bubble.global_position.y - GameData.fs(28), 1.0).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(bubble, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(bubble.queue_free)
+	# Fioriture : le perso joue « attack » une fois.
+	var spr = slot.get_meta("sprite", null)
+	if spr != null and is_instance_valid(spr) and spr.sprite_frames != null and spr.sprite_frames.has_animation("attack"):
+		spr.play("attack")
 
 func _on_players_changed() -> void:
 	if _state == State.LOBBY:

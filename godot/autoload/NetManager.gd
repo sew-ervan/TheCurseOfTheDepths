@@ -233,3 +233,20 @@ func _do_start(seed: int) -> void:
 	session_seed = seed
 	started = true
 	game_started.emit()
+
+# ------------------------------------------------------------------ emotes de lobby
+signal emote_received(id, e)
+
+## Envoie une emote (depuis le lobby). En solo : affichage local ; en coop : diffusée.
+func send_emote(e: int) -> void:
+	if active and multiplayer.has_multiplayer_peer():
+		rpc("_emote_rpc", e)
+	else:
+		emote_received.emit(1, e)
+
+@rpc("any_peer", "call_local", "reliable")
+func _emote_rpc(e: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if id == 0:
+		id = multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	emote_received.emit(id, e)
