@@ -967,6 +967,8 @@ func _open_pause_menu() -> void:
 		opts.append({"text": GameData.L("main_menu"), "cb": _end_coop})
 	else:
 		opts.append({"text": GameData.L("main_menu"), "cb": _confirm_leave_menu})
+	# Quitter le jeu directement depuis la pause (avec confirmation), sans repasser par le menu.
+	opts.append({"text": GameData.L("quit"), "cb": _confirm_quit_pause})
 	_ui = _make_screen(title, opts, false, Color(0, 0, 0, 0.55 if coop else 0.72))
 	# Fondu d'ouverture + rappel des touches en pied.
 	for ch in _ui.get_children():
@@ -1089,6 +1091,14 @@ func _confirm_quit() -> void:
 		{"text": GameData.L("quit"), "cb": func(): get_tree().quit()},
 		{"text": GameData.L("back"), "cb": _show_menu},
 	])
+
+## Confirmation de « Quitter le jeu » depuis la PAUSE : annuler revient au menu pause
+## (sans abandonner la run vers le menu principal), le jeu restant en pause.
+func _confirm_quit_pause() -> void:
+	_ui = _make_screen(GameData.L("quit_confirm"), [
+		{"text": GameData.L("quit"), "cb": func(): get_tree().quit()},
+		{"text": GameData.L("back"), "cb": _open_pause_menu},
+	], false, Color(0, 0, 0, 0.82))
 
 ## Multijoueur désactivé pour le moment : annoncé comme fonctionnalité à venir.
 ## (Le flux coop complet reste dans le code — il suffira de rebrancher `_show_multiplayer`
@@ -2026,6 +2036,24 @@ func _slider_row(text: String, value: float, cb: Callable, suffix := "%", min_v 
 ## Construit un écran plein cadre : fond, titre, et une pile de boutons.
 func _make_screen(title: String, options: Array, is_title := false, bg := Color(0.06, 0.05, 0.08, 1.0), stat_lines: Array = [], bg_tex := "") -> CanvasLayer:
 	_clear_ui()
+	# Adapte boutons/espacement pour que TOUTE la liste tienne à l'écran : sinon les dernières
+	# options (ex. « Quitter ») passaient SOUS le bord visible en 720p (menu à 10 entrées).
+	# Hauteur LOGIQUE de conception de l'UI (stretch canvas_items -> l'UI vit en 720, quelle
+	# que soit la taille de la fenêtre). On ne lit PAS la taille fenêtre (variable, trompeuse).
+	var _vp_h: float = float(ProjectSettings.get_setting("display/window/size/viewport_height", 720))
+	var _hdr: float = float(GameData.fs(56 if is_title else 40)) + 26.0
+	if is_title:
+		_hdr += float(GameData.fs(20)) + 12.0
+	_hdr += stat_lines.size() * (float(GameData.fs(24)) + 6.0) + 16.0
+	var _avail: float = _vp_h - _hdr - 100.0           # marges haut/bas (confort sous le dernier bouton)
+	var _n: int = options.size()
+	var _bsep: int = 12
+	var _bh: int = 50
+	while _n > 0 and _n * _bh + (_n - 1) * _bsep > _avail and _bh > 34:
+		_bh -= 2
+	if _n > 0 and _n * _bh + (_n - 1) * _bsep > _avail:
+		_bsep = 6
+	var _bfont: int = 26 if _bh >= 44 else 22
 	var layer := CanvasLayer.new()
 	layer.layer = 10
 	var back := ColorRect.new()
@@ -2047,7 +2075,7 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 	layer.add_child(center)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", _bsep)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(vbox)
 
@@ -2084,8 +2112,8 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 	for opt in options:
 		var btn := Button.new()
 		btn.text = opt.text
-		btn.custom_minimum_size = Vector2(360, 50)
-		btn.add_theme_font_size_override("font_size", GameData.fs(26))
+		btn.custom_minimum_size = Vector2(360, _bh)
+		btn.add_theme_font_size_override("font_size", GameData.fs(_bfont))
 		btn.pressed.connect(opt.cb)
 		_style_menu_button(btn)
 		vbox.add_child(btn)
