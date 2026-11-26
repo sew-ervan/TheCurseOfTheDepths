@@ -327,6 +327,25 @@ func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounce
 		"b": clampi(bounces, 0, 8), "o": owner_id, "fp": true, "poison": false, "arrow": arrow, "crit": crit,
 	})
 
+## Zone dangereuse TÉLÉGRAPHIÉE d'un boss (mécanique signature) — cf. SharedWorld.boss_hazard.
+func boss_hazard(pos: Vector2, radius: float, delay: float, dmg: int, col: Color) -> void:
+	if not multiplayer.is_server():
+		return
+	net_boss_hazard.rpc(pos, radius, delay, col)
+	var dmgc: int = clampi(dmg, 0, 500)
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		for p in get_tree().get_nodes_in_group("players"):
+			if p.is_downed:
+				continue
+			if p.has_method("is_invincible") and p.is_invincible():
+				continue
+			if p.global_position.distance_to(pos) <= radius:
+				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0]))
+
+@rpc("authority", "reliable", "call_local")
+func net_boss_hazard(pos: Vector2, radius: float, delay: float, col: Color) -> void:
+	GameData.spawn_hazard_telegraph(self, pos, radius, delay, col)
+
 ## Projectile d'ENNEMI (host-autoritaire). Appelé directement par l'IA (qui tourne sur l'hôte).
 func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, poison: bool) -> void:
 	if not multiplayer.is_server():

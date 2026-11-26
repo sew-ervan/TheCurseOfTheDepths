@@ -1123,6 +1123,58 @@ func spawn_shockwave(world_node: Node, world_pos: Vector2) -> void:
 	tw.parallel().tween_method(func(v: float): mat.set_shader_parameter("strength", v), 0.028, 0.0, 0.45)
 	tw.tween_callback(layer.queue_free)
 
+# ------------------------------------------------------------------ hazards télégraphés (boss)
+## Télégraphe de zone dangereuse (mécanique de boss) : un disque rouge pulsant grandit sur
+## place pendant `delay` secondes (fenêtre de réaction CLAIRE), puis détone en éclat + onde.
+## PUREMENT COSMÉTIQUE : tourne sur TOUS les postes (solo & clients coop) ; les dégâts sont
+## résolus par l'autorité (la salle en solo, l'hôte en coop). `color` donne l'identité du boss.
+func spawn_hazard_telegraph(parent: Node, pos: Vector2, radius: float, delay: float, color: Color = Color(0.95, 0.25, 0.2)) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var tex := light_texture()
+	var sc := radius / 128.0
+	# Anneau de contour (télégraphe) : grossit de 0 au rayon plein pendant le délai.
+	var ring := Sprite2D.new()
+	ring.texture = tex
+	ring.global_position = pos
+	ring.z_index = -6
+	ring.modulate = Color(color.r, color.g, color.b, 0.0)
+	ring.scale = Vector2.ZERO
+	parent.add_child(ring)
+	# Marqueur de zone au sol (opacité faible, délimite clairement le rayon d'impact).
+	var fill := Sprite2D.new()
+	fill.texture = tex
+	fill.global_position = pos
+	fill.z_index = -7
+	fill.scale = Vector2(sc, sc)
+	fill.modulate = Color(color.r, color.g, color.b, 0.0)
+	parent.add_child(fill)
+	var tw := ring.create_tween()
+	tw.tween_property(ring, "scale", Vector2(sc, sc), delay)
+	tw.parallel().tween_property(ring, "modulate:a", 0.75, delay * 0.6)
+	tw.parallel().tween_property(fill, "modulate:a", 0.32, delay)
+	# Pulsation d'alerte à l'approche de la détonation.
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(fill): return
+		fill.modulate = Color(1.0, 0.95, 0.7, 0.85)   # flash blanc-chaud = IMPACT
+		play_sfx("hit", -2.0)
+		var out := fill.create_tween()
+		out.tween_property(fill, "scale", Vector2(sc * 1.15, sc * 1.15), 0.18)
+		out.parallel().tween_property(fill, "modulate:a", 0.0, 0.35)
+		out.tween_callback(fill.queue_free))
+	tw.parallel().tween_callback(func() -> void:
+		if is_instance_valid(ring): ring.queue_free()).set_delay(delay + 0.05)
+	spawn_shockwave_delayed(parent, pos, delay)
+
+## Onde de choc différée (synchronisée avec la détonation d'un hazard).
+func spawn_shockwave_delayed(world_node: Node, world_pos: Vector2, delay: float) -> void:
+	if world_node == null or not is_instance_valid(world_node):
+		return
+	var t := world_node.get_tree().create_timer(delay)
+	t.timeout.connect(func() -> void:
+		if is_instance_valid(world_node):
+			spawn_shockwave(world_node, world_pos))
+
 # ------------------------------------------------------------------ cinématiques (letterbox)
 ## Bandes noires cinématographiques qui glissent en place. Réutilisable (éveil de boss, dialogue
 ## du Reflet, événements). Compatible pause (process_mode ALWAYS). hide_letterbox() pour refermer.

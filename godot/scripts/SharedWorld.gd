@@ -718,6 +718,27 @@ func spawn_enemy_at(type: int, pos: Vector2) -> void:
 	_enemy_uid += 1
 	$EnemySpawner.spawn({"t": type, "id": 100000 + _enemy_uid, "x": pos.x, "y": pos.y})
 
+## Zone dangereuse TÉLÉGRAPHIÉE d'un boss (mécanique signature). L'hôte diffuse le visuel à
+## tous les postes puis, après le délai, applique les dégâts aux joueurs dans le rayon
+## (routés chez leur propriétaire). Esquivable : la fenêtre d'alerte est la même partout.
+func boss_hazard(pos: Vector2, radius: float, delay: float, dmg: int, col: Color) -> void:
+	if not multiplayer.is_server():
+		return
+	net_boss_hazard.rpc(pos, radius, delay, col)
+	var dmgc: int = clampi(dmg, 0, 500)
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		for p in get_tree().get_nodes_in_group("players"):
+			if p.is_downed:
+				continue
+			if p.has_method("is_invincible") and p.is_invincible():
+				continue
+			if p.global_position.distance_to(pos) <= radius:
+				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0]))
+
+@rpc("authority", "reliable", "call_local")
+func net_boss_hazard(pos: Vector2, radius: float, delay: float, col: Color) -> void:
+	GameData.spawn_hazard_telegraph(self, pos, radius, delay, col)
+
 ## Affixe EXPLOSIF (coop) : détonation host-autoritaire. Blesse les joueurs debout dans
 ## le rayon (dégâts routés chez leur propriétaire) et diffuse l'éclat sur tous les postes.
 func explosion_hit(pos: Vector2, radius: float, dmg: int) -> void:

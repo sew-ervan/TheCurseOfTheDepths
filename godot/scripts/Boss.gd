@@ -39,6 +39,11 @@ var _idle_t := 0.0
 var _boss_scale := 1.0
 var _second_form := false
 var _spiral_ang := 0.0        # angle courant de la spirale (patterns tournants)
+# --- Mécanique SIGNATURE (identité de combat propre à chaque boss) ---
+# Chaque boss déclenche périodiquement sa mécanique distinctive (zones télégraphiées,
+# appel de horde, sceau, secousse sismique…), qui s'intensifie selon la phase.
+var _sig_t := 6.0             # délai avant la 1re mécanique signature (l'ouverture reste « lisible »)
+var _echo_i := 0              # Créateur : index du boss dont il rejoue la mécanique
 
 # Cinématique d'entrée : à l'activation, le boss "se réveille" (grandit + rugit) et
 # reste INVULNÉRABLE tant qu'elle dure — évite de le tuer avant qu'il puisse agir.
@@ -202,6 +207,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 
 	_run_patterns()              # coop-aware (projectiles/invocations routés vers l'hôte)
+	_boss_signature(delta)       # mécanique distinctive du boss (zones télégraphiées, etc.)
 	_procedural_anim()
 
 	if _coop:
@@ -333,6 +339,147 @@ func _run_patterns() -> void:
 	if _lunge_t <= 0.0 and phase == 2 and (world_idx == 3 or world_idx == 6):
 		if _special_t > 3.5 and randf() < 0.02:
 			_lunge_t = 0.6
+
+# ------------------------------------------------------------------ mécanique SIGNATURE
+## Couleur de zone propre au boss (identité visuelle de la mécanique).
+func _hazard_color() -> Color:
+	if reflection:
+		return Color(0.8, 0.25, 0.95)
+	match world_idx:
+		0: return Color(0.55, 0.8, 0.3)      # gobelin : vert sauvage
+		1: return Color(0.4, 0.9, 0.5)       # liche : vert nécrotique
+		2: return Color(1.0, 0.45, 0.15)     # démone : feu
+		3: return Color(0.82, 0.6, 0.25)     # golem : terre/ambre
+		4: return Color(0.5, 0.72, 1.0)      # aetherax : éther
+		5: return Color(1.0, 0.4, 1.0)       # créateur : magenta
+		6: return Color(0.72, 0.4, 0.95)     # ombre : violet
+		_: return Color(0.95, 0.25, 0.2)
+
+## Zone dangereuse TÉLÉGRAPHIÉE : disque d'alerte qui grandit `delay` s puis détone.
+## Lisible et esquivable (fenêtre de réaction nette). Dégâts résolus par l'autorité :
+## la salle en solo (contre `target`), l'hôte en coop (contre tous les joueurs du rayon).
+func _hazard(pos: Vector2, radius: float, delay: float, dmg: int) -> void:
+	if _coop:
+		if multiplayer.is_server():
+			var cw := get_tree().get_first_node_in_group("coop_world")
+			if cw and cw.has_method("boss_hazard"):
+				cw.boss_hazard(pos, radius, delay, dmg, _hazard_color())
+		return
+	GameData.spawn_hazard_telegraph(get_parent(), pos, radius, delay, _hazard_color())
+	var tgt := target
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		if tgt == null or not is_instance_valid(tgt):
+			return
+		if tgt.has_method("is_invincible") and tgt.is_invincible():
+			return
+		if tgt.global_position.distance_to(pos) <= radius:
+			tgt.take_damage(dmg, (tgt.global_position - pos).normalized() * 320.0))
+
+func _arena_center() -> Vector2:
+	var ox: float = GameData.room_index_at(global_position.x) * GameData.room_stride()
+	return Vector2(ox + GameData.ROOM_SIZE.x * 0.5, GameData.ROOM_SIZE.y * 0.5)
+
+func _player_pos() -> Vector2:
+	return target.global_position if (target and is_instance_valid(target)) else _arena_center()
+
+## Appel de renforts en éventail autour du boss (identité « commandant de horde »).
+func _warband(n: int) -> void:
+	for i in n:
+		var off := Vector2.from_angle(TAU * i / maxi(1, n)) * 120.0
+		_spawn_sibling(Enemy.Type.CHASER, global_position + off)
+
+## Déclenche la mécanique distinctive selon le boss, sur une cadence qui s'accélère par phase.
+func _boss_signature(delta: float) -> void:
+	_sig_t -= delta
+	if _sig_t > 0.0:
+		return
+	var base := 9.0 - 1.6 * (phase - 1)
+	if _enraged:
+		base *= 0.7
+	_sig_t = maxf(3.0, base)
+	var hdmg: int = maxi(8, int(damage * 0.8))
+	if reflection:
+		_sig_reflection(hdmg)
+		return
+	match world_idx:
+		0: _sig_gobelin(hdmg)
+		1: _sig_liche(hdmg)
+		2: _sig_demon(hdmg)
+		3: _sig_golem(hdmg)
+		4: _sig_aetherax(hdmg)
+		5: _sig_createur(hdmg)
+		6: _sig_ombre(hdmg)
+		_: _sig_liche(hdmg)
+
+## 0 — Roi Gobelin : appel de la horde (renforts) + écrasement télégraphié en phase 2+.
+func _sig_gobelin(hdmg: int) -> void:
+	GameData.play_sfx("sfx_boss_roar", -7.0)
+	_warband(2 + phase)
+	if phase >= 2:
+		_hazard(_player_pos(), 150.0, 0.9, hdmg)
+
+## 1 — Roi Liche : champs nécrotiques télégraphiés sous le joueur + invocation de morts.
+func _sig_liche(hdmg: int) -> void:
+	var pp := _player_pos()
+	_hazard(pp, 140.0, 1.0, hdmg)
+	_hazard(pp + Vector2.from_angle(randf() * TAU) * 180.0, 140.0, 1.1, hdmg)
+	if phase >= 2:
+		_p_summon()
+
+## 2 — Reine Démoniaque : sceau infernal — anneau de zones qui enferme, force vers le centre.
+func _sig_demon(hdmg: int) -> void:
+	var c := _arena_center()
+	var count: int = 5 + 2 * phase
+	for i in count:
+		var p := c + Vector2.from_angle(TAU * i / count + _spiral_ang) * 320.0
+		_hazard(p, 130.0, 1.0, hdmg)
+	_spiral_ang += 0.6
+
+## 3 — Roi Golem : secousse sismique (grande onde centrée sur lui) + chutes de rochers + charge.
+func _sig_golem(hdmg: int) -> void:
+	_hazard(global_position, 260.0, 1.1, hdmg)
+	var c := _arena_center()
+	for i in (2 + phase):
+		var p := c + Vector2(randf_range(-500, 500), randf_range(-320, 320))
+		_hazard(p, 120.0, 1.0, maxi(6, hdmg - 4))
+	if phase >= 2 and _lunge_t <= 0.0:
+		_lunge_t = 0.6
+
+## 4 — Aetherax : convergence — zones aux quatre coins (géométrie cosmique) + sous le joueur.
+func _sig_aetherax(hdmg: int) -> void:
+	var c := _arena_center()
+	var ex := GameData.ROOM_SIZE.x * 0.33
+	var ey := GameData.ROOM_SIZE.y * 0.28
+	for off in [Vector2(-ex, -ey), Vector2(ex, -ey), Vector2(-ex, ey), Vector2(ex, ey)]:
+		_hazard(c + off, 150.0, 1.0, hdmg)
+	if phase >= 2:
+		_hazard(_player_pos(), 150.0, 0.9, hdmg)
+
+## 5 — Le Créateur : « écho des anciens » — rejoue en rotation la mécanique d'un boss créé par lui.
+func _sig_createur(hdmg: int) -> void:
+	_echo_i = (_echo_i + 1) % 4
+	match _echo_i:
+		0: _sig_gobelin(hdmg)
+		1: _sig_liche(hdmg)
+		2: _sig_demon(hdmg)
+		_: _sig_golem(hdmg)
+
+## 6 — L'Ombre Primordiale : alterne sceau et champs, plus dense (synthèse de tous les boss).
+func _sig_ombre(hdmg: int) -> void:
+	if int(_idle_t) % 2 == 0:
+		_sig_demon(hdmg)
+	else:
+		_sig_liche(hdmg)
+		_hazard(_player_pos(), 150.0, 0.85, hdmg)
+
+## Reflet : zones de corruption sous le joueur, densité croissante par phase.
+func _sig_reflection(hdmg: int) -> void:
+	var pp := _player_pos()
+	_hazard(pp, 150.0, 0.9, hdmg)
+	if phase >= 2:
+		_hazard(pp + Vector2.from_angle(randf() * TAU) * 160.0, 140.0, 1.0, hdmg)
+	if phase >= 3:
+		_hazard(_arena_center(), 240.0, 1.1, hdmg)
 
 ## Exécute l'attaque choisie par l'IA via les patterns existants (type -> pattern).
 ## L'animation suit le type d'attaque (pas de coup d'épée sur un sort).
