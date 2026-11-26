@@ -402,7 +402,13 @@ func play_sfx(name: String, volume_db: float = 0.0) -> void:
 	p.stream = SFX[name]
 	p.volume_db = volume_db
 	p.pitch_scale = Secret.pitch_mult(true)   # « Laboratoire » : pitch/aléa éventuel
+	# Légère variation de hauteur sur les sons TRÈS répétés → moins mécanique/lassant.
+	if name in VARIED_SFX:
+		p.pitch_scale *= randf_range(0.93, 1.07)
 	p.play()
+
+## Sons fréquents qui gagnent une micro-variation de hauteur (anti-répétition).
+const VARIED_SFX := ["hit", "attack", "collect", "sfx_dash", "coin"]
 
 ## Petit son d'UI (navigation/validation des menus), plus discret.
 ## Volume d'interface réglable séparément des SFX (50 = défaut).
