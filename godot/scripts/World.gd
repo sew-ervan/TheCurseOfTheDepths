@@ -789,6 +789,9 @@ func _process(_delta: float) -> void:
 					GameData.play_sfx("hit")
 					_show_boss_intro()
 					_update_objective()
+					var _b = _room.get_active_boss() if _room.has_method("get_active_boss") else null
+					if _b != null and _b.has_signal("boss_say") and not _b.boss_say.is_connected(_boss_say):
+						_b.boss_say.connect(_boss_say)
 
 ## Inventaire (TAB) : panneau récapitulatif du stuff du joueur ; met le jeu en pause.
 func _toggle_inventory() -> void:
@@ -865,6 +868,64 @@ func _toast(msg: String) -> void:
 	await get_tree().create_timer(2.2).timeout
 	if is_instance_valid(_toast_label):
 		_toast_label.visible = false
+
+# --- Bannière de dialogue de boss (mise en scène, non bloquante) ---
+var _bdlg: CanvasLayer
+var _bdlg_panel: PanelContainer
+var _bdlg_name: Label
+var _bdlg_text: Label
+var _bdlg_portrait: TextureRect
+var _bdlg_tw: Tween
+func _build_boss_dialog() -> void:
+	_bdlg = CanvasLayer.new(); _bdlg.layer = 16
+	add_child(_bdlg)
+	_bdlg_panel = PanelContainer.new()
+	_bdlg_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_bdlg_panel.offset_left = -360; _bdlg_panel.offset_right = 360
+	_bdlg_panel.offset_top = -150; _bdlg_panel.offset_bottom = -40
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.05, 0.09, 0.92)
+	sb.border_color = Color(0.85, 0.3, 0.3, 0.9)
+	sb.set_border_width_all(2); sb.set_corner_radius_all(10); sb.set_content_margin_all(14)
+	_bdlg_panel.add_theme_stylebox_override("panel", sb)
+	_bdlg.add_child(_bdlg_panel)
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14)
+	_bdlg_portrait = TextureRect.new()
+	_bdlg_portrait.custom_minimum_size = Vector2(84, 84)
+	_bdlg_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hb.add_child(_bdlg_portrait)
+	var vb := VBoxContainer.new(); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bdlg_name = Label.new()
+	_bdlg_name.add_theme_font_size_override("font_size", 22)
+	_bdlg_name.add_theme_color_override("font_color", Color(0.95, 0.75, 0.3))
+	vb.add_child(_bdlg_name)
+	_bdlg_text = Label.new()
+	_bdlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bdlg_text.custom_minimum_size = Vector2(600, 0)
+	_bdlg_text.add_theme_font_size_override("font_size", 19)
+	_bdlg_text.add_theme_color_override("font_color", Color(0.92, 0.9, 0.95))
+	vb.add_child(_bdlg_text)
+	hb.add_child(vb)
+	_bdlg_panel.add_child(hb)
+
+## Affiche une réplique de boss (portrait + nom + texte), fondu, non bloquant, anti-chevauchement.
+func _boss_say(bname: String, text: String) -> void:
+	if _bdlg == null or not is_instance_valid(_bdlg):
+		_build_boss_dialog()
+	_bdlg_name.text = bname
+	_bdlg_text.text = "« %s »" % text
+	var b = _room.get_active_boss() if (_room and _room.has_method("get_active_boss")) else null
+	if b != null and b.get("_sprite") != null:
+		_bdlg_portrait.texture = b._sprite.texture
+	_bdlg.visible = true
+	_bdlg_panel.modulate.a = 0.0
+	if _bdlg_tw != null and _bdlg_tw.is_valid():
+		_bdlg_tw.kill()
+	_bdlg_tw = create_tween()
+	_bdlg_tw.tween_property(_bdlg_panel, "modulate:a", 1.0, 0.25)
+	_bdlg_tw.tween_interval(3.6)
+	_bdlg_tw.tween_property(_bdlg_panel, "modulate:a", 0.0, 0.5)
+	_bdlg_tw.tween_callback(func(): if is_instance_valid(_bdlg): _bdlg.visible = false)
 
 func _grant_free_relic() -> void:
 	var relic := GameData.random_relic()

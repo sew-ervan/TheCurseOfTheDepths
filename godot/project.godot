@@ -26,6 +26,7 @@ UI="*res://autoload/UI.gd"
 Secret="*res://autoload/Secret.gd"
 FriendsClient="*res://autoload/FriendsClient.gd"
 DiscordPresence="*res://autoload/DiscordPresence.gd"
+BossDialogue="*res://autoload/BossDialogue.gd"
 
 [display]
 

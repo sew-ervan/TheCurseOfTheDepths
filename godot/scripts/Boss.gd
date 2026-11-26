@@ -13,6 +13,20 @@ var active: bool = true          # dormant tant que le joueur ne l'a pas défié
 var reflection := false
 var reflection_class := 0
 signal phase_changed(phase: int)
+signal boss_say(bname, text)        # dialogue contextuel (affiché par World)
+var _taunt_t := 9.0                 # minuterie de provocation périodique
+var _said_low := false              # réplique « PV bas » jouée une fois
+var _said_class := false            # réaction à la classe jouée une fois
+
+## Émet une réplique contextuelle (anti-chevauchement, anti-répétition). Bosses 0..6.
+func _say(trigger: String, force := false) -> void:
+	if reflection or world_idx < 0 or world_idx > 6:
+		return
+	if not BossDialogue.can_speak(force):
+		return
+	var t := BossDialogue.line(world_idx, trigger)
+	if t != "":
+		boss_say.emit(boss_name, t)
 
 var _atk_t := 0.0
 var _special_t := 0.0
@@ -156,6 +170,17 @@ func _physics_process(delta: float) -> void:
 		return
 	_atk_t += delta
 	_special_t += delta
+	# Réaction à la classe du joueur (une fois, en début de combat).
+	if not _said_class:
+		_said_class = true
+		var cl := BossDialogue.class_line(GameData.selected_class)
+		if not reflection and world_idx >= 0 and world_idx <= 6 and cl != "" and BossDialogue.can_speak():
+			boss_say.emit(boss_name, cl)
+	# Provocations périodiques pendant le combat.
+	_taunt_t -= delta
+	if _taunt_t <= 0.0:
+		_taunt_t = randf_range(13.0, 19.0)
+		_say("taunt")
 	_fight_t += delta
 	AIBrain.tick_cooldowns(_ai_cd, delta)
 	if not _enraged and _fight_t > ENRAGE_TIME:
@@ -405,9 +430,24 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 			speed *= 1.2
 			_base_tint = Color(1.0, 0.2, 0.25)
 			phase_changed.emit(3)
-	elif phase == 1 and health < max_health / 2:
-		phase = 2
-		_base_tint = Color(1, 0.4, 0.4)
+	else:
+		# Bosses normaux : 3 phases (2/3 puis 1/3 des PV) — vrais changements (patterns
+		# plus denses via `phase` dans _run_patterns) + réplique de phase.
+		if phase == 1 and health < max_health * 2 / 3:
+			phase = 2
+			_base_tint = Color(1, 0.4, 0.4)
+			phase_changed.emit(2)
+			_say("phase2")
+		elif phase == 2 and health < max_health / 3:
+			phase = 3
+			speed *= 1.15
+			_base_tint = Color(1, 0.25, 0.3)
+			phase_changed.emit(3)
+			_say("phase3")
+	# Réplique « acculé » (une fois, sous 20 % de PV).
+	if not _said_low and health > 0 and health < max_health * 0.2:
+		_said_low = true
+		_say("low")
 	# Créateur : seconde forme quand il tombe la première fois.
 	if world_idx == 5 and health <= 0 and not _second_form:
 		health = max_health
@@ -417,6 +457,7 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 		_boss_scale *= 1.6
 		return
 	if health <= 0:
+		_say("defeat", true)                                                 # dernière réplique (prioritaire)
 		GameData.spawn_shockwave(get_parent(), global_position)              # onde de choc
 		GameData.spawn_dissolve(get_parent(), _sprite, Color(0.85, 0.4, 1.0)) # désagrégation
 		spawn_death_particles(40, 6.0)
