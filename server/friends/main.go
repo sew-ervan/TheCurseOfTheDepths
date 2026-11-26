@@ -55,13 +55,22 @@ type Store struct {
 	dataPath  string
 	// anti-abus : horodatage de la dernière action par token (limitation de débit simple)
 	lastAction map[string]int64
+	// anti-flood de comptes : dernière inscription par IP
+	lastReg map[string]int64
 }
 
 const onlineWindow = 60 // secondes : en ligne si vu il y a moins de 60 s
 
+// Corps JSON maximal accepté (les requêtes de ce service sont minuscules) : borne
+// anti-DoS (épuisement mémoire par corps géant). Au-delà -> 400.
+const maxBody = 8 << 10 // 8 KiB
+
+// Taille max de la table anti-abus avant purge (évite une croissance mémoire non bornée).
+const rateMapCap = 50000
+
 func newStore(dataPath string) *Store {
 	s := &Store{byCode: map[string]*Player{}, byToken: map[string]*Player{},
-		dataPath: dataPath, lastAction: map[string]int64{}}
+		dataPath: dataPath, lastAction: map[string]int64{}, lastReg: map[string]int64{}}
 	s.load()
 	return s
 }
@@ -94,14 +103,59 @@ func (s *Store) online(p *Player) bool {
 	return time.Now().Unix()-p.LastSeen < onlineWindow
 }
 
-// Limitation de débit : au plus une action toutes les ~200 ms par token (anti-spam).
+// Limitation de débit : au plus une action toutes les ~150 ms par token (anti-spam).
+// Appelé sous s.mu. Purge la table si elle grossit trop (anti-fuite mémoire).
 func (s *Store) allow(token string) bool {
 	now := time.Now().UnixMilli()
+	if len(s.lastAction) > rateMapCap {
+		for k, t := range s.lastAction {
+			if now-t > 60000 { // > 60 s d'inactivité : on oublie
+				delete(s.lastAction, k)
+			}
+		}
+	}
 	if last, ok := s.lastAction[token]; ok && now-last < 150 {
 		return false
 	}
 	s.lastAction[token] = now
 	return true
+}
+
+// Anti-flood d'inscription : au plus une inscription toutes les 2 s par IP. Appelé sous s.mu.
+func (s *Store) allowRegister(ip string) bool {
+	now := time.Now().UnixMilli()
+	if len(s.lastReg) > rateMapCap {
+		for k, t := range s.lastReg {
+			if now-t > 60000 {
+				delete(s.lastReg, k)
+			}
+		}
+	}
+	if last, ok := s.lastReg[ip]; ok && now-last < 2000 {
+		return false
+	}
+	s.lastReg[ip] = now
+	return true
+}
+
+// Adresse IP du client (sans le port) pour la limitation par IP.
+func clientIP(r *http.Request) string {
+	host := r.RemoteAddr
+	for i := len(host) - 1; i >= 0; i-- {
+		if host[i] == ':' {
+			return host[:i]
+		}
+	}
+	return host
+}
+
+// Enveloppe un handler : borne la taille du corps (anti-DoS mémoire). La borne de corps
+// s'applique à la lecture du Body par les handlers.
+func harden(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		h(w, r)
+	}
 }
 
 func writeJSON(w http.ResponseWriter, code int, v interface{}) {
@@ -110,10 +164,12 @@ func writeJSON(w http.ResponseWriter, code int, v interface{}) {
 	json.NewEncoder(w).Encode(v)
 }
 
+// Authentifie via l'en-tête X-Token UNIQUEMENT. On n'accepte PAS le token en query
+// string : il fuirait dans les journaux d'accès / l'historique des proxies.
 func (s *Store) auth(r *http.Request) *Player {
 	tok := r.Header.Get("X-Token")
 	if tok == "" {
-		tok = r.URL.Query().Get("token")
+		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -124,6 +180,10 @@ func (s *Store) auth(r *http.Request) *Player {
 
 // POST /register {name} -> {id, token}
 func (s *Store) handleRegister(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, 405, map[string]string{"error": "method"})
+		return
+	}
 	var body struct{ Name string `json:"name"` }
 	json.NewDecoder(r.Body).Decode(&body)
 	if body.Name == "" {
@@ -134,6 +194,11 @@ func (s *Store) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Anti-flood : limite la création de comptes par IP (évite de remplir la mémoire).
+	if !s.allowRegister(clientIP(r)) {
+		writeJSON(w, 429, map[string]string{"error": "rate"})
+		return
+	}
 	p := &Player{
 		ID: s.newCode(), Token: randHex(16), Name: body.Name,
 		Friends: map[string]bool{}, Incoming: map[string]bool{},
@@ -374,7 +439,8 @@ func (s *Store) save() {
 		return
 	}
 	data, _ := json.MarshalIndent(s.byCode, "", "  ")
-	os.WriteFile(s.dataPath, data, 0o644)
+	// 0o600 : le fichier contient les TOKENS (secrets) -> lisible par le seul propriétaire.
+	os.WriteFile(s.dataPath, data, 0o600)
 }
 
 func (s *Store) load() {
@@ -403,17 +469,27 @@ func main() {
 	flag.Parse()
 	s := newStore(*data)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/register", s.handleRegister)
-	mux.HandleFunc("/username", s.handleUsername)
-	mux.HandleFunc("/presence", s.handlePresence)
-	mux.HandleFunc("/search", s.handleSearch)
-	mux.HandleFunc("/request", s.handleRequest)
-	mux.HandleFunc("/respond", s.handleRespond)
-	mux.HandleFunc("/remove", s.handleRemove)
-	mux.HandleFunc("/block", s.handleBlock)
-	mux.HandleFunc("/invite", s.handleInvite)
-	mux.HandleFunc("/state", s.handleState)
+	// harden() borne la taille du corps de chaque requête (anti-DoS mémoire).
+	mux.HandleFunc("/register", harden(s.handleRegister))
+	mux.HandleFunc("/username", harden(s.handleUsername))
+	mux.HandleFunc("/presence", harden(s.handlePresence))
+	mux.HandleFunc("/search", harden(s.handleSearch))
+	mux.HandleFunc("/request", harden(s.handleRequest))
+	mux.HandleFunc("/respond", harden(s.handleRespond))
+	mux.HandleFunc("/remove", harden(s.handleRemove))
+	mux.HandleFunc("/block", harden(s.handleBlock))
+	mux.HandleFunc("/invite", harden(s.handleInvite))
+	mux.HandleFunc("/state", harden(s.handleState))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]bool{"ok": true}) })
+	// Timeouts : anti-Slowloris (connexions lentes qui bloquent les ressources) + borne d'en-têtes.
+	srv := &http.Server{
+		Addr:           *addr,
+		Handler:        mux,
+		ReadTimeout:    10 * time.Second,
+		WriteTimeout:   15 * time.Second,
+		IdleTimeout:    60 * time.Second,
+		MaxHeaderBytes: 16 << 10, // 16 KiB
+	}
 	log.Printf("Service d'amis sur http://%s (persistance: %q)", *addr, *data)
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	log.Fatal(srv.ListenAndServe())
 }

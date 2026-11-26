@@ -41,6 +41,31 @@ Un type ou un index invalide utilisé pour indexer un tableau planterait le jeu.
 - `gamepad_family` / `rumble` : `pads.is_empty()` vérifié avant `pads[0]`.
 - Collisions de projectiles : arrêt net sur mur (requête ponctuelle physique), pas de traversée.
 
+## Durcissement du service Go d'amis (`server/friends/main.go`)
+
+Service HTTP/JSON autonome (comptes par token, amis, invitations). Audit de la **surface
+d'attaque serveur** (Phase 6). Vulnérabilités trouvées et corrigées :
+
+| # | Vulnérabilité | Risque | Correctif | Vérifié |
+|---|---|---|---|---|
+| 1 | **Corps de requête non borné** : `json.Decode(r.Body)` lisait un corps illimité → épuisement mémoire | Élevé (DoS) | `http.MaxBytesReader` (8 KiB) sur toutes les routes via `harden()` | lecture bornée à 8 KiB |
+| 2 | **Aucun timeout serveur** : connexions lentes → Slowloris | Moyen (DoS) | `http.Server{Read/Write/IdleTimeout, MaxHeaderBytes}` | build OK |
+| 3 | **Token accepté en query string** (`?token=`) → fuite dans les journaux/proxies | Moyen (fuite de secret) | en-tête `X-Token` **uniquement** | `?token=` → 401 |
+| 4 | **`/register` sans limite** → création illimitée de comptes (flood mémoire) | Moyen-Élevé (DoS) | limite **par IP** (1 / 2 s) + méthode POST only | 2e inscription rapide → 429 ; GET → 405 |
+| 5 | **Fichier de données `0o644`** (world-readable) contenant les tokens | Moyen (secrets au repos) | `0o600` (propriétaire seul) | — |
+| 6 | **`lastAction` jamais purgé** → croissance mémoire non bornée | Faible | purge au-delà de 50 000 entrées inactives | — |
+
+Auth confirmée fonctionnelle après durcissement (en-tête X-Token → 200 ; inscription → token).
+
+### Risques résiduels du service (nécessitent une infrastructure réelle)
+- **TLS** : le service est en HTTP clair (le client par défaut vise `127.0.0.1`). Un déploiement
+  **public** DOIT être derrière un reverse-proxy TLS (le token transite sinon en clair). Documenté
+  dans `server/friends/README.md` ; non applicable en LAN/local.
+- **Tokens stockés en clair** (modèle « jeton de session porteur ») : atténué par `0o600` + en-tête
+  seul + TLS en prod. Un hachage côté serveur est possible mais non requis pour ce modèle.
+- Rate-limiting fin par action sociale (invite/block) : `request` est limité ; les autres actions
+  mutantes restent à débit modéré (non critiques — plafonds déjà en place, ex. 10 invitations max).
+
 ## Notes / hors périmètre
 
 - **Migration d'hôte transparente** impossible en ENet client-serveur (le serveur EST parti) :
