@@ -843,13 +843,10 @@ func _check_new_hazards(delta: float) -> void:
 func _apply_melee() -> void:
 	if not player.is_attacking:
 		return
-	# Frappe de l'ombre (Assassin, après dash) : critique garanti + bonus.
-	var shadow: bool = player.has_method("consume_shadow_strike") and player.consume_shadow_strike()
-	var crit: bool = shadow or player.roll_crit()
-	var mult := 2.6 if shadow else (2.0 if crit else 1.0)
-	# Rage (Berserker) et autres multiplicateurs de passif de classe.
-	mult *= player.class_atk_mult() if player.has_method("class_atk_mult") else 1.0
-	var mdmg := int(player.damage * mult)
+	# Coup résolu UNE fois dans Player.attack() (source unique solo/coop) : passifs de classe
+	# (Frappe de l'ombre, Rage), reliques et présages déjà intégrés -> on lit le résultat.
+	var crit: bool = player.swing_crit
+	var mdmg: int = player.swing_dmg
 	for c in get_children():
 		if c.is_in_group("enemies"):
 			var dir: Vector2 = (c.global_position - player.global_position).normalized()

@@ -68,6 +68,15 @@ var _shadow_ready := false    # passif Assassin : prochaine attaque critique (ap
 var _shadow_t := 0.0
 var _mage_charge := 0         # passif Mage : compteur de « Canalisation » (4e tir critique)
 
+# --- Coup de mêlée courant (SOURCE UNIQUE solo/coop) ---
+# Calculés UNE fois par coup dans attack(), côté PROPRIÉTAIRE du joueur : incluent les
+# passifs de classe (Frappe de l'ombre, Rage), les reliques et les présages — que la copie
+# distante du joueur chez l'hôte n'a PAS. Le solo (Room) comme le coop (hôte) lisent ces
+# valeurs au lieu de les recalculer -> mêmes règles de gameplay partout, et plus de
+# sous-dégâts en coop pour un joueur ayant ramassé une relique de dégâts.
+var swing_dmg := 0
+var swing_crit := false
+
 ## Multiplicateur de dégâts du passif de classe (Berserker « Rage » : +50 % à bas PV).
 func class_atk_mult() -> float:
 	if player_class == GameData.PlayerClass.BERSERKER and max_health > 0:
@@ -361,7 +370,7 @@ func _physics_process(delta: float) -> void:
 		if carried_by == 0:
 			velocity = Vector2.ZERO
 			move_and_slide()
-			_net_sync.rpc(global_position, facing_left, _frame, false, attack_id, melee_rect)
+			_net_sync.rpc(global_position, facing_left, _frame, false, attack_id, melee_rect, swing_dmg, swing_crit)
 		return
 
 	_tick_timers(delta)
@@ -468,16 +477,18 @@ func _physics_process(delta: float) -> void:
 	# Diffuse ma position/état d'attaque aux autres joueurs (l'hôte s'en sert pour
 	# résoudre la mêlée contre les ennemis).
 	if _coop:
-		_net_sync.rpc(global_position, facing_left, _frame, is_attacking, attack_id, melee_rect)
+		_net_sync.rpc(global_position, facing_left, _frame, is_attacking, attack_id, melee_rect, swing_dmg, swing_crit)
 
 @rpc("authority", "unreliable_ordered", "call_remote")
-func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int, mrect: Rect2) -> void:
+func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int, mrect: Rect2, sdmg: int = 0, scrit: bool = false) -> void:
 	_net_pos = pos
 	_remote_facing = facing
 	_remote_frame = frame
 	is_attacking = attacking
 	attack_id = aid
 	melee_rect = mrect
+	swing_dmg = sdmg          # coup résolu par le propriétaire -> l'hôte l'applique tel quel
+	swing_crit = scrit
 
 func _tick_timers(delta: float) -> void:
 	if _invincible_t > 0.0: _invincible_t -= delta
@@ -574,6 +585,14 @@ func attack(target: Vector2) -> void:
 		return
 	is_attacking = true
 	attack_id += 1
+	# Résolution du coup UNE seule fois ici (propriétaire-autoritaire) : passifs + reliques.
+	# Frappe de l'ombre (Assassin, après dash) = critique garanti + bonus de dégâts ;
+	# Rage (Berserker) via class_atk_mult ; crit normal sinon.
+	var shadow: bool = consume_shadow_strike()
+	swing_crit = shadow or roll_crit()
+	var smult := 2.6 if shadow else (2.0 if swing_crit else 1.0)
+	smult *= class_atk_mult()
+	swing_dmg = int(damage * smult)
 	GameData.play_sfx("attack")
 	if "lifesteal" in relics:            # Amulette Vampirique : soin à chaque coup
 		heal(2)

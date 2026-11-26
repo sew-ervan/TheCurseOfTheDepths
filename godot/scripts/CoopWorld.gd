@@ -300,7 +300,18 @@ func _make_enemy(data: Dictionary) -> Node:
 	e.elite = data.get("el", false)
 	e.name = "e%d" % data.id
 	e.position = Vector2(data.x, data.y)
+	e.died.connect(func(_p): _on_enemy_died())   # stats + passif Paladin (parité solo/coop)
 	return e
+
+## Un ennemi meurt (host-autoritaire) : stats de kill + passif PALADIN « Lumière » (soin).
+func _on_enemy_died() -> void:
+	if not multiplayer.is_server():
+		return
+	GameData.stat_add("kills")
+	GameData.register_kill()
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.player_class == GameData.PlayerClass.PALADIN:
+			_to_owner(p, "net_heal", [4])
 
 # --- Projectiles (host-autoritaire) ---
 ## Un joueur demande un tir ; seul l'hôte spawn le projectile (répliqué aux clients).
@@ -356,7 +367,8 @@ func _physics_process(delta: float) -> void:
 			# id d'attaque unique par (joueur, coup) pour ne toucher qu'une fois.
 			var aid: int = str(p.name).to_int() * 100000 + p.attack_id
 			var dir: Vector2 = (e.global_position - p.global_position).normalized()
-			e.try_melee_hit(p.melee_rect, int(p.damage), aid, dir * 300.0)
+			# Coup résolu par le propriétaire (passifs + reliques + crit), comme en solo.
+			e.try_melee_hit(p.melee_rect, p.swing_dmg, aid, dir * 300.0, p.swing_crit)
 	# Impacts des projectiles ENNEMIS sur les joueurs (dégât appliqué chez le propriétaire).
 	for proj in $Projectiles.get_children():
 		if proj.from_player:
@@ -376,7 +388,7 @@ func _physics_process(delta: float) -> void:
 		var consumed := false
 		for e in enemies:
 			if e.get_bounds().has_point(proj.global_position):
-				e.take_damage(proj.damage, proj.direction * 200.0)
+				e.take_damage(proj.damage, proj.direction * 200.0, proj.crit)
 				proj.on_hit()
 				consumed = true
 				break

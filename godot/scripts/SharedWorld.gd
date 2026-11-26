@@ -472,6 +472,11 @@ func _on_enemy_died() -> void:
 		return
 	GameData.stat_add("kills")
 	GameData.register_kill()
+	# Passif PALADIN « Lumière » : soin à chaque élimination (parité solo). En équipe, chaque
+	# Paladin se soigne sur les kills de l'équipe (routé chez son propriétaire).
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.player_class == GameData.PlayerClass.PALADIN:
+			_to_owner(p, "net_heal", [4])
 	net_combo.rpc(GameData.combo)
 
 @rpc("authority", "unreliable", "call_remote")
@@ -750,8 +755,10 @@ func _physics_process(delta: float) -> void:
 	for p in players:
 		if not p.is_attacking:
 			continue
-		var crit: bool = p.roll_crit()
-		var mdmg: int = int(p.damage * (2.0 if crit else 1.0))
+		# Coup résolu par le PROPRIÉTAIRE (passifs de classe + reliques + présages inclus),
+		# synchronisé via _net_sync -> parité totale avec le solo. L'hôte applique tel quel.
+		var crit: bool = p.swing_crit
+		var mdmg: int = p.swing_dmg
 		var aid: int = str(p.name).to_int() * 100000 + p.attack_id
 		for e in enemies:
 			var dir: Vector2 = (e.global_position - p.global_position).normalized()
