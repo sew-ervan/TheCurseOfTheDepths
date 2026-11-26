@@ -108,6 +108,21 @@ Auth confirmée fonctionnelle après durcissement (en-tête X-Token → 200 ; in
 - Rate-limiting fin par action sociale (invite/block) : `request` est limité ; les autres actions
   mutantes restent à débit modéré (non critiques — plafonds déjà en place, ex. 10 invitations max).
 
+## Contrôles automatisés (Phase 7)
+
+Outil Go autonome **`tools/secscan/`** (stdlib, gratuit, hors-ligne, intégrable avant un build / en
+CI). Ne modifie rien. Deux contrôles : **secrets en dur** (`.gd`/`.go`) et **RPC `any_peer` non
+gardés** (absence de validation d'expéditeur/autorité ou de bornes dans le corps). Code de sortie 1
+si problème CRITIQUE (gating CI).
+
+- **Validé** contre des cas connus : un RPC `any_peer` sans garde ET une clé `sk_live_…` sont tous
+  deux signalés (code 1) ; les faux positifs (`token=""`, en-têtes `X-Token`) sont ignorés.
+- **Dernier scan du dépôt : 0 problème** → aucun secret en dur, et TOUS les RPC `any_peer` du projet
+  sont gardés (confirme le durcissement des audits 1 & 2).
+
+Suite complète avant distribution (cf. `tools/secscan/README.md`) : `secscan` + `test_anticheat.gd`
++ `test_launch.gd` (Godot headless, FAILS 0) + `go vet`/`go build` du service d'amis.
+
 ## Notes / hors périmètre
 
 - **Migration d'hôte transparente** impossible en ENet client-serveur (le serveur EST parti) :
