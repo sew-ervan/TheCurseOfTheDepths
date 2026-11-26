@@ -318,7 +318,22 @@ func run_time_str() -> String:
 var _music: AudioStreamPlayer
 var _current_music := ""
 
+## Diagnostic de lancement (mission « rétablir le lancement »). Trace chaque étape du
+## passage menu -> gameplay pour localiser une éventuelle panne. DÉSACTIVÉ par défaut dans
+## un build distribué (release) ; activable même en release via l'argument `--launchdebug`.
+## N'affiche aucune donnée sensible : seulement des étapes de lancement nommées.
+var launch_debug := false
+
+## Journalise une étape de lancement si le diagnostic est actif. `detail` reste non sensible.
+func launch_step(step: String, detail: String = "") -> void:
+	if launch_debug:
+		if detail != "":
+			print("[LAUNCH] %s — %s" % [step, detail])
+		else:
+			print("[LAUNCH] %s" % step)
+
 func _ready() -> void:
+	launch_debug = OS.is_debug_build() or ("--launchdebug" in OS.get_cmdline_args())
 	_setup_input_map()
 	load_ach_catalog()          # catalogue de succès (généré par tools/achievements)
 	load_daily_catalog()        # défis quotidiens (générés par tools/daily)

@@ -194,6 +194,7 @@ func _show_menu() -> void:
 		_ui.add_child(hot)
 
 func _show_difficulty() -> void:
+	GameData.launch_step("Clic JOUER reçu -> écran de difficulté")
 	GameData.daily_mode = false        # partie normale (pas la run quotidienne)
 	GameData.daily_mods = []           # purge des modificateurs imposés du défi
 	GameData.clear_loadout()           # nouvelle partie : on repart sans stuff hérité
@@ -207,6 +208,7 @@ func _show_difficulty() -> void:
 	])
 
 func _start_hub(diff: int) -> void:
+	GameData.launch_step("Difficulté choisie -> chargement du campement (HUB)", "diff=%d" % diff)
 	GameData.difficulty = diff
 	_state = State.HUB
 	_clear_ui()
@@ -214,13 +216,19 @@ func _start_hub(diff: int) -> void:
 	get_tree().paused = false
 	GameData.play_music("res://assets/sounds/music_menu.ogg", "res://assets/sounds/music_1.ogg")
 	_current = HUB_SCENE.instantiate()
+	if _current == null:
+		GameData.launch_step("ÉCHEC : HUB non instancié -> retour menu")
+		_show_menu()
+		return
 	add_child(_current)
 	_current.enter_dungeon.connect(_start_dungeon)
+	GameData.launch_step("HUB prêt (joueur contrôlable, porte -> donjon)")
 	# Onboarding : au tout premier campement de la sauvegarde.
 	if not GameData.tutorial_seen:
 		_show_tutorial()
 
 func _start_dungeon() -> void:
+	GameData.launch_step("Porte franchie -> initialisation du donjon (SOLO)", "classe=%d" % GameData.selected_class)
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
@@ -232,9 +240,14 @@ func _start_dungeon() -> void:
 	GameData.run_seed = GameData.daily_seed() if GameData.daily_mode else randi()
 	GameData.reset_run_stats()
 	_current = WORLD_SCENE.instantiate()
+	if _current == null:
+		GameData.launch_step("ÉCHEC : monde SOLO non instancié -> retour menu")
+		_show_menu()
+		return
 	add_child(_current)
 	_current.died.connect(_on_died)
 	_current.completed.connect(_on_completed)
+	GameData.launch_step("Donjon SOLO opérationnel (gameplay actif)")
 
 func _resume_run() -> void:
 	var d := GameData.load_run()
@@ -1480,6 +1493,7 @@ func _on_host_left() -> void:
 	], false, Color(0.25, 0.1, 0.1, 0.9))
 
 func _start_coop() -> void:
+	GameData.launch_step("game_started reçu -> initialisation COOP", "mode=%d peers=%d" % [NetManager.coop_mode, NetManager.peers.size()])
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
@@ -1489,8 +1503,13 @@ func _start_coop() -> void:
 	# Route vers le mode choisi par l'hôte (synchronisé) : partagé ou énigmes.
 	var scene := COOP_PUZZLE_SCENE if NetManager.coop_mode == 1 else COOP_SCENE
 	_current = scene.instantiate()
+	if _current == null:
+		GameData.launch_step("ÉCHEC : monde COOP non instancié -> retour menu")
+		_end_coop()
+		return
 	_current.session_ended.connect(_end_coop)
 	add_child(_current)
+	GameData.launch_step("Monde COOP opérationnel (gameplay actif)")
 
 func _end_coop() -> void:
 	NetManager.leave()
