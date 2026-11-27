@@ -119,6 +119,7 @@ var _net_pos := Vector2.ZERO
 var _remote_facing := false
 var _remote_frame := 0
 var is_downed := false           # à terre (coop) : ne bouge plus, un allié peut réanimer
+var is_dead := false             # MORT (solo) : état bloquant au niveau LOGIQUE (pas qu'un visuel)
 var carried_by := 0              # id du peer qui nous porte (0 = personne)
 var carrying := 0                # id du peer que JE porte (0 = personne)
 
@@ -381,6 +382,13 @@ func _physics_process(delta: float) -> void:
 		_drive_anim()                 # vraie anim dessinée côté distant (basée position lissée)
 		return
 
+	# MORT (solo) : blocage au niveau LOGIQUE — aucune entrée, aucune attaque, aucun déplacement,
+	# indépendamment de la pause de l'arbre. Empêche définitivement de « continuer à jouer après la mort ».
+	if is_dead:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+
 	# À terre : figé. Si personne ne me porte, je diffuse ma position ; si un allié me
 	# porte, c'est LUI qui pilote ma position (net_carried_pos), je ne diffuse pas.
 	if _coop and is_downed:
@@ -634,7 +642,7 @@ func _drive_anim() -> void:
 		_anim.play(want)
 
 func attack(target: Vector2) -> void:
-	if is_dashing or _attack_t > 0.0:
+	if is_dead or is_downed or is_dashing or _attack_t > 0.0:
 		return
 	is_attacking = true
 	attack_id += 1
@@ -688,7 +696,7 @@ func roll_crit() -> bool:
 var _shot_crit := false        # le tir courant est-il critique (propagé au projectile)
 
 func shoot(target: Vector2) -> void:
-	if is_dashing or not can_shoot():
+	if is_dead or is_downed or is_dashing or not can_shoot():
 		return
 	var dir := (target - global_position).normalized()
 	_muzzle_flash(dir)                    # éclat de départ au canon (feel du tir)
@@ -815,7 +823,7 @@ func active_item_cooldown() -> int:
 	return int(ceil(_active_cd))
 
 func use_active_item() -> void:
-	if active_item == ActiveItem.NONE or _active_cd > 0.0:
+	if is_dead or is_downed or active_item == ActiveItem.NONE or _active_cd > 0.0:
 		return
 	match active_item:
 		ActiveItem.MEDKIT: heal(40); _active_max_cd = 20.0; GameData.play_sfx("sfx_holy", -2.0)
@@ -904,7 +912,7 @@ func _update_shake(delta: float) -> void:
 		_camera.offset = Vector2.ZERO
 
 func take_damage(dmg: int, knockback: Vector2) -> void:
-	if is_invincible() or is_downed:
+	if is_invincible() or is_downed or is_dead:   # un joueur mort/à terre ne subit plus rien
 		return
 	if is_attacking and _attack_t > 0.2:  # parry en plein swing
 		GameData.play_sfx("sfx_shield", -6.0)   # cliquetis de parade
@@ -950,8 +958,28 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 			shake(16.0)
 			GameData.play_sfx("collect")
 			health_changed.emit(health, max_health)
-		else:
+		elif not is_dead:                 # anti double-déclenchement de la mort
+			_enter_dead_state()
 			died.emit()
+
+## Entrée dans l'état MORT (solo) : neutralise le joueur au niveau LOGIQUE (pas qu'un visuel).
+## Appelé une seule fois. Fige la vélocité, coupe attaque/dash/effets, désactive la collision du
+## corps (ne bloque plus, ne subit plus), et pose un visuel de mort (corps à terre désaturé).
+func _enter_dead_state() -> void:
+	is_dead = true
+	velocity = Vector2.ZERO
+	is_attacking = false
+	is_dashing = false
+	_shield_t = 0.0
+	_overdrive_t = 0.0
+	_shadow_ready = false
+	_sprite.modulate = Color(0.4, 0.4, 0.45, 0.9)
+	_sprite.rotation = PI / 2.0            # couché
+	if _anim != null:
+		_anim.modulate = _sprite.modulate
+		_anim.rotation = _sprite.rotation
+	if has_node("Collision"):
+		$Collision.set_deferred("disabled", true)   # différé : sûr hors phase physique
 
 # --- À terre / réanimation (coop) ---
 @rpc("authority", "reliable", "call_local")

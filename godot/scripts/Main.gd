@@ -221,6 +221,7 @@ func _start_hub(diff: int) -> void:
 		_show_menu()
 		return
 	add_child(_current)
+	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # se fige à la pause (Main est ALWAYS, sinon hérité)
 	_current.enter_dungeon.connect(_start_dungeon)
 	GameData.launch_step("HUB prêt (joueur contrôlable, porte -> donjon)")
 	# Onboarding : au tout premier campement de la sauvegarde.
@@ -245,6 +246,7 @@ func _start_dungeon() -> void:
 		_show_menu()
 		return
 	add_child(_current)
+	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo : le monde se fige
 	_current.died.connect(_on_died)
 	_current.completed.connect(_on_completed)
 	GameData.launch_step("Donjon SOLO opérationnel (gameplay actif)")
@@ -266,6 +268,7 @@ func _resume_run() -> void:
 	GameData.reset_run_stats()
 	_current = WORLD_SCENE.instantiate()
 	add_child(_current)
+	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (reprise de run)
 	_current.died.connect(_on_died)
 	_current.completed.connect(_on_completed)
 
@@ -345,6 +348,7 @@ func _start_nightmare() -> void:
 	GameData.play_music("res://assets/sounds/music_boss.ogg", "res://assets/sounds/music_boss.ogg")
 	_current = WORLD_SCENE.instantiate()
 	add_child(_current)
+	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (affrontement nocturne)
 	_current.died.connect(_on_died)
 	_current.completed.connect(_on_completed)
 
@@ -1526,6 +1530,7 @@ func _start_coop() -> void:
 		return
 	_current.session_ended.connect(_end_coop)
 	add_child(_current)
+	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # coop : l'arbre n'est jamais figé -> tourne normalement
 	GameData.launch_step("Monde COOP opérationnel (gameplay actif)")
 
 func _end_coop() -> void:
