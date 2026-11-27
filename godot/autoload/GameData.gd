@@ -2574,6 +2574,14 @@ const STRINGS := {
 	"friends_title": {"fr": "Mes amis", "en": "My friends"},
 	"my_code": {"fr": "Ton code d'ami", "en": "Your friend code"},
 	"my_name": {"fr": "Ton pseudo", "en": "Your name"},
+	"avatar_pick": {"fr": "Photo de profil", "en": "Profile picture"},
+	"avatar_0": {"fr": "L'Ombre", "en": "The Shadow"},
+	"avatar_1": {"fr": "Chevalier", "en": "Knight"},
+	"avatar_2": {"fr": "Assassin", "en": "Assassin"},
+	"avatar_3": {"fr": "Mage", "en": "Mage"},
+	"avatar_4": {"fr": "Berserker", "en": "Berserker"},
+	"avatar_5": {"fr": "Rôdeur", "en": "Ranger"},
+	"avatar_6": {"fr": "Paladin", "en": "Paladin"},
 	"copy": {"fr": "Copier", "en": "Copy"},
 	"copied": {"fr": "Copié !", "en": "Copied!"},
 	"add_friend": {"fr": "Ajouter un ami", "en": "Add friend"},
@@ -3186,10 +3194,13 @@ func coin_texture() -> Texture2D:
 	return t
 
 # --- Photo de profil (avatar) --------------------------------------------------------------
-## Avatar par défaut (image fournie par le joueur, livrée avec le jeu). Comme elle est livrée,
-## elle s'affiche à l'identique chez TOUS les clients en multijoueur, sans transmission réseau.
-## Un avatar personnalisé PAR joueur (envoi réseau de l'image) est une extension future.
-func avatar_texture(_peer_id := 0) -> Texture2D:
+## Jeu d'avatars CHOISISSABLES, tous tirés d'art DÉJÀ présent (aucune fabrication) :
+##   0 = L'Ombre (image fournie, livrée avec le jeu)   1..6 = les 6 classes (frame idle dessinée).
+## Le choix est un simple ENTIER -> transmissible sur le réseau sans envoyer d'image (lobby coop).
+const AVATAR_COUNT := 7
+
+## Image d'ombre fournie (avatar par défaut / id 0). Livrée -> identique chez tous, sans réseau.
+func avatar_shadow_texture() -> Texture2D:
 	if _tex_cache.has("avatar_default"):
 		return _tex_cache["avatar_default"]
 	var t := load("res://assets/ui/avatar_default.png") as Texture2D
@@ -3198,9 +3209,73 @@ func avatar_texture(_peer_id := 0) -> Texture2D:
 	_tex_cache["avatar_default"] = t
 	return t
 
+## Texture d'un avatar de preset. id 0 = ombre ; 1..6 = frame idle HD de la classe (id-1),
+## via le même pack dessiné que le joueur/lobby (source unique). Replis en cascade -> jamais nul.
+func avatar_preset_texture(id: int) -> Texture2D:
+	id = clampi(id, 0, AVATAR_COUNT - 1)
+	if id == 0:
+		return avatar_shadow_texture()
+	var key := "avatar_preset:%d" % id
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var cls := id - 1
+	var t: Texture2D = null
+	var set_name := class_char_set(cls)
+	if set_name != "" and has_char_set(set_name):
+		var sf := build_char_frames(set_name)
+		if sf != null and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
+			var src := sf.get_frame_texture("idle", 0)
+			# La frame dessinée place un petit personnage au centre d'une grande cellule : on
+			# recadre sur sa boîte englobante pour qu'il REMPLISSE la vignette (sinon minuscule).
+			if src != null:
+				var im := src.get_image()
+				if im != null:
+					if im.is_compressed(): im.decompress()
+					im.convert(Image.FORMAT_RGBA8)
+					t = ImageTexture.create_from_image(_avatar_crop_content(im))
+	if t == null:
+		t = load(class_texture_path(cls)) as Texture2D   # repli : strip de base
+	if t == null:
+		t = avatar_shadow_texture()
+	_tex_cache[key] = t
+	return t
+
+## Recadre une image sur la boîte englobante de ses pixels opaques (+ petite marge), pour qu'un
+## sprite centré dans une grande cellule transparente remplisse le cadre de l'avatar.
+func _avatar_crop_content(img: Image) -> Image:
+	var w := img.get_width()
+	var h := img.get_height()
+	var minx := w; var miny := h; var maxx := -1; var maxy := -1
+	for y in h:
+		for x in w:
+			if img.get_pixelv(Vector2i(x, y)).a > 0.2:
+				minx = mini(minx, x); maxx = maxi(maxx, x)
+				miny = mini(miny, y); maxy = maxi(maxy, y)
+	if maxx < minx or maxy < miny:
+		return img                                   # image vide -> telle quelle
+	var pad := 3
+	minx = maxi(0, minx - pad); miny = maxi(0, miny - pad)
+	maxx = mini(w - 1, maxx + pad); maxy = mini(h - 1, maxy + pad)
+	var cw := maxx - minx + 1; var ch := maxy - miny + 1
+	var out := Image.create(cw, ch, false, Image.FORMAT_RGBA8)
+	out.blit_rect(img, Rect2i(minx, miny, cw, ch), Vector2i.ZERO)
+	return out
+
+## Vrai si l'avatar est un personnage (classe) -> l'afficher ENTIER (centré, marges) plutôt que
+## recadré plein cadre (l'ombre, elle, remplit le carré -> recadrage COVERED plus flatteur).
+func avatar_is_character(id: int) -> bool:
+	return clampi(id, 0, AVATAR_COUNT - 1) != 0
+
+## Avatar du joueur LOCAL (choix persistant dans Social). avatar_id >= 0 force un prets précis
+## (ex. l'avatar d'un pair en lobby). Conserve une signature sans argument pour les appels existants.
+func avatar_texture(avatar_id: int = -1) -> Texture2D:
+	var id: int = avatar_id if avatar_id >= 0 else int(Social.avatar)
+	return avatar_preset_texture(id)
+
 ## Construit un avatar ENCADRÉ (PanelContainer bordé or + image cadrée carré, recadrée sans
-## déformation). `tex` nul -> avatar par défaut (jamais de cadre vide). Taille en pixels logiques.
-func build_avatar(size: int, tex: Texture2D = null) -> Control:
+## déformation). `tex` nul -> avatar du joueur local. `cover` : recadre plein cadre (ombre) ou
+## montre l'image entière centrée (personnages). Taille en pixels logiques.
+func build_avatar(size: int, tex: Texture2D = null, cover: bool = true) -> Control:
 	var a: Texture2D = tex if tex != null else avatar_texture()
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(size, size)
@@ -3214,7 +3289,7 @@ func build_avatar(size: int, tex: Texture2D = null) -> Control:
 	var tr := TextureRect.new()
 	tr.texture = a
 	tr.custom_minimum_size = Vector2(size - 6, size - 6)
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED   # recadre carré sans déformer
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.clip_contents = true                          # ne déborde jamais du cadre
 	panel.add_child(tr)

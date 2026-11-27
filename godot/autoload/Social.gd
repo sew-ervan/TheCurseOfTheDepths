@@ -13,6 +13,8 @@ const ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 var uid: int = 0                 # identifiant 40 bits persistant (jamais montré tel quel)
 var player_code: String = ""     # code d'ami dérivé de l'uid (partageable : « XXXX-XXXX »)
 var player_name: String = ""
+var avatar: int = 0              # photo de profil choisie (0 = L'Ombre ; 1..6 = classes). Entier
+                                # -> transmissible en réseau sans envoyer d'image (voir NetManager).
 var friends: Dictionary = {}     # code -> {name, score, loop, class, ts}
 var scores: Array = []           # classement perso all-time (trié desc, max MAX_ENTRIES)
 
@@ -39,6 +41,12 @@ func ensure_identity() -> void:
 func set_player_name(n: String) -> void:
 	var v := n.strip_edges()
 	player_name = v.substr(0, 20) if v != "" else "Joueur"
+	_save()
+	changed.emit()
+
+## Choix de la photo de profil (0 = L'Ombre, 1..6 = classes). Borné, persistant.
+func set_avatar(id: int) -> void:
+	avatar = clampi(id, 0, 6)
 	_save()
 	changed.emit()
 
@@ -156,6 +164,7 @@ func _load() -> void:
 	uid = int(c.get_value("id", "uid", 0))
 	player_code = str(c.get_value("id", "code", ""))
 	player_name = str(c.get_value("id", "name", ""))
+	avatar = clampi(int(c.get_value("id", "avatar", 0)), 0, 6)
 	var fr = c.get_value("data", "friends", {})
 	friends = fr if fr is Dictionary else {}
 	var sc = c.get_value("data", "scores", [])
@@ -166,6 +175,7 @@ func _save() -> void:
 	c.set_value("id", "uid", uid)
 	c.set_value("id", "code", player_code)
 	c.set_value("id", "name", player_name)
+	c.set_value("id", "avatar", avatar)
 	c.set_value("data", "friends", friends)
 	c.set_value("data", "scores", scores)
 	c.save(SOCIAL_PATH)

@@ -59,7 +59,7 @@ func host_game() -> String:
 	active = true
 	peers = {1: {"name": _local_name(), "class": GameData.selected_class, "ready": false,
 		"code": Social.player_code, "score": Social.best_score(), "loop": Social.best_loop(),
-		"title": _local_title()}}
+		"title": _local_title(), "avatar": Social.avatar}}
 	players_changed.emit()
 	return ""
 
@@ -101,7 +101,7 @@ func _on_peer_disconnected(id: int) -> void:
 func _on_connected_to_server() -> void:
 	# Côté client : s'enregistrer auprès de l'hôte (avec code d'ami + meilleur score).
 	rpc_id(1, "_register_me", _local_name(), GameData.selected_class,
-		Social.player_code, Social.best_score(), Social.best_loop(), _local_title())
+		Social.player_code, Social.best_score(), Social.best_loop(), _local_title(), Social.avatar)
 
 func _on_connection_failed() -> void:
 	leave()
@@ -123,7 +123,7 @@ func _on_server_disconnected() -> void:
 const CLASS_COUNT := 6
 
 @rpc("any_peer", "reliable")
-func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0, title := "") -> void:
+func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0, title := "", avatar := 0) -> void:
 	if not is_host:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -137,6 +137,7 @@ func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0,
 		"score": clampi(int(score), 0, 100_000_000),
 		"loop": clampi(int(loop), 0, 100_000),
 		"title": str(title).substr(0, 28),
+		"avatar": clampi(int(avatar), 0, GameData.AVATAR_COUNT - 1),
 	}
 	_broadcast_peers()
 

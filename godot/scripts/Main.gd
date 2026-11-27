@@ -224,7 +224,8 @@ func _show_menu() -> void:
 	prof.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	prof.offset_left = 16; prof.offset_top = 14
 	prof.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prof.add_child(GameData.build_avatar(GameData.fs(52)))
+	var my_av: int = int(Social.avatar) if Social else 0
+	prof.add_child(GameData.build_avatar(GameData.fs(52), GameData.avatar_preset_texture(my_av), not GameData.avatar_is_character(my_av)))
 	var pn := Label.new()
 	var who := Social.player_name if (Social and Social.player_name != "") else GameData.L("my_name")
 	pn.text = who
@@ -722,6 +723,9 @@ func _show_friends(initial := true) -> void:
 	# Bandeau d'état de connexion (toujours visible).
 	v.add_child(_friends_status_line())
 	v.add_child(HSeparator.new())
+	# Choix de la PHOTO DE PROFIL (identité locale, indépendante du serveur d'amis en ligne).
+	v.add_child(_avatar_picker())
+	v.add_child(HSeparator.new())
 	if not FriendsClient.enabled():
 		_build_friends_setup(v)
 		_ui = panel.layer
@@ -865,14 +869,45 @@ func _friends_header(txt: String) -> Control:
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return h
 
+## Sélecteur de PHOTO DE PROFIL : rangée des avatars (L'Ombre + 6 classes). Le choix est local et
+## persistant (Social.avatar) et voyage en lobby coop. Clic = sélection + rafraîchit l'écran.
+func _avatar_picker() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var lbl := Label.new()
+	lbl.text = GameData.L("avatar_pick")
+	lbl.add_theme_font_size_override("font_size", GameData.fs(18))
+	lbl.add_theme_color_override("font_color", Color(0.9, 0.86, 0.72))
+	box.add_child(lbl)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var cur: int = int(Social.avatar) if Social else 0
+	for id in GameData.AVATAR_COUNT:
+		var cell := GameData.build_avatar(GameData.fs(46), GameData.avatar_preset_texture(id), not GameData.avatar_is_character(id))
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		cell.tooltip_text = GameData.L("avatar_%d" % id)
+		if id == cur:
+			cell.modulate = Color(1, 1, 1)             # sélectionné : plein éclat
+		else:
+			cell.modulate = Color(0.78, 0.78, 0.82)    # non sélectionné : légèrement estompé
+		var chosen := id
+		cell.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				Social.set_avatar(chosen)
+				GameData.play_sfx("sfx_collect", -8.0)
+				call_deferred("_show_friends"))
+		row.add_child(cell)
+	box.add_child(row)
+	return box
+
 ## Une ligne d'ami : pastille en ligne/hors ligne, nom, activité, inviter, retirer.
 func _friend_row(f: Dictionary) -> Control:
 	var code := String(f.get("code", ""))
 	var online := bool(f.get("online", false))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
-	# Avatar de l'ami (repli sur l'avatar par défaut tant que les PP personnalisées ne sont pas
-	# transmises par le service d'amis).
-	var av := GameData.build_avatar(GameData.fs(30))
+	# Avatar de l'ami (repli sur L'Ombre tant que les PP personnalisées ne sont pas transmises
+	# par le service d'amis en ligne).
+	var av := GameData.build_avatar(GameData.fs(30), GameData.avatar_shadow_texture())
 	av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(av)
 	var dot := ColorRect.new(); dot.custom_minimum_size = Vector2(12, 12)
@@ -1462,10 +1497,11 @@ func _lobby_skin_slot(id: int, pr: Dictionary) -> Control:
 	host_lbl.add_theme_font_size_override("font_size", GameData.fs(13))
 	host_lbl.add_theme_color_override("font_color", UI.GOLD_L)
 	slot.add_child(host_lbl)
-	# Photo de profil encadrée du joueur (identité visuelle en lobby). Avatar par défaut livré
-	# -> identique chez tous les clients, pas de transmission réseau nécessaire.
+	# Photo de profil encadrée du joueur (identité visuelle en lobby). L'avatar CHOISI par chaque
+	# joueur est transmis en réseau (entier dans les identités de pairs) -> chacun voit le bon.
+	var av_id: int = int(pr.get("avatar", 0))
 	var av_row := CenterContainer.new()
-	av_row.add_child(GameData.build_avatar(GameData.fs(40), GameData.avatar_texture(id)))
+	av_row.add_child(GameData.build_avatar(GameData.fs(40), GameData.avatar_preset_texture(av_id), not GameData.avatar_is_character(av_id)))
 	slot.add_child(av_row)
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(150, 118)
