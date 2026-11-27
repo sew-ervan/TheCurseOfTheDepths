@@ -97,9 +97,11 @@ func _configure_type() -> void:
 		var big: float = maxf(tex.get_size().x, tex.get_size().y)
 		_boss_scale = 230.0 / big if big > 0 else 2.2
 		_sprite.scale = Vector2(_boss_scale, _boss_scale)
-		if world_idx == 6:                       # L'Ombre Primordiale : teinte distincte
-			_sprite.modulate = Color(0.7, 0.4, 0.95)
-			_base_tint = Color(0.7, 0.4, 0.95)
+		if world_idx == 6:                       # L'Ombre Primordiale : la texture est DÉJÀ une
+			# forme d'ombre dérivée (silhouette sombre + liseré violet), plus un simple tint du
+			# Créateur. Teinte de repos quasi neutre pour ne pas écraser les couleurs bakées.
+			_base_tint = Color(0.92, 0.86, 1.0)
+			_sprite.modulate = _base_tint
 
 ## « Le Reflet » : stats qui grimpent à chaque boucle (jusqu'à l'impossible), apparence =
 ## la classe du joueur, teintée de corruption. 3 phases (gérées dans take_damage).

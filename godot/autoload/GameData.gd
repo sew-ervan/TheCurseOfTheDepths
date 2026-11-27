@@ -3216,10 +3216,65 @@ func boss_tex_name(world_idx: int) -> String:
 	return BOSS_TEX_NAMES[world_idx] if (world_idx >= 0 and world_idx < 6) else BOSS_TEX_NAMES[5]
 
 func boss_texture(world_idx: int) -> Texture2D:
+	if world_idx >= 6:
+		return abyss_boss_texture()            # 7e monde : forme d'ombre dérivée (voir fonction)
 	var path := "res://assets/textures/" + boss_tex_name(world_idx)
 	if world_idx == 0 or world_idx == 1:
 		return _boss_frame(path, 8, 4, 8)     # frame 8 = rangée 1, col 0 (pose debout)
 	return load(path)                          # portraits uniques : tels quels
+
+## Boss du 7e monde (L'Ombre Primordiale / L'Abysse). Les boss 1-6 ont chacun leur portrait ;
+## le 7e n'en avait pas et réutilisait tel quel celui du Créateur. Le récit en fait l'OMBRE du
+## Créateur : on en dérive donc une vraie forme d'ombre — silhouette sombre + liseré violet
+## lumineux + veines internes faibles — à partir de l'asset existant. Distinct, cohérent, non
+## placeholder. (Généré une fois, mis en cache.)
+func abyss_boss_texture() -> Texture2D:
+	if _tex_cache.has("abyss_boss"):
+		return _tex_cache["abyss_boss"]
+	var src := load("res://assets/textures/Boss_6_Le_Createur.png") as Texture2D
+	if src == null:
+		return null
+	var img := src.get_image()
+	if img == null:
+		return src
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	# Réduit pour un traitement rapide (le boss est affiché ~230 px de toute façon).
+	var maxd: int = maxi(img.get_width(), img.get_height())
+	if maxd > 512:
+		var sc := 512.0 / maxd
+		img.resize(int(img.get_width() * sc), int(img.get_height() * sc), Image.INTERPOLATE_BILINEAR)
+	var w := img.get_width()
+	var h := img.get_height()
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var rim := Color(0.80, 0.58, 1.0)          # liseré violet lumineux (bord de l'ombre)
+	for y in h:
+		for x in w:
+			var c := img.get_pixelv(Vector2i(x, y))
+			if c.a < 0.35:
+				continue                        # hors silhouette -> transparent
+			# Détection de bord : un voisin (à 2 px) est hors silhouette -> pixel de liseré.
+			var is_rim := false
+			for o: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+				var nx: int = x + o.x
+				var ny: int = y + o.y
+				if nx < 0 or ny < 0 or nx >= w or ny >= h or img.get_pixelv(Vector2i(nx, ny)).a < 0.35:
+					is_rim = true
+					break
+			if is_rim:
+				out.set_pixelv(Vector2i(x, y), Color(rim.r, rim.g, rim.b, c.a))
+				continue
+			# Intérieur : quasi-noir violacé, légèrement modulé par la luminance source
+			# (garde une structure interne faible) + dégradé vertical (plus noir en bas).
+			var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+			var k := 0.05 + lum * 0.14                    # 0.05..0.19
+			var vgrad := 1.0 - float(y) / h * 0.4         # un peu plus clair en haut
+			var col := Color(k * 0.85 * vgrad, k * 0.45 * vgrad, k * 1.25 * vgrad, c.a)
+			out.set_pixelv(Vector2i(x, y), col)
+	var t := ImageTexture.create_from_image(out)
+	_tex_cache["abyss_boss"] = t
+	return t
 
 func _boss_frame(path: String, hf: int, vf: int, idx: int) -> Texture2D:
 	var key := "bframe:%s:%d" % [path, idx]
