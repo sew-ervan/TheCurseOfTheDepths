@@ -3185,6 +3185,41 @@ func coin_texture() -> Texture2D:
 	_tex_cache["coin"] = t
 	return t
 
+# --- Photo de profil (avatar) --------------------------------------------------------------
+## Avatar par défaut (image fournie par le joueur, livrée avec le jeu). Comme elle est livrée,
+## elle s'affiche à l'identique chez TOUS les clients en multijoueur, sans transmission réseau.
+## Un avatar personnalisé PAR joueur (envoi réseau de l'image) est une extension future.
+func avatar_texture(_peer_id := 0) -> Texture2D:
+	if _tex_cache.has("avatar_default"):
+		return _tex_cache["avatar_default"]
+	var t := load("res://assets/ui/avatar_default.png") as Texture2D
+	if t == null:
+		t = coin_texture()          # repli si l'asset manque (jamais nul -> pas de case vide)
+	_tex_cache["avatar_default"] = t
+	return t
+
+## Construit un avatar ENCADRÉ (PanelContainer bordé or + image cadrée carré, recadrée sans
+## déformation). `tex` nul -> avatar par défaut (jamais de cadre vide). Taille en pixels logiques.
+func build_avatar(size: int, tex: Texture2D = null) -> Control:
+	var a: Texture2D = tex if tex != null else avatar_texture()
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(size, size)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.07, 0.11, 1.0)
+	sb.border_color = Color(0.83, 0.68, 0.33)       # or (identité visuelle du jeu)
+	sb.set_border_width_all(maxi(2, int(size * 0.06)))
+	sb.set_corner_radius_all(int(size * 0.16))
+	sb.set_content_margin_all(2)
+	panel.add_theme_stylebox_override("panel", sb)
+	var tr := TextureRect.new()
+	tr.texture = a
+	tr.custom_minimum_size = Vector2(size - 6, size - 6)
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED   # recadre carré sans déformer
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.clip_contents = true                          # ne déborde jamais du cadre
+	panel.add_child(tr)
+	return panel
+
 func crate_texture() -> Texture2D:
 	if _tex_cache.has("crate"):
 		return _tex_cache["crate"]

@@ -217,6 +217,24 @@ func _show_menu() -> void:
 	sub.offset_bottom = -12
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(sub)
+	# Badge PROFIL (haut-gauche) : photo de profil encadrée + pseudo. Représente le profil du
+	# joueur au 1er niveau (il n'y a pas d'écran Profil dédié).
+	var prof := HBoxContainer.new()
+	prof.add_theme_constant_override("separation", 10)
+	prof.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	prof.offset_left = 16; prof.offset_top = 14
+	prof.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prof.add_child(GameData.build_avatar(GameData.fs(52)))
+	var pn := Label.new()
+	var who := Social.player_name if (Social and Social.player_name != "") else GameData.L("my_name")
+	pn.text = who
+	pn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pn.add_theme_font_size_override("font_size", GameData.fs(20))
+	pn.add_theme_color_override("font_color", Color(0.9, 0.86, 0.72))
+	pn.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	pn.add_theme_constant_override("shadow_offset_y", 2)
+	prof.add_child(pn)
+	_ui.add_child(prof)
 	# Secret à découvrir : coin bas-droit cliqué 7× -> débloque le Laboratoire.
 	if not Secret.unlocked:
 		var hot := Button.new()
@@ -852,6 +870,11 @@ func _friend_row(f: Dictionary) -> Control:
 	var code := String(f.get("code", ""))
 	var online := bool(f.get("online", false))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
+	# Avatar de l'ami (repli sur l'avatar par défaut tant que les PP personnalisées ne sont pas
+	# transmises par le service d'amis).
+	var av := GameData.build_avatar(GameData.fs(30))
+	av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(av)
 	var dot := ColorRect.new(); dot.custom_minimum_size = Vector2(12, 12)
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.color = UI.OK_GREEN if online else Color(0.4, 0.4, 0.45)
@@ -1439,6 +1462,11 @@ func _lobby_skin_slot(id: int, pr: Dictionary) -> Control:
 	host_lbl.add_theme_font_size_override("font_size", GameData.fs(13))
 	host_lbl.add_theme_color_override("font_color", UI.GOLD_L)
 	slot.add_child(host_lbl)
+	# Photo de profil encadrée du joueur (identité visuelle en lobby). Avatar par défaut livré
+	# -> identique chez tous les clients, pas de transmission réseau nécessaire.
+	var av_row := CenterContainer.new()
+	av_row.add_child(GameData.build_avatar(GameData.fs(40), GameData.avatar_texture(id)))
+	slot.add_child(av_row)
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(150, 118)
 	# Socle (ombre au sol) sous les pieds.
