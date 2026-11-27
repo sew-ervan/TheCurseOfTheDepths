@@ -138,3 +138,37 @@ Suite complète avant distribution (cf. `tools/secscan/README.md`) : `secscan` +
 - Un **client malveillant** reste limité au périmètre d'une partie LAN qu'il a rejointe (pas
   d'exécution de code distante : les RPC n'appellent que des méthodes déclarées `@rpc`). Le
   durcissement ci-dessus empêche le grief (dégâts/téléport) et les plantées par données forgées.
+
+## Niveau de sécurité (évaluation finale)
+
+> Un audit ne garantit JAMAIS l'absence de vulnérabilités, et un jeu exécuté sur la machine du
+> joueur ne peut pas être rendu inviolable. Cette évaluation distingue ce qui est **audité**,
+> **corrigé**, **testé**, et ce qui **reste à vérifier**.
+
+**Systèmes AUDITÉS** : tous les RPC (`@rpc`), NetManager (lobby/identités/démarrage), SharedWorld /
+CoopWorld, le système d'amis/invitations, les sauvegardes (`settings.cfg`/`meta.cfg`/run), le service
+Go d'amis, le client HTTP `FriendsClient`. Surface d'attaque réelle hors-LAN = le seul service Go.
+
+**Systèmes CORRIGÉS** : RPC `any_peer` (durcis + bornés + journalisés), sauvegardes (coercition +
+bornes), service Go (DoS corps/timeouts, token en-tête seul, flood `/register`, `0o600`), anti-triche
+(borne du coup forgé, détection vitesse, attribution corrigée). Scanner `secscan` = 0 problème.
+
+**Systèmes TESTÉS** (headless / unitaire, reproductible) : `test_anticheat.gd` (détection + anti faux
+positif + journal disque/rotation), robustesse sauvegardes (config corrompue), durcissement du serveur
+Go (register/token/flood vérifiés à l'exécution), `secscan` validé contre cas connus. **Aucun test sur
+2+ machines réelles** avec un client réellement modifié.
+
+**RESTE À VÉRIFIER / limites** (nécessitent une infrastructure réelle) :
+- **TLS** obligatoire pour un déploiement public du service d'amis (token sinon en clair) — s.o. en LAN.
+- **Tests multi-machines** avec un client modifié : valider en conditions réelles le rejet des RPC
+  forgés, la synchro et les seuils anti-triche.
+- **Correction serveur-autoritaire de la position** (au-delà de la détection) : demande un mouvement
+  piloté par l'hôte, non trivial à ajouter sans régression — actuellement on DÉTECTE + journalise.
+- **Expiration/révocation de session** côté service d'amis : modèle jeton porteur permanent (pas de
+  rotation) — acceptable pour l'usage, à renforcer si déploiement large.
+
+**Conclusion** : pour une coop LAN, la surface est **raisonnablement robuste** — un client modifié ne
+peut ni compromettre un compte, ni léser les autres joueurs, ni planter la session via des données
+forgées, et ses anomalies sont journalisées. Le jeu **n'est pas déclaré inviolable** : les points
+ci-dessus (surtout TLS en prod et les tests réels multi-machines) restent requis avant une diffusion
+publique en ligne.
