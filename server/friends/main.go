@@ -24,6 +24,7 @@ type Player struct {
 	ID       string            `json:"id"`     // = Code public (9 caractères)
 	Token    string            `json:"-"`      // secret, jamais renvoyé dans les listes
 	Name     string            `json:"name"`
+	Avatar   int               `json:"avatar"`   // photo de profil choisie : 0=L'Ombre, 1..6=classes
 	Friends  map[string]bool   `json:"friends"`  // code -> true
 	Incoming map[string]bool   `json:"incoming"` // demandes reçues : code -> true
 	Outgoing map[string]bool   `json:"outgoing"` // demandes envoyées : code -> true
@@ -31,6 +32,21 @@ type Player struct {
 	Invites  []Invite          `json:"invites"`  // invitations à rejoindre reçues
 	LastSeen int64             `json:"last_seen"`
 	Activity string            `json:"activity"` // "Menu", "En jeu", etc.
+}
+
+// avatarMax : borne supérieure de l'identifiant d'avatar (0=L'Ombre, 1..6=classes). Un identifiant
+// est un SIMPLE ENTIER borné -> aucune référence de fichier/URL ne transite (pas de chargement
+// arbitraire possible côté client, qui n'indexe que ses textures livrées).
+const avatarMax = 6
+
+func clampAvatar(a int) int {
+	if a < 0 {
+		return 0
+	}
+	if a > avatarMax {
+		return avatarMax
+	}
+	return a
 }
 
 type Invite struct {
@@ -44,6 +60,7 @@ type Invite struct {
 type FriendView struct {
 	Code     string `json:"code"`
 	Name     string `json:"name"`
+	Avatar   int    `json:"avatar"`
 	Online   bool   `json:"online"`
 	Activity string `json:"activity"`
 }
@@ -239,12 +256,21 @@ func (s *Store) handlePresence(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 401, map[string]string{"error": "auth"})
 		return
 	}
-	var body struct{ Activity string `json:"activity"` }
+	// Avatar en POINTEUR : un ancien client qui ne l'envoie pas laisse la valeur inchangée
+	// (rétrocompatibilité). Transmis à CHAQUE battement -> auto-réparation après redémarrage
+	// serveur / reconnexion, sans endpoint dédié.
+	var body struct {
+		Activity string `json:"activity"`
+		Avatar   *int   `json:"avatar"`
+	}
 	json.NewDecoder(r.Body).Decode(&body)
 	s.mu.Lock()
 	p.LastSeen = time.Now().Unix()
 	if body.Activity != "" {
 		p.Activity = body.Activity
+	}
+	if body.Avatar != nil {
+		p.Avatar = clampAvatar(*body.Avatar)
 	}
 	s.mu.Unlock()
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -264,7 +290,7 @@ func (s *Store) handleSearch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, map[string]string{"error": "not_found"})
 		return
 	}
-	writeJSON(w, 200, FriendView{Code: t.ID, Name: t.Name, Online: s.online(t), Activity: t.Activity})
+	writeJSON(w, 200, FriendView{Code: t.ID, Name: t.Name, Avatar: t.Avatar, Online: s.online(t), Activity: t.Activity})
 }
 
 // POST /request {code} -> envoie une demande d'ami
@@ -411,13 +437,13 @@ func (s *Store) handleState(w http.ResponseWriter, r *http.Request) {
 	friends := []FriendView{}
 	for code := range p.Friends {
 		if t, ok := s.byCode[code]; ok {
-			friends = append(friends, FriendView{Code: t.ID, Name: t.Name, Online: s.online(t), Activity: t.Activity})
+			friends = append(friends, FriendView{Code: t.ID, Name: t.Name, Avatar: t.Avatar, Online: s.online(t), Activity: t.Activity})
 		}
 	}
 	incoming := []FriendView{}
 	for code := range p.Incoming {
 		if t, ok := s.byCode[code]; ok {
-			incoming = append(incoming, FriendView{Code: t.ID, Name: t.Name, Online: s.online(t)})
+			incoming = append(incoming, FriendView{Code: t.ID, Name: t.Name, Avatar: t.Avatar, Online: s.online(t)})
 		}
 	}
 	invites := p.Invites
@@ -425,7 +451,7 @@ func (s *Store) handleState(w http.ResponseWriter, r *http.Request) {
 		invites = []Invite{} // jamais null : le client attend un tableau
 	}
 	resp := map[string]interface{}{
-		"me":       map[string]string{"code": p.ID, "name": p.Name},
+		"me":       map[string]interface{}{"code": p.ID, "name": p.Name, "avatar": p.Avatar},
 		"friends":  friends,
 		"incoming": incoming,
 		"invites":  invites,

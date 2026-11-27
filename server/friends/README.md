@@ -33,7 +33,7 @@ puis `FriendsClient.register("TonPseudo")`.
 |--------:|--------------|-----------------------------------|------|
 | POST    | `/register`  | `{name}`                          | Créer un compte → `{id, token}` |
 | POST    | `/username`  | `{name}`                          | Renommer |
-| POST    | `/presence`  | `{activity}`                      | Battement de cœur (en ligne) |
+| POST    | `/presence`  | `{activity, avatar?}`             | Battement de cœur (en ligne) ; `avatar` = photo de profil choisie (entier 0..6, optionnel, borné serveur) |
 | GET     | `/search`    | `?code=XXXX`                      | Chercher un joueur par code |
 | POST    | `/request`   | `{code}`                          | Demande d'ami (acceptation mutuelle si réciproque) |
 | POST    | `/respond`   | `{code, accept}`                  | Accepter / refuser une demande |
@@ -45,6 +45,12 @@ puis `FriendsClient.register("TonPseudo")`.
 
 Présence : « en ligne » si le joueur a appelé `/presence` ou `/state` il y a moins de 60 s.
 Limitation de débit simple côté serveur (anti-spam de demandes).
+
+Avatar : chaque joueur a un champ `avatar` (entier `0..6` : 0 = L'Ombre, 1..6 = classes). Il est
+envoyé à chaque battement `/presence` (auto-réparation après reconnexion / redémarrage serveur),
+borné côté serveur, et renvoyé dans `/search` et `/state` (`me` et chaque `friends[]`). C'est un
+simple ENTIER : aucune référence de fichier/URL ne transite, donc aucun chargement arbitraire côté
+client (qui n'indexe que ses textures livrées). Un ancien profil sans ce champ vaut `0` (L'Ombre).
 
 ## Déploiement (pour un vrai usage en ligne)
 

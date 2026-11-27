@@ -894,6 +894,7 @@ func _avatar_picker() -> Control:
 		cell.gui_input.connect(func(e: InputEvent) -> void:
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 				Social.set_avatar(chosen)
+				FriendsClient.push_avatar()                # propage le choix au service d'amis en ligne
 				GameData.play_sfx("sfx_collect", -8.0)
 				call_deferred("_show_friends"))
 		row.add_child(cell)
@@ -905,9 +906,10 @@ func _friend_row(f: Dictionary) -> Control:
 	var code := String(f.get("code", ""))
 	var online := bool(f.get("online", false))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
-	# Avatar de l'ami (repli sur L'Ombre tant que les PP personnalisées ne sont pas transmises
-	# par le service d'amis en ligne).
-	var av := GameData.build_avatar(GameData.fs(30), GameData.avatar_shadow_texture())
+	# Avatar de l'ami : transmis par le service d'amis (entier borné). Repli propre sur L'Ombre
+	# (id 0) pour un ancien profil sans champ avatar -> jamais de case vide, jamais tous identiques.
+	var fav_id: int = clampi(int(f.get("avatar", 0)), 0, GameData.AVATAR_COUNT - 1)
+	var av := GameData.build_avatar(GameData.fs(30), GameData.avatar_preset_texture(fav_id), not GameData.avatar_is_character(fav_id))
 	av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(av)
 	var dot := ColorRect.new(); dot.custom_minimum_size = Vector2(12, 12)

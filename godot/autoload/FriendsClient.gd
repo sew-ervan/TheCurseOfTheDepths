@@ -37,13 +37,25 @@ func _process(delta: float) -> void:
 	_hb -= delta
 	if _hb <= 0.0:
 		_hb = 30.0
-		_post("/presence", {"activity": _activity}, Callable())
+		_post("/presence", {"activity": _activity, "avatar": _avatar_id()}, Callable())
 
 var _activity := "Menu"
 func set_activity(a: String) -> void:
 	_activity = a
 	if enabled():
-		_post("/presence", {"activity": a}, Callable())
+		_post("/presence", {"activity": a, "avatar": _avatar_id()}, Callable())
+
+## Identifiant d'avatar choisi (source unique = Social). ENTIER borné 0..6 : jamais un chemin ni
+## une URL -> aucun chargement arbitraire possible côté client, qui n'indexe que ses presets livrés.
+func _avatar_id() -> int:
+	return clampi(int(Social.avatar), 0, GameData.AVATAR_COUNT - 1) if Social else 0
+
+## Pousse l'avatar courant (appelé quand le joueur change de photo de profil). Force le prochain
+## battement à renvoyer la présence (qui lit Social.avatar à jour) -> fiable malgré le garde _busy
+## d'une requête en cours, et de toute façon ré-envoyé périodiquement (auto-réparation reconnexion).
+func push_avatar() -> void:
+	if enabled():
+		_hb = 0.0
 
 # ------------------------------------------------------------------ API publique
 ## Configure l'URL du serveur ; la vide désactive les amis en ligne.
@@ -59,7 +71,7 @@ func register(name: String) -> void:
 	_post("/register", {"name": name}, func(ok, data):
 		if ok and data.has("token"):
 			token = data["token"]; my_code = data.get("id", ""); my_name = data.get("name", name)
-			_save(); refresh()
+			_save(); refresh(); _hb = 0.0        # le prochain battement pousse l'avatar choisi
 		else:
 			request_failed.emit("register"))
 
