@@ -571,7 +571,17 @@ func _procedural_anim() -> void:
 
 func get_bounds() -> Rect2:
 	# Le Reflet a la stature d'un joueur (humanoïde), pas d'un colosse -> hitbox plus fine.
-	var half := Vector2(70, 95) if reflection else Vector2(115, 115) * _boss_scale
+	if reflection:
+		var rhalf := Vector2(60, 90)
+		return Rect2(global_position - rhalf, rhalf * 2.0)
+	# Hitbox CALÉE sur le sprite réellement rendu (taille de frame × échelle de base), avec un
+	# léger retrait pour coller au CORPS visible (les portraits ont des marges transparentes).
+	# Correction : l'ancien `115 * _boss_scale` donnait un hitbox ~2× trop large (on touchait le
+	# boss à une distance incohérente ; cf. mission « audit des hitbox »).
+	var ts: Vector2 = _sprite.texture.get_size() if (_sprite != null and _sprite.texture != null) else Vector2(128, 128)
+	var vis := ts * absf(_boss_scale)          # taille visuelle réelle (px)
+	var half := vis * 0.45                      # ~90 % du sprite -> colle au corps sans déborder
+	half.x = maxf(half.x, 44.0); half.y = maxf(half.y, 44.0)
 	return Rect2(global_position - half, half * 2.0)
 
 func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
