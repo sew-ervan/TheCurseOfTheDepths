@@ -19,6 +19,14 @@ var _friends_open := false          # l'écran Amis (en ligne) est-il affiché ?
 var _friends_status := ""           # dernier état de connexion au service d'amis
 var _lobby_slots: Dictionary = {}   # id du joueur -> panneau de son emplacement (pour les emotes)
 
+# --- Navigation à historique (gestionnaire central) ---------------------------------------
+# Pile des écrans de MENU visités : Retour revient à l'écran RÉELLEMENT précédent, pas à une
+# destination codée en dur. Chaque entrée est un Callable qui RECONSTRUIT l'écran précédent.
+# Le menu principal est la racine (pile vidée). Les écrans de JEU (HUB/PLAYING/LOBBY) ne sont
+# jamais empilés : la pause gère le gameplay, pas ce système.
+var _nav_stack: Array[Callable] = []
+var _cur_screen: Callable = Callable()   # reconstructeur de l'écran de menu affiché
+
 ## Emotes du lobby (texte court + couleur ; pas de glyphe à risque).
 const EMOTES := [
 	["Salut !", "Hi!", Color(0.6, 0.9, 1.0)],
@@ -37,6 +45,34 @@ func _on_secret_tap() -> void:
 		GameData.play_sfx("sfx_powerup", 0.0)
 		_show_toast(GameData.L("lab_unlocked"))
 		_show_menu()   # rafraîchit (retire le coin secret, le Laboratoire apparaît dans Réglages)
+
+## Ouvre un écran de menu EN MÉMORISANT l'écran courant pour le Retour.
+## `builder` reconstruit le nouvel écran. L'écran courant est empilé (s'il existe) afin que
+## `_nav_back()` y revienne exactement. Évite les doublons consécutifs (pas deux fois le même
+## écran d'affilée dans l'historique).
+func _nav_goto(builder: Callable) -> void:
+	if _cur_screen.is_valid() and (_nav_stack.is_empty() or _nav_stack.back() != _cur_screen):
+		_nav_stack.append(_cur_screen)
+	_cur_screen = builder
+	builder.call()
+
+## Retour : revient à l'écran précédent RÉEL (sommet de pile). Si la pile est vide (on est à la
+## racine), on affiche le menu principal. Jamais de destination « prédéfinie » arbitraire.
+func _nav_back() -> void:
+	if _nav_stack.is_empty():
+		_show_menu()
+		return
+	var prev: Callable = _nav_stack.pop_back()
+	_cur_screen = prev
+	if prev.is_valid():
+		prev.call()
+	else:
+		_show_menu()
+
+## Racine de navigation : vide l'historique (le menu principal n'a pas de « précédent »).
+func _nav_reset_root() -> void:
+	_nav_stack.clear()
+	_cur_screen = Callable(self, "_show_menu")
 
 ## Petite bannière éphémère centrée en haut (réutilisée pour divers messages).
 func _show_toast(msg: String) -> void:
@@ -151,6 +187,7 @@ func _clear_ui() -> void:
 
 func _show_menu() -> void:
 	_state = State.MENU
+	_nav_reset_root()                  # racine : l'historique de navigation repart de zéro
 	_clear_current()
 	_clear_lobby_ambience()
 	get_tree().paused = false
@@ -162,9 +199,9 @@ func _show_menu() -> void:
 	var opts: Array = []
 	if GameData.has_run():
 		opts.append({"text": GameData.L("continue_run"), "cb": _resume_run})
-	opts.append({"text": GameData.L("play"), "cb": _show_cat_play})
-	opts.append({"text": GameData.L("cat_progress"), "cb": _show_cat_progress})
-	opts.append({"text": GameData.L("cat_options"), "cb": _show_cat_options})
+	opts.append({"text": GameData.L("play"), "cb": func(): _nav_goto(_show_cat_play)})
+	opts.append({"text": GameData.L("cat_progress"), "cb": func(): _nav_goto(_show_cat_progress)})
+	opts.append({"text": GameData.L("cat_options"), "cb": func(): _nav_goto(_show_cat_options)})
 	opts.append({"text": GameData.L("quit"), "cb": _confirm_quit})
 	_ui = _make_screen("THE CURSE OF THE DEPTHS", opts, true, UI.BG, [], "res://assets/textures/menu_bg.png")
 	var sub := Label.new()
@@ -198,29 +235,29 @@ const _MENU_BG := "res://assets/textures/menu_bg.png"
 func _show_cat_play() -> void:
 	_clear_current()
 	var opts: Array = [
-		{"text": GameData.L("new_game"), "cb": _show_difficulty},
+		{"text": GameData.L("new_game"), "cb": func(): _nav_goto(_show_difficulty)},
 		{"text": GameData.L("daily_run"), "cb": _start_daily},
-		{"text": GameData.L("multiplayer"), "cb": _show_multiplayer},
-		{"text": GameData.L("back"), "cb": _show_menu},
+		{"text": GameData.L("multiplayer"), "cb": func(): _nav_goto(_show_multiplayer)},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	]
 	_ui = _make_screen(GameData.L("play"), opts, false, UI.BG, [], _MENU_BG)
 
 func _show_cat_progress() -> void:
 	_clear_current()
 	var opts: Array = [
-		{"text": GameData.L("leaderboard"), "cb": _show_leaderboard},
-		{"text": GameData.L("achievements"), "cb": _show_achievements},
-		{"text": GameData.L("codex"), "cb": _show_codex},
-		{"text": GameData.L("back"), "cb": _show_menu},
+		{"text": GameData.L("leaderboard"), "cb": func(): _nav_goto(_show_leaderboard)},
+		{"text": GameData.L("achievements"), "cb": func(): _nav_goto(_show_achievements)},
+		{"text": GameData.L("codex"), "cb": func(): _nav_goto(_show_codex)},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	]
 	_ui = _make_screen(GameData.L("cat_progress"), opts, false, UI.BG, [], _MENU_BG)
 
 func _show_cat_options() -> void:
 	_clear_current()
 	var opts: Array = [
-		{"text": GameData.L("settings"), "cb": _show_settings},
-		{"text": GameData.L("credits"), "cb": _show_credits},
-		{"text": GameData.L("back"), "cb": _show_menu},
+		{"text": GameData.L("settings"), "cb": func(): _nav_goto(_show_settings)},
+		{"text": GameData.L("credits"), "cb": func(): _nav_goto(_show_credits)},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	]
 	_ui = _make_screen(GameData.L("cat_options"), opts, false, UI.BG, [], _MENU_BG)
 
@@ -235,7 +272,7 @@ func _show_difficulty() -> void:
 		{"text": GameData.L("easy"), "cb": func(): _start_hub(GameData.Difficulty.EASY)},
 		{"text": GameData.L("normal"), "cb": func(): _start_hub(GameData.Difficulty.MEDIUM)},
 		{"text": GameData.L("hard"), "cb": func(): _start_hub(GameData.Difficulty.HARD)},
-		{"text": GameData.L("back"), "cb": _show_menu},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	])
 
 func _start_hub(diff: int) -> void:
@@ -398,8 +435,9 @@ func _end_daily(title: String, bg: Color) -> void:
 	if is_record:
 		lines.append(GameData.L("new_record"))
 	get_tree().paused = true
+	_nav_reset_root()        # écran terminal : l'historique repart de la racine (menu principal)
 	_ui = _make_screen(GameData.L("daily_run") + " — " + title, [
-		{"text": GameData.L("leaderboard"), "cb": _show_leaderboard},
+		{"text": GameData.L("leaderboard"), "cb": func(): _nav_goto(_show_leaderboard)},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
 	], false, bg, lines)
 
@@ -552,7 +590,7 @@ func _show_leaderboard() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("leaderboard"), 14, 660.0)
 	var v: VBoxContainer = panel.body
-	panel.close.pressed.connect(_show_menu)
+	panel.close.pressed.connect(_nav_back)
 	# Onglets de portée.
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -903,7 +941,7 @@ func _show_achievements(return_cb: Callable = Callable()) -> void:
 	back.custom_minimum_size = Vector2(GameData.fs(360), GameData.fs(46))
 	back.add_theme_font_size_override("font_size", GameData.fs(22))
 	_style_menu_button(back)
-	back.pressed.connect(return_cb if return_cb.is_valid() else Callable(self, "_show_menu"))
+	back.pressed.connect(return_cb if return_cb.is_valid() else Callable(self, "_nav_back"))
 	v.add_child(back)
 	_ui = layer
 	back.grab_focus()
@@ -969,6 +1007,14 @@ func _ach_row(id: String) -> Control:
 func _unhandled_input(event: InputEvent) -> void:
 	if _state == State.PLAYING and event.is_action_pressed("pause"):
 		_toggle_pause()
+		return
+	# Hors jeu : Échap / Annuler (clavier + bouton B manette via ui_cancel) = RETOUR dans les
+	# menus. Revient à l'écran précédent réel (pile), ferme donc d'abord une fenêtre ouverte.
+	# N'agit qu'en contexte menu (pas en jeu : là, Échap gère la pause ci-dessus).
+	if event.is_action_pressed("ui_cancel") and (_state == State.MENU or _state == State.DIFFICULTY):
+		if not _nav_stack.is_empty():
+			_nav_back()
+			get_viewport().set_input_as_handled()
 
 func _toggle_pause() -> void:
 	if _ui and is_instance_valid(_ui):        # menu ouvert -> fermer/reprendre
@@ -1083,13 +1129,13 @@ func _show_credits() -> void:
 	lic_btn.text = GameData.L("licenses")
 	lic_btn.custom_minimum_size = Vector2(360, 46)
 	lic_btn.add_theme_font_size_override("font_size", 22)
-	lic_btn.pressed.connect(_show_licenses)
+	lic_btn.pressed.connect(func(): _nav_goto(_show_licenses))
 	v.add_child(lic_btn)
 	var back_btn := Button.new()
 	back_btn.text = GameData.L("back")
 	back_btn.custom_minimum_size = Vector2(360, 50)
 	back_btn.add_theme_font_size_override("font_size", 24)
-	back_btn.pressed.connect(_show_menu)
+	back_btn.pressed.connect(_nav_back)
 	v.add_child(back_btn)
 	_ui = layer
 	_focus_first(v)
@@ -1100,7 +1146,7 @@ func _show_licenses() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("licenses"), 16, 760.0)
 	var v: VBoxContainer = panel.body
-	panel.close.pressed.connect(_show_credits)
+	panel.close.pressed.connect(_nav_back)
 	var body := Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(GameData.fs(720), 0)
@@ -1140,14 +1186,14 @@ func _confirm_quit_pause() -> void:
 ## sur le bouton du menu pour le réactiver.)
 func _show_multiplayer_soon() -> void:
 	_ui = _make_screen(GameData.L("multiplayer"),
-		[{"text": GameData.L("back"), "cb": _show_menu}],
+		[{"text": GameData.L("back"), "cb": _nav_back}],
 		false, Color(0.06, 0.05, 0.08, 1.0), [GameData.L("coop_soon")])
 
 func _show_multiplayer() -> void:
 	_ui = _make_screen(GameData.L("multiplayer"), [
 		{"text": GameData.L("host"), "cb": _do_host},
 		{"text": GameData.L("join"), "cb": _show_join},
-		{"text": GameData.L("back"), "cb": _show_menu},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	])
 
 func _do_host() -> void:
@@ -1601,7 +1647,7 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 	if return_cb.is_valid():
 		_settings_return = return_cb
 	elif not _settings_return.is_valid():
-		_settings_return = _show_menu
+		_settings_return = _nav_back    # pas de cible explicite -> retour à l'écran précédent réel
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("settings"), 11, 640.0)
 	var layer: CanvasLayer = panel.layer
@@ -1714,7 +1760,7 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 		if ret.is_valid():
 			ret.call()
 		else:
-			_show_menu())
+			_nav_back())
 	_ui = layer
 	_focus_first(v)
 
@@ -1723,7 +1769,7 @@ func _show_codex() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("codex"), 18, 720.0)
 	var v: VBoxContainer = panel.body
-	panel.close.pressed.connect(_show_menu)
+	panel.close.pressed.connect(_nav_back)
 	var prog := Label.new()
 	prog.text = GameData.L("codex_progress") % [GameData.found_lore.size(), GameData.LORE_FRAGMENTS.size()]
 	prog.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
