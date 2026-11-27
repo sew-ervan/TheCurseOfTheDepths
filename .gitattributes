@@ -1,3 +1,7 @@
 # Exclut l'ancien prototype C++/SFML archivé des statistiques de langage GitHub
 # (le projet actuel est Godot/GDScript + outils Go sous godot/).
 legacy/** linguist-vendored
+
+# Les scripts shell DOIVENT rester en LF (sinon « #!/bin/sh\r » = mauvais interpréteur sous Linux).
+*.sh text eol=lf
+packaging/linux/*.desktop text eol=lf

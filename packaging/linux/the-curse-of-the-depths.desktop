@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=The Curse of the Depths
+Comment=Roguelite dark fantasy — survis aux profondeurs maudites
+Exec=the-curse-of-the-depths
+Icon=the-curse-of-the-depths
+Terminal=false
+Categories=Game;ActionGame;
+StartupNotify=true
