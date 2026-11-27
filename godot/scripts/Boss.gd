@@ -512,18 +512,39 @@ func start_intro() -> void:
 	_sprite.scale = Vector2(_boss_scale * 0.45, _boss_scale * 0.45)
 	_sprite.modulate = Color(1, 1, 1)
 	_letterbox = GameData.show_letterbox(get_tree().root)   # bandes ciné pendant l'éveil
-	# Illustration IA du boss affichée pendant l'éveil (fondu), retirée avec le letterbox.
-	if _letterbox != null and GameData.has_boss_portrait(world_idx):
-		var tr := TextureRect.new()
-		tr.texture = load(GameData.boss_portrait_path(world_idx))
-		tr.anchor_left = 0.5; tr.anchor_right = 0.5; tr.anchor_top = 0.5; tr.anchor_bottom = 0.5
-		tr.offset_left = -190; tr.offset_right = 190; tr.offset_top = -215; tr.offset_bottom = 165
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tr.modulate.a = 0.0
-		_letterbox.add_child(tr)
-		create_tween().tween_property(tr, "modulate:a", 1.0, 0.6)
+	# Présentation DISCRÈTE à l'éveil : petit portrait encadré + NOM du boss, en bas à gauche.
+	# NE couvre PAS l'arène et NE remplace PAS le sprite du boss (qui joue sa montée au centre).
+	if _letterbox != null:
+		var box := HBoxContainer.new()
+		box.add_theme_constant_override("separation", 14)
+		box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		box.offset_left = 44; box.offset_top = -150; box.offset_bottom = -50
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.modulate.a = 0.0
+		if GameData.has_boss_portrait(world_idx):
+			var frame := PanelContainer.new()
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.05, 0.04, 0.08, 0.92)
+			sb.border_color = Color(0.85, 0.3, 0.3)
+			sb.set_border_width_all(2); sb.set_corner_radius_all(6)
+			frame.add_theme_stylebox_override("panel", sb)
+			var tr := TextureRect.new()
+			tr.texture = load(GameData.boss_portrait_path(world_idx))
+			tr.custom_minimum_size = Vector2(96, 96)
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			frame.add_child(tr)
+			box.add_child(frame)
+		if boss_name != "":
+			var nm := Label.new()
+			nm.text = boss_name
+			nm.add_theme_font_size_override("font_size", 32)
+			nm.add_theme_color_override("font_color", Color(0.96, 0.32, 0.3))
+			nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+			nm.add_theme_constant_override("outline_size", 6)
+			nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			box.add_child(nm)
+		_letterbox.add_child(box)
+		create_tween().tween_property(box, "modulate:a", 1.0, 0.6)
 
 ## Animation d'éveil : le boss surgit (montée + grossissement avec rebond) et rugit
 ## (pulsations lumineuses + tremblement) sur toute la durée de la cinématique.

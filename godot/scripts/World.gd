@@ -927,9 +927,14 @@ func _boss_say(bname: String, text: String) -> void:
 		_build_boss_dialog()
 	_bdlg_name.text = bname
 	_bdlg_text.text = "« %s »" % text
+	# Portrait discret : illustration dédiée du boss (lisible en petit) sinon repli sur le sprite.
 	var b = _room.get_active_boss() if (_room and _room.has_method("get_active_boss")) else null
-	if b != null and b.get("_sprite") != null:
-		_bdlg_portrait.texture = b._sprite.texture
+	if b != null:
+		var wi: int = int(b.world_idx) if b.get("world_idx") != null else -1
+		if wi >= 0 and GameData.has_boss_portrait(wi):
+			_bdlg_portrait.texture = load(GameData.boss_portrait_path(wi))
+		elif b.get("_sprite") != null:
+			_bdlg_portrait.texture = b._sprite.texture
 	_bdlg.visible = true
 	_bdlg_panel.modulate.a = 0.0
 	if _bdlg_tw != null and _bdlg_tw.is_valid():
