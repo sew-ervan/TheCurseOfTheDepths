@@ -3044,6 +3044,85 @@ func wall_tile(biome: int = 3) -> Texture2D:
 	_tex_cache["wall"] = t
 	return t
 
+## HERSE (porte verrouillée) : vrais barreaux de fer ombrés + rails + rivets, teintés par biome.
+## `vertical` = barreaux verticaux (portes nord/sud) ; sinon horizontaux (est/ouest).
+## Remplace le rectangle rouge plat par une grille de donjon crédible.
+func gate_bars_texture(vertical: bool, biome: int) -> Texture2D:
+	var key := "gatebars_%d_%d" % [1 if vertical else 0, biome]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var w := 160 if vertical else 40
+	var h := 40 if vertical else 160
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)   # transparent par défaut
+	var g := biome_grade(biome)
+	var iron := Color(0.34, 0.34, 0.39)
+	var hi := Color(0.62, 0.64, 0.70)
+	var sh := Color(0.14, 0.14, 0.17)
+	# Teinte biome légère (métal reste métal).
+	iron = Color(clampf(iron.r * g.x, 0, 1), clampf(iron.g * g.y, 0, 1), clampf(iron.b * g.z, 0, 1))
+	var span := w if vertical else h            # longueur sur laquelle répartir les barreaux
+	var thick := h if vertical else w           # épaisseur transversale (le passage)
+	var bar_w := 8
+	var step := 28
+	var start := int((span % step) * 0.5) + 6
+	# Barreaux dans le sens du passage.
+	var b := start
+	while b < span - 4:
+		for d in range(-bar_w / 2, bar_w / 2 + 1):
+			var p := b + d
+			if p < 0 or p >= span:
+				continue
+			# Ombrage cylindrique : clair au centre du barreau, sombre sur les bords.
+			var t := 1.0 - absf(float(d)) / (bar_w * 0.5)
+			var col := sh.lerp(hi, clampf(t, 0.0, 1.0)).lerp(iron, 0.35)
+			for a in range(2, thick - 2):
+				if vertical:
+					img.set_pixel(p, a, col)
+				else:
+					img.set_pixel(a, p, col)
+		b += step
+	# Rails transversaux (haut/bas du passage) reliant les barreaux.
+	for rail in [3, thick - 4]:
+		for s in range(0, span):
+			var col2 := iron if (s % 6 != 0) else sh    # rivets réguliers
+			if vertical:
+				img.set_pixel(s, rail, col2)
+				img.set_pixel(s, rail + 1, col2.darkened(0.2))
+			else:
+				img.set_pixel(rail, s, col2)
+				img.set_pixel(rail + 1, s, col2.darkened(0.2))
+	var tex := ImageTexture.create_from_image(img)
+	_tex_cache[key] = tex
+	return tex
+
+## SEUIL d'une porte franchissable : halo doux (vert = passable, nuancé par biome) qui s'estompe
+## vers l'intérieur de la salle, au lieu d'un bloc vert plat. `vertical` = seuil nord/sud.
+func threshold_glow_texture(vertical: bool, biome: int) -> Texture2D:
+	var key := "thresh_%d_%d" % [1 if vertical else 0, biome]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var w := 160 if vertical else 70
+	var h := 70 if vertical else 160
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var g := biome_grade(biome)
+	var glow := Color(0.35, 0.95, 0.5)          # vert « passable »
+	glow = Color(clampf(glow.r * g.x, 0, 1), clampf(glow.g * g.y, 0, 1), clampf(glow.b * g.z, 0, 1))
+	var span := w if vertical else h
+	for y in h:
+		for x in w:
+			# Distance au bord-mur (0 = seuil, 1 = intérieur) -> fondu.
+			var along := (float(y) / h) if vertical else (float(x) / w)
+			# Le mur est au bord extérieur ; on éclaire près du seuil et on s'estompe vers l'intérieur.
+			var fade := 1.0 - along           # plus clair côté mur, fondu vers la salle
+			var cross := (float(x) / w) if vertical else (float(y) / h)
+			var edge := 1.0 - absf(cross - 0.5) * 2.0       # atténue les côtés de l'ouverture
+			var a := clampf(pow(fade, 1.6) * pow(edge, 0.6) * 0.55, 0.0, 1.0)
+			if a > 0.004:
+				img.set_pixel(x, y, Color(glow.r, glow.g, glow.b, a))
+	var tex := ImageTexture.create_from_image(img)
+	_tex_cache[key] = tex
+	return tex
+
 func light_texture() -> Texture2D:
 	if _tex_cache.has("light"):
 		return _tex_cache["light"]

@@ -140,10 +140,16 @@ func _add_door_marker(dir: String) -> void:
 	if not _door_rects.has(dir) or _door_markers.has(dir):
 		return
 	var rect: Rect2 = _door_rects[dir]
-	var m := ColorRect.new()
-	m.color = Color(0.3, 0.9, 0.4, 0.5)
-	m.size = rect.size
+	# Seuil lumineux dégradé (vert = franchissable, nuancé biome) au lieu du bloc vert plat.
+	var biome: int = GameData.current_world()
+	var vertical := dir == "north" or dir == "south"
+	var m := Sprite2D.new()
+	m.texture = GameData.threshold_glow_texture(vertical, biome)
+	m.centered = false
 	m.position = rect.position
+	# Le halo est clair côté mur : on le retourne pour les portes sud/est (mur côté opposé).
+	m.flip_v = dir == "south"
+	m.flip_h = dir == "east"
 	m.z_index = -1
 	add_child(m)
 	_door_markers[dir] = m
@@ -175,12 +181,17 @@ func _add_gate(pos: Vector2, size: Vector2) -> void:
 	shape.size = size
 	col.shape = shape
 	body.add_child(col)
-	# Barreaux ROUGES : la porte est verrouillée (style SFML).
-	var bars := ColorRect.new()
-	bars.color = Color(0.85, 0.2, 0.2, 0.75)
-	bars.size = size
-	bars.position = -size * 0.5
+	# HERSE de fer (porte verrouillée) : vrais barreaux ombrés, teintés par biome, au lieu
+	# du rectangle rouge plat. Barreaux verticaux pour les portes nord/sud, horizontaux est/ouest.
+	var biome: int = GameData.current_world()
+	var vertical := size.x > size.y
+	var bars := Sprite2D.new()
+	bars.texture = GameData.gate_bars_texture(vertical, biome)
+	bars.centered = true
+	bars.z_index = 1
 	body.add_child(bars)
+	# Léger reflet rougeâtre résiduel (lecture « verrouillé ») via une modulation discrète.
+	bars.modulate = Color(1.0, 0.86, 0.84)
 	add_child(body)
 	_gates.append(body)
 
