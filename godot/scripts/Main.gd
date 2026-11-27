@@ -156,17 +156,15 @@ func _show_menu() -> void:
 	get_tree().paused = false
 	DiscordPresence.set_presence(GameData.L("rp_menu"))
 	GameData.play_music("res://assets/sounds/music_menu.ogg", "res://assets/sounds/music_1.ogg")
+	# Menu principal CATÉGORISÉ (plus de longue liste verticale de 10 entrées) : l'accès direct
+	# aux actions fréquentes (Reprendre / Jouer) reste au 1er niveau ; le reste est rangé dans
+	# des sous-panneaux Progression et Options.
 	var opts: Array = []
 	if GameData.has_run():
 		opts.append({"text": GameData.L("continue_run"), "cb": _resume_run})
-	opts.append({"text": GameData.L("play"), "cb": _show_difficulty})
-	opts.append({"text": GameData.L("daily_run"), "cb": _start_daily})
-	opts.append({"text": GameData.L("multiplayer"), "cb": _show_multiplayer})
-	opts.append({"text": GameData.L("leaderboard"), "cb": _show_leaderboard})
-	opts.append({"text": GameData.L("achievements"), "cb": _show_achievements})
-	opts.append({"text": GameData.L("codex"), "cb": _show_codex})
-	opts.append({"text": GameData.L("settings"), "cb": _show_settings})
-	opts.append({"text": GameData.L("credits"), "cb": _show_credits})
+	opts.append({"text": GameData.L("play"), "cb": _show_cat_play})
+	opts.append({"text": GameData.L("cat_progress"), "cb": _show_cat_progress})
+	opts.append({"text": GameData.L("cat_options"), "cb": _show_cat_options})
 	opts.append({"text": GameData.L("quit"), "cb": _confirm_quit})
 	_ui = _make_screen("THE CURSE OF THE DEPTHS", opts, true, UI.BG, [], "res://assets/textures/menu_bg.png")
 	var sub := Label.new()
@@ -192,6 +190,39 @@ func _show_menu() -> void:
 		hot.offset_left = -64; hot.offset_top = -64; hot.offset_right = -6; hot.offset_bottom = -6
 		hot.pressed.connect(_on_secret_tap)
 		_ui.add_child(hot)
+
+## --- Sous-panneaux de catégorie (P1) : regroupent les entrées du menu pour éviter une longue
+## liste verticale. Chaque panneau a un bouton Retour vers le menu principal. ---
+const _MENU_BG := "res://assets/textures/menu_bg.png"
+
+func _show_cat_play() -> void:
+	_clear_current()
+	var opts: Array = [
+		{"text": GameData.L("new_game"), "cb": _show_difficulty},
+		{"text": GameData.L("daily_run"), "cb": _start_daily},
+		{"text": GameData.L("multiplayer"), "cb": _show_multiplayer},
+		{"text": GameData.L("back"), "cb": _show_menu},
+	]
+	_ui = _make_screen(GameData.L("play"), opts, false, UI.BG, [], _MENU_BG)
+
+func _show_cat_progress() -> void:
+	_clear_current()
+	var opts: Array = [
+		{"text": GameData.L("leaderboard"), "cb": _show_leaderboard},
+		{"text": GameData.L("achievements"), "cb": _show_achievements},
+		{"text": GameData.L("codex"), "cb": _show_codex},
+		{"text": GameData.L("back"), "cb": _show_menu},
+	]
+	_ui = _make_screen(GameData.L("cat_progress"), opts, false, UI.BG, [], _MENU_BG)
+
+func _show_cat_options() -> void:
+	_clear_current()
+	var opts: Array = [
+		{"text": GameData.L("settings"), "cb": _show_settings},
+		{"text": GameData.L("credits"), "cb": _show_credits},
+		{"text": GameData.L("back"), "cb": _show_menu},
+	]
+	_ui = _make_screen(GameData.L("cat_options"), opts, false, UI.BG, [], _MENU_BG)
 
 func _show_difficulty() -> void:
 	GameData.launch_step("Clic JOUER reçu -> écran de difficulté")

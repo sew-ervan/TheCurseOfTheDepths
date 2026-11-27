@@ -65,11 +65,14 @@ func _process(_d: float) -> bool:
 			_ok(_state() == 0, "État initial = MENU")
 			_ok(_main.get("_ui") != null, "Écran de menu présent")
 		1:
-			_log.append("--- Clic sur « %s » (bouton réel) ---" % gd.L("play"))
-			_ok(_press(gd.L("play")), "Bouton JOUER trouvé + pressé")
+			_log.append("--- Clic sur « %s » (catégorie) ---" % gd.L("play"))
+			_ok(_press(gd.L("play")), "Catégorie JOUER trouvée + pressée")
 		2:
-			_ok(_state() == 1, "Clic JOUER -> écran DIFFICULTÉ (state=DIFFICULTY)")
+			_ok(_state() == 0, "Catégorie JOUER : reste au MENU (sous-panneau)")
+			_log.append("--- Clic sur « %s » (sous-panneau) ---" % gd.L("new_game"))
+			_ok(_press(gd.L("new_game")), "Bouton NOUVELLE PARTIE trouvé + pressé")
 		3:
+			_ok(_state() == 1, "Clic NOUVELLE PARTIE -> écran DIFFICULTÉ (state=DIFFICULTY)")
 			_log.append("--- Clic sur « %s » (difficulté) ---" % gd.L("normal"))
 			_ok(_press(gd.L("normal")), "Bouton NORMAL trouvé + pressé")
 		4:
@@ -88,16 +91,30 @@ func _process(_d: float) -> bool:
 			_log.append("--- Retour menu puis relance complète ---")
 			_main.call("_show_menu")
 		8:
-			_ok(_press(gd.L("play")), "Relance : JOUER pressé")
+			_ok(_press(gd.L("play")), "Relance : catégorie JOUER pressée")
 		9:
-			_ok(_press(gd.L("easy")), "Relance : FACILE pressé")
+			_ok(_press(gd.L("new_game")), "Relance : NOUVELLE PARTIE pressée")
 		10:
+			_ok(_press(gd.L("easy")), "Relance : FACILE pressé")
+		11:
 			var hub = _main.get("_current")
 			if hub != null and hub.has_signal("enter_dungeon"):
 				hub.emit_signal("enter_dungeon")
-		11:
-			_ok(_world_alive(), "Relance : monde jouable")
 		12:
+			_ok(_world_alive(), "Relance : monde jouable")
+		13:
+			# Navigation des autres catégories : Progression et Options s'ouvrent, Retour revient.
+			_main.call("_show_menu")
+		14:
+			_ok(_press(gd.L("cat_progress")), "Catégorie PROGRESSION pressée")
+			_ok(_find_button(_main.get("_ui"), gd.L("codex")) != null, "Panneau Progression contient Codex")
+		15:
+			_ok(_press(gd.L("back")), "Retour depuis Progression")
+			_ok(_state() == 0, "Retour -> MENU")
+		16:
+			_ok(_press(gd.L("cat_options")), "Catégorie OPTIONS pressée")
+			_ok(_find_button(_main.get("_ui"), gd.L("settings")) != null, "Panneau Options contient Réglages")
+		17:
 			_print_and_quit()
 			return true
 	_step += 1

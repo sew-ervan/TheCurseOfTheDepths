@@ -2270,6 +2270,9 @@ func prompt_key(action: String) -> String:
 # ------------------------------------------------------------------ localisation FR/EN
 const STRINGS := {
 	"play": {"fr": "Jouer", "en": "Play"},
+	"new_game": {"fr": "Nouvelle partie", "en": "New game"},
+	"cat_progress": {"fr": "Progression", "en": "Progress"},
+	"cat_options": {"fr": "Options", "en": "Options"},
 	"settings": {"fr": "Réglages", "en": "Settings"},
 	"quit": {"fr": "Quitter", "en": "Quit"},
 	"quit_confirm": {"fr": "Quitter le jeu ?", "en": "Quit the game?"},
