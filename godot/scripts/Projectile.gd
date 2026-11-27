@@ -26,6 +26,7 @@ const TEX_ENEMY := preload("res://assets/textures/enemy_proj.png")
 const FLIGHT_FRAMES := [0, 1, 2, 3, 4]
 var _anim_t := 0.0
 var _fi := 0
+var _base_scale := Vector2.ONE   # échelle de repos de l'orbe (pour la pulsation)
 
 func setup(pos: Vector2, dir: Vector2, spd: float, dmg: int, player_owned: bool) -> void:
 	global_position = pos
@@ -49,14 +50,26 @@ func _ready() -> void:
 			spr.scale = Vector2(0.85, 0.85)
 			spr.modulate = Color.WHITE
 		else:
-			spr.texture = TEX_ENEMY if not from_player else TEX_PLAYER
-			spr.frame = FLIGHT_FRAMES[0]
-			if is_poison:
-				spr.modulate = Color(0.5, 0.95, 0.4)
-			elif not from_player:
-				spr.modulate = Color(1.0, 0.55, 0.45)
+			# Orbe procédurale : forme nette et magique (plus le vieux « cercle » du spritesheet).
+			# Joueur = orbe arcanique à 8 branches ; ennemi = mote d'ombre à pointes irrégulières.
+			spr.hframes = 1
+			spr.vframes = 1
+			spr.frame = 0
+			if from_player:
+				spr.texture = GameData.magic_mote_texture()
+				spr.scale = Vector2(0.62, 0.62)
+				if is_poison:
+					spr.modulate = Color(0.55, 1.0, 0.5)
+				elif crit:
+					spr.modulate = Color(1.0, 0.72, 0.28)   # critique : orbe doré
+				else:
+					spr.modulate = Color(0.6, 0.78, 1.0)    # arcane bleu
 			else:
-				spr.modulate = Color.WHITE   # orbe bleu natif du spritesheet
+				spr.texture = GameData.enemy_bolt_texture()
+				spr.scale = Vector2(0.62, 0.62)
+				spr.modulate = Color(0.55, 1.0, 0.45) if is_poison else Color(1.0, 0.42, 0.34)
+			_base_scale = spr.scale
+			_spawn_trail(spr.modulate)
 	rotation = direction.angle()
 	_coop = NetManager.active
 	_net_pos = global_position
@@ -65,15 +78,36 @@ func _process(delta: float) -> void:
 	# La flèche est un sprite fixe orienté par la rotation : pas d'animation d'orbe.
 	if arrow:
 		return
-	# Animation de vol (visuelle, tourne aussi côté clients coop).
+	# Orbe procédurale : rotation lente + pulsation d'échelle (vit sans spritesheet).
 	var spr := $Sprite as Sprite2D
 	if spr == null:
 		return
 	_anim_t += delta
-	if _anim_t >= 0.06:
-		_anim_t = 0.0
-		_fi = (_fi + 1) % FLIGHT_FRAMES.size()
-		spr.frame = FLIGHT_FRAMES[_fi]
+	spr.rotation += delta * 6.0
+	var pulse := 1.0 + sin(_anim_t * 11.0) * 0.12
+	spr.scale = _base_scale * pulse
+
+## Traînée lumineuse derrière l'orbe (particules en coordonnées monde = vraie traînée qui reste).
+func _spawn_trail(col: Color) -> void:
+	var amt := int(6 * GameData.particle_scale())
+	if amt <= 0:
+		return
+	var tr := CPUParticles2D.new()
+	tr.amount = amt
+	tr.lifetime = 0.28
+	tr.local_coords = false            # les particules restent en place -> vraie traînée
+	tr.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	tr.emission_sphere_radius = 3.0
+	tr.direction = Vector2.ZERO
+	tr.spread = 0.0
+	tr.initial_velocity_min = 0.0
+	tr.initial_velocity_max = 0.0
+	tr.scale_amount_min = 1.0
+	tr.scale_amount_max = 2.2
+	tr.color = Color(col.r, col.g, col.b, 0.5)
+	tr.z_index = 25
+	tr.name = "Trail"
+	add_child(tr)
 
 func _physics_process(delta: float) -> void:
 	# Client coop : visuel seul, on interpole vers la position diffusée par l'hôte.

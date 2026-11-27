@@ -3273,6 +3273,70 @@ func arrow_texture() -> Texture2D:
 	_tex_cache["arrow"] = t
 	return t
 
+## Orbe arcanique du JOUEUR (mage et tirs d'énergie) : cœur lumineux + étoile à 4 branches
+## + halo doux. Blanc (teinté par modulate), pensé pour un blend additif. Remplace le vieux
+## spritesheet SFML (« cercle coloré ») par une forme nette et magique. Orienté par rotation.
+func magic_mote_texture() -> Texture2D:
+	if _tex_cache.has("magic_mote"):
+		return _tex_cache["magic_mote"]
+	var n := 48
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := (n - 1) * 0.5
+	for y in n:
+		for x in n:
+			var dx := x - c
+			var dy := y - c
+			var r := sqrt(dx * dx + dy * dy)
+			var a := 0.0
+			# Halo radial (dégradé doux).
+			a = maxf(a, pow(clampf(1.0 - r / 22.0, 0.0, 1.0), 2.2) * 0.75)
+			# Cœur plein et brillant.
+			if r <= 4.5:
+				a = maxf(a, 1.0)
+			elif r <= 7.0:
+				a = maxf(a, 1.0 - (r - 4.5) / 2.5 * 0.35)
+			# Étoile à 4 branches (croix fine), longues.
+			if (absf(dx) < 1.4 or absf(dy) < 1.4) and r < 21.0:
+				a = maxf(a, (1.0 - r / 21.0) * 0.9)
+			# Branches diagonales (plus courtes) -> éclat à 8 pointes.
+			if absf(absf(dx) - absf(dy)) < 1.4 and r < 12.0:
+				a = maxf(a, (1.0 - r / 12.0) * 0.55)
+			if a > 0.003:
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["magic_mote"] = t
+	return t
+
+## Projectile de l'ENNEMI : mote d'énergie corrompue à pointes irrégulières (3 lobes / 6 pointes),
+## nettement différent de l'orbe propre du joueur. Blanc (teinté rouge/vert par modulate), additif.
+func enemy_bolt_texture() -> Texture2D:
+	if _tex_cache.has("enemy_bolt"):
+		return _tex_cache["enemy_bolt"]
+	var n := 44
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := (n - 1) * 0.5
+	for y in n:
+		for x in n:
+			var dx := x - c
+			var dy := y - c
+			var r := sqrt(dx * dx + dy * dy)
+			var ang := atan2(dy, dx)
+			# Rayon de la silhouette : lobes aigus (cos(3·angle) -> 6 pointes) + irrégularité.
+			var spike := pow(absf(cos(ang * 3.0)), 3.0)
+			var edge := 5.0 + 11.0 * spike
+			var a := 0.0
+			if r <= edge:
+				a = clampf(1.0 - r / (edge + 1.0), 0.0, 1.0)
+				a = pow(a, 0.8)
+			# Cœur dense.
+			if r <= 4.0:
+				a = maxf(a, 1.0)
+			if a > 0.003:
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache["enemy_bolt"] = t
+	return t
+
 ## Croissant de slash (animation d'attaque de mêlée), ouvert vers +x (rotation 0).
 func slash_texture() -> Texture2D:
 	if _tex_cache.has("slash"):
