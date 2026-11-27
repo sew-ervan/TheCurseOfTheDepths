@@ -38,6 +38,11 @@ const BOSS_PROFILE_NAMES := ["boss_roi_gobelin", "boss_roi_liche", "boss_reine_d
 var _idle_t := 0.0
 var _boss_scale := 1.0
 var _second_form := false
+# Animation dessinée des boss à planche (0 Gobelin / 1 Liche) : AnimatedSprite2D frère, piloté
+# par état ; `_sprite` reste le carrier logique INVISIBLE (hitbox = get_bounds via sa texture).
+var _banim: AnimatedSprite2D = null
+var _banim_prev := Vector2.ZERO
+var _atk_anim_t := 0.0        # fenêtre d'anim d'attaque (jouée une fois à chaque salve)
 var _spiral_ang := 0.0        # angle courant de la spirale (patterns tournants)
 # --- Mécanique SIGNATURE (identité de combat propre à chaque boss) ---
 # Chaque boss déclenche périodiquement sa mécanique distinctive (zones télégraphiées,
@@ -102,6 +107,7 @@ func _configure_type() -> void:
 			# Créateur. Teinte de repos quasi neutre pour ne pas écraser les couleurs bakées.
 			_base_tint = Color(0.92, 0.86, 1.0)
 			_sprite.modulate = _base_tint
+		_setup_boss_anim()
 
 ## « Le Reflet » : stats qui grimpent à chaque boucle (jusqu'à l'impossible), apparence =
 ## la classe du joueur, teintée de corruption. 3 phases (gérées dans take_damage).
@@ -151,6 +157,7 @@ func _physics_process(delta: float) -> void:
 		if _hurt_flash > 0.0:
 			_hurt_flash -= delta
 			_sprite.modulate = Color(1, 0.4, 0.4) if _hurt_flash > 0.0 else _base_tint
+		_drive_boss_anim(delta)
 		return
 
 	# En coop, l'hôte cible le joueur le plus proche (de la salle de boss).
@@ -161,6 +168,7 @@ func _physics_process(delta: float) -> void:
 	# Dormant (pas encore défié) : lévitation seulement, aucune IA ni attaque.
 	if not active:
 		_procedural_anim()
+		_drive_boss_anim(delta)
 		if _coop:
 			_enemy_sync.rpc(global_position, health)
 		return
@@ -168,6 +176,7 @@ func _physics_process(delta: float) -> void:
 	if _in_intro:
 		_intro_t -= delta
 		_intro_anim()
+		_drive_boss_anim(delta)
 		if _coop:
 			_enemy_sync.rpc(global_position, health)
 		if _intro_t <= 0.0:
@@ -211,6 +220,7 @@ func _physics_process(delta: float) -> void:
 	_run_patterns()              # coop-aware (projectiles/invocations routés vers l'hôte)
 	_boss_signature(delta)       # mécanique distinctive du boss (zones télégraphiées, etc.)
 	_procedural_anim()
+	_drive_boss_anim(delta)
 
 	if _coop:
 		_enemy_sync.rpc(global_position, health)
@@ -297,6 +307,7 @@ func _run_patterns() -> void:
 	if prof != "" and AIBrain.has_profile(prof) and target != null and is_instance_valid(target):
 		if _atk_t > period:
 			_atk_t = 0.0
+			_atk_anim_t = 0.6                 # joue l'anim d'attaque dessinée (boss 0/1)
 			var dist := global_position.distance_to(target.global_position)
 			var action := AIBrain.pick_action(prof, dist, phase, _ai_cd, _ai_mem)
 			if not action.is_empty():
@@ -304,6 +315,7 @@ func _run_patterns() -> void:
 		return
 	if _atk_t > period:
 		_atk_t = 0.0
+		_atk_anim_t = 0.6                     # joue l'anim d'attaque dessinée (boss 0/1)
 		match world_idx:
 			0:   # Roi Gobelin : simple triple tir visé.
 				_p_spread(3 if phase == 1 else 5, deg_to_rad(30), 300.0)
@@ -561,6 +573,50 @@ func _intro_anim() -> void:
 	# Rugissement : éclats lumineux qui s'atténuent quand la forme se stabilise.
 	var glow := (0.5 + 0.5 * sin(p * 20.0)) * (1.0 - eased) * 0.6
 	_sprite.modulate = Color(1, 1, 1).lerp(_base_tint, eased) + Color(glow, glow, glow, 0.0)
+
+## Installe l'animation dessinée des boss à planche (0 Gobelin / 1 Liche). `_sprite` devient le
+## carrier logique invisible (get_bounds lit toujours sa texture -> hitbox inchangé) ; `_banim`
+## joue les vraies frames. Désactivé si HD off ou boss sans planche (portraits 2-6) -> sprite normal.
+func _setup_boss_anim() -> void:
+	if reflection or not GameData.hd_characters:
+		return
+	var frames: SpriteFrames = GameData.boss_anim_frames(world_idx)
+	if frames == null:
+		return
+	_banim = AnimatedSprite2D.new()
+	_banim.name = "BossAnim"
+	_banim.sprite_frames = frames
+	_banim.z_index = _sprite.z_index
+	_banim.animation = "dormant" if frames.has_animation("dormant") else "idle"
+	_banim.play(_banim.animation)
+	add_child(_banim)
+	_sprite.visible = false            # conservé pour la logique/hitbox, masqué visuellement
+	_banim_prev = global_position
+
+## Synchronise l'AnimatedSprite2D du boss sur le carrier `_sprite` (échelle, position/bob, teinte,
+## orientation) et choisit l'état (dormant/attack/walk/idle). Appelé dans toutes les branches.
+func _drive_boss_anim(delta: float) -> void:
+	if _banim == null:
+		return
+	if _atk_anim_t > 0.0:
+		_atk_anim_t -= delta
+	# Recouvre exactement le carrier : même taille de frame -> scale identique (flip via scale.x<0),
+	# même décalage de lévitation, même teinte (flash dégât / phase / enrage / éveil).
+	_banim.scale = _sprite.scale
+	_banim.position = _sprite.position
+	_banim.modulate = _sprite.modulate
+	var moved := global_position.distance_to(_banim_prev)
+	_banim_prev = global_position
+	var sf := _banim.sprite_frames
+	var want := "idle"
+	if not active and sf.has_animation("dormant"):
+		want = "dormant"                                  # pas encore défié : trône
+	elif _atk_anim_t > 0.0 and sf.has_animation("attack"):
+		want = "attack"                                   # salve en cours (jouée une fois)
+	elif moved > 0.4 and sf.has_animation("walk"):
+		want = "walk"
+	if _banim.animation != want or not _banim.is_playing():
+		_banim.play(want)
 
 func _procedural_anim() -> void:
 	# Image unique animée : lévitation + respiration + regard vers le joueur.

@@ -3327,18 +3327,76 @@ func _boss_frame(path: String, hf: int, vf: int, idx: int) -> Texture2D:
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
+	var frame := _boss_cell_img(img, hf, vf, idx)
+	var t := ImageTexture.create_from_image(frame)
+	_tex_cache[key] = t
+	return t
+
+## Extrait UNE cellule nettoyée (inset + fond noir/gris retiré) d'une planche de boss.
+## Partagé par _boss_frame (frame unique) et boss_anim_frames (animations complètes), pour
+## que le carrier (hitbox) et l'AnimatedSprite2D aient EXACTEMENT la même taille de frame.
+func _boss_cell_img(img: Image, hf: int, vf: int, idx: int, inset: int = 4) -> Image:
 	var cw := int(img.get_width() / hf)
 	var ch := int(img.get_height() / vf)
-	var inset := 4                              # rogne les lignes de séparation de cellule
 	var fw := cw - 2 * inset
 	var fh := ch - 2 * inset
 	var frame := Image.create(fw, fh, false, Image.FORMAT_RGBA8)
 	frame.blit_rect(img, Rect2i((idx % hf) * cw + inset, int(idx / hf) * ch + inset, fw, fh), Vector2i.ZERO)
 	_flood_clear_black(frame)                   # fond noir/gris depuis les bords
 	_clear_bg_rows(frame)                        # + lignes de séparation / sol bakés
-	var t := ImageTexture.create_from_image(frame)
-	_tex_cache[key] = t
-	return t
+	return frame
+
+# Planches 8×4 des boss 0/1 : chaque rangée est une vraie animation dessinée.
+#   row0 = assis sur le trône (dormant)   row1 = idle debout
+#   row2 = attaque                         row3 = marche
+# (Les boss 2-6 sont des portraits uniques : pas d'animation à extraire.)
+const BOSS_ANIM_MAP := {
+	0: {  # Le Roi Gobelin
+		"dormant": [0, 1, 2, 3],
+		"idle":    [8, 9, 10, 11, 12, 13, 14, 15],
+		"attack":  [16, 17, 18, 19, 20, 21, 22, 23],
+		"walk":    [24, 25, 26, 27],
+	},
+	1: {  # Le Roi Liche
+		"dormant": [0, 1, 2, 3, 4, 5],
+		"idle":    [8, 9, 10, 11, 12, 13, 14, 15],
+		"attack":  [16, 17, 18, 19, 20, 21, 22, 23],
+		"walk":    [24, 25, 26, 27, 28, 29, 30, 31],
+	},
+}
+const BOSS_ANIM_FPS := {"dormant": 6.0, "idle": 8.0, "attack": 12.0, "walk": 10.0}
+var _boss_frames_cache: Dictionary = {}
+
+## Construit les SpriteFrames animés (dormant/idle/attack/marche) d'un boss à planche (0/1).
+## Même pipeline de nettoyage que le carrier -> recouvrement pixel-perfect. Mis en cache.
+func boss_anim_frames(world_idx: int) -> SpriteFrames:
+	if not BOSS_ANIM_MAP.has(world_idx):
+		return null
+	if _boss_frames_cache.has(world_idx):
+		return _boss_frames_cache[world_idx]
+	var path := "res://assets/textures/" + boss_tex_name(world_idx)
+	var src := load(path) as Texture2D
+	if src == null:
+		return null
+	var img := src.get_image()
+	if img == null:
+		return null
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	var cfg: Dictionary = BOSS_ANIM_MAP[world_idx]
+	for anim_name: String in cfg.keys():
+		sf.add_animation(anim_name)
+		sf.set_animation_speed(anim_name, BOSS_ANIM_FPS.get(anim_name, 8.0))
+		sf.set_animation_loop(anim_name, anim_name != "attack")   # l'attaque joue une fois
+		for idx: int in cfg[anim_name]:
+			var cell := _boss_cell_img(img, 8, 4, idx)
+			sf.add_frame(anim_name, ImageTexture.create_from_image(cell))
+	_boss_frames_cache[world_idx] = sf
+	return sf
 
 ## Dans les 30% du haut et du bas, retire les rangées MAJORITAIREMENT « fond »
 ## (lignes de séparation de cellule, sol baké) sans toucher aux rangées du personnage.
