@@ -14,7 +14,7 @@ config/name="The Curse of the Depths"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/show_image=false
-config/icon="res://assets/textures/Boss_6_Le_Createur.png"
+config/icon="res://assets/ui/avatar_default.png"
 
 [autoload]
 
