@@ -57,15 +57,17 @@ func _initialize() -> void:
 	b.queue_free()
 	await process_frame
 
-	# 5. Boss 2 (portrait) : pas de _banim, sprite statique visible.
+	# 5. Boss 2 (portrait) : pas de planche 8×4, mais animation CUITE (rig VFX) -> _banim présent,
+	# carrier invisible. (L'animation détaillée des boss cuits est couverte par test_boss_baked.gd.)
+	_check("boss 2 : pas de planche 8×4 (boss_anim_frames null)", GameData.boss_anim_frames(2) == null)
 	var b2 = scene.instantiate()
 	b2.world_idx = 2
 	b2.reflection = false
 	get_root().add_child(b2)
 	await process_frame
 	await process_frame
-	_check("boss 2 : pas de _banim", b2.get("_banim") == null)
-	_check("boss 2 : sprite statique visible", b2.get("_sprite").visible)
+	_check("boss 2 : _banim cuit présent (portrait animé, plus statique)", b2.get("_banim") != null)
+	_check("boss 2 : carrier invisible (animé par _banim)", not b2.get("_sprite").visible)
 	b2.queue_free()
 	await process_frame
 

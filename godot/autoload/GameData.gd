@@ -3443,6 +3443,47 @@ const BOSS_ANIM_MAP := {
 const BOSS_ANIM_FPS := {"dormant": 6.0, "idle": 8.0, "attack": 12.0, "walk": 10.0}
 var _boss_frames_cache: Dictionary = {}
 
+# Boss 2-6 (portraits uniques) : animations CUITES par rig VFX (tools/bake_boss_anim.gd) qui
+# PRÉSERVE le portrait dessiné et y ajoute une animation d'identité image par image (flamme,
+# halo tournant, orbe, poussière, void) + respiration/flottement. Strips horizontaux dans
+# assets/textures/boss_anim/boss<world>_<anim>.png. BOSS_BAKED_H = hauteur du perso dans la frame
+# cuite (sert à l'échelle d'affichage, indépendante du padding).
+const BOSS_BAKED_WORLDS := [2, 3, 4, 5, 6]
+const BOSS_BAKED_FRAMES := {"idle": 8, "attack": 8, "hurt": 4}
+const BOSS_BAKED_FPS := {"idle": 9.0, "attack": 14.0, "hurt": 13.0}
+const BOSS_BAKED_H := 400.0
+
+## SpriteFrames cuits d'un boss 2-6 (idle/attack/hurt). Découpe chaque strip en frames. Cache.
+func boss_baked_frames(world_idx: int) -> SpriteFrames:
+	if not (world_idx in BOSS_BAKED_WORLDS):
+		return null
+	var key := "bbaked:%d" % world_idx
+	if _boss_frames_cache.has(key):
+		return _boss_frames_cache[key]
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	for anim_name: String in BOSS_BAKED_FRAMES.keys():
+		var path := "res://assets/textures/boss_anim/boss%d_%s.png" % [world_idx, anim_name]
+		if not ResourceLoader.exists(path):
+			return null
+		var strip := (load(path) as Texture2D).get_image()
+		if strip.is_compressed():
+			strip.decompress()
+		strip.convert(Image.FORMAT_RGBA8)
+		var nf: int = int(BOSS_BAKED_FRAMES[anim_name])
+		var fw := int(strip.get_width() / nf)
+		var fh := strip.get_height()
+		sf.add_animation(anim_name)
+		sf.set_animation_speed(anim_name, BOSS_BAKED_FPS[anim_name])
+		sf.set_animation_loop(anim_name, anim_name == "idle")   # attack/hurt jouent une fois
+		for i in nf:
+			var cell := Image.create(fw, fh, false, Image.FORMAT_RGBA8)
+			cell.blit_rect(strip, Rect2i(i * fw, 0, fw, fh), Vector2i.ZERO)
+			sf.add_frame(anim_name, ImageTexture.create_from_image(cell))
+	_boss_frames_cache[key] = sf
+	return sf
+
 ## Construit les SpriteFrames animés (dormant/idle/attack/marche) d'un boss à planche (0/1).
 ## Même pipeline de nettoyage que le carrier -> recouvrement pixel-perfect. Mis en cache.
 func boss_anim_frames(world_idx: int) -> SpriteFrames:

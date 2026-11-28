@@ -43,6 +43,7 @@ var _second_form := false
 var _banim: AnimatedSprite2D = null
 var _banim_prev := Vector2.ZERO
 var _atk_anim_t := 0.0        # fenêtre d'anim d'attaque (jouée une fois à chaque salve)
+var _baked_anim := false      # boss 2-6 : animation cuite (portrait préservé + VFX)
 var _spiral_ang := 0.0        # angle courant de la spirale (patterns tournants)
 # --- Mécanique SIGNATURE (identité de combat propre à chaque boss) ---
 # Chaque boss déclenche périodiquement sa mécanique distinctive (zones télégraphiées,
@@ -580,9 +581,23 @@ func _intro_anim() -> void:
 func _setup_boss_anim() -> void:
 	if reflection or not GameData.hd_characters:
 		return
+	# Boss 0/1 : planches 8×4 ; boss 2-6 : animations cuites (portrait préservé + VFX d'identité).
 	var frames: SpriteFrames = GameData.boss_anim_frames(world_idx)
 	if frames == null:
+		frames = GameData.boss_baked_frames(world_idx)
+		_baked_anim = frames != null
+	if frames == null:
 		return
+	if _baked_anim:
+		# Le carrier adopte une frame cuite (même taille que _banim -> recouvrement) ; l'échelle
+		# se base sur la HAUTEUR DU PERSO (pas la frame paddée) pour garder la stature d'origine.
+		var f0: Texture2D = frames.get_frame_texture("idle", 0)
+		if f0 != null:
+			_sprite.texture = f0
+			_sprite.hframes = 1
+			_sprite.vframes = 1
+			_boss_scale = 230.0 / GameData.BOSS_BAKED_H
+			_sprite.scale = Vector2(_boss_scale, _boss_scale)
 	_banim = AnimatedSprite2D.new()
 	_banim.name = "BossAnim"
 	_banim.sprite_frames = frames
@@ -611,6 +626,8 @@ func _drive_boss_anim(delta: float) -> void:
 	var want := "idle"
 	if not active and sf.has_animation("dormant"):
 		want = "dormant"                                  # pas encore défié : trône
+	elif _hurt_flash > 0.0 and sf.has_animation("hurt"):
+		want = "hurt"                                     # flinch au coup (boss 2-6)
 	elif _atk_anim_t > 0.0 and sf.has_animation("attack"):
 		want = "attack"                                   # salve en cours (jouée une fois)
 	elif moved > 0.4 and sf.has_animation("walk"):
@@ -638,7 +655,9 @@ func get_bounds() -> Rect2:
 	# boss à une distance incohérente ; cf. mission « audit des hitbox »).
 	var ts: Vector2 = _sprite.texture.get_size() if (_sprite != null and _sprite.texture != null) else Vector2(128, 128)
 	var vis := ts * absf(_boss_scale)          # taille visuelle réelle (px)
-	var half := vis * 0.45                      # ~90 % du sprite -> colle au corps sans déborder
+	# Boss cuits (2-6) : la frame inclut un padding transparent (marge VFX/flottement) -> facteur
+	# réduit pour coller au CORPS et non au cadre (sinon hitbox trop large). Sinon ~90 % du sprite.
+	var half := vis * (0.34 if _baked_anim else 0.45)
 	half.x = maxf(half.x, 44.0); half.y = maxf(half.y, 44.0)
 	return Rect2(global_position - half, half * 2.0)
 

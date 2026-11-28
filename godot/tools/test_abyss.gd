@@ -28,7 +28,7 @@ func _initialize() -> void:
 	_check("boss_texture(6) == ombre", GameData.boss_texture(6) == ab)
 	_check("boss_texture(6) != Créateur", GameData.boss_texture(6) != cre)
 
-	# Boss.tscn compile et le boss monde 6 adopte la texture d'ombre.
+	# Boss.tscn compile ; le boss monde 6 est désormais ANIMÉ (rig cuit dérivé de la forme d'ombre).
 	var scene := load("res://scenes/enemies/Boss.tscn")
 	_check("Boss.tscn compile", scene != null)
 	var b = scene.instantiate()
@@ -36,9 +36,13 @@ func _initialize() -> void:
 	b.global_position = Vector2(400, 400)
 	get_root().add_child(b)
 	await process_frame
+	await process_frame
 	b.set_physics_process(false); b.set_process(false)
 	var spr: Sprite2D = b._sprite
-	_check("boss monde 6 : texture = forme d'ombre", spr.texture == ab)
+	# Le carrier adopte une FRAME CUITE (animation dérivée de la silhouette) : on vérifie qu'elle
+	# garde l'identité D'OMBRE (sombre), pas le Créateur doré, et que l'animation est montée.
+	_check("boss monde 6 : _banim cuit présent (ombre animée)", b.get("_banim") != null)
+	_check("boss monde 6 : frame sombre (forme d'ombre, pas le Créateur doré)", _avg_lum(spr.texture.get_image()) < 0.25)
 	_check("boss monde 6 : nom = L'Ombre Primordiale", b.boss_name == "L'Ombre Primordiale")
 	b.queue_free(); await process_frame
 
