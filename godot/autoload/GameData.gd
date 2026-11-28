@@ -557,7 +557,8 @@ func boss_music(world_idx: int) -> String:
 ## tant que les nouveaux fichiers ne sont pas déposés). `loop=false` pour un jingle.
 ## Musique d'ambiance par biome (composée algorithmiquement, assets/audio/music/).
 ## Repli sur la piste de monde existante pour les biomes sans ambiance dédiée.
-const BIOME_MUSIC := {0: "amb_cavern", 1: "amb_ice", 2: "amb_hell"}
+const BIOME_MUSIC := {0: "amb_cavern", 1: "amb_ice", 2: "amb_hell",
+	3: "amb_stone", 4: "amb_ether", 5: "amb_divine", 6: "amb_abyss"}
 func biome_music(biome: int) -> String:
 	if BIOME_MUSIC.has(biome):
 		var p := "res://assets/audio/music/%s.ogg" % BIOME_MUSIC[biome]

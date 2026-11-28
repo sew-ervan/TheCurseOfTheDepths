@@ -24,6 +24,17 @@ La licence MIT de Godot impose d'inclure la notice de copyright. Godot expose sa
 via `Engine.get_license_text()` / `Engine.get_copyright_info()` — **à afficher dans un écran
 « Licences »** (voir la section « À implémenter » plus bas). C'est une obligation, pas une option.
 
+## Musique d'ambiance par monde — composition ORIGINALE (projet)
+
+Les ambiances de biome `assets/audio/music/amb_*.ogg` (cavern, ice, hell, **stone, ether, divine,
+abyss**) sont des **compositions originales générées algorithmiquement** par l'outil du projet
+`godot/tools/musicgen/` (synthèse additive, progressions d'accords diatoniques propres à chaque
+biome, écho + passe-bas). **Aucune ressource tierce**, aucun échantillon externe : œuvre du projet.
+
+- Licence : **propriété du projet** (assimilable CC0 — aucune obligation d'attribution tierce).
+- Reproductible : `go run ./tools/musicgen <dossier>` → WAV, puis `ffmpeg -c:a libvorbis` → OGG.
+- Mapping monde → piste : `GameData.BIOME_MUSIC` (mondes 0..6, chacun une piste distincte).
+
 ## Musique — mintodog (OpenGameArt.org)
 
 Source : https://opengameart.org/users/mintodog
