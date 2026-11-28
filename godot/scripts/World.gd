@@ -611,7 +611,7 @@ func _apply_room_ambient(data: Dictionary) -> void:
 	if data.get("event", "") == "dark":
 		dark = true
 		fog = false
-	_amb.color = _amb_base.darkened(0.5) if dark else _amb_base
+	_amb.color = _amb_base.darkened(0.3) if dark else _amb_base   # salle obscure adoucie (lisibilité)
 	_set_fog(fog)
 	if dark:
 		_toast(GameData.L("room_dark"))

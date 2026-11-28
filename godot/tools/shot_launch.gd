@@ -65,14 +65,18 @@ func _process(_d: float) -> bool:
 				gd.dark_lighting = true
 				gd.dynamic_lights = true
 				gd.brightness = 100.0
+			if "--abyss" in args:                 # force le biome ABYSSE (7e monde) pour test
+				gd.loop_count = 6
+			if "--w2" in args:                    # force le monde 2 (Enfer) — biome sombre du joueur
+				gd.loop_count = 2
 			print("[DIAG] dark=%s shaders=%s torch=%s bright=%s" % [gd.dark_lighting, gd.shaders_enabled, gd.dynamic_lights, gd.brightness])
 		6:
 			var hub = _main.get("_current")
 			if hub != null and hub.has_signal("enter_dungeon"):
 				hub.emit_signal("enter_dungeon")
-		7, 8, 9, 10, 11, 12, 13: pass   # ~2.5 s : laisse le fondu d'entrée + les toasts d'omen passer
-		14: _shot("4_dungeon")
-		15:
+		7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24: pass   # ~6 s : fondu + intro passés
+		25: _shot("4_dungeon")
+		26:
 			print("DONE")
 			quit()
 			return true
