@@ -47,9 +47,10 @@ func _process(_d: float) -> bool:
 	match _step:
 		0: _shot("1_menu")
 		1: _press(gd.L("play"))
-		2: _shot("2_difficulty")
-		3: _press(gd.L("normal"))
-		4:
+		2: _press(gd.L("new_game"))     # menu catégorisé (P1) : Jouer -> Nouvelle partie -> Difficulté
+		3: _shot("2_difficulty")
+		4: _press(gd.L("normal"))
+		5:
 			_shot("3_hub")
 			# Variantes de diagnostic d'éclairage (via arguments) appliquées AVANT le donjon.
 			var args := OS.get_cmdline_args()
@@ -65,13 +66,13 @@ func _process(_d: float) -> bool:
 				gd.dynamic_lights = true
 				gd.brightness = 100.0
 			print("[DIAG] dark=%s shaders=%s torch=%s bright=%s" % [gd.dark_lighting, gd.shaders_enabled, gd.dynamic_lights, gd.brightness])
-		5:
+		6:
 			var hub = _main.get("_current")
 			if hub != null and hub.has_signal("enter_dungeon"):
 				hub.emit_signal("enter_dungeon")
-		6: pass
-		7: _shot("4_dungeon")
-		8:
+		7, 8, 9, 10, 11, 12, 13: pass   # ~2.5 s : laisse le fondu d'entrée + les toasts d'omen passer
+		14: _shot("4_dungeon")
+		15:
 			print("DONE")
 			quit()
 			return true
