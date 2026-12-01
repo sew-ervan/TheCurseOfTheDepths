@@ -48,7 +48,8 @@ Limitation de débit simple côté serveur (anti-spam de demandes).
 
 Avatar : chaque joueur a un champ `avatar` (entier `0..6` : 0 = L'Ombre, 1..6 = classes). Il est
 envoyé à chaque battement `/presence` (auto-réparation après reconnexion / redémarrage serveur),
-borné côté serveur, et renvoyé dans `/search` et `/state` (`me` et chaque `friends[]`). C'est un
+borné côté serveur, et renvoyé dans `/search` et `/state` (`me`, chaque `friends[]`, chaque
+`incoming[]`, et `from_avatar` de chaque `invites[]` — avatars affichés dans toutes ces UI). C'est un
 simple ENTIER : aucune référence de fichier/URL ne transite, donc aucun chargement arbitraire côté
 client (qui n'indexe que ses textures livrées). Un ancien profil sans ce champ vaut `0` (L'Ombre).
 

@@ -770,7 +770,7 @@ func _show_friends(initial := true) -> void:
 			var rc := String((req as Dictionary).get("code", ""))
 			var rn := String((req as Dictionary).get("name", rc))
 			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
-			var l := Label.new(); l.text = "%s (%s)" % [rn, rc]; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(_friend_avatar(int((req as Dictionary).get("avatar", 0)), 28)); var l := Label.new(); l.text = "%s (%s)" % [rn, rc]; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			l.add_theme_font_size_override("font_size", GameData.fs(17)); h.add_child(l)
 			var acc := UI.make_button(GameData.L("fr_accept"), 110, 36, 16)
 			acc.add_theme_color_override("font_color", UI.OK_GREEN)
@@ -788,7 +788,7 @@ func _show_friends(initial := true) -> void:
 			var fromn := String((inv as Dictionary).get("from_name", "?"))
 			var join := String((inv as Dictionary).get("join", ""))
 			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
-			var l := Label.new(); l.text = GameData.L("fr_invite_from") % fromn
+			h.add_child(_friend_avatar(int((inv as Dictionary).get("from_avatar", 0)), 28)); var l := Label.new(); l.text = GameData.L("fr_invite_from") % fromn
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			l.add_theme_font_size_override("font_size", GameData.fs(17)); h.add_child(l)
 			var jb := UI.make_button(GameData.L("fr_join"), 140, 36, 16)
@@ -900,6 +900,14 @@ func _avatar_picker() -> Control:
 		row.add_child(cell)
 	box.add_child(row)
 	return box
+
+## Avatar encadré d'un joueur à partir de son identifiant d'avatar (0..6) — système d'avatar
+## UNIQUE, réutilisé partout (liste d'amis, demandes, invitations, lobby). Borné + repli L'Ombre.
+func _friend_avatar(avatar_id: int, size: int) -> Control:
+	var aid: int = clampi(avatar_id, 0, GameData.AVATAR_COUNT - 1)
+	var av := GameData.build_avatar(GameData.fs(size), GameData.avatar_preset_texture(aid), not GameData.avatar_is_character(aid))
+	av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return av
 
 ## Une ligne d'ami : pastille en ligne/hors ligne, nom, activité, inviter, retirer.
 func _friend_row(f: Dictionary) -> Control:

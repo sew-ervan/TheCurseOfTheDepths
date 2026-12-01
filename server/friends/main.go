@@ -50,10 +50,11 @@ func clampAvatar(a int) int {
 }
 
 type Invite struct {
-	From     string `json:"from"`      // code de l'invitant
-	FromName string `json:"from_name"`
-	Join     string `json:"join"`      // info de connexion (ex. IP:port LAN, ou code de session)
-	At       int64  `json:"at"`
+	From       string `json:"from"`      // code de l'invitant
+	FromName   string `json:"from_name"`
+	FromAvatar int    `json:"from_avatar"` // avatar de l'invitant (entier 0..6)
+	Join       string `json:"join"`      // info de connexion (ex. IP:port LAN, ou code de session)
+	At         int64  `json:"at"`
 }
 
 // Vue publique d'un ami (pas de token).
@@ -416,7 +417,7 @@ func (s *Store) handleInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 403, map[string]string{"error": "not_friend"})
 		return
 	}
-	t.Invites = append(t.Invites, Invite{From: p.ID, FromName: p.Name, Join: body.Join, At: time.Now().Unix()})
+	t.Invites = append(t.Invites, Invite{From: p.ID, FromName: p.Name, FromAvatar: p.Avatar, Join: body.Join, At: time.Now().Unix()})
 	if len(t.Invites) > 10 {
 		t.Invites = t.Invites[len(t.Invites)-10:]
 	}
