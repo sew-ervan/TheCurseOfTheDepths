@@ -28,7 +28,10 @@ RESSOURCES TIERCES (voir legal/THIRD_PARTY_LICENSES.md pour le détail et le sta
 - Musique : mintodog (OpenGameArt.org) — pistes menu/hub, exploration, boss,
   victoire, défaite. Licence par piste (CC0 ou CC-BY selon la page OpenGameArt) :
   voir assets/CREDITS.txt pour les titres. Attribution fournie dans les crédits.
-- Sprites de personnages et de monstres : packs LuizMelo (itch.io).
+- Sprites de personnages et de monstres (HD) : packs LuizMelo (itch.io).
+- Sprites de classe 32px : Calciumtrice — "Animated Warrior/Rogue/Wizard"
+  (OpenGameArt.org), CC-BY 3.0 (https://opengameart.org/users/calciumtrice).
+- Planches de boss animées (Roi Gobelin, Roi Liche) : Elthen (elthen.itch.io).
 - Police : police par défaut de Godot (Open Sans, SIL OFL).
 
 Police propriétaire Arial : RETIRÉE du projet (non utilisée, non redistribuable).

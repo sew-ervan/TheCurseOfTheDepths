@@ -1,0 +1,120 @@
+# Provenance des assets — enquête (The Curse of the Depths)
+
+> Document d'ENQUÊTE (2026-12). But : tracer l'origine réelle et la licence de chaque ressource,
+> avec les preuves trouvées et ce qui manque. **Pas un avis juridique.** Les conclusions marquées
+> « À CONFIRMER » ou « NON IDENTIFIÉE » **bloquent** la commercialisation tant qu'elles ne sont pas
+> prouvées. Méthode : métadonnées PNG (aucune — chunks texte retirés), **historique git**,
+> **comparaison d'empreintes sha1 avec l'ancienne version C++ (`legacy/`)**, **crédits legacy**,
+> **recherche web** (itch.io / OpenGameArt). Statuts : VALIDÉ COMMERCIAL / VALIDÉ SOUS CONDITIONS /
+> À CONFIRMER / NON COMPATIBLE / ORIGINAL INTERNE.
+
+## Méthode & preuves disponibles
+- Les PNG n'ont **aucune métadonnée** d'auteur (chunks `tEXt` retirés).
+- Tous les assets ont été ajoutés en un commit « Checkpoint » (`85311bc`) sans doc de source.
+- **`legacy/assets/CREDITS.txt`** (ancienne version C++/SFML) documente des sources — mais la
+  « refonte graphique » Godot a **remplacé une partie** des assets, donc ces crédits sont à
+  **recouper fichier par fichier** (empreintes). Plusieurs se sont révélés **périmés/incorrects**.
+
+---
+
+## 1. Portraits de boss
+
+### Boss_1 « Roi Gobelin » / Boss_2 « Roi Liche » — planches animées 8×4
+- **Preuve** : `sha1(godot/.../Boss_1) == sha1(legacy/.../Boss_1)` (idem Boss_2) → présents dès la
+  version C++, **non** documentés dans les crédits legacy (qui ne mentionnaient que des « dragons »).
+- **Recherche web** : correspondent aux packs **Elthen** (« 2D Pixel Art Goblin King Sprites » et
+  « 2D Pixel Art Lich Sprites », elthen.itch.io) — même sujet (roi gobelin sur trône / liche sur
+  trône de glace), même structure d'animation (idle/mouvement/attaque en planche).
+- **Licence Elthen** : base **CC BY-NC 4.0** + **permission supplémentaire d'usage COMMERCIAL**
+  (sauf projets **crypto/NFT/blockchain** et sauf **entraînement d'IA générative**) ; interdiction
+  de revendre les assets bruts ; attribution appréciée (pas toujours strictement requise, varie par
+  pack). Sources : elthen.itch.io (pages des packs), patreon.com/elthen.
+- **Statut : VALIDÉ SOUS CONDITIONS** — usage commercial OK **si** : ✅ pas de crypto/NFT,
+  ✅ pas d'entraînement d'IA, ✅ attribution « Elthen » conseillée, ✅ ne pas redistribuer les PNG
+  bruts hors du jeu. **À finaliser par le user** : confirmer visuellement le pack exact + télécharger
+  le texte de licence depuis la page itch.io et le joindre au dépôt.
+
+### Boss_3 « Reine Démoniaque », Boss_4 « Roi Golem », Boss_5 « Aetherax », Boss_6 « Le Créateur »
+- **Format** : portraits uniques détaillés **1500×1500** (Boss_6 = 512×512).
+- **Preuve d'incohérence** : le crédit legacy affirme « Boss 3-6 = *RPG enemies – Dragons*
+  (OpenGameArt, CC-BY 3.0) ». **FAUX** : les fichiers réels (sha1 identiques entre legacy et Godot)
+  sont des **portraits détaillés 1500px**, PAS les petits sprites « dragons » LPC de ce pack
+  OpenGameArt. **Le crédit documenté ne correspond pas à l'art livré.**
+- **Recherche web** : aucun pack connu identifié pour ces portraits. Le format 1500×1500 très détaillé
+  est **caractéristique d'une génération par IA** (pixel-art IA upscalé), hypothèse non confirmée.
+- **Statut : NON IDENTIFIÉE / À CONFIRMER — ❌ BLOQUANT**. Action user **indispensable** : indiquer
+  l'origine réelle (pack acheté ? **outil d'IA utilisé** et ses conditions commerciales ? commande
+  d'artiste ?). Si origine introuvable ou licence non commerciale → **remplacer** avant toute vente.
+- **Héritage** : `assets/ui/avatar_default.png` (dérivé de Boss_6) et `assets/textures/boss_anim/*`
+  (anims cuites dérivées des portraits) **héritent de ce statut bloquant**.
+
+## 2. Sprites de classe `player_*.png` (128×32 = 4 frames 32×32)
+- **player_knight / player_assassin / player_mage** : présents dans legacy ; crédit legacy =
+  **Calciumtrice**, « Animated Warrior / Rogue / Wizard » (OpenGameArt), **CC-BY 3.0**. Les versions
+  Godot ont un **sha1 différent** du legacy → **modifiées** (recolor/édition) — permis par CC-BY.
+  → **VALIDÉ SOUS CONDITIONS** : usage commercial OK avec **attribution « Calciumtrice » + lien +
+  licence CC-BY 3.0** (œuvres modifiées). Sources OpenGameArt dans `legacy/assets/CREDITS.txt`.
+- **player_berserker / player_ranger / player_paladin** : **nouveaux** en Godot (absents du legacy),
+  mêmes dimensions 128×32 → très probablement **recolors/dérivés des sprites Calciumtrice** pour les
+  3 classes ajoutées. → **À CONFIRMER** (si dérivés Calciumtrice → même statut CC-BY 3.0 ; sinon
+  préciser la source). À vérifier visuellement par le user.
+
+## 3. Matériaux de biome (`environments/biomes/*/floor.png`, `wall.png` — 128×128 tuilables)
+- **Absents du legacy** (pas de matériaux de biome dans l'ancienne version) → **ajoutés en Godot**,
+  **non documentés**. Aucune source identifiée (web non concluant sans recherche inverse d'image).
+- **Statut : NON IDENTIFIÉE / À CONFIRMER — ❌ BLOQUANT**. Action user : origine (pack de tileset ?
+  génération ?). Si introuvable → remplaçables facilement par des textures CC0 (OpenGameArt/Kenney)
+  ou une génération procédurale interne (cohérente avec l'approche déjà utilisée pour d'autres
+  textures du jeu).
+
+## 4. Autres sprites (ennemis / monstres / classes HD)
+- `assets/characters/{soldier,orc*,wizard,huntress,martial_hero,fantasy_warrior,hero_knight,goblin,
+  skeleton,flying_eye,mushroom,necromancer,sorcerer}` : packs **LuizMelo** (itch.io). → **VALIDÉ SOUS
+  CONDITIONS** (licences LuizMelo généralement « free incl. commercial » + attribution, revente des
+  bruts interdite) — **confirmer pack par pack** et joindre les fichiers License. (Ces sprites DESSINÉS
+  sont les visuels réellement affichés en jeu ; les `player_*.png` 32px servent de carrier logique.)
+
+## 5. Audio
+- **ORIGINAL INTERNE** : musiques `assets/audio/music/amb_*.ogg` (outil `tools/musicgen`), majorité
+  des SFX (`tools/sfxgen`). Preuve : outils Go du dépôt, régénérables à l'identique. → assimilable CC0.
+- **mintodog** (OpenGameArt) : pistes menu/exploration/boss/victoire/défaite. → **À CONFIRMER piste
+  par piste** (CC0 ou CC-BY selon la page). Attribution dans `assets/CREDITS.txt`.
+- SFX plus anciens (attack/hit/collect/…) : **À CONFIRMER** (génération type sfxr / libres selon les
+  crédits).
+
+## 6. Police & moteur
+- **Police** : **Arial RETIRÉE** (propriétaire, non utilisée). Le jeu n'utilise que la police par
+  défaut de Godot (**Open Sans, SIL OFL** — commercial OK). → VALIDÉ.
+- **Godot Engine 4.7** : **MIT** (+ licences des bibliothèques via `Engine.get_license_text()`,
+  affichées dans l'écran « Licences » en jeu). → VALIDÉ COMMERCIAL.
+
+## 7. Icônes manette (`assets/ui/gamepad/**`, 51 PNG + Nintendo)
+- Non documentées. Style/structure proches de **Xelu's Free Controller Prompts** (CC0) ou **Kenney**
+  (CC0). → **À CONFIRMER** (si CC0 confirmé → VALIDÉ COMMERCIAL). À vérifier par le user.
+
+---
+
+## Récapitulatif (classification)
+
+| Catégorie | Examinés | Validé comm. | Sous conditions | À confirmer | Non comp. | Original |
+|---|---:|---:|---:|---:|---:|---:|
+| Portraits boss (planches 1/2) | 2 | 0 | 2 (Elthen) | 0 | 0 | 0 |
+| Portraits boss (3-6, 1500px) | 4 | 0 | 0 | **4 ❌** | 0 | 0 |
+| `player_*` (knight/assassin/mage) | 3 | 0 | 3 (Calciumtrice) | 0 | 0 | 0 |
+| `player_*` (3 nouvelles classes) | 3 | 0 | 0 | 3 | 0 | 0 |
+| Matériaux de biome | ~14 | 0 | 0 | **~14 ❌** | 0 | 0 |
+| Sprites HD (LuizMelo) | ~16 packs | 0 | ~16 | 0 | 0 | 0 |
+| Musique (amb_*) | 7 | 0 | 0 | 0 | 0 | 7 |
+| Musique (mintodog) | ~11 | 0 | 0 | ~11 | 0 | 0 |
+| SFX (sfxgen) | ~13 | 0 | 0 | 0 | 0 | 13 |
+| Icônes manette | 51 | 0 | 0 | 51 | 0 | 0 |
+| Police / Moteur | 2 | 2 | 0 | 0 | 0 | 0 |
+
+## BLOQUANTS commerciaux (priorité absolue)
+1. **Portraits de boss `Boss_3..6`** (1500px) — crédit documenté FAUX, source réelle inconnue.
+2. **Matériaux de biome** — source inconnue (facilement remplaçables en CC0/procédural).
+3. (Dépendants) avatar par défaut + anims boss cuites (héritent de Boss_3..6 / Boss_6).
+
+Tant que 1 et 2 ne sont pas prouvés compatibles « commercial + redistribution » (ou remplacés),
+**le jeu ne peut pas être vendu légalement**. Le reste est soit validé sous conditions (attribution),
+soit original interne, soit à confirmer par simple vérification de page de licence.

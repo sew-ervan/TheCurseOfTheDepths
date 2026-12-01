@@ -26,9 +26,20 @@ Effets sonores (SFX) :
     sfx_explosion, sfx_powerup, sfx_blip, sfx_boss_roar, room_clear, room_fail)
     sont générés/libres de droits (algorithme type sfxr, outils libres).
 
-Graphismes personnages : LuizMelo — « Tiny RPG Character Asset Pack »
-  (Soldier & Orc), distribué gratuitement sur itch.io. Sprites adaptés
+Graphismes personnages (sprites dessinés HD) : LuizMelo — packs « Tiny RPG
+  Character » et autres (Wizard, Huntress, Martial Hero, Fantasy Warrior, Hero
+  Knight, Monsters Creatures Fantasy), distribués sur itch.io. Sprites adaptés
   (recadrage, mise au format, différenciation des classes).
+
+Sprites de classe 32px (player_knight/assassin/mage, et dérivés) : Calciumtrice
+  — « Animated Warrior / Rogue / Wizard » (OpenGameArt.org), licence CC-BY 3.0.
+  https://opengameart.org/users/calciumtrice — sprites modifiés (recolor/format).
+
+Planches de boss animées (Roi Gobelin, Roi Liche) : Elthen (Ahmet Avci)
+  — « 2D Pixel Art Goblin King / Lich Sprites » (elthen.itch.io).
+
+Portraits de boss (Reine Démoniaque, Roi Golem, Aetherax, Le Créateur) et
+  matériaux de biome : provenance en cours de vérification (voir legal/).
 
 Moteur : Godot Engine 4.7
 

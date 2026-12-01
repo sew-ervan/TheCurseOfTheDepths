@@ -82,25 +82,27 @@ Source : itch.io (LuizMelo). Sprites adaptés (recadrage, format, différenciati
 - Le jeu utilise désormais **uniquement la police par défaut de Godot** (Open Sans, **SIL OFL** —
   usage commercial OK, la notice OFL est couverte par `Engine.get_license_text()`). Rien à embarquer.
 
-## Inventaire des assets graphiques — à confirmer avant vente
+## Inventaire des assets graphiques
 
-| Dossier / fichier | Nature | Origine probable | Licence | Statut |
-|---|---|---|---|---|
-| `assets/characters/{soldier,orc,orc_blue,orc_red}` | sprites ennemis/base | LuizMelo « Tiny RPG Character Pack » | free incl. commercial + attribution (**à confirmer**) | ⚠️ |
-| `assets/characters/{wizard,huntress,martial_hero,fantasy_warrior,hero_knight}` | sprites classes | LuizMelo (packs Wizard/Huntress/Martial Hero/Fantasy Warrior/Hero Knight) | idem — **à confirmer pack par pack** | ⚠️ |
-| `assets/characters/{goblin,skeleton,flying_eye,mushroom,necromancer,sorcerer}` | monstres | LuizMelo « Monsters Creatures Fantasy » | idem — **à confirmer** | ⚠️ |
-| `assets/textures/Boss_1..6_*.png` | portraits de boss | **INCONNUE** (pack ? commande ? génération ?) | **NON IDENTIFIÉE** | ❌ **bloquant** |
-| `assets/textures/player_*.png` | sprites de classe 32px | **INCONNUE** | **NON IDENTIFIÉE** | ❌ |
-| `assets/environments/biomes/*/floor.png,wall.png` | matériaux de sol/mur | **INCONNUE** | **NON IDENTIFIÉE** | ❌ |
-| `assets/ui/gamepad/**` (51 PNG + Nintendo) | prompts manette | probable **Xelu's Free Controller Prompts** ou **Kenney** (CC0) | **à confirmer** (si CC0 → OK) | ⚠️ |
-| `assets/ui/avatar_default.png` | avatar/icône (ombre) | **dérivé de `Boss_6`** (recoloration par le projet) | dépend de la licence de Boss_6 | ❌ (hérite de Boss_6) |
-| `assets/textures/boss_anim/*` | anims boss cuites | **dérivées** des portraits Boss_* + VFX du projet | dépend de la licence des portraits Boss_* | ❌ (hérite des portraits) |
+> 🔎 **Enquête de provenance détaillée (empreintes sha1 vs `legacy/`, crédits legacy, recherche web)
+> dans [`ASSET_PROVENANCE.md`](ASSET_PROVENANCE.md)** ; verdict commercial synthétique dans
+> [`COMMERCIAL_READINESS.md`](COMMERCIAL_READINESS.md). Résumé ci-dessous.
 
-**Priorité absolue** : identifier la provenance des **portraits de boss `Boss_1..6`**, des
-**`player_*.png`** et des **matériaux de biome**. Tant que leur licence n'est pas prouvée compatible
-usage commercial + redistribution, **le jeu ne peut pas être vendu légalement**. Si la provenance
-reste introuvable → **les remplacer** par des assets CC0 (p. ex. OpenGameArt/Kenney/itch.io CC0) ou
-des commandes avec cession de droits écrite. L'avatar par défaut et les anims boss en **héritent**.
+| Dossier / fichier | Origine identifiée | Licence | Statut |
+|---|---|---|---|
+| `characters/{soldier,orc*,wizard,huntress,martial_hero,fantasy_warrior,hero_knight,goblin,skeleton,flying_eye,mushroom,necromancer,sorcerer}` | **LuizMelo** (itch.io) | free incl. commercial + attribution (confirmer pack par pack) | ⚠️ sous conditions |
+| `textures/Boss_1_*`, `Boss_2_*` (planches 8×4) | **Elthen** (Goblin King / Lich) | CC BY-NC 4.0 + perm. commerciale (hors crypto/IA) | ⚠️ sous conditions |
+| `textures/Boss_3..6_*.png` (portraits 1500px) | **NON IDENTIFIÉE** (crédit legacy « dragons » = FAUX, cf. provenance) | inconnue — probable IA | ❌ **bloquant** |
+| `textures/player_{knight,assassin,mage}.png` | **Calciumtrice** (OpenGameArt, modifiés) | **CC-BY 3.0** (attribution) | ⚠️ sous conditions |
+| `textures/player_{berserker,ranger,paladin}.png` | dérivés probables Calciumtrice | CC-BY 3.0 si confirmé | ❓ à confirmer |
+| `environments/biomes/*/floor.png,wall.png` | **NON IDENTIFIÉE** (absents du legacy) | inconnue | ❌ **bloquant** |
+| `ui/gamepad/**` (51 PNG + Nintendo) | probable **Xelu/Kenney** (CC0) | à confirmer | ❓ |
+| `ui/avatar_default.png` ; `textures/boss_anim/*` | **dérivés** de Boss_6 / portraits Boss_* | hérite du statut Boss_3..6 | ❌ (hérite) |
+
+**Bloquants** (voir `COMMERCIAL_READINESS.md`) : **portraits `Boss_3..6`** (source réelle inconnue —
+le crédit historique est démontré faux) et **matériaux de biome**. À prouver ou remplacer avant vente
+(l'avatar par défaut et les anims boss en héritent). Le reste est validé sous conditions d'attribution
+(Elthen, Calciumtrice, LuizMelo — attributions ajoutées à `assets/CREDITS.txt`) ou original interne.
 
 ---
 
