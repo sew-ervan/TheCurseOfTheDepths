@@ -1,0 +1,42 @@
+THE CURSE OF THE DEPTHS — LICENCES & ATTRIBUTIONS TIERCES
+=========================================================
+(Fichier à distribuer À CÔTÉ de l'exécutable — itch.io / Steam.)
+
+Ce jeu est développé par Ervan34 avec le moteur Godot Engine.
+L'écran « Licences » dans le jeu (menu Crédits) affiche la liste complète des
+licences du moteur et des bibliothèques via Engine.get_license_text().
+
+--------------------------------------------------------------------
+MOTEUR
+--------------------------------------------------------------------
+Godot Engine 4.7 — (c) Godot Foundation & contributeurs — Licence MIT.
+  Usage commercial autorisé, aucune redevance. La liste complète des licences
+  (Godot + bibliothèques tierces : FreeType, Mesa, miniupnpc, etc.) est affichée
+  dans le jeu via l'écran « Licences » et par Engine.get_license_text().
+
+--------------------------------------------------------------------
+RESSOURCES ORIGINALES DU PROJET (assimilables CC0)
+--------------------------------------------------------------------
+- Musiques d'ambiance de biome (amb_cavern/ice/hell/stone/ether/divine/abyss) :
+  compositions originales générées par l'outil du projet (tools/musicgen).
+- Majorité des effets sonores : synthétisés par l'outil du projet (tools/sfxgen).
+- Textures procédurales (projectiles, portes, VFX, avatar encadré) : code du projet.
+
+--------------------------------------------------------------------
+RESSOURCES TIERCES (voir legal/THIRD_PARTY_LICENSES.md pour le détail et le statut)
+--------------------------------------------------------------------
+- Musique : mintodog (OpenGameArt.org) — pistes menu/hub, exploration, boss,
+  victoire, défaite. Licence par piste (CC0 ou CC-BY selon la page OpenGameArt) :
+  voir assets/CREDITS.txt pour les titres. Attribution fournie dans les crédits.
+- Sprites de personnages et de monstres : packs LuizMelo (itch.io).
+- Police : police par défaut de Godot (Open Sans, SIL OFL).
+
+Police propriétaire Arial : RETIRÉE du projet (non utilisée, non redistribuable).
+
+--------------------------------------------------------------------
+NOTE DE CONFORMITÉ
+--------------------------------------------------------------------
+Avant toute vente, chaque ressource tierce ci-dessus doit avoir une licence
+vérifiée compatible « usage commercial + redistribution ». Voir le statut détaillé
+et les ressources dont la licence reste à confirmer dans :
+  legal/THIRD_PARTY_LICENSES.md
