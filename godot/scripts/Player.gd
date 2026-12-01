@@ -298,14 +298,26 @@ func _apply_class_stats() -> void:
 			# Tank sacré : résistant + régén légère, lent, dégâts moyens (plus increvable).
 			max_health = 170; damage = 20.0; speed = 172.0; max_armor = 14; crit_chance = 8
 			has_ranged = false
-	# Bonus permanents du forgeron (méta-progression).
-	max_health += GameData.meta_bonus("health")
-	damage += GameData.meta_bonus("damage")
-	max_armor += GameData.meta_bonus("armor")
-	speed += GameData.meta_bonus("speed")
-	# Déblocage « Œil affûté » : +10% critique.
-	if GameData.is_unlocked("crit"):
-		crit_chance += 10
+	# Bonus permanents du forgeron (méta-progression) + déblocage crit. En coop, ils sont PROPRES
+	# à chaque joueur : on lit les modificateurs TRANSMIS par le pair (via NetManager.peers),
+	# sinon l'hôte appliquerait SA méta à tous (fuite de données entre profils). Repli solo = global.
+	var ms: Dictionary = {}
+	if _coop and NetManager.peers.has(_net_id):
+		ms = NetManager.peers[_net_id].get("mstats", {})
+	if ms.is_empty():
+		max_health += GameData.meta_bonus("health")
+		damage += GameData.meta_bonus("damage")
+		max_armor += GameData.meta_bonus("armor")
+		speed += GameData.meta_bonus("speed")
+		if GameData.is_unlocked("crit"):
+			crit_chance += 10
+	else:
+		max_health += int(ms.get("h", 0))
+		damage += int(ms.get("d", 0))
+		max_armor += int(ms.get("a", 0))
+		speed += int(ms.get("s", 0))
+		if int(ms.get("c", 0)) != 0:
+			crit_chance += 10
 	# Présage de run (boon) : bonus de dégâts / vitesse éventuel.
 	damage *= GameData.omen_dmg_mult()
 	speed *= GameData.omen_speed_mult()

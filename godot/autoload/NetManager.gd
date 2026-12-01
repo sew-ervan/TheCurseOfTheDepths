@@ -41,6 +41,25 @@ func _local_title() -> String:
 		return ""
 	return GameData.title_text(GameData.active_title).substr(0, 28)
 
+## Modificateurs de stats issus de la MÉTA-PROGRESSION PERSONNELLE (forgeron + déblocages).
+## Transmis par pair : sinon l'hôte (autoritaire) applique SA propre méta à TOUS les joueurs
+## (les bonus/déblocages d'un client seraient ignorés — fuite de données entre profils).
+func _local_mstats() -> Dictionary:
+	return {
+		"h": GameData.meta_bonus("health"), "d": GameData.meta_bonus("damage"),
+		"a": GameData.meta_bonus("armor"), "s": GameData.meta_bonus("speed"),
+		"c": 1 if GameData.is_unlocked("crit") else 0,
+	}
+
+## Borne défensive des mstats reçus (données réseau = pair potentiellement malveillant).
+func _clamp_mstats(m) -> Dictionary:
+	var d: Dictionary = m if m is Dictionary else {}
+	return {
+		"h": clampi(int(d.get("h", 0)), 0, 5000), "d": clampi(int(d.get("d", 0)), 0, 2000),
+		"a": clampi(int(d.get("a", 0)), 0, 500), "s": clampi(int(d.get("s", 0)), 0, 2000),
+		"c": 1 if int(d.get("c", 0)) != 0 else 0,
+	}
+
 ## Vrai uniquement si GodotSteam est installé (singleton "Steam"). Permet de basculer
 ## le transport ENet (LAN) vers SteamMultiplayerPeer (online) sans casser sans l'extension.
 ## Voir godot/STEAM_INTEGRATION.md. Tout le reste (RPC, CoopWorld) est agnostique au transport.
@@ -59,7 +78,7 @@ func host_game() -> String:
 	active = true
 	peers = {1: {"name": _local_name(), "class": GameData.selected_class, "ready": false,
 		"code": Social.player_code, "score": Social.best_score(), "loop": Social.best_loop(),
-		"title": _local_title(), "avatar": Social.avatar}}
+		"title": _local_title(), "avatar": Social.avatar, "mstats": _local_mstats()}}
 	players_changed.emit()
 	return ""
 
@@ -101,7 +120,7 @@ func _on_peer_disconnected(id: int) -> void:
 func _on_connected_to_server() -> void:
 	# Côté client : s'enregistrer auprès de l'hôte (avec code d'ami + meilleur score).
 	rpc_id(1, "_register_me", _local_name(), GameData.selected_class,
-		Social.player_code, Social.best_score(), Social.best_loop(), _local_title(), Social.avatar)
+		Social.player_code, Social.best_score(), Social.best_loop(), _local_title(), Social.avatar, _local_mstats())
 
 func _on_connection_failed() -> void:
 	leave()
@@ -123,7 +142,7 @@ func _on_server_disconnected() -> void:
 const CLASS_COUNT := 6
 
 @rpc("any_peer", "reliable")
-func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0, title := "", avatar := 0) -> void:
+func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0, title := "", avatar := 0, mstats := {}) -> void:
 	if not is_host:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -138,6 +157,7 @@ func _register_me(pname: String, pclass: int, code := "", score := 0, loop := 0,
 		"loop": clampi(int(loop), 0, 100_000),
 		"title": str(title).substr(0, 28),
 		"avatar": clampi(int(avatar), 0, GameData.AVATAR_COUNT - 1),
+		"mstats": _clamp_mstats(mstats),
 	}
 	_broadcast_peers()
 
