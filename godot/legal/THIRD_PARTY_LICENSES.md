@@ -95,7 +95,7 @@ Source : itch.io (LuizMelo). Sprites adaptés (recadrage, format, différenciati
 | `textures/Boss_3..6_*.png` (portraits 1500px) | **NON IDENTIFIÉE** (crédit legacy « dragons » = FAUX, cf. provenance) | inconnue — probable IA | ❌ **bloquant** |
 | `textures/player_{knight,assassin,mage}.png` | **Calciumtrice** (OpenGameArt, modifiés) | **CC-BY 3.0** (attribution) | ⚠️ sous conditions |
 | `textures/player_{berserker,ranger,paladin}.png` | dérivés probables Calciumtrice | CC-BY 3.0 si confirmé | ❓ à confirmer |
-| `environments/biomes/*/floor.png,wall.png` | **NON IDENTIFIÉE** (absents du legacy) | inconnue | ❌ **bloquant** |
+| `environments/biomes/*/{floor,wall}{,_n}.png` | **ORIGINAL** (remplacés — `tools/gen_biome_mats.gd`) | œuvre du projet | ✅ original interne |
 | `ui/gamepad/**` (51 PNG + Nintendo) | probable **Xelu/Kenney** (CC0) | à confirmer | ❓ |
 | `ui/avatar_default.png` ; `textures/boss_anim/*` | **dérivés** de Boss_6 / portraits Boss_* | hérite du statut Boss_3..6 | ❌ (hérite) |
 

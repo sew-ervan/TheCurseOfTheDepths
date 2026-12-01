@@ -59,13 +59,13 @@
   3 classes ajoutées. → **À CONFIRMER** (si dérivés Calciumtrice → même statut CC-BY 3.0 ; sinon
   préciser la source). À vérifier visuellement par le user.
 
-## 3. Matériaux de biome (`environments/biomes/*/floor.png`, `wall.png` — 128×128 tuilables)
-- **Absents du legacy** (pas de matériaux de biome dans l'ancienne version) → **ajoutés en Godot**,
-  **non documentés**. Aucune source identifiée (web non concluant sans recherche inverse d'image).
-- **Statut : NON IDENTIFIÉE / À CONFIRMER — ❌ BLOQUANT**. Action user : origine (pack de tileset ?
-  génération ?). Si introuvable → remplaçables facilement par des textures CC0 (OpenGameArt/Kenney)
-  ou une génération procédurale interne (cohérente avec l'approche déjà utilisée pour d'autres
-  textures du jeu).
+## 3. Matériaux de biome (`environments/biomes/*/{floor,wall}{,_n}.png`)
+- Les anciens (128×128, source inconnue) ont été **REMPLACÉS (2026-12) par des créations ORIGINALES**
+  générées par `tools/gen_biome_mats.gd` : procédural 100 % (bruit de valeur multi-octaves **tileable**
+  + **Voronoi** pour les dalles + **normal maps** dérivées du relief), 256×256 seamless, palette et
+  accents propres à chaque biome (braises enfer, éclats abysse/créateur, cristaux glace, mousse pierre).
+- **Statut : ORIGINAL INTERNE.** Outil de génération conservé (régénérable à l'identique). Preuve :
+  `tools/gen_biome_mats.gd` dans le dépôt. (Licence à fixer par le propriétaire — ne PAS présumer CC0.)
 
 ## 4. Autres sprites (ennemis / monstres / classes HD)
 - `assets/characters/{soldier,orc*,wizard,huntress,martial_hero,fantasy_warrior,hero_knight,goblin,
