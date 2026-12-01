@@ -323,7 +323,14 @@ func run_time_str() -> String:
 	var s := run_elapsed_sec()
 	return "%d:%02d" % [s / 60, s % 60]
 
-var _music: AudioStreamPlayer
+# Musique à FONDU ENCHAÎNÉ : deux lecteurs qui se croisent (l'un baisse, l'autre monte) ->
+# plus de coupure brutale. `_music_cur` = lecteur actif ; les deux sont sur le bus Music
+# (volume joueur appliqué par le bus ; le fondu agit sur volume_db du lecteur, en plus).
+var _music_a: AudioStreamPlayer
+var _music_b: AudioStreamPlayer
+var _music_cur: AudioStreamPlayer
+var _music_fade_tw: Tween
+const MUSIC_SILENT_DB := -60.0
 var _current_music := ""
 
 ## Diagnostic de lancement (mission « rétablir le lancement »). Trace chaque étape du
@@ -420,8 +427,14 @@ func _ready() -> void:
 	_setup_input_map()
 	load_ach_catalog()          # catalogue de succès (généré par tools/achievements)
 	load_daily_catalog()        # défis quotidiens (générés par tools/daily)
-	_music = AudioStreamPlayer.new()
-	add_child(_music)
+	_music_a = AudioStreamPlayer.new()
+	_music_b = AudioStreamPlayer.new()
+	# ALWAYS : la musique (et son fondu) continue pendant la PAUSE du jeu.
+	_music_a.process_mode = Node.PROCESS_MODE_ALWAYS
+	_music_b.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_music_a)
+	add_child(_music_b)
+	_music_cur = _music_a
 	_setup_audio_buses()
 	_setup_sfx()
 	load_settings()
@@ -454,7 +467,8 @@ func _setup_audio_buses() -> void:
 	for i in gains.size():
 		eq.set_band_gain_db(i, gains[i])
 	AudioServer.add_bus_effect(mi, eq)
-	_music.bus = "Music"
+	_music_a.bus = "Music"
+	_music_b.bus = "Music"
 
 func _ensure_bus(bus_name: String) -> void:
 	if AudioServer.get_bus_index(bus_name) == -1:
@@ -566,21 +580,45 @@ func biome_music(biome: int) -> String:
 			return p
 	return "res://assets/sounds/music_world.ogg"
 
-func play_music(path: String, fallback: String = "", loop: bool = true) -> void:
+## Joue une piste avec FONDU ENCHAÎNÉ depuis la musique en cours. `fade` = durée du croisement
+## (s) : adaptée au contexte par l'appelant (monde ~1.2, entrée boss ~0.7, retour lobby ~1.4,
+## jingle ~0.5). Ne relance pas une piste déjà en cours. Gère les changements rapides (le fondu
+## précédent est repris sans coupure). Le volume JOUEUR reste géré par le bus Music.
+func play_music(path: String, fallback: String = "", loop: bool = true, fade: float = 1.2) -> void:
 	var use := path
 	if not ResourceLoader.exists(use):
 		use = fallback
 		if use == "" or not ResourceLoader.exists(use):
 			return   # aucun fichier disponible : on ne change pas la musique
-	if use == _current_music:
+	# Déjà en cours (et le lecteur actif joue) -> ne rien faire (pas de redémarrage).
+	if use == _current_music and _music_cur != null and _music_cur.playing:
 		return
 	_current_music = use
 	var stream := load(use)
-	if stream:
-		if stream is AudioStreamOggVorbis:
-			stream.loop = loop
-		_music.stream = stream
-		_music.play()
+	if stream == null:
+		return
+	if stream is AudioStreamOggVorbis:
+		stream.loop = loop
+	# Pas encore de musique (démarrage à froid) : lance directement sans croisement audible.
+	var cold: bool = _music_cur == null or not _music_cur.playing
+	var nxt: AudioStreamPlayer = _music_b if _music_cur == _music_a else _music_a
+	var cur: AudioStreamPlayer = _music_cur
+	nxt.stream = stream
+	nxt.volume_db = MUSIC_SILENT_DB if not cold else 0.0
+	nxt.play()
+	# Reprend proprement un fondu en cours (changement rapide) sans empiler les tweens.
+	if _music_fade_tw != null and _music_fade_tw.is_valid():
+		_music_fade_tw.kill()
+	if not cold:
+		var dur: float = maxf(0.05, fade)
+		# Tween porté par un lecteur ALWAYS -> le fondu continue pendant la pause.
+		_music_fade_tw = nxt.create_tween().set_parallel(true)
+		_music_fade_tw.tween_property(nxt, "volume_db", 0.0, dur)
+		if cur != null:
+			_music_fade_tw.tween_property(cur, "volume_db", MUSIC_SILENT_DB, dur)
+			# À la fin : coupe l'ancien lecteur (libère la voix).
+			_music_fade_tw.chain().tween_callback(cur.stop)
+	_music_cur = nxt
 
 # ------------------------------------------------------------------ vidéo
 func apply_video() -> void:

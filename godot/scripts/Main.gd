@@ -432,7 +432,7 @@ func _start_nightmare() -> void:
 	GameData.clear_run()
 	GameData.run_seed = randi()
 	GameData.reset_run_stats()
-	GameData.play_music("res://assets/sounds/music_boss.ogg", "res://assets/sounds/music_boss.ogg")
+	GameData.play_music("res://assets/sounds/music_boss.ogg", "res://assets/sounds/music_boss.ogg", true, 0.7)  # entrée boss : fondu vif
 	_current = WORLD_SCENE.instantiate()
 	add_child(_current)
 	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (affrontement nocturne)

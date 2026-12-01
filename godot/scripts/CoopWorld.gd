@@ -659,7 +659,7 @@ func _finish_session() -> void:
 @rpc("authority", "reliable", "call_local")
 func net_boss_begin() -> void:
 	_boss_started = true
-	GameData.play_music(GameData.boss_music(GameData.current_world()), "res://assets/sounds/music_boss.ogg")
+	GameData.play_music(GameData.boss_music(GameData.current_world()), "res://assets/sounds/music_boss.ogg", true, 0.7)  # entrée boss : fondu vif
 	# Chaque peer téléporte SON joueur dans la salle de boss (répartis).
 	var me := _local_player()
 	if me:

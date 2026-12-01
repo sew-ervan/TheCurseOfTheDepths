@@ -496,7 +496,7 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 	_refresh_minimap()
 	var is_boss: bool = data.get("type", -1) == WorldGenerator.RoomType.BOSS
 	if is_boss:
-		GameData.play_music(GameData.boss_music(GameData.current_world()), "res://assets/sounds/music_boss.ogg")
+		GameData.play_music(GameData.boss_music(GameData.current_world()), "res://assets/sounds/music_boss.ogg", true, 0.7)  # entrée boss : fondu vif
 	else:
 		GameData.play_music(GameData.biome_music(GameData.current_world()), "res://assets/sounds/music_world.ogg")
 	# Le boss est DORMANT à l'entrée : l'intro et le combat se lancent quand le joueur
