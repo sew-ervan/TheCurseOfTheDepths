@@ -4,8 +4,13 @@
 > `THIRD_PARTY_LICENSES.md`. **Ce document ne vaut pas avis juridique.**
 
 ## Verdict
-**NON prêt à la vente** tant que les 2 bloquants ci-dessous ne sont pas levés. Le reste est
-largement en ordre (validé sous conditions d'attribution, ou original interne).
+**Tous les bloquants « assets à provenance IA non prouvée » sont LEVÉS** (portraits boss 3-6, portraits
+de dialogue boss 0/1, 6 portraits de classe, matériaux de biome — tous remplacés par des créations
+ORIGINALES internes). Il **reste, avant mise en vente**, des **vérifications documentaires** à la charge
+du propriétaire (licences écrites des sprites de COMBAT tiers Elthen/Calciumtrice, icônes manette,
+musiques mintodog, packs LuizMelo) et la création des comptes/pages Steam-itch.io. **Ce n'est donc pas
+encore « prêt à vendre » tant que ces confirmations ne sont pas réunies** — mais plus aucun remplacement
+graphique n'est requis de ma part.
 
 ## ✅ Bloquant LEVÉ (2026-12) — matériaux de biome
 - **Matériaux de biome** (`environments/biomes/*/{floor,wall}{,_n}.png`) : **REMPLACÉS par des
@@ -22,12 +27,18 @@ largement en ordre (validé sous conditions d'attribution, ou original interne).
   hors build (`archive/old_boss_portraits/`). Hitbox re-calé sur la silhouette (tests FAILS 0).
   → **ORIGINAL INTERNE**.
 
-## ❌ Bloquants restants (découverts pendant l'intégration)
-1. **Portraits de DIALOGUE des boss 0/1** (`bosses/boss_roi_gobelin.png`, `boss_roi_liche.png`) :
-   illustrations « IA locale » non documentées (distinctes des sprites Elthen). → **À remplacer**
-   (je peux générer des portraits assortis sur demande) ou prouver l'origine.
-2. **Portraits de CLASSE** (`characters/portraits/portrait_*.png`, 6) : illustrations « IA locale »
-   non documentées, affichées dans l'UI de sélection. → **À remplacer / prouver**.
+## ✅ Bloquant LEVÉ (2026-12) — portraits de dialogue boss 0/1 + 6 portraits de classe
+- **REMPLACÉS par des créations ORIGINALES** (`tools/gen_char_portraits.gd`, même cœur de rendu que
+  les portraits de boss : metaballs + ombrage + liseré + VFX d'identité, fond transparent, 512²).
+  - `bosses/boss_roi_gobelin.png` : roi gobelin (oreilles, couronne dorée, crocs, vert caverne).
+  - `bosses/boss_roi_liche.png` : roi liche (crâne, orbites cyan, couronne d'os).
+  - `characters/portraits/portrait_{knight,assassin,mage,berserker,ranger,paladin}.png` : 6 bustes à
+    coiffe propre par classe (heaume+plumet / capuche / chapeau conique / cornes / capuche+plume /
+    heaume+halo), palettes alignées sur les icônes de classe originales.
+- Remplacés dans **tous** les usages : UI de sélection de classe (hub), dialogues de boss, profils.
+  (Pas de sprite de combat concerné → pas de re-bake, pas de hitbox.) Anciens archivés hors build
+  (`archive/old_portraits_boss01_classes_2026-12/`). Chargement + transparence vérifiés
+  (`tools/test_portraits.gd` FAILS 0). → **ORIGINAL INTERNE**.
 
 ## ⚠️ Validé SOUS CONDITIONS (OK commercial si obligations respectées)
 - **Boss_1/2 (Elthen)** : pas de crypto/NFT, pas d'entraînement d'IA, attribution « Elthen »
@@ -48,8 +59,11 @@ largement en ordre (validé sous conditions d'attribution, ou original interne).
 - Moteur : Godot MIT (écran « Licences » en jeu présent).
 - Packaging : `packaging/make_packages.sh` (exe + CREDITS + THIRD_PARTY_LICENSES.txt propres).
 
-## Actions restantes (ordre conseillé)
-1. **user** : origine de `Boss_3..6` et des matériaux de biome (bloquants).
-2. Joindre les fichiers de licence (Elthen, LuizMelo) + confirmer mintodog piste par piste.
-3. Si origine d'un bloquant non prouvée → remplacement (je peux générer des matériaux de biome
-   procéduraux CC0 et/ou intégrer des portraits de boss CC0, sur ta demande).
+## Actions restantes (ordre conseillé) — toutes côté propriétaire
+1. Joindre les **licences écrites** des sprites de COMBAT tiers : Elthen (`Boss_1_*`/`Boss_2_*`) et
+   Calciumtrice (`player_*`) — capture de la page / fichier License.
+2. Confirmer : packs LuizMelo (pack par pack), pistes mintodog (piste par piste), icônes manette
+   (Xelu/Kenney CC0).
+3. Comptes & pages Steam (Steamworks, Steam Direct) / itch.io.
+→ Plus aucun **remplacement graphique** requis : tous les assets à provenance IA non prouvée ont été
+remplacés par des créations originales internes.

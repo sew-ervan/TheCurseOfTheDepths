@@ -93,17 +93,19 @@ Source : itch.io (LuizMelo). Sprites adaptés (recadrage, format, différenciati
 | `characters/{soldier,orc*,wizard,huntress,martial_hero,fantasy_warrior,hero_knight,goblin,skeleton,flying_eye,mushroom,necromancer,sorcerer}` | **LuizMelo** (itch.io) | free incl. commercial + attribution (confirmer pack par pack) | ⚠️ sous conditions |
 | `textures/Boss_1_*`, `Boss_2_*` (planches 8×4) | **Elthen** (Goblin King / Lich) | CC BY-NC 4.0 + perm. commerciale (hors crypto/IA) | ⚠️ sous conditions |
 | `textures/Boss_3..6_*.png` + `bosses/boss_{reine,golem,aetherax,createur}.png` | **ORIGINAL** (remplacés — `tools/gen_boss_portraits.gd`) | œuvre du projet | ✅ original interne |
-| `bosses/boss_{roi_gobelin,roi_liche}.png` ; `characters/portraits/portrait_*.png` | « IA locale » non documentée (dialogues boss 0/1 + portraits de classe) | inconnue | ❌ **bloquant** (à remplacer) |
+| `bosses/boss_{roi_gobelin,roi_liche}.png` ; `characters/portraits/portrait_*.png` | **ORIGINAL** (remplacés — `tools/gen_char_portraits.gd`) | œuvre du projet | ✅ original interne |
 | `textures/player_{knight,assassin,mage}.png` | **Calciumtrice** (OpenGameArt, modifiés) | **CC-BY 3.0** (attribution) | ⚠️ sous conditions |
 | `textures/player_{berserker,ranger,paladin}.png` | dérivés probables Calciumtrice | CC-BY 3.0 si confirmé | ❓ à confirmer |
 | `environments/biomes/*/{floor,wall}{,_n}.png` | **ORIGINAL** (remplacés — `tools/gen_biome_mats.gd`) | œuvre du projet | ✅ original interne |
 | `ui/gamepad/**` (51 PNG + Nintendo) | probable **Xelu/Kenney** (CC0) | à confirmer | ❓ |
 | `ui/avatar_default.png` ; `textures/boss_anim/*` | **dérivés** de Boss_6 / portraits Boss_* | hérite du statut Boss_3..6 | ❌ (hérite) |
 
-**Bloquants** (voir `COMMERCIAL_READINESS.md`) : **portraits `Boss_3..6`** (source réelle inconnue —
-le crédit historique est démontré faux) et **matériaux de biome**. À prouver ou remplacer avant vente
-(l'avatar par défaut et les anims boss en héritent). Le reste est validé sous conditions d'attribution
-(Elthen, Calciumtrice, LuizMelo — attributions ajoutées à `assets/CREDITS.txt`) ou original interne.
+**Bloquants résolus** : les portraits `Boss_3..6`, les portraits de dialogue des boss 0/1 et les 6
+portraits de classe — tous jadis « IA locale » non documentée — ont été **remplacés par des créations
+originales du projet** (`tools/gen_boss_portraits.gd`, `tools/gen_char_portraits.gd`), de même que les
+matériaux de biome (`tools/gen_biome_mats.gd`). Il ne reste, côté graphismes, que des validations
+**sous conditions d'attribution** (Elthen, Calciumtrice, LuizMelo — attributions dans
+`assets/CREDITS.txt`) et des confirmations de source (icônes manette). Voir `COMMERCIAL_READINESS.md`.
 
 ---
 
@@ -122,8 +124,11 @@ le crédit historique est démontré faux) et **matériaux de biome**. À prouve
 - [x] Musiques d'ambiance de biome (`amb_*`) = **composition originale** du projet (CC0).
 - [x] Majorité des SFX = **génération originale** `sfxgen` (CC0).
 - [x] Écran « Licences » en jeu présent (`Main._show_licenses` : `Engine.get_license_text()` + CREDITS).
-- [ ] **CRITIQUE** : provenance/licence des **portraits de boss `Boss_1..6`**, **`player_*.png`** et
-      **matériaux de biome** — NON IDENTIFIÉE → bloquant pour la vente (voir inventaire).
+- [x] **Portraits IA remplacés par de l'ORIGINAL** : `Boss_3..6`, dialogues boss 0/1
+      (`boss_roi_{gobelin,liche}`) et 6 portraits de classe (`portrait_*`) → créations internes
+      (`tools/gen_boss_portraits.gd`, `tools/gen_char_portraits.gd`). Matériaux de biome aussi.
+- [ ] **CRITIQUE restant** : confirmer la licence commerciale des **sprites de COMBAT** tiers —
+      `textures/Boss_1_*`/`Boss_2_*` (Elthen) et `player_*.png` (Calciumtrice) — par capture écrite.
 - [ ] Licences LuizMelo confirmées **pack par pack** pour usage commercial (capture + fichier License).
 - [ ] Icônes manette (`ui/gamepad`) : confirmer la source CC0 (Xelu/Kenney).
 - [ ] Licence exacte de **chaque** piste musicale mintodog confirmée + attribution CC-BY si requise.

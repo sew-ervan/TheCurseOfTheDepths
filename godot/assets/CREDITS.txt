@@ -41,6 +41,9 @@ Planches de boss animées (Roi Gobelin, Roi Liche) : Elthen (Ahmet Avci)
 Portraits de boss (Reine Démoniaque, Roi Golem, Aetherax, Le Créateur) :
   créations ORIGINALES du projet, générées par tools/gen_boss_portraits.gd
   (procédural : silhouettes metaballs + ombrage + VFX d'identité).
+Portraits de dialogue (Roi Gobelin, Roi Liche) et portraits des 6 classes
+  (Guerrier, Assassin, Mage, Berserker, Rôdeur, Paladin) : créations ORIGINALES
+  du projet, générées par tools/gen_char_portraits.gd (même procédé).
 Matériaux de biome : créations ORIGINALES (tools/gen_biome_mats.gd).
 
 Moteur : Godot Engine 4.7

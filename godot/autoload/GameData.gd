@@ -46,7 +46,7 @@ func class_icon_path(idx: int) -> String:
 	var i := clampi(idx, 0, CLASS_ICON_NAMES.size() - 1)
 	return "res://assets/ui/classes/%s.png" % CLASS_ICON_NAMES[i]
 
-## Portrait de classe (illustration IA locale, cf. assets/characters/portraits/).
+## Portrait de classe (création ORIGINALE interne, cf. tools/gen_char_portraits.gd).
 func class_portrait_path(idx: int) -> String:
 	var i := clampi(idx, 0, CLASS_ICON_NAMES.size() - 1)
 	return "res://assets/characters/portraits/portrait_%s.png" % CLASS_ICON_NAMES[i]
@@ -54,7 +54,8 @@ func class_portrait_path(idx: int) -> String:
 func has_class_portrait(idx: int) -> bool:
 	return ResourceLoader.exists(class_portrait_path(idx))
 
-## Portrait de boss (illustration IA locale), indexé par monde (0..5).
+## Portrait de boss (création ORIGINALE interne : gen_char_portraits pour 0/1, gen_boss_portraits
+## pour 2..5), indexé par monde (0..5).
 const BOSS_PORTRAIT_NAMES := ["boss_roi_gobelin", "boss_roi_liche", "boss_reine_demoniaque",
 	"boss_roi_golem", "boss_aetherax", "boss_le_createur"]
 func boss_portrait_path(world_idx: int) -> String:

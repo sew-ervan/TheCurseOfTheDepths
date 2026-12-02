@@ -48,12 +48,23 @@
 - **Statut : ORIGINAL INTERNE.** Outil conservé (régénérable). Création IA ? **Non** (100 % code).
   (Licence à fixer par le propriétaire — ne PAS présumer CC0.)
 
-### ⚠️ Portraits « IA locale » restants (découverts à l'intégration) — À TRAITER
-- `bosses/boss_roi_gobelin.png`, `bosses/boss_roi_liche.png` : portraits de DIALOGUE des boss 0/1
-  (distincts des sprites Elthen), « illustration IA locale » non documentée. → **À CONFIRMER /
-  remplacer** (bloquant).
-- `characters/portraits/portrait_{knight,assassin,mage,berserker,ranger,paladin}.png` : portraits de
-  CLASSE (UI de sélection), « illustration IA locale ». → **À CONFIRMER / remplacer** (bloquant).
+### ✅ Portraits « IA locale » boss 0/1 + classes — RÉSOLU (2026-12), REMPLACÉS par de l'ORIGINAL
+- **Origine ancienne** : « illustration IA locale » non documentée (confirmée IA par le propriétaire),
+  sans conditions d'usage exploitables → non exploitable commercialement.
+- **RÉSOLU (2026-12)** : **REMPLACÉS par des portraits ORIGINAUX** générés par
+  `tools/gen_char_portraits.gd` (même cœur de rendu que `gen_boss_portraits.gd` : silhouette par
+  metaballs distincte + ombrage directionnel + liseré + VFX d'identité, fond transparent). 512².
+  - `bosses/boss_roi_gobelin.png` : roi gobelin trapu — **oreilles pointues + couronne dentelée dorée
+    + crocs + yeux jaunes**, vert caverne. (Distinct des sprites de COMBAT Elthen, conservés.)
+  - `bosses/boss_roi_liche.png` : souverain mort-vivant — **crâne à orbites cyan + mâchoire + couronne
+    d'os/fer**, palette froide. 
+  - `characters/portraits/portrait_*.png` (6) : bustes à **coiffe propre par classe** — chevalier
+    (heaume + visière + plumet), assassin (capuche + yeux rouges), mage (chapeau conique étoilé),
+    berserker (cornes + peinture de guerre), rôdeur (capuche + plume), paladin (heaume à crête +
+    halo). Palettes reprises des icônes de classe originales (`assets/ui/classes/*.svg`).
+  - Anciens archivés hors build (`archive/old_portraits_boss01_classes_2026-12/`).
+- **Statut : ORIGINAL INTERNE.** Outil conservé (régénérable). Création IA ? **Non** (100 % code).
+  (Licence à fixer par le propriétaire — ne PAS présumer CC0.)
 
 ## 2. Sprites de classe `player_*.png` (128×32 = 4 frames 32×32)
 - **player_knight / player_assassin / player_mage** : présents dans legacy ; crédit legacy =
@@ -105,11 +116,13 @@
 
 | Catégorie | Examinés | Validé comm. | Sous conditions | À confirmer | Non comp. | Original |
 |---|---:|---:|---:|---:|---:|---:|
-| Portraits boss (planches 1/2) | 2 | 0 | 2 (Elthen) | 0 | 0 | 0 |
-| Portraits boss (3-6, 1500px) | 4 | 0 | 0 | **4 ❌** | 0 | 0 |
+| Sprites COMBAT boss (planches 1/2, Elthen) | 2 | 0 | 2 (Elthen) | 0 | 0 | 0 |
+| Portraits boss (3-6) — remplacés | 4 | 0 | 0 | 0 | 0 | **4 ✅** |
+| Portraits DIALOGUE boss 0/1 — remplacés | 2 | 0 | 0 | 0 | 0 | **2 ✅** |
+| Portraits de CLASSE (6) — remplacés | 6 | 0 | 0 | 0 | 0 | **6 ✅** |
 | `player_*` (knight/assassin/mage) | 3 | 0 | 3 (Calciumtrice) | 0 | 0 | 0 |
 | `player_*` (3 nouvelles classes) | 3 | 0 | 0 | 3 | 0 | 0 |
-| Matériaux de biome | ~14 | 0 | 0 | **~14 ❌** | 0 | 0 |
+| Matériaux de biome — remplacés | ~14 | 0 | 0 | 0 | 0 | **~14 ✅** |
 | Sprites HD (LuizMelo) | ~16 packs | 0 | ~16 | 0 | 0 | 0 |
 | Musique (amb_*) | 7 | 0 | 0 | 0 | 0 | 7 |
 | Musique (mintodog) | ~11 | 0 | 0 | ~11 | 0 | 0 |
@@ -117,11 +130,19 @@
 | Icônes manette | 51 | 0 | 0 | 51 | 0 | 0 |
 | Police / Moteur | 2 | 2 | 0 | 0 | 0 | 0 |
 
-## BLOQUANTS commerciaux (priorité absolue)
-1. **Portraits de boss `Boss_3..6`** (1500px) — crédit documenté FAUX, source réelle inconnue.
-2. **Matériaux de biome** — source inconnue (facilement remplaçables en CC0/procédural).
-3. (Dépendants) avatar par défaut + anims boss cuites (héritent de Boss_3..6 / Boss_6).
+## BLOQUANTS commerciaux — état
 
-Tant que 1 et 2 ne sont pas prouvés compatibles « commercial + redistribution » (ou remplacés),
-**le jeu ne peut pas être vendu légalement**. Le reste est soit validé sous conditions (attribution),
-soit original interne, soit à confirmer par simple vérification de page de licence.
+**Levés par remplacement ORIGINAL (2026-12)** :
+1. ~~Portraits de boss `Boss_3..6`~~ → `tools/gen_boss_portraits.gd` (+ avatar défaut & anims boss
+   re-dérivés).
+2. ~~Matériaux de biome~~ → `tools/gen_biome_mats.gd`.
+3. ~~Portraits de dialogue boss 0/1 + 6 portraits de classe (« IA locale »)~~ →
+   `tools/gen_char_portraits.gd`.
+
+**Restant à CONFIRMER par le propriétaire** (vérification de licence, pas de blocage création) :
+- Sprites de **COMBAT** tiers : `textures/Boss_1_*`/`Boss_2_*` (**Elthen**, usage commercial permis
+  hors crypto/IA — garder capture écrite) et `player_*.png` (**Calciumtrice**, CC-BY 3.0 — attribution).
+- Icônes manette (Xelu/Kenney, probable CC0), pistes mintodog (licence par piste), packs LuizMelo.
+
+Ces points relèvent d'une **vérification documentaire** (capture de page/licence), pas d'un remplacement.
+Le reste est original interne ou validé sous conditions d'attribution.
