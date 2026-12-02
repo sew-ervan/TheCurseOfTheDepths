@@ -38,8 +38,10 @@ Sprites de classe 32px (player_knight/assassin/mage, et dérivés) : Calciumtric
 Planches de boss animées (Roi Gobelin, Roi Liche) : Elthen (Ahmet Avci)
   — « 2D Pixel Art Goblin King / Lich Sprites » (elthen.itch.io).
 
-Portraits de boss (Reine Démoniaque, Roi Golem, Aetherax, Le Créateur) et
-  matériaux de biome : provenance en cours de vérification (voir legal/).
+Portraits de boss (Reine Démoniaque, Roi Golem, Aetherax, Le Créateur) :
+  créations ORIGINALES du projet, générées par tools/gen_boss_portraits.gd
+  (procédural : silhouettes metaballs + ombrage + VFX d'identité).
+Matériaux de biome : créations ORIGINALES (tools/gen_biome_mats.gd).
 
 Moteur : Godot Engine 4.7
 

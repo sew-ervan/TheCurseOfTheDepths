@@ -35,18 +35,25 @@
   le texte de licence depuis la page itch.io et le joindre au dépôt.
 
 ### Boss_3 « Reine Démoniaque », Boss_4 « Roi Golem », Boss_5 « Aetherax », Boss_6 « Le Créateur »
-- **Format** : portraits uniques détaillés **1500×1500** (Boss_6 = 512×512).
-- **Preuve d'incohérence** : le crédit legacy affirme « Boss 3-6 = *RPG enemies – Dragons*
-  (OpenGameArt, CC-BY 3.0) ». **FAUX** : les fichiers réels (sha1 identiques entre legacy et Godot)
-  sont des **portraits détaillés 1500px**, PAS les petits sprites « dragons » LPC de ce pack
-  OpenGameArt. **Le crédit documenté ne correspond pas à l'art livré.**
-- **Recherche web** : aucun pack connu identifié pour ces portraits. Le format 1500×1500 très détaillé
-  est **caractéristique d'une génération par IA** (pixel-art IA upscalé), hypothèse non confirmée.
-- **Statut : NON IDENTIFIÉE / À CONFIRMER — ❌ BLOQUANT**. Action user **indispensable** : indiquer
-  l'origine réelle (pack acheté ? **outil d'IA utilisé** et ses conditions commerciales ? commande
-  d'artiste ?). Si origine introuvable ou licence non commerciale → **remplacer** avant toute vente.
-- **Héritage** : `assets/ui/avatar_default.png` (dérivé de Boss_6) et `assets/textures/boss_anim/*`
-  (anims cuites dérivées des portraits) **héritent de ce statut bloquant**.
+- **Origine ancienne** : portraits détaillés 1500×1500, crédit legacy (« dragons OpenGameArt »)
+  **démontré FAUX** (sha1 ≠ pack), source réelle inconnue — **confirmé par le propriétaire comme
+  probablement généré par IA (Gemini / Nano Banana)**, sans documentation des conditions → non
+  exploitable commercialement.
+- **RÉSOLU (2026-12)** : **REMPLACÉS par des portraits ORIGINAUX** générés par
+  `tools/gen_boss_portraits.gd` (procédural : silhouettes **distinctes** par metaballs — démon
+  cornu-ailé / golem de pierre à gemme / entité éthérée à orbe / être doré à halo — + ombrage
+  directionnel + grain + liseré + VFX d'identité, fond transparent). 512². Remplacés dans
+  `textures/Boss_*` (sprites) ET `bosses/boss_*` (dialogues) ; anims boss re-cuites ; avatar + abyss
+  re-dérivés. Anciens archivés hors build (`archive/old_boss_portraits/` + sous-dossier `dialogue/`).
+- **Statut : ORIGINAL INTERNE.** Outil conservé (régénérable). Création IA ? **Non** (100 % code).
+  (Licence à fixer par le propriétaire — ne PAS présumer CC0.)
+
+### ⚠️ Portraits « IA locale » restants (découverts à l'intégration) — À TRAITER
+- `bosses/boss_roi_gobelin.png`, `bosses/boss_roi_liche.png` : portraits de DIALOGUE des boss 0/1
+  (distincts des sprites Elthen), « illustration IA locale » non documentée. → **À CONFIRMER /
+  remplacer** (bloquant).
+- `characters/portraits/portrait_{knight,assassin,mage,berserker,ranger,paladin}.png` : portraits de
+  CLASSE (UI de sélection), « illustration IA locale ». → **À CONFIRMER / remplacer** (bloquant).
 
 ## 2. Sprites de classe `player_*.png` (128×32 = 4 frames 32×32)
 - **player_knight / player_assassin / player_mage** : présents dans legacy ; crédit legacy =

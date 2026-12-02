@@ -92,7 +92,8 @@ Source : itch.io (LuizMelo). Sprites adaptés (recadrage, format, différenciati
 |---|---|---|---|
 | `characters/{soldier,orc*,wizard,huntress,martial_hero,fantasy_warrior,hero_knight,goblin,skeleton,flying_eye,mushroom,necromancer,sorcerer}` | **LuizMelo** (itch.io) | free incl. commercial + attribution (confirmer pack par pack) | ⚠️ sous conditions |
 | `textures/Boss_1_*`, `Boss_2_*` (planches 8×4) | **Elthen** (Goblin King / Lich) | CC BY-NC 4.0 + perm. commerciale (hors crypto/IA) | ⚠️ sous conditions |
-| `textures/Boss_3..6_*.png` (portraits 1500px) | **NON IDENTIFIÉE** (crédit legacy « dragons » = FAUX, cf. provenance) | inconnue — probable IA | ❌ **bloquant** |
+| `textures/Boss_3..6_*.png` + `bosses/boss_{reine,golem,aetherax,createur}.png` | **ORIGINAL** (remplacés — `tools/gen_boss_portraits.gd`) | œuvre du projet | ✅ original interne |
+| `bosses/boss_{roi_gobelin,roi_liche}.png` ; `characters/portraits/portrait_*.png` | « IA locale » non documentée (dialogues boss 0/1 + portraits de classe) | inconnue | ❌ **bloquant** (à remplacer) |
 | `textures/player_{knight,assassin,mage}.png` | **Calciumtrice** (OpenGameArt, modifiés) | **CC-BY 3.0** (attribution) | ⚠️ sous conditions |
 | `textures/player_{berserker,ranger,paladin}.png` | dérivés probables Calciumtrice | CC-BY 3.0 si confirmé | ❓ à confirmer |
 | `environments/biomes/*/{floor,wall}{,_n}.png` | **ORIGINAL** (remplacés — `tools/gen_biome_mats.gd`) | œuvre du projet | ✅ original interne |

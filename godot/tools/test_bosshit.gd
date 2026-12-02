@@ -52,7 +52,7 @@ func _opaque_size(tex: Texture2D) -> Vector2:
 	var minx := w; var miny := h; var maxx := -1; var maxy := -1
 	for y in h:
 		for x in w:
-			if im.get_pixelv(Vector2i(x, y)).a > 0.2:
+			if im.get_pixelv(Vector2i(x, y)).a > 0.5:   # corps opaque (aura basse alpha exclue)
 				minx = mini(minx, x); maxx = maxi(maxx, x)
 				miny = mini(miny, y); maxy = maxi(maxy, y)
 	if maxx < minx: return tex.get_size()

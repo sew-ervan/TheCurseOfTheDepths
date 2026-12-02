@@ -44,6 +44,7 @@ var _banim: AnimatedSprite2D = null
 var _banim_prev := Vector2.ZERO
 var _atk_anim_t := 0.0        # fenêtre d'anim d'attaque (jouée une fois à chaque salve)
 var _baked_anim := false      # boss 2-6 : animation cuite (portrait préservé + VFX)
+var _baked_half := Vector2.ZERO   # demi-étendue OPAQUE du corps (px texture) -> hitbox précis
 var _spiral_ang := 0.0        # angle courant de la spirale (patterns tournants)
 # --- Mécanique SIGNATURE (identité de combat propre à chaque boss) ---
 # Chaque boss déclenche périodiquement sa mécanique distinctive (zones télégraphiées,
@@ -598,6 +599,7 @@ func _setup_boss_anim() -> void:
 			_sprite.vframes = 1
 			_boss_scale = 230.0 / GameData.BOSS_BAKED_H
 			_sprite.scale = Vector2(_boss_scale, _boss_scale)
+			_baked_half = _opaque_half(f0)      # hitbox calé sur le CORPS opaque (aura exclue)
 	_banim = AnimatedSprite2D.new()
 	_banim.name = "BossAnim"
 	_banim.sprite_frames = frames
@@ -644,6 +646,28 @@ func _procedural_anim() -> void:
 	_sprite.position.y = bob
 	_sprite.scale = Vector2(face * _boss_scale * breath, _boss_scale * breath)
 
+## Demi-étendue (px) de la zone OPAQUE (alpha>0.5, donc corps sans l'aura) d'une texture, autour
+## de son centre — pour caler le hitbox sur la silhouette réelle du boss cuit.
+func _opaque_half(tex: Texture2D) -> Vector2:
+	var im := tex.get_image()
+	if im == null:
+		return Vector2.ZERO
+	if im.is_compressed():
+		im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	var w := im.get_width(); var h := im.get_height()
+	var minx := w; var miny := h; var maxx := -1; var maxy := -1
+	for y in range(0, h, 2):
+		for x in range(0, w, 2):
+			if im.get_pixelv(Vector2i(x, y)).a > 0.5:
+				minx = mini(minx, x); maxx = maxi(maxx, x)
+				miny = mini(miny, y); maxy = maxi(maxy, y)
+	if maxx < minx:
+		return Vector2(w, h) * 0.3
+	# demi-étendue = max de la distance au centre de la texture (hitbox centré sur le boss).
+	var cx := w * 0.5; var cy := h * 0.5
+	return Vector2(maxf(cx - minx, maxx - cx), maxf(cy - miny, maxy - cy))
+
 func get_bounds() -> Rect2:
 	# Le Reflet a la stature d'un joueur (humanoïde), pas d'un colosse -> hitbox plus fine.
 	if reflection:
@@ -653,11 +677,15 @@ func get_bounds() -> Rect2:
 	# léger retrait pour coller au CORPS visible (les portraits ont des marges transparentes).
 	# Correction : l'ancien `115 * _boss_scale` donnait un hitbox ~2× trop large (on touchait le
 	# boss à une distance incohérente ; cf. mission « audit des hitbox »).
+	# Boss cuits (2-6) : hitbox calé sur la boîte OPAQUE du corps (aura/padding exclus) -> précis
+	# quelle que soit la forme (idols étroits ou larges). Sinon ~90 % du sprite.
+	if _baked_anim and _baked_half.x > 0.0:
+		var bh := _baked_half * absf(_boss_scale) * 0.92
+		bh.x = maxf(bh.x, 44.0); bh.y = maxf(bh.y, 44.0)
+		return Rect2(global_position - bh, bh * 2.0)
 	var ts: Vector2 = _sprite.texture.get_size() if (_sprite != null and _sprite.texture != null) else Vector2(128, 128)
 	var vis := ts * absf(_boss_scale)          # taille visuelle réelle (px)
-	# Boss cuits (2-6) : la frame inclut un padding transparent (marge VFX/flottement) -> facteur
-	# réduit pour coller au CORPS et non au cadre (sinon hitbox trop large). Sinon ~90 % du sprite.
-	var half := vis * (0.34 if _baked_anim else 0.45)
+	var half := vis * 0.45
 	half.x = maxf(half.x, 44.0); half.y = maxf(half.y, 44.0)
 	return Rect2(global_position - half, half * 2.0)
 

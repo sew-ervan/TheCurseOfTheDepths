@@ -13,12 +13,21 @@ largement en ordre (validé sous conditions d'attribution, ou original interne).
   multi-octaves tileable + Voronoi/dalles + normal maps, accents par biome). 256×256 seamless.
   → **ORIGINAL INTERNE**. Plus aucun asset tiers pour les biomes.
 
-## ❌ Bloquant restant (à lever AVANT toute vente)
-1. **Portraits de boss `Boss_3..6`** (Reine Démoniaque, Golem, Aetherax, Créateur — 1500×1500).
-   - Problème : le crédit historique (« dragons OpenGameArt CC-BY 3.0 ») **ne correspond pas** aux
-     fichiers réels (portraits détaillés, pas les dragons). Source réelle **inconnue** (peut-être IA).
-   - Action : prouver l'origine + licence commerciale, OU **remplacer par des portraits originaux**
-     (en cours — Phase 3). Impacte aussi l'avatar par défaut et les anims boss cuites.
+## ✅ Bloquant LEVÉ (2026-12) — portraits de boss 3-6
+- **Boss_3..6** (Reine, Golem, Aetherax, Créateur) : **REMPLACÉS par des portraits ORIGINAUX**
+  procéduraux (`tools/gen_boss_portraits.gd` — silhouettes distinctes par metaballs + ombrage +
+  liseré + VFX d'identité, fond transparent). Remplacés dans **les deux** usages : sprites in-game
+  (`textures/Boss_*`, anims re-cuites) ET portraits de dialogue (`bosses/boss_*`). L'**avatar par
+  défaut** et la **silhouette abysse** (monde 6) sont re-dérivés du nouveau Boss_6. Anciens archivés
+  hors build (`archive/old_boss_portraits/`). Hitbox re-calé sur la silhouette (tests FAILS 0).
+  → **ORIGINAL INTERNE**.
+
+## ❌ Bloquants restants (découverts pendant l'intégration)
+1. **Portraits de DIALOGUE des boss 0/1** (`bosses/boss_roi_gobelin.png`, `boss_roi_liche.png`) :
+   illustrations « IA locale » non documentées (distinctes des sprites Elthen). → **À remplacer**
+   (je peux générer des portraits assortis sur demande) ou prouver l'origine.
+2. **Portraits de CLASSE** (`characters/portraits/portrait_*.png`, 6) : illustrations « IA locale »
+   non documentées, affichées dans l'UI de sélection. → **À remplacer / prouver**.
 
 ## ⚠️ Validé SOUS CONDITIONS (OK commercial si obligations respectées)
 - **Boss_1/2 (Elthen)** : pas de crypto/NFT, pas d'entraînement d'IA, attribution « Elthen »
