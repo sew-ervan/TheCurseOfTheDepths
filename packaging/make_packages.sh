@@ -11,8 +11,18 @@ PKG="$ROOT/dist/packages"
 CREDITS="$ROOT/godot/assets/CREDITS.txt"
 LICENSES="$ROOT/packaging/THIRD_PARTY_LICENSES.txt"
 
+# Version du jeu : source unique = project.godot (application/config/version).
+VERSION=$(sed -n 's/^config\/version="\(.*\)"/\1/p' "$ROOT/godot/project.godot")
+[ -n "$VERSION" ] || VERSION="0.0.0"
+echo "Version : $VERSION"
+
 rm -rf "$PKG"
 mkdir -p "$PKG/windows" "$PKG/linux"
+
+# Fichier de version accessible, embarqué dans chaque package.
+make_version_file() {
+	printf '%s %s\n' "$GAME" "$VERSION" > "$1/VERSION.txt"
+}
 
 # --- Windows : exe autonome (pck embarqué) + crédits + licences ---
 WIN_EXE="$ROOT/dist/windows/$GAME.exe"
@@ -20,6 +30,7 @@ if [ -f "$WIN_EXE" ]; then
 	cp "$WIN_EXE" "$PKG/windows/"
 	cp "$CREDITS" "$PKG/windows/CREDITS.txt"
 	cp "$LICENSES" "$PKG/windows/THIRD_PARTY_LICENSES.txt"
+	make_version_file "$PKG/windows"
 	echo "Windows : package prêt ($PKG/windows)"
 else
 	echo "ATTENTION : $WIN_EXE introuvable — exporte d'abord le build Windows." >&2
@@ -32,6 +43,7 @@ if [ -f "$LIN_BIN" ]; then
 	chmod 0755 "$PKG/linux/$GAME.x86_64"
 	cp "$CREDITS" "$PKG/linux/CREDITS.txt"
 	cp "$LICENSES" "$PKG/linux/THIRD_PARTY_LICENSES.txt"
+	make_version_file "$PKG/linux"
 	# Lanceur de bureau (optionnel pour le joueur) : scripts + icônes hicolor.
 	mkdir -p "$PKG/linux/launcher"
 	cp "$ROOT/packaging/linux/install.sh" "$PKG/linux/launcher/"
@@ -46,11 +58,11 @@ fi
 
 # --- Zips (si l'outil est présent) : prêts à téléverser sur itch.io ---
 if command -v zip >/dev/null 2>&1; then
-	( cd "$PKG/windows" && zip -q -r "$PKG/the-curse-of-the-depths-windows.zip" . )
-	( cd "$PKG/linux" && zip -q -r "$PKG/the-curse-of-the-depths-linux.zip" . )
+	( cd "$PKG/windows" && zip -q -r "$PKG/the-curse-of-the-depths-$VERSION-windows.zip" . )
+	( cd "$PKG/linux" && zip -q -r "$PKG/the-curse-of-the-depths-$VERSION-linux.zip" . )
 	echo "Zips créés dans $PKG/ (prêts pour itch.io)."
 else
-	echo "zip absent : dossiers prêts dans $PKG/ (compresse-les à la main)."
+	echo "zip absent : dossiers prêts dans $PKG/ (compresse-les à la main ; archives versionnées produites séparément)."
 fi
 
 echo ""

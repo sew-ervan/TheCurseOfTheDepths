@@ -236,6 +236,17 @@ func _show_menu() -> void:
 	pn.add_theme_constant_override("shadow_offset_y", 2)
 	prof.add_child(pn)
 	_ui.add_child(prof)
+	# Version du jeu (coin bas-gauche, discret) : lue depuis project.godot pour rester synchronisée.
+	var ver := Label.new()
+	ver.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "0.0.0"))
+	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	ver.offset_left = 16
+	ver.offset_top = -30
+	ver.offset_bottom = -10
+	ver.add_theme_font_size_override("font_size", GameData.fs(14))
+	ver.add_theme_color_override("font_color", Color(0.6, 0.58, 0.5, 0.75))
+	ver.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(ver)
 	# Secret à découvrir : coin bas-droit cliqué 7× -> débloque le Laboratoire.
 	if not Secret.unlocked:
 		var hot := Button.new()
