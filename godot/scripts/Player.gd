@@ -229,6 +229,10 @@ func _apply_unlocks() -> void:
 		bombs += 2
 	if GameData.is_unlocked("relic"):
 		grant_relic(GameData.random_relic())
+	# Recette du forgeron « Pacte de reliques renforcé » : reliques de départ en plus (méta locale
+	# = propre à chaque joueur, comme les autres déblocages ; lu sur le client propriétaire).
+	for _i in GameData.forge_extra_relics:
+		grant_relic(GameData.random_relic())
 	# « Amulette de renaissance » : une auto-résurrection par run (solo).
 	_revive_ready = GameData.is_unlocked("revive")
 	# Stuff conservé du monde précédent (même run, solo) : reliques, arme, objet, bombes, or.
@@ -350,6 +354,15 @@ func _char_set_for_class() -> String:
 	return GameData.class_char_set(player_class)   # source unique (cf. GameData.class_char_set)
 
 func _setup_hd_anim() -> void:
+	# ANTI-SUPERPOSITION (changement de classe dans le hub) : `_setup_sprite()` peut être rappelé pour
+	# re-skinner le MÊME joueur. On libère d'abord l'ancienne anim HD (sinon la nouvelle classe se
+	# dessine PAR-DESSUS l'ancienne, jamais détruite) et on restaure le Sprite porteur par défaut.
+	# On masque avant de libérer pour éviter toute image de chevauchement pendant la frame de transition.
+	if _anim != null and is_instance_valid(_anim):
+		_anim.visible = false
+		_anim.queue_free()
+	_anim = null
+	_sprite.visible = true
 	if not GameData.hd_characters:
 		return
 	var set_name := _char_set_for_class()
@@ -665,14 +678,18 @@ func attack(target: Vector2) -> void:
 	swing_crit = shadow or roll_crit()
 	var smult := 2.6 if shadow else (2.0 if swing_crit else 1.0)
 	smult *= class_atk_mult()
-	swing_dmg = int(damage * smult)
+	# Maîtrise/rune d'arme (forgeron) : multiplicateur de dégâts propre au type d'arme.
+	swing_dmg = int(damage * smult * GameData.weapon_dmg_mult(weapon_type))
 	# Identité sonore par classe (mêlée lourde / taillade vive) + proc « Frappe de l'ombre ».
 	GameData.play_sfx(_melee_sfx())
 	if shadow:
 		GameData.play_sfx("sfx_shadow", -3.0)
 	if "lifesteal" in relics:            # Amulette Vampirique : soin à chaque coup
 		heal(2)
+	if GameData.weapon_leech(weapon_type) > 0:   # Rune Vampirique : soin par attaque
+		heal(GameData.weapon_leech(weapon_type))
 	var spd := 0.2 if player_class == GameData.PlayerClass.ASSASSIN else 0.4
+	spd *= GameData.weapon_cooldown_mult(weapon_type)   # maîtrise/rune : cadence
 	_attack_t = spd
 	var dir := (target - global_position).normalized()
 	_attack_dir = dir
@@ -703,7 +720,9 @@ func can_shoot() -> bool:
 func roll_crit() -> bool:
 	if Secret.always_crit():
 		return true
-	return crit_chance > 0 and randi() % 100 < crit_chance
+	# Maîtrise/rune d'arme du forgeron : bonus de critique propre au type d'arme équipé.
+	var c := crit_chance + GameData.weapon_crit_bonus(weapon_type)
+	return c > 0 and randi() % 100 < c
 
 var _shot_crit := false        # le tir courant est-il critique (propagé au projectile)
 
@@ -713,7 +732,10 @@ func shoot(target: Vector2) -> void:
 	var dir := (target - global_position).normalized()
 	_muzzle_flash(dir)                    # éclat de départ au canon (feel du tir)
 	GameData.play_sfx(_shoot_sfx(), -4.0) # identité sonore du tir par classe
-	var dmg := int(damage * (1.5 if _overdrive_t > 0.0 else 1.0) * class_atk_mult())
+	if GameData.weapon_leech(weapon_type) > 0:   # Rune Vampirique : soin par salve
+		heal(GameData.weapon_leech(weapon_type))
+	# Maîtrise/rune d'arme (forgeron) : multiplicateur de dégâts propre au type d'arme.
+	var dmg := int(damage * (1.5 if _overdrive_t > 0.0 else 1.0) * class_atk_mult() * GameData.weapon_dmg_mult(weapon_type))
 	_shot_crit = roll_crit()
 	# Passif MAGE « Canalisation » : chaque 4e projectile est un critique garanti (rythme).
 	if player_class == GameData.PlayerClass.MAGE:
@@ -738,6 +760,7 @@ func shoot(target: Vector2) -> void:
 		cooldown = 0.35
 		if _overdrive_t > 0.0:
 			cooldown *= 0.5
+		cooldown *= GameData.weapon_cooldown_mult(weapon_type)   # maîtrise/rune : cadence
 		_shoot_t = cooldown
 		return
 	match weapon_type:
@@ -760,6 +783,7 @@ func shoot(target: Vector2) -> void:
 			_spawn_proj(dir, 400.0, dmg)
 	if _overdrive_t > 0.0:
 		cooldown *= 0.5
+	cooldown *= GameData.weapon_cooldown_mult(weapon_type)   # maîtrise/rune : cadence
 	_shoot_t = cooldown
 
 ## En solo : spawn local. En coop : demande à l'hôte de spawner (host-autoritaire).

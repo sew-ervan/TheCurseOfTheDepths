@@ -18,6 +18,17 @@ var _class_panel: PanelContainer      # panneau d'explication de classe (proximi
 var _class_panel_label: Label
 var _class_panel_portrait: TextureRect
 var _class_panel_class := -1
+# --- Forgeron (menu catégorisé) ---
+var _forge_layer: CanvasLayer
+var _forge_cat := 0
+var _forge_cat_btns: Array = []
+var _forge_content: VBoxContainer
+var _forge_header: Label
+var _forge_res: Label
+var _forge_root: Control
+var _anvil_sparks: CPUParticles2D
+var _anvil_glow: Sprite2D
+const FORGE_CATS := ["weapons", "reforge", "upgrades", "recipes", "unlocks", "forge"]
 
 func _ready() -> void:
 	_build_environment()
@@ -138,6 +149,35 @@ func _build_blacksmith() -> void:
 	anvil.position = pos + Vector2(40, 34)
 	anvil.scale = Vector2(1.6, 1.6)
 	add_child(anvil)
+	# Lueur de forge chaude qui pulse derrière l'enclume (foyer vivant).
+	_anvil_glow = Sprite2D.new()
+	_anvil_glow.texture = GameData.light_texture()
+	_anvil_glow.position = anvil.position + Vector2(0, -6)
+	_anvil_glow.scale = Vector2(0.8, 0.8)
+	_anvil_glow.modulate = Color(1.0, 0.5, 0.18, 0.55)
+	_anvil_glow.z_index = -1
+	add_child(_anvil_glow)
+	var gtw := _anvil_glow.create_tween().set_loops()
+	gtw.tween_property(_anvil_glow, "modulate:a", 0.30, 0.9)
+	gtw.tween_property(_anvil_glow, "modulate:a", 0.60, 0.9)
+	# Étincelles d'ambiance qui jaillissent de l'enclume (légères, non intrusives).
+	if GameData.high_particles:
+		_anvil_sparks = CPUParticles2D.new()
+		_anvil_sparks.position = anvil.position + Vector2(0, -14)
+		_anvil_sparks.amount = 14
+		_anvil_sparks.lifetime = 0.8
+		_anvil_sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+		_anvil_sparks.emission_sphere_radius = 6.0
+		_anvil_sparks.direction = Vector2(0, -1)
+		_anvil_sparks.spread = 42.0
+		_anvil_sparks.gravity = Vector2(0, 220)
+		_anvil_sparks.initial_velocity_min = 60.0
+		_anvil_sparks.initial_velocity_max = 150.0
+		_anvil_sparks.scale_amount_min = 1.0
+		_anvil_sparks.scale_amount_max = 2.2
+		_anvil_sparks.color = Color(1.0, 0.75, 0.3, 0.9)
+		_anvil_sparks.z_index = 1
+		add_child(_anvil_sparks)
 	# Forgeron = sprite DESSINÉ (set soldier) teinté forge, au lieu du vieux strip player_knight.
 	# Normalisé sur la boîte englobante (~128 px) → proportionné à l'enclume, pieds au sol.
 	var smith := AnimatedSprite2D.new()
@@ -302,78 +342,366 @@ func _process(_delta: float) -> void:
 	if _door_rect.has_point(p):
 		enter_dungeon.emit()
 
-# ------------------------------------------------------------------ forgeron
+# ================================================================ forgeron (menu catégorisé)
+const FORGE_INPUT := preload("res://scripts/ForgeInput.gd")
+
 func _open_forge() -> void:
 	_forge_open = true
+	_forge_cat = 0
 	get_tree().paused = true
-	var est := 4 + 1 + GameData.UNLOCK_ORDER.size() + 1      # upgrades + titre + déblocages
-	var panel := GameData.build_menu_panel(self, "", est, 600.0)
-	var layer: CanvasLayer = panel.layer
-	var v: VBoxContainer = panel.body
-	var title: Label = panel.title
-	var rows: Array = []
-	# Améliorations de stats (niveaux cumulables).
-	for key in ["health", "damage", "armor", "speed"]:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, GameData.fs(42))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", GameData.fs(20))
-		_style_forge_btn(b)
-		b.pressed.connect(func():
-			if GameData.buy_upgrade(key):
-				_refresh_forge(title, rows))
-		v.add_child(b)
-		rows.append({"type": "up", "key": key, "btn": b})
-	# Arbre de déblocages (perks permanents à prérequis).
-	var utitle := Label.new()
-	utitle.text = GameData.L("unlocks_title")
-	utitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	utitle.add_theme_font_size_override("font_size", GameData.fs(22))
-	utitle.add_theme_color_override("font_color", Color(0.82, 0.7, 0.4))
-	v.add_child(utitle)
-	for id in GameData.UNLOCK_ORDER:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, GameData.fs(40))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", GameData.fs(19))
-		_style_forge_btn(b)
-		b.pressed.connect(func():
-			if GameData.buy_unlock(id):
-				_refresh_forge(title, rows))
-		v.add_child(b)
-		rows.append({"type": "unlock", "id": id, "btn": b})
-	panel.close.pressed.connect(func():
-		layer.queue_free()
-		_forge_open = false
-		get_tree().paused = false)
-	_refresh_forge(title, rows)
-	if not rows.is_empty():
-		rows[0].btn.grab_focus()
+	GameData.play_sfx("sfx_shield", -5.0)          # « clang » métallique d'ouverture
+	_forge_layer = CanvasLayer.new()
+	_forge_layer.layer = 20
+	_forge_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_forge_layer)
+	var back := ColorRect.new()
+	back.color = Color(0.04, 0.03, 0.06, 0.96)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_forge_layer.add_child(back)
+	# Capteur d'entrées (Échap/B = fermer ; LB/RB, Q/E = changer de catégorie) actif en pause.
+	var input := FORGE_INPUT.new()
+	input.cancel.connect(_close_forge)
+	input.cycle.connect(_forge_cycle_cat)
+	_forge_layer.add_child(input)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_forge_layer.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.08, 0.12, 0.99)
+	sb.border_color = Color(0.82, 0.60, 0.28)
+	sb.set_border_width_all(2); sb.set_corner_radius_all(12); sb.set_content_margin_all(GameData.fs(18))
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", GameData.fs(10))
+	panel.add_child(outer)
+	# En-tête : titre (palier) + barre de ressources (or + éclats).
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", GameData.fs(20))
+	_forge_header = Label.new()
+	_forge_header.add_theme_font_size_override("font_size", GameData.fs(30))
+	_forge_header.add_theme_color_override("font_color", Color(0.96, 0.84, 0.5))
+	_forge_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_forge_header)
+	_forge_res = Label.new()
+	_forge_res.add_theme_font_size_override("font_size", GameData.fs(22))
+	_forge_res.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(_forge_res)
+	outer.add_child(head)
+	outer.add_child(HSeparator.new())
+	# Corps : deux volets [catégories | contenu].
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", GameData.fs(16))
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(cols)
+	var catcol := VBoxContainer.new()
+	catcol.add_theme_constant_override("separation", GameData.fs(6))
+	catcol.custom_minimum_size = Vector2(GameData.fs(210), 0)
+	cols.add_child(catcol)
+	_forge_cat_btns.clear()
+	for i in FORGE_CATS.size():
+		var cb := Button.new()
+		cb.custom_minimum_size = Vector2(0, GameData.fs(46))
+		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		cb.add_theme_font_size_override("font_size", GameData.fs(20))
+		cb.text = "  " + _forge_cat_title(i)
+		cb.add_theme_color_override("font_color", _forge_cat_color(i))
+		var idx := i
+		cb.focus_entered.connect(func(): GameData.play_ui(); _forge_select_cat(idx))
+		cb.pressed.connect(func(): _forge_select_cat(idx); _forge_focus_content())
+		cb.mouse_entered.connect(cb.grab_focus)
+		catcol.add_child(cb)
+		_forge_cat_btns.append(cb)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var vh := 720.0
+	if get_viewport(): vh = get_viewport().get_visible_rect().size.y
+	scroll.custom_minimum_size = Vector2(GameData.fs(560), minf(GameData.fs(520), vh - GameData.fs(210)))
+	cols.add_child(scroll)
+	_forge_content = VBoxContainer.new()
+	_forge_content.add_theme_constant_override("separation", GameData.fs(10))
+	_forge_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_forge_content)
+	# Aide de navigation + Fermer.
+	var nav := Label.new()
+	nav.text = GameData.L("forge_nav_hint")
+	nav.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nav.add_theme_font_size_override("font_size", GameData.fs(14))
+	nav.add_theme_color_override("font_color", Color(0.6, 0.58, 0.52))
+	outer.add_child(nav)
+	var close := Button.new()
+	close.text = GameData.L("close")
+	close.custom_minimum_size = Vector2(0, GameData.fs(44))
+	close.add_theme_font_size_override("font_size", GameData.fs(20))
+	close.mouse_entered.connect(close.grab_focus)
+	close.pressed.connect(_close_forge)
+	outer.add_child(close)
+	panel.modulate.a = 0.0
+	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
+	_forge_select_cat(0)
+	_forge_cat_btns[0].grab_focus()
 
-## Retour visuel de focus (navigation manette) sur un bouton du forgeron.
-func _style_forge_btn(b: Button) -> void:
-	b.focus_mode = Control.FOCUS_ALL
-	b.focus_entered.connect(func(): b.modulate = Color(1.2, 1.2, 1.05); GameData.play_ui())
-	b.focus_exited.connect(func(): b.modulate = Color.WHITE)
-	b.mouse_entered.connect(b.grab_focus)
+func _close_forge() -> void:
+	if _forge_layer and is_instance_valid(_forge_layer):
+		_forge_layer.queue_free()
+	_forge_layer = null
+	_forge_open = false
+	get_tree().paused = false
 
-func _refresh_forge(title: Label, rows: Array) -> void:
-	title.text = "%s   —   %s : %d" % [GameData.L("forge"), GameData.L("gold"), GameData.meta_gold]
-	for r in rows:
-		if r.type == "up":
-			var lvl: int = GameData.meta_upgrades[r.key]
-			r.btn.text = "%s  [%s %d]  —  %d %s" % [
-				GameData.upgrade_label(r.key), GameData.L("level"), lvl,
-				GameData.upgrade_cost(r.key), GameData.L("gold")]
-		else:
-			var id: String = r.id
-			if GameData.is_unlocked(id):
-				r.btn.text = GameData.L("unlock_owned") + GameData.unlock_label(id)
-				r.btn.disabled = true
-			elif not GameData.unlock_available(id):
-				var pre: String = GameData.UNLOCK_DEFS[id]["prereq"]
-				r.btn.text = "%s%s" % [GameData.L("unlock_locked"), GameData.unlock_label(pre)]
-				r.btn.disabled = true
+func _forge_cycle_cat(dir: int) -> void:
+	var n := FORGE_CATS.size()
+	_forge_cat = (_forge_cat + dir + n) % n
+	_forge_cat_btns[_forge_cat].grab_focus()       # focus_entered -> _forge_select_cat
+
+func _forge_select_cat(i: int) -> void:
+	_forge_cat = i
+	for j in _forge_cat_btns.size():
+		_forge_cat_btns[j].modulate = Color(1.3, 1.15, 0.75) if j == i else Color(0.7, 0.7, 0.75)
+	_forge_build_content()
+	_forge_refresh_header()
+
+func _forge_focus_content() -> void:
+	for c in _forge_content.get_children():
+		var b := c.find_child("ActBtn", true, false)
+		if b and not b.disabled:
+			b.grab_focus(); return
+
+func _forge_rebuild_keep() -> void:
+	_forge_build_content()
+	_forge_refresh_header()
+	for c in _forge_content.get_children():
+		var b := c.find_child("ActBtn", true, false)
+		if b and not b.disabled:
+			b.grab_focus(); return
+	if _forge_cat < _forge_cat_btns.size():
+		_forge_cat_btns[_forge_cat].grab_focus()
+
+func _forge_refresh_header() -> void:
+	_forge_header.text = "%s — %s" % [GameData.L("forge"), GameData.forge_tier_label(GameData.forge_tier)]
+	_forge_res.text = "%s : %d     %s : %d" % [GameData.L("gold"), GameData.meta_gold, GameData.L("shards"), GameData.meta_shards]
+
+func _forge_cat_title(i: int) -> String:
+	return GameData.L("forge_cat_" + String(FORGE_CATS[i]))
+
+func _forge_cat_color(i: int) -> Color:
+	match FORGE_CATS[i]:
+		"weapons": return Color(0.90, 0.55, 0.42)
+		"reforge": return Color(0.74, 0.55, 0.95)
+		"upgrades": return Color(0.52, 0.78, 0.95)
+		"recipes": return Color(0.62, 0.88, 0.58)
+		"unlocks": return Color(0.95, 0.80, 0.48)
+		_: return Color(0.90, 0.64, 0.34)
+
+func _forge_build_content() -> void:
+	if _forge_content == null: return
+	for c in _forge_content.get_children():
+		c.queue_free()
+	var cat: String = FORGE_CATS[_forge_cat]
+	var desc := Label.new()
+	desc.text = GameData.L("forge_desc_" + cat)
+	desc.add_theme_font_size_override("font_size", GameData.fs(16))
+	desc.add_theme_color_override("font_color", Color(0.72, 0.70, 0.62))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_forge_content.add_child(desc)
+	match cat:
+		"weapons": _forge_cat_weapons()
+		"reforge": _forge_cat_reforge()
+		"upgrades": _forge_cat_upgrades()
+		"recipes": _forge_cat_recipes()
+		"unlocks": _forge_cat_unlocks()
+		"forge": _forge_cat_forge()
+
+func _forge_lock_note(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", GameData.fs(18))
+	l.add_theme_color_override("font_color", Color(0.72, 0.6, 0.5))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_forge_content.add_child(l)
+
+## Carte d'élément. state : 0 abordable, 1 ressources insuffisantes, 2 verrouillé, 3 possédé/max.
+func _forge_card(title: String, lines: Array, cost_text: String, action_text: String, state: int, accent: Color, on_press: Callable) -> void:
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.12, 0.11, 0.15, 0.98) if state != 2 else Color(0.09, 0.085, 0.11, 0.98)
+	sb.border_color = accent.darkened(0.1) if state == 0 else (Color(0.3, 0.6, 0.35) if state == 3 else Color(0.3, 0.3, 0.34))
+	sb.set_border_width_all(1); sb.border_width_left = 5
+	sb.set_corner_radius_all(8); sb.set_content_margin_all(GameData.fs(12))
+	card.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", GameData.fs(14))
+	card.add_child(row)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", GameData.fs(2))
+	row.add_child(info)
+	var tl := Label.new()
+	tl.text = title
+	tl.add_theme_font_size_override("font_size", GameData.fs(21))
+	tl.add_theme_color_override("font_color", accent.lightened(0.15) if state != 2 else Color(0.6, 0.6, 0.64))
+	info.add_child(tl)
+	for ln in lines:
+		var l := Label.new()
+		l.text = String(ln)
+		l.add_theme_font_size_override("font_size", GameData.fs(16))
+		l.add_theme_color_override("font_color", Color(0.84, 0.84, 0.88) if state != 2 else Color(0.62, 0.6, 0.58))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(l)
+	var acol := VBoxContainer.new()
+	acol.add_theme_constant_override("separation", GameData.fs(4))
+	acol.custom_minimum_size = Vector2(GameData.fs(180), 0)
+	row.add_child(acol)
+	if cost_text != "":
+		var cl := Label.new()
+		cl.text = cost_text
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cl.add_theme_font_size_override("font_size", GameData.fs(16))
+		cl.add_theme_color_override("font_color", Color(0.95, 0.5, 0.42) if state == 1 else Color(0.92, 0.84, 0.52))
+		acol.add_child(cl)
+	var b := Button.new()
+	b.name = "ActBtn"
+	b.text = action_text
+	b.custom_minimum_size = Vector2(0, GameData.fs(40))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", GameData.fs(18))
+	b.disabled = (state != 0)
+	if state == 0:
+		b.focus_mode = Control.FOCUS_ALL
+		b.focus_entered.connect(func(): b.modulate = Color(1.25, 1.2, 1.0))
+		b.focus_exited.connect(func(): b.modulate = Color.WHITE)
+		b.mouse_entered.connect(b.grab_focus)
+		b.pressed.connect(func():
+			var ok: bool = on_press.is_valid() and bool(on_press.call())
+			if ok:
+				GameData.play_sfx("sfx_coin", -3.0)
+				_spark_anvil()
 			else:
-				r.btn.disabled = false
-				r.btn.text = "%s  —  %d %s" % [GameData.unlock_label(id), GameData.unlock_cost(id), GameData.L("gold")]
+				GameData.play_sfx("sfx_blip", -7.0)
+			_forge_rebuild_keep())
+	acol.add_child(b)
+	_forge_content.add_child(card)
+
+# --- Catégorie : Armes (maîtrise permanente par type) ---
+func _forge_cat_weapons() -> void:
+	var cap := GameData.weapon_mastery_cap()
+	for wt in GameData.WEAPON_IDS:
+		var w := int(wt)
+		var lvl := GameData.weapon_mastery_level(w)
+		var maxed := GameData.weapon_mastery_maxed(w)
+		var arrow_d := "" if maxed else " → +%d%%" % ((lvl + 1) * 8)
+		var arrow_r := "" if maxed else " → +%d%%" % ((lvl + 1) * 5)
+		var arrow_c := "" if maxed else " → +%d" % ((lvl + 1) * 2)
+		var lines := [
+			"%s %d/%d" % [GameData.L("level"), lvl, cap],
+			"%s : +%d%%%s" % [GameData.L("forge_dmg"), lvl * 8, arrow_d],
+			"%s : +%d%%%s" % [GameData.L("forge_rate"), lvl * 5, arrow_r],
+			"%s : +%d%s" % [GameData.L("forge_crit"), lvl * 2, arrow_c],
+			GameData.L("forge_rune_cur") % GameData.rune_label(GameData.weapon_rune_id(w)),
+		]
+		var c := GameData.weapon_mastery_cost(w)
+		var state := 3 if maxed else (0 if GameData.can_master_weapon(w) else 1)
+		var cost_text := "" if maxed else GameData.L("forge_cost") % [int(c["gold"]), int(c["shards"])]
+		var act := GameData.L("forge_maxed") if maxed else GameData.L("forge_buy")
+		_forge_card(GameData.weapon_label(w), lines, cost_text, act, state, _forge_cat_color(0),
+			func() -> bool: return GameData.buy_weapon_mastery(w))
+
+# --- Catégorie : Reforge (rune de spécialisation par arme) ---
+func _forge_cat_reforge() -> void:
+	if GameData.forge_tier < 1:
+		_forge_lock_note(GameData.L("forge_locked_tier") % GameData.forge_tier_label(1))
+		return
+	var c := GameData.reforge_cost(0)
+	for wt in GameData.WEAPON_IDS:
+		var w := int(wt)
+		var lines := [GameData.L("forge_rune_cur") % GameData.rune_label(GameData.weapon_rune_id(w))]
+		var state := 0 if GameData.can_reforge(w) else 1
+		var cost_text := GameData.L("forge_cost") % [int(c["gold"]), int(c["shards"])]
+		_forge_card(GameData.weapon_label(w), lines, cost_text, GameData.L("forge_reforge"), state, _forge_cat_color(1),
+			func() -> bool: return GameData.reforge_weapon(w) != "")
+
+# --- Catégorie : Stats (bonus permanents, or) ---
+func _forge_cat_upgrades() -> void:
+	for key in ["health", "damage", "armor", "speed"]:
+		var k := String(key)
+		var lvl := int(GameData.meta_upgrades[k])
+		var per := int(GameData.UPGRADE_DEFS[k]["per"])
+		var cost := GameData.upgrade_cost(k)
+		var lines := [
+			"%s %d" % [GameData.L("level"), lvl],
+			"%s +%d  →  %s +%d" % [GameData.L("forge_cur"), lvl * per, GameData.L("forge_next"), (lvl + 1) * per],
+		]
+		var state := 0 if GameData.meta_gold >= cost else 1
+		var cost_text := "%d %s" % [cost, GameData.L("gold")]
+		_forge_card(GameData.upgrade_label(k), lines, cost_text, GameData.L("forge_buy"), state, _forge_cat_color(2),
+			func() -> bool: return GameData.buy_upgrade(k))
+
+# --- Catégorie : Recettes (effets permanents) ---
+func _forge_cat_recipes() -> void:
+	for id in GameData.RECIPE_ORDER:
+		var rid := String(id)
+		var d: Dictionary = GameData.RECIPE_DEFS[rid]
+		var maxed := GameData.recipe_maxed(rid)
+		var avail := GameData.recipe_available(rid)
+		var state := 0
+		if maxed: state = 3
+		elif not avail: state = 2
+		elif not GameData.can_craft(rid): state = 1
+		var lines := []
+		if not avail:
+			lines.append(GameData.L("forge_locked_tier") % GameData.forge_tier_label(int(d["tier"])))
+		var cost_text := GameData.L("forge_cost") % [int(d["gold"]), int(d["shards"])]
+		var act := GameData.L("forge_owned") if maxed else GameData.L("forge_craft")
+		_forge_card(GameData.recipe_label(rid), lines, cost_text, act, state, _forge_cat_color(3),
+			func() -> bool: return GameData.craft_recipe(rid))
+
+# --- Catégorie : Déblocages (arbre de perks) ---
+func _forge_cat_unlocks() -> void:
+	for id in GameData.UNLOCK_ORDER:
+		var uid := String(id)
+		var owned := GameData.is_unlocked(uid)
+		var avail := GameData.unlock_available(uid)
+		var state := 0
+		var lines := []
+		if owned:
+			state = 3
+		elif not avail:
+			state = 2
+			lines.append(GameData.L("unlock_locked") + GameData.unlock_label(GameData.UNLOCK_DEFS[uid]["prereq"]))
+		elif not GameData.can_buy_unlock(uid):
+			state = 1
+		var cost_text := "" if owned else "%d %s" % [GameData.unlock_cost(uid), GameData.L("gold")]
+		var act := GameData.L("forge_owned") if owned else GameData.L("forge_buy")
+		_forge_card(GameData.unlock_label(uid), lines, cost_text, act, state, _forge_cat_color(4),
+			func() -> bool: return GameData.buy_unlock(uid))
+
+# --- Catégorie : Forge (progression de l'atelier par paliers) ---
+func _forge_cat_forge() -> void:
+	if GameData.forge_is_max_tier():
+		_forge_card(GameData.forge_tier_label(GameData.forge_tier), [GameData.L("forge_maxed")],
+			"", GameData.L("forge_maxed"), 3, _forge_cat_color(5), func() -> bool: return false)
+		return
+	var nt := GameData.forge_tier_next()
+	var need_boss := int(GameData.FORGE_TIER_DEFS[nt].get("boss", 0))
+	var boss_ok := GameData.forge_tier_boss_ok()
+	var cst := GameData.forge_tier_cost()
+	var lines := [GameData.L("forge_tier_cur") % GameData.forge_tier_label(GameData.forge_tier)]
+	var state := 0
+	if not boss_ok:
+		state = 2
+		lines.append(GameData.L("forge_need_boss") % need_boss + "  (%d/%d)" % [GameData.bosses_beaten(), need_boss])
+	elif not GameData.can_upgrade_forge():
+		state = 1
+	var cost_text := GameData.L("forge_cost") % [int(cst["gold"]), int(cst["shards"])]
+	_forge_card(GameData.forge_tier_label(nt), lines, cost_text, GameData.L("forge_buy"), state, _forge_cat_color(5),
+		func() -> bool: return GameData.upgrade_forge())
+
+## Petit jet d'étincelles sur l'enclume (retour visuel d'une amélioration réussie).
+func _spark_anvil() -> void:
+	if _anvil_sparks and is_instance_valid(_anvil_sparks):
+		_anvil_sparks.restart()
+		_anvil_sparks.emitting = true
+	GameData.play_sfx("sfx_impact_light", -4.0)    # coup de marteau

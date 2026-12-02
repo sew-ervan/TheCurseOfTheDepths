@@ -207,6 +207,49 @@ const UNLOCK_DEFS := {
 }
 const UNLOCK_ORDER := ["bombs", "magnet", "dash", "crit", "familiar", "relic", "revive"]
 
+# === Forgeron étendu (2026-12) : maîtrise d'arme, runes de reforge, éclats, paliers ===
+# ÉCLATS DE FORGE : ressource de run gagnée en battant des boss, dépensée au forgeron. Persistée.
+var meta_shards: int = 0
+# MAÎTRISE par type d'arme (0..cap) : effets RÉELS en combat (dégâts/cadence/crit), lus par Player.
+var weapon_mastery: Dictionary = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}
+# RUNE de reforge par type d'arme ("" = aucune) : UNE spécialisation bornée (pas de résultat absurde).
+var weapon_rune: Dictionary = {0: "", 1: "", 2: "", 3: "", 4: ""}
+# PALIER du forgeron (0..3) : débloqué par des boss battus + coût ; ouvre reforge/recettes/maîtrise+.
+var forge_tier: int = 0
+# Recette « Pacte de reliques renforcé » : reliques de départ supplémentaires (solo), lues par Player.
+var forge_extra_relics: int = 0
+
+const WEAPON_IDS := [0, 1, 2, 3, 4]        # BASIC, SHOTGUN, LASER, BOOMERANG, PIERCER (Player.Weapon)
+const WEAPON_MASTERY_MAX := 5
+const WEAPON_MASTERY_DMG := 0.08           # +8 % dégâts / niveau (cap +40 %)
+const WEAPON_MASTERY_CDR := 0.05           # +5 % cadence / niveau (cooldown ×(1-0.05·lvl))
+const WEAPON_MASTERY_CRIT := 2             # +2 % crit / niveau
+# Runes (ensemble BORNÉ) : chacune réutilise un levier de combat EXISTANT (pas de stat fictive).
+const RUNE_IDS := ["power", "swift", "keen", "leech"]
+const RUNE_DEFS := {
+	"power": {"fr": "Rune de Puissance (+12 % dégâts)", "en": "Power Rune (+12% damage)"},
+	"swift": {"fr": "Rune de Célérité (+12 % cadence)", "en": "Swift Rune (+12% attack speed)"},
+	"keen":  {"fr": "Rune Acérée (+8 % critique)", "en": "Keen Rune (+8% crit)"},
+	"leech": {"fr": "Rune Vampirique (+1 soin / attaque)", "en": "Leech Rune (+1 heal / strike)"},
+}
+# Paliers de forge : condition RÉELLE (boss distincts battus) + coût (or + éclats).
+const FORGE_TIER_DEFS := [
+	{"fr": "Forge de campement", "en": "Camp forge"},   # tier 0 (départ)
+	{"boss": 1, "gold": 150, "shards": 2, "fr": "Atelier (reforge débloquée)", "en": "Workshop (reforge unlocked)"},
+	{"boss": 3, "gold": 350, "shards": 5, "fr": "Fonderie (maîtrise +1, recettes)", "en": "Foundry (mastery +1, recipes)"},
+	{"boss": 5, "gold": 700, "shards": 9, "fr": "Grande Forge (maîtrise max, recettes avancées)", "en": "Great Forge (max mastery, advanced recipes)"},
+]
+# Recettes de fabrication : effets PERMANENTS réutilisant des systèmes existants. tier = palier requis.
+const RECIPE_DEFS := {
+	"exchange": {"tier": 1, "gold": 0,   "shards": 5, "give_gold": 260, "repeat": true,
+		"fr": "Fonte d'éclats → 260 or", "en": "Smelt shards → 260 gold"},
+	"temper_all": {"tier": 2, "gold": 220, "shards": 6, "repeat": true,
+		"fr": "Trempe générale : +1 maîtrise à TOUTES les armes", "en": "Mass temper: +1 mastery to ALL weapons"},
+	"relic_pact": {"tier": 3, "gold": 500, "shards": 10, "repeat": true, "cap": 2,
+		"fr": "Pacte de reliques renforcé : +1 relique de départ (max 2)", "en": "Greater relic pact: +1 starting relic (max 2)"},
+}
+const RECIPE_ORDER := ["exchange", "temper_all", "relic_pact"]
+
 # --- #9b : Run quotidienne + classement local ---
 var daily_mode := false                 # true = descente à graine du jour, scorée
 var daily_scores: Dictionary = {}       # "AAAA-MM-JJ" -> meilleur score
@@ -1559,6 +1602,12 @@ func save_meta() -> void:
 	c.set_value("meta", "found_lore", found_lore)
 	for k in meta_upgrades:
 		c.set_value("upgrades", k, meta_upgrades[k])
+	# Forgeron étendu.
+	c.set_value("forge", "shards", meta_shards)
+	c.set_value("forge", "tier", forge_tier)
+	c.set_value("forge", "extra_relics", forge_extra_relics)
+	c.set_value("forge", "mastery", weapon_mastery)
+	c.set_value("forge", "runes", weapon_rune)
 	c.save(META_PATH)
 
 func load_meta() -> void:
@@ -1584,6 +1633,19 @@ func load_meta() -> void:
 		found_lore = fl if fl is Array else []
 		for k in meta_upgrades:
 			meta_upgrades[k] = maxi(0, int(c.get_value("upgrades", k, 0)))
+		# Forgeron étendu (robuste aux types corrompus : repli sur défauts bornés).
+		meta_shards = maxi(0, int(c.get_value("forge", "shards", 0)))
+		forge_tier = clampi(int(c.get_value("forge", "tier", 0)), 0, FORGE_TIER_DEFS.size() - 1)
+		forge_extra_relics = clampi(int(c.get_value("forge", "extra_relics", 0)), 0, 2)
+		var wm = c.get_value("forge", "mastery", {})
+		if wm is Dictionary:
+			for wt in WEAPON_IDS:
+				weapon_mastery[wt] = clampi(int(wm.get(wt, 0)), 0, WEAPON_MASTERY_MAX)
+		var wr = c.get_value("forge", "runes", {})
+		if wr is Dictionary:
+			for wt in WEAPON_IDS:
+				var r := String(wr.get(wt, ""))
+				weapon_rune[wt] = r if (r == "" or r in RUNE_IDS) else ""
 
 # ------------------------------------------------------------------ forgeron (upgrades)
 func upgrade_cost(key: String) -> int:
@@ -1631,6 +1693,151 @@ func buy_unlock(id: String) -> bool:
 	if id == "familiar":
 		unlock_achievement("companion")
 	return true
+
+# ------------------------------------------------------------------ forgeron étendu
+## Nom affiché d'une arme (l'arme de base n'a pas de nom via weapon_name()).
+func weapon_label(wt: int) -> String:
+	var n := weapon_name(wt)
+	return n if n != "" else L("wpn_basic")
+
+func bosses_beaten() -> int:
+	return int(meta_stats.get("bosses_beaten", 0))
+
+# -- Maîtrise d'arme (effets réels en combat) --
+func weapon_mastery_cap() -> int:
+	return clampi(2 + forge_tier, 2, WEAPON_MASTERY_MAX)   # tier 0->2 … tier 3->5
+func weapon_mastery_level(wt: int) -> int:
+	return int(weapon_mastery.get(wt, 0))
+func weapon_mastery_cost(wt: int) -> Dictionary:
+	var lvl := weapon_mastery_level(wt)
+	return {"gold": 40 + lvl * 35, "shards": 1 + lvl}
+func weapon_mastery_maxed(wt: int) -> bool:
+	return weapon_mastery_level(wt) >= weapon_mastery_cap()
+func can_master_weapon(wt: int) -> bool:
+	if weapon_mastery_maxed(wt):
+		return false
+	var c := weapon_mastery_cost(wt)
+	return meta_gold >= int(c["gold"]) and meta_shards >= int(c["shards"])
+func buy_weapon_mastery(wt: int) -> bool:
+	# Transaction ATOMIQUE : rien n'est déduit si l'achat n'est pas intégralement payable.
+	if not can_master_weapon(wt):
+		return false
+	var c := weapon_mastery_cost(wt)
+	meta_gold -= int(c["gold"]); meta_shards -= int(c["shards"])
+	weapon_mastery[wt] = weapon_mastery_level(wt) + 1
+	save_meta()
+	return true
+
+# -- Multiplicateurs lus en COMBAT (maîtrise + rune) : source unique, pas de stat fictive --
+func weapon_dmg_mult(wt: int) -> float:
+	var m := 1.0 + weapon_mastery_level(wt) * WEAPON_MASTERY_DMG
+	if String(weapon_rune.get(wt, "")) == "power": m += 0.12
+	return m
+func weapon_cooldown_mult(wt: int) -> float:
+	var m := 1.0 - weapon_mastery_level(wt) * WEAPON_MASTERY_CDR
+	if String(weapon_rune.get(wt, "")) == "swift": m -= 0.12
+	return clampf(m, 0.6, 1.0)
+func weapon_crit_bonus(wt: int) -> int:
+	var b := weapon_mastery_level(wt) * WEAPON_MASTERY_CRIT
+	if String(weapon_rune.get(wt, "")) == "keen": b += 8
+	return b
+func weapon_leech(wt: int) -> int:
+	return 1 if String(weapon_rune.get(wt, "")) == "leech" else 0
+
+# -- Reforge (rerolle la rune, borné, contrôlé : toujours différente de l'actuelle) --
+func rune_label(id: String) -> String:
+	if id == "" or not RUNE_DEFS.has(id):
+		return L("rune_none")
+	return RUNE_DEFS[id]["en"] if language == Language.EN else RUNE_DEFS[id]["fr"]
+func weapon_rune_id(wt: int) -> String:
+	return String(weapon_rune.get(wt, ""))
+func reforge_cost(_wt: int) -> Dictionary:
+	return {"gold": 120, "shards": 3}
+func can_reforge(wt: int) -> bool:
+	if forge_tier < 1:
+		return false
+	var c := reforge_cost(wt)
+	return meta_gold >= int(c["gold"]) and meta_shards >= int(c["shards"])
+func reforge_weapon(wt: int) -> String:
+	if not can_reforge(wt):
+		return ""
+	var c := reforge_cost(wt)
+	meta_gold -= int(c["gold"]); meta_shards -= int(c["shards"])
+	var cur := weapon_rune_id(wt)
+	var pool: Array = RUNE_IDS.filter(func(r: String) -> bool: return r != cur)
+	var pick: String = pool[randi() % pool.size()]
+	weapon_rune[wt] = pick
+	save_meta()
+	return pick
+
+# -- Paliers de forge (progression : boss battus + coût) --
+func forge_tier_next() -> int:
+	return forge_tier + 1
+func forge_is_max_tier() -> bool:
+	return forge_tier_next() >= FORGE_TIER_DEFS.size()
+func forge_tier_label(t: int) -> String:
+	var d: Dictionary = FORGE_TIER_DEFS[clampi(t, 0, FORGE_TIER_DEFS.size() - 1)]
+	return d["en"] if language == Language.EN else d["fr"]
+func forge_tier_boss_ok() -> bool:
+	if forge_is_max_tier():
+		return false
+	return bosses_beaten() >= int(FORGE_TIER_DEFS[forge_tier_next()].get("boss", 0))
+func forge_tier_cost() -> Dictionary:
+	if forge_is_max_tier():
+		return {"gold": 0, "shards": 0}
+	var d: Dictionary = FORGE_TIER_DEFS[forge_tier_next()]
+	return {"gold": int(d.get("gold", 0)), "shards": int(d.get("shards", 0))}
+func can_upgrade_forge() -> bool:
+	if forge_is_max_tier() or not forge_tier_boss_ok():
+		return false
+	var c := forge_tier_cost()
+	return meta_gold >= int(c["gold"]) and meta_shards >= int(c["shards"])
+func upgrade_forge() -> bool:
+	if not can_upgrade_forge():
+		return false
+	var c := forge_tier_cost()
+	meta_gold -= int(c["gold"]); meta_shards -= int(c["shards"])
+	forge_tier += 1
+	save_meta()
+	return true
+
+# -- Recettes de fabrication (effets permanents réutilisant l'existant) --
+func recipe_label(id: String) -> String:
+	var d: Dictionary = RECIPE_DEFS[id]
+	return d["en"] if language == Language.EN else d["fr"]
+func recipe_available(id: String) -> bool:
+	return forge_tier >= int(RECIPE_DEFS[id]["tier"])
+func recipe_maxed(id: String) -> bool:
+	var d: Dictionary = RECIPE_DEFS[id]
+	if id == "relic_pact":
+		return forge_extra_relics >= int(d.get("cap", 2))
+	return false
+func can_craft(id: String) -> bool:
+	if not recipe_available(id) or recipe_maxed(id):
+		return false
+	var d: Dictionary = RECIPE_DEFS[id]
+	return meta_gold >= int(d["gold"]) and meta_shards >= int(d["shards"])
+func craft_recipe(id: String) -> bool:
+	if not can_craft(id):
+		return false
+	var d: Dictionary = RECIPE_DEFS[id]
+	meta_gold -= int(d["gold"]); meta_shards -= int(d["shards"])
+	match id:
+		"exchange":
+			meta_gold += int(d["give_gold"])
+		"temper_all":
+			for wt in WEAPON_IDS:
+				if not weapon_mastery_maxed(wt):
+					weapon_mastery[wt] = weapon_mastery_level(wt) + 1
+		"relic_pact":
+			forge_extra_relics = mini(int(d.get("cap", 2)), forge_extra_relics + 1)
+	save_meta()
+	return true
+
+## Éclats gagnés en battant un boss (appelé par register_boss_beaten). Immédiat + persisté.
+func award_boss_shards(no_hit: bool) -> void:
+	meta_shards += 2 + (1 if no_hit else 0)
+	meta_add("shards_total", 2 + (1 if no_hit else 0))
 
 # ------------------------------------------------------------------ #9b run quotidienne
 func today_key() -> String:
@@ -1939,6 +2146,8 @@ func register_boss_beaten(world_idx: int, no_hit: bool) -> void:
 	for w in range(7):
 		n += int(meta_stats.get("boss_w%d" % w, 0))
 	meta_stats["bosses_beaten"] = n
+	award_boss_shards(no_hit)          # éclats de forge (ressource de run), persistés ci-dessous
+	save_meta()
 	if no_hit:
 		meta_add("no_hit_bosses")
 	if nightmare_mode:
@@ -2345,6 +2554,41 @@ const STRINGS := {
 	"bought": {"fr": "Acheté : ", "en": "Bought: "},
 	"gold": {"fr": "Or", "en": "Gold"},
 	"level": {"fr": "niv.", "en": "lv."},
+	# --- Forgeron étendu ---
+	"shards": {"fr": "Éclats", "en": "Shards"},
+	"wpn_basic": {"fr": "Arme de base", "en": "Basic weapon"},
+	"rune_none": {"fr": "Aucune rune", "en": "No rune"},
+	"forge_cat_weapons": {"fr": "Armes", "en": "Weapons"},
+	"forge_cat_reforge": {"fr": "Reforge", "en": "Reforge"},
+	"forge_cat_upgrades": {"fr": "Stats", "en": "Stats"},
+	"forge_cat_recipes": {"fr": "Recettes", "en": "Recipes"},
+	"forge_cat_unlocks": {"fr": "Déblocages", "en": "Unlocks"},
+	"forge_cat_forge": {"fr": "Forge", "en": "Forge"},
+	"forge_desc_weapons": {"fr": "Maîtrise permanente par arme : dégâts, cadence, critique.", "en": "Permanent per-weapon mastery: damage, speed, crit."},
+	"forge_desc_reforge": {"fr": "Grave une rune de spécialisation sur une arme (relançable).", "en": "Etch a specialization rune onto a weapon (re-rollable)."},
+	"forge_desc_upgrades": {"fr": "Bonus de stats permanents : vie, dégâts, armure, vitesse.", "en": "Permanent stat bonuses: health, damage, armor, speed."},
+	"forge_desc_recipes": {"fr": "Fabrique des effets permanents avec tes éclats.", "en": "Craft permanent effects with your shards."},
+	"forge_desc_unlocks": {"fr": "Perks permanents à prérequis (bombes, dash, familier…).", "en": "Permanent perks with prerequisites (bombs, dash, familiar…)."},
+	"forge_desc_forge": {"fr": "Améliore l'atelier : débloque reforge, recettes, paliers de maîtrise.", "en": "Upgrade the workshop: unlock reforge, recipes, mastery tiers."},
+	"forge_buy": {"fr": "Améliorer", "en": "Upgrade"},
+	"forge_reforge": {"fr": "Reforger", "en": "Reforge"},
+	"forge_craft": {"fr": "Fabriquer", "en": "Craft"},
+	"forge_maxed": {"fr": "Niveau max", "en": "Max level"},
+	"forge_locked_tier": {"fr": "Requiert : %s", "en": "Requires: %s"},
+	"forge_need_boss": {"fr": "Bats %d boss d'abord", "en": "Beat %d bosses first"},
+	"forge_cur": {"fr": "Actuel", "en": "Current"},
+	"forge_next": {"fr": "Après", "en": "After"},
+	"forge_rune_cur": {"fr": "Rune : %s", "en": "Rune: %s"},
+	"forge_tier_cur": {"fr": "Atelier : %s", "en": "Workshop: %s"},
+	"forge_cost": {"fr": "%d or · %d éclats", "en": "%d gold · %d shards"},
+	"forge_dmg": {"fr": "Dégâts", "en": "Damage"},
+	"forge_rate": {"fr": "Cadence", "en": "Rate"},
+	"forge_crit": {"fr": "Critique", "en": "Crit"},
+	"forge_insufficient": {"fr": "Ressources insuffisantes", "en": "Insufficient resources"},
+	"forge_owned": {"fr": "✔ Possédé", "en": "✔ Owned"},
+	"run_shards": {"fr": "+%d éclats de forge", "en": "+%d forge shards"},
+	"forge_nav_hint": {"fr": "↑↓ naviguer · ←→ / LB-RB (Q-E) changer de catégorie · Entrée/A valider · Échap/B fermer",
+		"en": "↑↓ navigate · ←→ / LB-RB (Q-E) switch category · Enter/A confirm · Esc/B close"},
 	"hub_hint": {
 		"fr": "CAMPEMENT — statue (%s) = classe · forgeron (%s) = améliorations · porte (%s) = donjon",
 		"en": "CAMP — statue (%s) = class · blacksmith (%s) = upgrades · door (%s) = dungeon",
