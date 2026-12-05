@@ -548,6 +548,7 @@ func start_intro() -> void:
 			tr.texture = load(GameData.boss_portrait_path(world_idx))
 			tr.custom_minimum_size = Vector2(96, 96)
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # portrait lisse 512² réduit -> anti-crénelage
 			frame.add_child(tr)
 			box.add_child(frame)
 		if boss_name != "":
@@ -604,6 +605,21 @@ func _setup_boss_anim() -> void:
 	_banim.name = "BossAnim"
 	_banim.sprite_frames = frames
 	_banim.z_index = _sprite.z_index
+	# Filtrage : les boss 2-6 sont de l'art LISSE (rig VFX) -> LINEAR pour rester net à toutes les
+	# résolutions d'écran (pas de blocs à l'agrandissement). Les boss 0/1 sont du PIXEL-ART dessiné
+	# -> on garde NEAREST (défaut du projet) pour préserver des bords francs.
+	if _baked_anim:
+		_banim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	else:
+		# Boss 0/1 (planches dessinées) : le perso n'occupe qu'une partie de la frame -> on cale
+		# aussi le hitbox sur la boîte OPAQUE du corps (comme les boss cuits), pas sur la frame
+		# entière avec ses marges transparentes. Mesuré sur la frame IDLE réellement affichée.
+		var ref: Texture2D = frames.get_frame_texture("idle", 0) if frames.has_animation("idle") else _sprite.texture
+		if ref != null:
+			# Demi-BOÎTE opaque (et non la distance au centre) : le perso 0/1 est décadré dans sa
+			# frame, donc on cale le hitbox sur la vraie boîte englobante du corps.
+			_baked_half = _opaque_bbox_half(ref)
 	_banim.animation = "dormant" if frames.has_animation("dormant") else "idle"
 	_banim.play(_banim.animation)
 	add_child(_banim)
@@ -668,6 +684,26 @@ func _opaque_half(tex: Texture2D) -> Vector2:
 	var cx := w * 0.5; var cy := h * 0.5
 	return Vector2(maxf(cx - minx, maxx - cx), maxf(cy - miny, maxy - cy))
 
+## Demi-taille de la BOÎTE englobante opaque (largeur/2, hauteur/2), pour un perso décadré dans
+## sa frame (planches 0/1) : cale le hitbox sur la silhouette réelle sans surévaluer un axe.
+func _opaque_bbox_half(tex: Texture2D) -> Vector2:
+	var im := tex.get_image()
+	if im == null:
+		return Vector2.ZERO
+	if im.is_compressed():
+		im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	var w := im.get_width(); var h := im.get_height()
+	var minx := w; var miny := h; var maxx := -1; var maxy := -1
+	for y in range(0, h, 2):
+		for x in range(0, w, 2):
+			if im.get_pixelv(Vector2i(x, y)).a > 0.5:
+				minx = mini(minx, x); maxx = maxi(maxx, x)
+				miny = mini(miny, y); maxy = maxi(maxy, y)
+	if maxx < minx:
+		return Vector2(w, h) * 0.3
+	return Vector2(maxx - minx, maxy - miny) * 0.5
+
 func get_bounds() -> Rect2:
 	# Le Reflet a la stature d'un joueur (humanoïde), pas d'un colosse -> hitbox plus fine.
 	if reflection:
@@ -679,7 +715,7 @@ func get_bounds() -> Rect2:
 	# boss à une distance incohérente ; cf. mission « audit des hitbox »).
 	# Boss cuits (2-6) : hitbox calé sur la boîte OPAQUE du corps (aura/padding exclus) -> précis
 	# quelle que soit la forme (idols étroits ou larges). Sinon ~90 % du sprite.
-	if _baked_anim and _baked_half.x > 0.0:
+	if _baked_half.x > 0.0:
 		var bh := _baked_half * absf(_boss_scale) * 0.92
 		bh.x = maxf(bh.x, 44.0); bh.y = maxf(bh.y, 44.0)
 		return Rect2(global_position - bh, bh * 2.0)

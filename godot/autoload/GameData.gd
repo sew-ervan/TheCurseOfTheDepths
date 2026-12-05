@@ -3703,7 +3703,66 @@ func _boss_cell_img(img: Image, hf: int, vf: int, idx: int, inset: int = 4) -> I
 	frame.blit_rect(img, Rect2i((idx % hf) * cw + inset, int(idx / hf) * ch + inset, fw, fh), Vector2i.ZERO)
 	_flood_clear_black(frame)                   # fond noir/gris depuis les bords
 	_clear_bg_rows(frame)                        # + lignes de séparation / sol bakés
+	_despeckle(frame)                            # retire les fragments isolés (traits de séparation)
 	return frame
+
+## Retire les petits îlots opaques isolés (fragments de lignes de séparation / poussière de
+## découpe) en ne gardant que les composantes connexes assez grandes. Le personnage est un gros
+## bloc connexe : il n'est jamais touché. No-op sur une cellule déjà propre (une seule composante).
+func _despeckle(img: Image) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	if w <= 0 or h <= 0:
+		return
+	var label := PackedInt32Array()
+	label.resize(w * h)
+	label.fill(-1)                               # -1 = non visité ; -2 = transparent (ignoré)
+	var sizes: Array[int] = []
+	var comp := 0
+	for sy in h:
+		for sx in w:
+			var si := sy * w + sx
+			if label[si] != -1:
+				continue
+			if img.get_pixel(sx, sy).a < 0.5:
+				label[si] = -2
+				continue
+			# BFS sur la composante opaque (4-connexe).
+			var count := 0
+			var stack: Array[int] = [si]
+			label[si] = comp
+			while not stack.is_empty():
+				var idx: int = stack.pop_back()
+				count += 1
+				var cx := idx % w
+				var cy := int(idx / w)
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = cx + d.x
+					var ny: int = cy + d.y
+					if nx < 0 or ny < 0 or nx >= w or ny >= h:
+						continue
+					var ni := ny * w + nx
+					if label[ni] != -1:
+						continue
+					if img.get_pixel(nx, ny).a < 0.5:
+						label[ni] = -2
+						continue
+					label[ni] = comp
+					stack.append(ni)
+			sizes.append(count)
+			comp += 1
+	if comp <= 1:
+		return                                   # une seule forme : rien à nettoyer
+	var biggest := 0
+	for s in sizes:
+		biggest = maxi(biggest, s)
+	# Seuil : tout composant < 6 % de la plus grande forme est un fragment -> effacé.
+	var min_keep := maxi(16, int(biggest * 0.06))
+	for y in h:
+		for x in w:
+			var l := label[y * w + x]
+			if l >= 0 and sizes[l] < min_keep:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
 
 # Planches 8×4 des boss 0/1 : chaque rangée est une vraie animation dessinée.
 #   row0 = assis sur le trône (dormant)   row1 = idle debout
