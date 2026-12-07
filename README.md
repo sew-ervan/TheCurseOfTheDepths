@@ -35,3 +35,5 @@ de données embarqués dans l'export.
 
 Les packs d'assets tiers utilisés sont sous licences compatibles avec une distribution
 commerciale (p. ex. CC0). Voir les crédits en jeu et les fichiers de licence associés.
+
+Avec l'aide de l'Intelligence Artificielle pour des textures
