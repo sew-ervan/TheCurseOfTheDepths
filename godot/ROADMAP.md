@@ -109,20 +109,23 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
 > implémentation ET validation en jeu (pas de valeurs théoriques présentées comme des tests).
 > Ordre = priorité décroissante.
 
-- ☐ **[P1 — Priorité élevée] Bug monde 4/7 : salle bloquée malgré ennemis tués / supplémentaires.**
-  - *Description* : dans le monde 4/7, des monstres supplémentaires apparaissent mais la salle
-    reste verrouillée et la progression est impossible. Hypothèse (non confirmée) : une tourelle
-    (hazard `#2`) ou une entité invoquée ne serait pas comptabilisée dans le décompte d'ennemis.
-  - *Systèmes concernés* : génération/peuplement de salle, décompte des ennemis vivants, conditions
-    de déblocage des portes et de « salle nettoyée », hazards (tourelles), entités invoquées/générées
-    (familier, invocations de boss/élite), coop (réplication du décompte).
-  - *Dépendances* : aucune ; à traiter avant tout rééquilibrage (un combat bloqué fausse toute mesure).
-  - *À faire* : reproduire ; auditer qui s'enregistre comme « ennemi comptant pour le nettoyage » vs
-    simple hazard ; vérifier que chaque mort est bien décomptée (y compris tourelles/invocations) ;
-    vérifier les conditions de fin de salle ; corriger la **cause réelle**, sans contournement masquant.
-  - *Critères de fin (DoD)* : salle du monde 4/7 franchissable sur plusieurs graines et plusieurs
-    parties, en solo ET en coop ; décompte d'ennemis cohérent (0 restant = portes ouvertes) ; aucune
-    régression sur les autres mondes ; correctif vérifié en jeu (pas seulement en éditeur).
+- 🟡 **[P1 — Priorité élevée] Bug monde 4/7 : salle bloquée malgré ennemis tués / supplémentaires.**
+  CORRECTIF IMPLÉMENTÉ + TESTÉ EN HEADLESS (commit `d2aebce`) — reste la validation en partie réelle.
+  - *Description* : des monstres supplémentaires apparaissent mais la salle reste verrouillée. (Le bug
+    n'était pas propre au monde 4 : il touche les mondes 3+.)
+  - *Cause réelle trouvée* : `Enemy._clamp_to_room()` déduisait la salle du **x courant** via
+    `room_index_at()`. Un ennemi poussé à x<0 (téléportation du **nécromancien** centrée sur un joueur
+    collé au mur gauche, ou **invocation** décalée) tombait en « salle -1 » et était confiné hors écran,
+    **inatteignable** → le groupe `enemies` ne retombait jamais à 0 → portes jamais ouvertes. Les
+    tourelles (hypothèse initiale) sont hors de cause (ce sont des `ColorRect`, jamais dans `enemies`).
+  - *Correctif* : champ `home_room` capturé au spawn (position alors valide) ; `_clamp_to_room` vise
+    TOUJOURS cette salle ; les invocations héritent la salle de l'invocateur ; `_nearest_player` (coop)
+    référence la salle propriétaire. Couvre aussi l'écart entre salles coop. Pas de contournement masquant.
+  - *Tests faits* : `tools/test_roomclear.gd` (x poussé hors salle → toujours ramené dans `[40,1560]` ;
+    invocation idem) = **FAILS 0** ; non-régression `test_events` / `test_bosshit` / `test_coopevents`
+    = **FAILS 0**.
+  - *Reste pour clore (DoD)* : valider **en partie réelle** monde 3+ avec nécromancien, sur plusieurs
+    graines, en solo ET en coop (confirmer que la salle se franchit). Non vérifié en jeu à ce stade.
 
 - ☐ **[P2 — Priorité très élevée] Vie des boss : hausse ciblée + mécaniques (surtout boss finaux).**
   - *Description* : augmenter fortement les PV des boss, **par paliers individuels** (début /
