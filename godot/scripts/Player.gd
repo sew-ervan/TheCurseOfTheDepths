@@ -325,6 +325,9 @@ func _apply_class_stats() -> void:
 	# Présage de run (boon) : bonus de dégâts / vitesse éventuel.
 	damage *= GameData.omen_dmg_mult()
 	speed *= GameData.omen_speed_mult()
+	# P3 — plafonds de stats : crit jamais garanti, vitesse contrôlable (anti-trivialisation).
+	crit_chance = mini(crit_chance, GameData.MAX_CRIT_PCT)
+	speed = minf(speed, GameData.MAX_PLAYER_SPEED)
 	health = max_health
 	armor = max_armor
 
@@ -721,7 +724,7 @@ func roll_crit() -> bool:
 	if Secret.always_crit():
 		return true
 	# Maîtrise/rune d'arme du forgeron : bonus de critique propre au type d'arme équipé.
-	var c := crit_chance + GameData.weapon_crit_bonus(weapon_type)
+	var c: int = mini(crit_chance + GameData.weapon_crit_bonus(weapon_type), GameData.MAX_CRIT_PCT)
 	return c > 0 and randi() % 100 < c
 
 var _shot_crit := false        # le tir courant est-il critique (propagé au projectile)
@@ -821,10 +824,10 @@ func grant_relic(id: String) -> void:
 	GameData.meta_add("relics_collected")    # succès collection
 	GameData.play_sfx("sfx_powerup", -3.0)   # SFX d'obtention de relique (généré)
 	match id:
-		"speed": speed += 40.0
+		"speed": speed = minf(speed + 40.0, GameData.MAX_PLAYER_SPEED)   # P3 : borné (jouabilité)
 		"health": max_health += 40; health += 40; health_changed.emit(health, max_health)
 		"damage": damage += 8.0
-		"crit": crit_chance += 15
+		"crit": crit_chance = mini(crit_chance + 15, GameData.MAX_CRIT_PCT)  # P3 : crit jamais garanti
 		"armor": max_armor += 8; armor += 8
 		# "multishot"/"lifesteal" : drapeaux lus dans shoot()/attack()
 
