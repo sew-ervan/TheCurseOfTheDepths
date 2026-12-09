@@ -281,8 +281,13 @@ func _physics_process(delta: float) -> void:
 		_attack_anim_t -= delta             # fenêtre d'anim d'attaque (cast / frappe)
 
 	# --- #11 Dernier cycle : le joueur EST la malédiction. Les créatures le FUIENT
-	# et n'osent plus l'attaquer (le vrai combat devient le boss = ton reflet). ---
+	# et n'osent plus l'attaquer (le vrai combat devient le boss = ton reflet). Rattrapées,
+	# elles sont DÉVORÉES par la malédiction (prédation) — ce qui nettoie aussi la salle. ---
 	if GameData.is_curse_cycle():
+		if not _coop and target != null and is_instance_valid(target) \
+				and global_position.distance_to(target.global_position) < contact_dist():
+			_consume_by_curse()
+			return
 		velocity = -dir * speed * 1.15
 		move_and_slide()
 		_clamp_to_room()
@@ -666,6 +671,19 @@ func try_melee_hit(rect: Rect2, dmg: int, aid: int, kb: Vector2, crit: bool = fa
 		take_damage(dmg, kb, crit)
 		return true
 	return false
+
+## #11 (approfondi) — Prédation : la malédiction dévore la créature rattrapée. Pas de butin
+## (elle est absorbée, pas « tuée »), petit soin, corruption +1, et retrait propre (la salle se
+## nettoie par comptage du groupe). Solo uniquement (le twist est une descente NG+ solo).
+func _consume_by_curse() -> void:
+	GameData.add_curse_taint(1)
+	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -20),
+		GameData.L("curse_feed"), Color(0.72, 0.32, 1.0), 24)
+	GameData.play_sfx("sfx_kill", -8.0)
+	spawn_death_particles()
+	if target != null and is_instance_valid(target) and target.has_method("heal"):
+		target.heal(2)
+	queue_free()
 
 func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	# Affixe BLINDÉ : absorbe entièrement les premiers coups.
