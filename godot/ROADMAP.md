@@ -135,10 +135,17 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
     en ~14 s. Après (TTK **estimé** par `tools/sim_bosshp.gd`, DPS mesuré × facteur d'équipement) :
     8/10/14/19/28/36/47 s ; boss final 40-68 s selon la classe. Dégâts de boss **inchangés** (liés à P3).
     Tests : `test_bosssig` / `test_bosshit` FAILS 0.
-  - *Reste à faire (mécaniques + validation)* : renforcer la PROFONDEUR des boss finaux sans gonfler
-    les PV (fenêtres de vulnérabilité télégraphiées, phase additionnelle/enrage) — changement de
-    ressenti à valider EN JEU ; confirmer en combat réel que les durées visées tiennent (solo ET coop),
-    ajuster les facteurs d'équipement si l'estimation diffère du vécu. Les TTK ci-dessus sont une
+  - *Fait (profondeur mécanique, commit suivant `37d80b1`)* : la difficulté des finals (Le Créateur 6,
+    L'Ombre 7) et du Reflet NG+ ne tient plus qu'aux PV. **Fenêtres de GARDE télégraphiées** dès la
+    phase 2 (halo bleu + popup GARDE/GUARD + sfx) : cycle ouverture↔garde où les dégâts sont réduits
+    (×0,4) mais **jamais nuls** (boss toujours tuable, aucun softlock) — il faut apprendre à frapper
+    les ouvertures ; ouverture plus courte en phase 3. **Phase de DÉSESPOIR** sous 15 % PV : patterns
+    ~2× plus denses ET garde coupée (dernière ligne droite en DPS pur). Tests : `test_bossmech`
+    (10 checks, invariants anti-softlock) FAILS 0 ; non-régression `test_bosshit`/`test_bosssig`/
+    `test_boss_baked` FAILS 0.
+  - *Reste à faire (validation)* : confirmer EN JEU le ressenti — rythme garde/ouverture lisible,
+    désespoir tendu mais juste, durées visées tenues (solo ET coop) ; ajuster les facteurs
+    d'équipement et les durées de garde si l'estimation diffère du vécu. Les TTK ci-dessus sont une
     ESTIMATION sim, PAS des combats joués.
   - *Description* : augmenter fortement les PV des boss, **par paliers individuels** (début /
     intermédiaire / avancé / final), PAS un multiplicateur uniforme. Les boss finaux doivent devenir
