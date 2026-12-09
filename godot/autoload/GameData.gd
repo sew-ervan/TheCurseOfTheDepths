@@ -23,16 +23,28 @@ const RELIC_NAMES := {
 	"damage": {"fr": "Griffe Sanglante (+dégâts)", "en": "Bloody Claw (+damage)"},
 	"crit": {"fr": "Trèfle Chanceux (+critique)", "en": "Lucky Clover (+crit)"},
 	"armor": {"fr": "Écaille de Golem (+armure)", "en": "Golem Scale (+armor)"},
-	"multishot": {"fr": "Œil Multiple (+2 projectiles)", "en": "Multi Eye (+2 shots)"},
+	"multishot": {"fr": "Œil Multiple (+2 projectiles, cumulable)", "en": "Multi Eye (+2 shots, stacks)"},
 	"lifesteal": {"fr": "Amulette Vampirique (vol de vie)", "en": "Vampiric Amulet (lifesteal)"},
 	"regen": {"fr": "Ankh Régénérant (régén lente)", "en": "Regen Ankh (slow regen)"},
 	"greed": {"fr": "Bourse du Gredin (+50% or)", "en": "Greed Purse (+50% gold)"},
 }
+## Reliques à effet BINAIRE (drapeau) : un seul exemplaire est utile, un doublon serait « mort ».
+## Les autres sont cumulables (numériques, ou multishot qui empile +2 par exemplaire).
+const RELIC_UNIQUE := ["lifesteal", "regen", "greed"]
 func relic_name(id: String) -> String:
 	var lang := "en" if language == Language.EN else "fr"
 	return RELIC_NAMES.get(id, {}).get(lang, id)
-func random_relic() -> String:
-	return RELICS[randi() % RELICS.size()]
+## Relique aléatoire. Si `owned` est fourni, on évite de retirer une relique à effet binaire
+## déjà possédée (ramassage mort) ; repli sur le pool complet si elles sont toutes possédées.
+func random_relic(owned: Array = []) -> String:
+	var pool: Array = []
+	for r in RELICS:
+		if r in RELIC_UNIQUE and r in owned:
+			continue
+		pool.append(r)
+	if pool.is_empty():
+		pool = RELICS.duplicate()
+	return pool[randi() % pool.size()]
 
 func class_display(idx: int) -> String:
 	var arr := CLASS_NAMES_EN if language == Language.EN else CLASS_NAMES_FR

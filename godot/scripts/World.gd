@@ -68,7 +68,7 @@ func _ready() -> void:
 		GameData.omen_relic_given = true
 		_toast("✦ " + GameData.omen_text())
 		if GameData.omen_start_relic() and _player != null:
-			_player.grant_relic(GameData.random_relic())
+			_player.grant_relic(GameData.random_relic(_player.relics))
 	else:
 		_load_room(Vector2i(0, 0), GameData.ROOM_SIZE * 0.5)
 	_on_health_changed(_player.health, _player.max_health)
@@ -951,7 +951,7 @@ func _boss_say(bname: String, text: String) -> void:
 	_bdlg_tw.tween_callback(func(): if is_instance_valid(_bdlg): _bdlg.visible = false)
 
 func _grant_free_relic() -> void:
-	var relic := GameData.random_relic()
+	var relic := GameData.random_relic(_player.relics)
 	_player.grant_relic(relic)
 	_relic_popup(relic)
 	_refresh_hud()
@@ -1004,8 +1004,8 @@ func _devil_pact() -> void:
 	_player.max_health = maxi(20, _player.max_health - 20)
 	if _player.health > _player.max_health:
 		_player.health = _player.max_health
-	_player.grant_relic(GameData.random_relic())
-	_player.grant_relic(GameData.random_relic())
+	_player.grant_relic(GameData.random_relic(_player.relics))
+	_player.grant_relic(GameData.random_relic(_player.relics))
 	_toast(GameData.L("devil_done"))
 	_refresh_hud()
 
@@ -1017,7 +1017,7 @@ func _open_chest(info: Dictionary = {}) -> void:
 		_player.add_gold(randi_range(10, 20))              # coffre rare : butin un peu meilleur
 	var r := randi() % 100
 	if r < 45:                                   # relique passive (build)
-		var relic := GameData.random_relic()
+		var relic := GameData.random_relic(_player.relics)
 		_player.grant_relic(relic)
 		_relic_popup(relic)
 	elif r < 70:
