@@ -199,7 +199,7 @@ func _dlg_show_current() -> void:
 func _show_curse_intro() -> void:
 	if _intro_label == null:
 		return
-	_intro_label.text = "%s\n%s" % [GameData.L("curse_reveal"), GameData.L("curse_sub")]
+	_intro_label.text = GameData.curse_banner(GameData.current_world())
 	_intro_label.add_theme_color_override("font_color", Color(0.8, 0.4, 1.0))
 	_intro_label.visible = true
 	await get_tree().create_timer(6.0).timeout
@@ -612,6 +612,11 @@ func _apply_room_ambient(data: Dictionary) -> void:
 		dark = true
 		fog = false
 	_amb.color = _amb_base.darkened(0.3) if dark else _amb_base   # salle obscure adoucie (lisibilité)
+	# #11 (approfondi) : dans le cycle-malédiction, la salle se corrompt à ton passage
+	# (de plus en plus sombre et violacée). La corruption monte à chaque salle traversée.
+	if GameData.is_curse_cycle():
+		GameData.add_curse_taint(2)
+		_amb.color = GameData.curse_ambient(_amb.color)
 	_set_fog(fog)
 	if dark:
 		_toast(GameData.L("room_dark"))

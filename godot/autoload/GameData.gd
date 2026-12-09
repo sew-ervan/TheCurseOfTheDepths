@@ -312,6 +312,7 @@ func reset_run_stats() -> void:
 		"max_combo": 0, "start_ms": Time.get_ticks_msec()}
 	combo = 0
 	_combo_t = 0.0
+	curse_taint = 0          # #11 : la corruption du cycle-malédiction repart à zéro à chaque run
 func stat_add(key: String, amount: int = 1) -> void:
 	run_stats[key] = int(run_stats.get(key, 0)) + amount
 	if daily_mode:
@@ -2059,6 +2060,43 @@ func has_ng_mod(id: String) -> bool:
 func is_curse_cycle() -> bool:
 	return ngplus_tier() >= 2
 
+# --- #11 (approfondi) : corruption des salles + prédation + issue finale ---
+## Corruption accumulée pendant le cycle-malédiction (salles traversées + créatures dévorées).
+## Réinitialisée à chaque run (reset_run_stats). Monte de 0 à CURSE_TAINT_FULL.
+var curse_taint := 0
+const CURSE_TAINT_FULL := 60.0
+
+## Niveau de corruption 0→1 (borné). Pilote l'assombrissement/violacement des salles.
+func curse_corruption() -> float:
+	return clampf(float(curse_taint) / CURSE_TAINT_FULL, 0.0, 1.0)
+
+## N'incrémente la corruption QUE dans le cycle-malédiction (sans effet ailleurs).
+func add_curse_taint(n: int = 1) -> void:
+	if is_curse_cycle():
+		curse_taint += n
+
+## Teinte d'ambiance d'une salle corrompue : plus la corruption monte, plus c'est sombre et violacé.
+func curse_ambient(base: Color) -> Color:
+	var k := curse_corruption()
+	var tainted := base.darkened(0.15 + 0.3 * k)
+	return tainted.lerp(Color(0.42, 0.18, 0.6), 0.22 + 0.4 * k)
+
+## Bannière de révélation, dont le sous-texte ENFLE monde après monde (la voix du reflet grandit).
+func curse_banner(world_idx: int) -> String:
+	var subs := [
+		L("curse_sub"), L("curse_sub"), L("curse_sub_mid"), L("curse_sub_mid"),
+		L("curse_sub_late"), L("curse_sub_late"), L("curse_sub_final"),
+	]
+	var i := clampi(world_idx, 0, subs.size() - 1)
+	return "%s\n%s" % [L("curse_reveal"), subs[i]]
+
+## Issue finale : vaincre le dernier monde en cycle-malédiction. Marque le succès secret.
+func mark_curse_ending() -> void:
+	meta_mark("curse_ending_seen")
+
+func curse_ending_lines() -> Array:
+	return [L("curse_end_body")]
+
 # ------------------------------------------------------------------ « Le Reflet » (monde nocturne)
 ## Nom du boss-reflet (ta propre classe, corrompue).
 func reflet_name() -> String:
@@ -2692,6 +2730,12 @@ const STRINGS := {
 	"cb_trit": {"fr": "Tritanopie", "en": "Tritanopia"},
 	"curse_reveal": {"fr": "TU ES LA MALÉDICTION", "en": "YOU ARE THE CURSE"},
 	"curse_sub": {"fr": "Les créatures des Profondeurs te fuient, désormais…", "en": "The creatures of the Depths now flee from you…"},
+	"curse_sub_mid": {"fr": "Les salles elles-mêmes se corrompent à ton passage.", "en": "The very rooms rot at your passing."},
+	"curse_sub_late": {"fr": "Il ne reste qu'une voix pour oser t'affronter : la tienne.", "en": "Only one voice still dares face you: your own."},
+	"curse_sub_final": {"fr": "Au bout t'attend ton reflet. L'un de vous doit cesser d'exister.", "en": "At the end your reflection waits. One of you must cease to exist."},
+	"curse_feed": {"fr": "DÉVORÉ", "en": "DEVOURED"},
+	"curse_end_title": {"fr": "LA BOUCLE", "en": "THE LOOP"},
+	"curse_end_body": {"fr": "Tu croyais descendre vers une fin. Il n'y en a pas. Tu es devenu ce que tu poursuivais, et la malédiction, c'est toi qui la portes plus bas. Ton reflet t'attend — l'affronter ne brise rien, mais c'est tout ce qu'il te reste.", "en": "You thought you were descending toward an ending. There is none. You have become what you hunted, and the curse is yours to carry deeper. Your reflection awaits — facing it breaks nothing, but it is all you have left."},
 	# --- Écran de stats de fin de run ---
 	"run_summary": {"fr": "Résumé de la descente", "en": "Run summary"},
 	"st_world": {"fr": "Monde atteint", "en": "World reached"},

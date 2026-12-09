@@ -419,9 +419,20 @@ func _on_completed() -> void:
 	# Fin de la 1re boucle (dernier monde battu) → bascule dans le monde nocturne du Reflet.
 	var end_of_loop: bool = GameData.current_world() == GameData.WORLD_COUNT - 1
 	var lines := _run_stat_lines()
+	# #11 (approfondi) : état du cycle-malédiction AVANT l'incrément (sinon le palier bascule).
+	var was_curse: bool = GameData.is_curse_cycle()
 	GameData.loop_count += 1
 	if end_of_loop:
 		get_tree().paused = true
+		# Issue finale : en cycle-malédiction, la révélation « LA BOUCLE » remplace l'intro du
+		# Reflet (on entre toujours affronter son reflet — seule issue qui reste).
+		if was_curse:
+			GameData.mark_curse_ending()
+			_ui = _make_screen(GameData.L("curse_end_title"), [
+				{"text": GameData.L("reflet_enter"), "cb": _start_nightmare},
+				{"text": GameData.L("main_menu"), "cb": _show_menu},
+			], false, Color(0.16, 0.05, 0.22, 0.94), GameData.curse_ending_lines())
+			return
 		_ui = _make_screen(GameData.L("reflet_intro_title"), [
 			{"text": GameData.L("reflet_enter"), "cb": _start_nightmare},
 			{"text": GameData.L("main_menu"), "cb": _show_menu},
