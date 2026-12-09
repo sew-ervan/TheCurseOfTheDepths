@@ -186,12 +186,19 @@ var tutorial_seen: bool = false   # onboarding montré une fois (persisté dans 
 
 # Améliorations permanentes du forgeron (niveaux achetés avec meta_gold).
 var meta_upgrades: Dictionary = {"health": 0, "damage": 0, "armor": 0, "speed": 0}
+# P3 — encadrement des stats : chaque amélioration a un NIVEAU MAX, pour empêcher un farm
+# d'or illimité de rendre le joueur excessivement fort trop tôt (avant il n'y avait aucun
+# plafond). Bonus total borné = health +160, damage +24, armor +18, speed +60.
 const UPGRADE_DEFS := {
-	"health": {"fr": "Vitalité (+20 PV)", "en": "Vitality (+20 HP)", "per": 20, "base": 50},
-	"damage": {"fr": "Puissance (+3 dégâts)", "en": "Power (+3 dmg)", "per": 3, "base": 60},
-	"armor": {"fr": "Armure (+3)", "en": "Armor (+3)", "per": 3, "base": 55},
-	"speed": {"fr": "Célérité (+12 vitesse)", "en": "Swiftness (+12 speed)", "per": 12, "base": 45},
+	"health": {"fr": "Vitalité (+20 PV)", "en": "Vitality (+20 HP)", "per": 20, "base": 50, "max": 8},
+	"damage": {"fr": "Puissance (+3 dégâts)", "en": "Power (+3 dmg)", "per": 3, "base": 60, "max": 8},
+	"armor": {"fr": "Armure (+3)", "en": "Armor (+3)", "per": 3, "base": 55, "max": 6},
+	"speed": {"fr": "Célérité (+12 vitesse)", "en": "Swiftness (+12 speed)", "per": 12, "base": 45, "max": 5},
 }
+# Plafonds de stats de run (jouabilité / anti-trivialisation). Reliques & maîtrise d'arme restent
+# utiles jusqu'à ces bornes ; au-delà, l'excédent est écrêté (cap, pas suppression).
+const MAX_CRIT_PCT := 75          # crit jamais garanti (reste une chance, pas une certitude)
+const MAX_PLAYER_SPEED := 360.0   # px/s : très rapide mais contrôlable (base classes 165-250)
 
 # --- #9a : Arbre de déblocages du forgeron (perks permanents, payés en meta_gold) ---
 # Chaque nœud a un coût, un prérequis (id, "" = racine) et un effet appliqué au début de run.
@@ -1651,10 +1658,20 @@ func load_meta() -> void:
 func upgrade_cost(key: String) -> int:
 	return UPGRADE_DEFS[key]["base"] * (meta_upgrades[key] + 1)
 
+## Niveau d'une amélioration, ÉCRÊTÉ à son max (borne le bonus même si une sauvegarde
+## antérieure au plafond en contenait davantage — cap, sans toucher à la valeur stockée).
+func upgrade_level(key: String) -> int:
+	return clampi(int(meta_upgrades.get(key, 0)), 0, int(UPGRADE_DEFS[key].get("max", 99)))
+
+func upgrade_at_max(key: String) -> bool:
+	return int(meta_upgrades.get(key, 0)) >= int(UPGRADE_DEFS[key].get("max", 99))
+
 func meta_bonus(key: String) -> int:
-	return meta_upgrades.get(key, 0) * UPGRADE_DEFS[key]["per"]
+	return upgrade_level(key) * UPGRADE_DEFS[key]["per"]
 
 func buy_upgrade(key: String) -> bool:
+	if upgrade_at_max(key):
+		return false                       # plafond atteint : plus d'achat (P3)
 	var cost := upgrade_cost(key)
 	if meta_gold >= cost:
 		meta_gold -= cost
