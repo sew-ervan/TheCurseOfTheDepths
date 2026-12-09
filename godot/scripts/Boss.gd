@@ -69,14 +69,18 @@ func _configure_type() -> void:
 		_configure_reflection()
 		return
 	match world_idx:
-		0: boss_name = "Le Roi Gobelin";      max_health = 400;  damage = 15
-		1: boss_name = "Le Roi Liche";        max_health = 600;  damage = 20
-		2: boss_name = "La Reine Demoniaque"; max_health = 900;  damage = 25
-		3: boss_name = "Le Roi Golem";        max_health = 1200; damage = 30
-		4: boss_name = "Aetherax l'Infini";   max_health = 2000; damage = 40
-		5: boss_name = "Le Createur";         max_health = 2600; damage = 45
-		6: boss_name = "L'Ombre Primordiale"; max_health = 3200; damage = 50
-		_: boss_name = "Anomalie";            max_health = 500;  damage = 20
+		# PV rééquilibrés (P2) : hausse NON uniforme, croissante par palier, forte sur les finals,
+		# pour qu'un personnage bien équipé ne tue plus un boss final en ~15 s (TTK équipé visé
+		# ~8 s début → ~47 s final médian ; cf. tools/sim_bosshp.gd). La difficulté reste portée
+		# par les PHASES/patterns (fenêtres d'opportunité), pas par une barre de vie interminable.
+		0: boss_name = "Le Roi Gobelin";      max_health = 650;   damage = 15
+		1: boss_name = "Le Roi Liche";        max_health = 1050;  damage = 20
+		2: boss_name = "La Reine Demoniaque"; max_health = 1800;  damage = 25
+		3: boss_name = "Le Roi Golem";        max_health = 2800;  damage = 30
+		4: boss_name = "Aetherax l'Infini";   max_health = 4800;  damage = 40
+		5: boss_name = "Le Createur";         max_health = 7200;  damage = 45
+		6: boss_name = "L'Ombre Primordiale"; max_health = 11000; damage = 50
+		_: boss_name = "Anomalie";            max_health = 900;   damage = 20
 	speed = 80.0
 	# Difficulté.
 	match GameData.difficulty:
@@ -116,7 +120,9 @@ func _configure_type() -> void:
 func _configure_reflection() -> void:
 	boss_name = GameData.reflet_name()
 	var loops: int = maxi(1, GameData.ngplus_tier())     # nb de boucles complétées (>=1 ici)
-	max_health = 2200 + 1500 * (loops - 1)
+	# « Le Reflet » = l'épreuve ultime : résistance alignée sur les boss finaux rééquilibrés (P2),
+	# et montée par boucle renforcée (« jusqu'à l'impossible »).
+	max_health = 6500 + 3000 * (loops - 1)
 	damage = 38 + 12 * (loops - 1)
 	speed = 100.0 + 6.0 * (loops - 1)
 	match GameData.difficulty:

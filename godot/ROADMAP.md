@@ -127,7 +127,19 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   - *Reste pour clore (DoD)* : valider **en partie réelle** monde 3+ avec nécromancien, sur plusieurs
     graines, en solo ET en coop (confirmer que la salle se franchit). Non vérifié en jeu à ce stade.
 
-- ☐ **[P2 — Priorité très élevée] Vie des boss : hausse ciblée + mécaniques (surtout boss finaux).**
+- 🟡 **[P2 — Priorité très élevée] Vie des boss : hausse ciblée + mécaniques (surtout boss finaux).**
+  RÉSISTANCE FAITE + CALIBRÉE EN SIM (commit `bc1501a`) — reste la profondeur mécanique et la validation en jeu.
+  - *Fait (résistance)* : rééquilibrage NON uniforme des PV dans `Boss.gd` (Gobelin 400→650, Liche
+    600→1050, Reine 900→1800, Golem 1200→2800, Aetherax 2000→4800, Créateur 2600→7200, Ombre
+    3200→11000 ; Le Reflet 2200→6500 +3000/boucle). Avant : un perso bien équipé tuait le boss final
+    en ~14 s. Après (TTK **estimé** par `tools/sim_bosshp.gd`, DPS mesuré × facteur d'équipement) :
+    8/10/14/19/28/36/47 s ; boss final 40-68 s selon la classe. Dégâts de boss **inchangés** (liés à P3).
+    Tests : `test_bosssig` / `test_bosshit` FAILS 0.
+  - *Reste à faire (mécaniques + validation)* : renforcer la PROFONDEUR des boss finaux sans gonfler
+    les PV (fenêtres de vulnérabilité télégraphiées, phase additionnelle/enrage) — changement de
+    ressenti à valider EN JEU ; confirmer en combat réel que les durées visées tiennent (solo ET coop),
+    ajuster les facteurs d'équipement si l'estimation diffère du vécu. Les TTK ci-dessus sont une
+    ESTIMATION sim, PAS des combats joués.
   - *Description* : augmenter fortement les PV des boss, **par paliers individuels** (début /
     intermédiaire / avancé / final), PAS un multiplicateur uniforme. Les boss finaux doivent devenir
     de véritables épreuves. **Exigence explicite du user : la difficulté doit venir des mécaniques et
