@@ -102,6 +102,10 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   prochaine mise à jour » (`_show_multiplayer_soon`) au lieu d'ouvrir Héberger/Rejoindre. Tout le
   code coop reste en place (rebrancher `_show_multiplayer` pour réactiver).
 - [~] **Régler tous les bugs** — passe de revue principale faite ; poursuivre au fil du playtest.
+- [x] **Revue reliques (polish)** : les reliques à effet binaire (multishot/lifesteal/regen/greed)
+  donnaient un ramassage MORT en doublon. `multishot` rendu **cumulable** (+2 projectiles/exemplaire) ;
+  `random_relic(owned)` évite de re-donner une relique binaire déjà possédée (lifesteal/regen/greed),
+  avec repli. Appelants solo câblés, coop inchangé. Test `test_relics` FAILS 0. (commit `1febc7c`)
 
 ## 🎯 Équilibrage, difficulté & correctifs (backlog priorisé — ajouté 2026-12)
 > **Statut : PLANIFIÉ — rien d'implémenté ni testé ici.** Cette section liste des tâches

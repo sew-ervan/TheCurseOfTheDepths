@@ -228,11 +228,11 @@ func _apply_unlocks() -> void:
 	if GameData.is_unlocked("bombs"):
 		bombs += 2
 	if GameData.is_unlocked("relic"):
-		grant_relic(GameData.random_relic())
+		grant_relic(GameData.random_relic(relics))
 	# Recette du forgeron « Pacte de reliques renforcé » : reliques de départ en plus (méta locale
 	# = propre à chaque joueur, comme les autres déblocages ; lu sur le client propriétaire).
 	for _i in GameData.forge_extra_relics:
-		grant_relic(GameData.random_relic())
+		grant_relic(GameData.random_relic(relics))
 	# « Amulette de renaissance » : une auto-résurrection par run (solo).
 	_revive_ready = GameData.is_unlocked("revive")
 	# Stuff conservé du monde précédent (même run, solo) : reliques, arme, objet, bombes, or.
@@ -749,10 +749,13 @@ func shoot(target: Vector2) -> void:
 	if _shot_crit:
 		dmg = int(dmg * 2.0)
 	var cooldown := 0.5
-	# Relique Œil Multiple : 2 projectiles latéraux en plus (toutes armes).
-	if "multishot" in relics:
-		_spawn_proj(dir.rotated(0.22), 400.0, dmg)
-		_spawn_proj(dir.rotated(-0.22), 400.0, dmg)
+	# Relique Œil Multiple : 2 projectiles latéraux en plus PAR exemplaire (cumulable). Les paires
+	# s'écartent davantage à chaque copie (éventail), de sorte qu'un 2e/3e exemplaire compte vraiment.
+	var ms_copies := relics.count("multishot")
+	for i in ms_copies:
+		var spread: float = 0.22 + 0.16 * i
+		_spawn_proj(dir.rotated(spread), 400.0, dmg)
+		_spawn_proj(dir.rotated(-spread), 400.0, dmg)
 	# Rôdeur : volée de 3 flèches rapide (arme de base). Équilibrage (sim moteur : le Rôdeur
 	# sortait à +114 % du DPS médian avec 3 flèches à PLEIN dégât) -> chaque flèche à 50 % des
 	# dégâts : la volée reste gratifiante (~1,5× une frappe) sans écraser les autres classes.
