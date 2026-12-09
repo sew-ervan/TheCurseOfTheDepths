@@ -768,7 +768,11 @@ func shoot(target: Vector2) -> void:
 		return
 	match weapon_type:
 		Weapon.SHOTGUN:
-			cooldown = 0.8
+			# P4 anti-domination : la shotgun ressortait au-dessus des autres à bout portant
+			# (~2,5× la BASIC, tous plombs au contact). On garde la gerbe de 4 plombs (identité /
+			# ressenti) mais on ralentit la cadence 0,8→1,0 s -> ~2,0× : meilleur burst rapproché
+			# du jeu, récompense la prise de risque au contact, sans écraser les autres armes.
+			cooldown = 1.0
 			for i in 4:
 				var spread := randf_range(-0.25, 0.25)
 				_spawn_proj(dir.rotated(spread), 380.0, dmg)

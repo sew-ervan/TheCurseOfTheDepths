@@ -187,7 +187,18 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
     (vérifié) ; améliorations légitimes toujours ressenties ; équipement non dévalué ; cohérence
     joueur ↔ ennemis/boss confirmée ; sauvegardes non cassées.
 
-- ☐ **[P4 — Priorité moyenne] Équilibrage des armes & réduction des dégâts excessifs.**
+- 🟡 **[P4 — Priorité moyenne] Équilibrage des armes & réduction des dégâts excessifs.**
+  ARME DOMINANTE CORRIGÉE + MESURÉE (commit `dd3bd53`) — reste la validation en jeu.
+  - *Fait* : DPS par arme mesuré via le vrai `shoot()` (`tools/sim_weapons.gd`). La **SHOTGUN**
+    dominait (~2,5× la BASIC à bout portant, tous plombs au contact). Tempérée (cadence 0,8→1,0 s,
+    4 plombs conservés) → ~2,0×. Spread final vs BASIC : SHOTGUN 2,01 / LASER 1,76 / PIERCER 1,13 /
+    BOOMERANG 0,86 — aucune arme ne domine, chaque catégorie garde un rôle (shotgun = burst rapproché
+    risqué, laser = longue portée sûre, perceur = transperce, boomerang = rebonds). Dégâts de base par
+    classe **inchangés** (médiane 78, équilibrés à ±31 %, cf. `sim_balance`). **Pas de nerf général**
+    (éviter le double emploi avec la hausse de PV boss P2). Non-régression `test_projvisual` FAILS 0.
+  - *Reste à faire* : confirmer **en jeu** le ressenti (shotgun encore satisfaisante ?), vérifier les
+    combinaisons arme+reliques (ex. multishot) et les objets actifs ; mettre à jour `GAMEPLAY_REFERENCE.md`.
+    Les DPS ci-dessus sont une ESTIMATION point-blank (hors portée/étalement réels), pas un combat joué.
   - *Description* : réexaminer les dégâts de toutes les armes, réduire si nécessaire pour éviter des
     combats trop faciles, vérifier les écarts de puissance entre classes et équipements, éviter qu'une
     arme ou combinaison domine tout, préserver l'intérêt des catégories d'armes et des styles de jeu.
