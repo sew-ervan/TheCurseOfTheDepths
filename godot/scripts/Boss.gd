@@ -63,6 +63,21 @@ const ENRAGE_TIME := 35.0
 var _fight_t := 0.0
 var _enraged := false
 
+# --- PROFONDEUR MÉCANIQUE des boss FINAUX (Créateur, Ombre) + Reflet ---
+# La difficulté des finals vient des MÉCANIQUES, pas d'une barre de vie : fenêtres de GARDE
+# télégraphiées (dès la phase 2) où les dégâts sont RÉDUITS — jamais nuls (killable, pas de
+# softlock) — alternées avec des OUVERTURES à punir ; puis une phase de DÉSESPOIR sous 15 % de
+# PV (patterns bien plus denses ET garde désactivée = dernière ligne droite en DPS pur).
+const GUARD_DR := 0.4            # dégâts reçus pendant la garde (40 % ; jamais 0)
+const GUARD_ON := 1.4            # durée d'une garde (s)
+const GUARD_OFF_P2 := 2.4        # ouverture en phase 2 (s)
+const GUARD_OFF_P3 := 1.7        # ouverture en phase 3 (plus courte = plus exigeant)
+const DESPERATE_HP_PCT := 0.15   # seuil de la phase de désespoir
+var _guarding := false
+var _guard_t := 0.0
+var _desperate := false
+var _guard_aura: Sprite2D = null
+
 # Renseigné AVANT add_child : détermine le boss.
 func _configure_type() -> void:
 	if reflection:
@@ -209,6 +224,7 @@ func _physics_process(delta: float) -> void:
 	AIBrain.tick_cooldowns(_ai_cd, delta)
 	if not _enraged and _fight_t > ENRAGE_TIME:
 		_enrage()
+	_update_guard(delta)         # finals : fenêtres de garde télégraphiées (dès la phase 2)
 
 	var to_player := target.global_position - global_position
 	var dist := maxf(to_player.length(), 0.001)
@@ -276,6 +292,60 @@ func _enrage() -> void:
 	_base_tint = Color(1.0, 0.35, 0.3)
 	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -70), GameData.L("boss_enraged"), Color(1.0, 0.3, 0.2), 42)
 
+# Les boss FINAUX (Créateur 5, Ombre 6) et le Reflet portent la mécanique de garde + désespoir.
+func _has_guard() -> bool:
+	return reflection or world_idx >= 5
+
+func _is_en() -> bool:
+	return GameData.language == GameData.Language.EN
+
+## Fenêtres de GARDE télégraphiées (finals, phase 2+). Cycle ouverture <-> garde. Pendant la
+## garde, take_damage réduit les dégâts (jamais à 0). Désactivée en phase de désespoir (DPS pur).
+func _update_guard(delta: float) -> void:
+	if not _has_guard() or phase < 2 or _desperate:
+		if _guarding:
+			_set_guard(false)
+		return
+	_guard_t -= delta
+	if _guard_t <= 0.0:
+		_set_guard(not _guarding)
+
+func _set_guard(on: bool) -> void:
+	_guarding = on
+	if on:
+		_guard_t = GUARD_ON
+		_ensure_guard_aura()
+		if _guard_aura: _guard_aura.visible = true
+		GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -80),
+			"GARDE" if not _is_en() else "GUARD", Color(0.45, 0.72, 1.0), 34)
+		GameData.play_sfx("sfx_shield", -6.0)
+	else:
+		_guard_t = GUARD_OFF_P3 if phase >= 3 else GUARD_OFF_P2
+		if _guard_aura: _guard_aura.visible = false
+
+## Halo de garde (nœud indépendant : non écrasé par le pilote d'animation).
+func _ensure_guard_aura() -> void:
+	if _guard_aura != null or _sprite == null:
+		return
+	_guard_aura = Sprite2D.new()
+	_guard_aura.texture = GameData.light_texture()
+	_guard_aura.modulate = Color(0.4, 0.7, 1.0, 0.5)
+	var vis: Vector2 = (_sprite.texture.get_size() if _sprite.texture != null else Vector2(128, 128)) * absf(_boss_scale)
+	var r: float = maxf(vis.x, vis.y) * 0.9
+	_guard_aura.scale = Vector2(r / 128.0, r / 128.0)
+	_guard_aura.z_index = -2
+	_guard_aura.visible = false
+	add_child(_guard_aura)
+
+## Phase de DÉSESPOIR (finals) : sous 15 % de PV, patterns bien plus denses + garde coupée.
+func _trigger_desperation() -> void:
+	_desperate = true
+	_set_guard(false)
+	_base_tint = Color(1.0, 0.25, 0.2)
+	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -80),
+		"DÉSESPOIR" if not _is_en() else "DESPERATE", Color(1.0, 0.3, 0.2), 42)
+	GameData.play_sfx("sfx_rage", -4.0)
+
 ## Patterns du Reflet : il combat comme un joueur poussé à l'extrême — volées visées + anneaux,
 ## de plus en plus denses selon la phase, avec invocations d'échos en phases avancées.
 func _reflection_patterns() -> void:
@@ -283,6 +353,7 @@ func _reflection_patterns() -> void:
 	if phase == 2: period = 1.3
 	if phase == 3: period = 0.8
 	if _enraged: period *= 0.7
+	if _desperate: period *= 0.5     # désespoir : dernière ligne droite, salves très denses
 	if _atk_t > period:
 		_atk_t = 0.0
 		_spiral_ang += 0.4
@@ -310,6 +381,8 @@ func _run_patterns() -> void:
 	var period := 3.0 if phase == 1 else 1.5
 	if _enraged:
 		period *= 0.6                 # attaques ~40 % plus fréquentes
+	if _desperate:
+		period *= 0.5                 # désespoir (finals) : salves ~2× plus fréquentes
 	# --- Sélection pilotée par l'IA (profil Go) : attaque variée selon distance/phase + mémoire ---
 	var prof: String = BOSS_PROFILE_NAMES[world_idx] if world_idx >= 0 and world_idx < BOSS_PROFILE_NAMES.size() else ""
 	if prof != "" and AIBrain.has_profile(prof) and target != null and is_instance_valid(target):
@@ -736,6 +809,10 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	# cinématique d'entrée : impossible de le tuer avant qu'il puisse riposter.
 	if not active or _in_intro:
 		return
+	# Garde (finals) : dégâts réduits mais JAMAIS nuls -> le boss reste tuable (aucun softlock) ;
+	# le nombre réduit affiché télégraphie la garde au joueur (frappe plutôt les ouvertures).
+	if _guarding:
+		dmg = maxi(1, int(dmg * GUARD_DR))
 	health -= dmg
 	_hurt_flash = 0.12
 	# Impact sur un boss : thud grave et lourd (identité « on frappe un colosse »).
@@ -771,6 +848,9 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 			_base_tint = Color(1, 0.25, 0.3)
 			phase_changed.emit(3)
 			_say("phase3")
+	# Phase de DÉSESPOIR (finals) : sous 15 % de PV, dernière ligne droite (patterns denses, garde OFF).
+	if _has_guard() and not _desperate and health > 0 and health < int(max_health * DESPERATE_HP_PCT):
+		_trigger_desperation()
 	# Réplique « acculé » (une fois, sous 20 % de PV).
 	if not _said_low and health > 0 and health < max_health * 0.2:
 		_said_low = true
