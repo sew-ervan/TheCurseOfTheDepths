@@ -103,6 +103,97 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   code coop reste en place (rebrancher `_show_multiplayer` pour réactiver).
 - [~] **Régler tous les bugs** — passe de revue principale faite ; poursuivre au fil du playtest.
 
+## 🎯 Équilibrage, difficulté & correctifs (backlog priorisé — ajouté 2026-12)
+> **Statut : PLANIFIÉ — rien d'implémenté ni testé ici.** Cette section liste des tâches
+> *ajoutées à la roadmap*. Aucune case n'est cochée : elles le seront seulement après
+> implémentation ET validation en jeu (pas de valeurs théoriques présentées comme des tests).
+> Ordre = priorité décroissante.
+
+- ☐ **[P1 — Priorité élevée] Bug monde 4/7 : salle bloquée malgré ennemis tués / supplémentaires.**
+  - *Description* : dans le monde 4/7, des monstres supplémentaires apparaissent mais la salle
+    reste verrouillée et la progression est impossible. Hypothèse (non confirmée) : une tourelle
+    (hazard `#2`) ou une entité invoquée ne serait pas comptabilisée dans le décompte d'ennemis.
+  - *Systèmes concernés* : génération/peuplement de salle, décompte des ennemis vivants, conditions
+    de déblocage des portes et de « salle nettoyée », hazards (tourelles), entités invoquées/générées
+    (familier, invocations de boss/élite), coop (réplication du décompte).
+  - *Dépendances* : aucune ; à traiter avant tout rééquilibrage (un combat bloqué fausse toute mesure).
+  - *À faire* : reproduire ; auditer qui s'enregistre comme « ennemi comptant pour le nettoyage » vs
+    simple hazard ; vérifier que chaque mort est bien décomptée (y compris tourelles/invocations) ;
+    vérifier les conditions de fin de salle ; corriger la **cause réelle**, sans contournement masquant.
+  - *Critères de fin (DoD)* : salle du monde 4/7 franchissable sur plusieurs graines et plusieurs
+    parties, en solo ET en coop ; décompte d'ennemis cohérent (0 restant = portes ouvertes) ; aucune
+    régression sur les autres mondes ; correctif vérifié en jeu (pas seulement en éditeur).
+
+- ☐ **[P2 — Priorité très élevée] Vie des boss : hausse ciblée + mécaniques (surtout boss finaux).**
+  - *Description* : augmenter fortement les PV des boss, **par paliers individuels** (début /
+    intermédiaire / avancé / final), PAS un multiplicateur uniforme. Les boss finaux doivent devenir
+    de véritables épreuves. **Exigence explicite du user : la difficulté doit venir des mécaniques et
+    de la résistance mettant le joueur à l'épreuve, pas d'une barre de vie interminable** — conserver
+    phases, attaques variées et fenêtres d'opportunité.
+  - *Systèmes concernés* : `GameData.boss_texture`/stats de boss, `Boss.gd` (PV, phases, patterns
+    signature déjà en place : visé/anneau/spirale/charge/2ᵉ forme), scaling NG+ par palier (déjà
+    corrigé #7), multiplicateur coop (nb de joueurs), barre de vie de boss.
+  - *Dépendances* : **P1** (combats non bloqués) ; s'appuie sur **P3** (stats joueur encadrées) et
+    **P4** (dégâts d'armes connus) pour calibrer, sinon on vise une cible mouvante.
+  - *À faire* : recenser les PV actuels par boss ; estimer les DPS réels par classe au stade attendu
+    (équipement/améliorations disponibles) ; fixer des PV par boss tenant compte de la durée de combat
+    visée, des dégâts subis, des phases et du nombre de joueurs ; renforcer les mécaniques des boss
+    finaux plutôt que gonfler seulement les PV (fenêtres de vulnérabilité, phases additionnelles).
+  - *Critères de fin (DoD)* : durée de combat des boss finaux nettement allongée mais bornée (pas de
+    « sac à PV ») ; impossible de tuer un boss final trop vite avec un perso bien équipé ; phases et
+    fenêtres d'opportunité préservées ; équilibrage solo vs coop vérifié ; validé par simulation de
+    dégâts **ET** combats réels en jeu ; sauvegardes/progression intactes.
+
+- ☐ **[P3 — Priorité élevée] Encadrement des statistiques selon mondes & niveaux.**
+  - *Description* : contrôler la montée des stats joueur selon le monde atteint, le niveau, la
+    progression réelle et les améliorations/équipements débloqués. Empêcher des stats excessives trop
+    tôt, sans supprimer les améliorations légitimes ni rendre l'équipement inutile.
+  - *Systèmes concernés* : stats joueur (PV/dégâts/vitesse/armure/crit), forgeron (upgrades méta,
+    arbre de perks), reliques passives, cumuls d'équipement, scaling ennemis/boss (cohérence).
+  - *Dépendances* : à caler conjointement avec **P2** (les plafonds joueur et les PV boss doivent se
+    répondre) ; informe **P4** et **P5**.
+  - *À faire* : étudier les courbes de stats actuelles par source (niveau, forge, reliques) ; définir
+    des plafonds / limites cohérents là où c'est nécessaire ; vérifier que stats ennemis/boss restent
+    alignées sur celles du joueur à chaque stade.
+  - *Critères de fin (DoD)* : stats joueur ne dépassent plus les bornes prévues à un stade donné
+    (vérifié) ; améliorations légitimes toujours ressenties ; équipement non dévalué ; cohérence
+    joueur ↔ ennemis/boss confirmée ; sauvegardes non cassées.
+
+- ☐ **[P4 — Priorité moyenne] Équilibrage des armes & réduction des dégâts excessifs.**
+  - *Description* : réexaminer les dégâts de toutes les armes, réduire si nécessaire pour éviter des
+    combats trop faciles, vérifier les écarts de puissance entre classes et équipements, éviter qu'une
+    arme ou combinaison domine tout, préserver l'intérêt des catégories d'armes et des styles de jeu.
+  - *Systèmes concernés* : définitions d'armes (fusil/laser/boomerang/perceur…), dégâts de mêlée et
+    de tir par classe, objets actifs, reliques modifiant les dégâts, infobulles `weapon_desc`.
+  - *Dépendances* : **P3** (plafonds de stats) et **P2** (cible de vie des boss) pour ne pas
+    rééquilibrer deux fois ; `GAMEPLAY_REFERENCE.md` à mettre à jour après coup.
+  - *À faire* : tableau comparatif des dégâts par arme/classe ; identifier les dominantes ; ajuster à
+    la baisse les valeurs aberrantes ; vérifier que chaque catégorie garde un rôle.
+  - *Critères de fin (DoD)* : aucune arme/combinaison ne domine toutes les autres (vérifié par
+    simulation de dégâts comparative) ; combats non triviaux ; styles de jeu distincts préservés ;
+    durées de combat avant/après comparées ; `GAMEPLAY_REFERENCE.md` à jour.
+
+- ☐ **[P5 — Priorité moyenne] Résistance des monstres : hausse progressive adaptée.**
+  - *Description* : augmenter la vie des monstres ordinaires par monde/niveau pour qu'ils ne meurent
+    pas trop vite, avec une montée progressive suivant la progression du joueur, sans transformer les
+    combats en affrontements inutilement longs.
+  - *Systèmes concernés* : PV ennemis par monde et par type, scaling de profondeur/NG+, ennemis élite
+    (déjà +120% PV), réplication coop.
+  - *Dépendances* : **P4** (connaître les dégâts réels des armes/classes avant de fixer les PV) et
+    **P3** (stats joueur encadrées).
+  - *À faire* : relever les PV ennemis actuels par monde ; définir une courbe de résistance tenant
+    compte des DPS réels par classe ; vérifier que le TTK (time-to-kill) reste dans une fourchette
+    agréable.
+  - *Critères de fin (DoD)* : monstres ordinaires plus résistants mais TTK raisonnable (vérifié en
+    jeu, pas en théorie) ; montée progressive cohérente avec la progression ; pas de combats
+    interminables ; coop équilibrée ; sauvegardes/progression intactes.
+
+> **Rappel validation (tâche #6 du cahier des charges)** : avant de déclarer l'une de ces tâches
+> terminée, faire des simulations de dégâts par classe, comparer les durées de combat avant/après,
+> tester les boss finaux avec un équipement représentatif, vérifier solo vs coop, vérifier les
+> plafonds de stats, et confirmer que rien ne casse les sauvegardes. **Ne pas présenter des valeurs
+> théoriques comme des résultats de tests en jeu.**
+
 ## ✨ Idées bonus (nouveaux systèmes)
 - ✅ #9 Arbre de déblocages au forgeron (6 perks à prérequis : bombes/aimant/esquive/crit/relique/renaissance) ; run quotidienne (graine du jour, scorée) + classement local (12 jours) ; modificateurs NG+ (swift/tough/scarce/elites/greed, 1 de plus par palier). FAIT.
 - ✅ #10 Companion (familier : allié qui frappe, débloqué au forgeron) ; +classe Paladin (tank régénérant) ; +arme Perceur (perforant) + objet Clignotement (téléport) ; succès locaux (8, toast + écran, câblage Steam préparé). FAIT.
