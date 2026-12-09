@@ -39,6 +39,12 @@ var speed: float = 80.0
 var damage: int = 10
 var target: Node2D = null            # le joueur (fixé par la Room)
 var projectile_parent: Node = null
+# Salle PROPRIÉTAIRE (index horizontal). Capturée au spawn, où la position est toujours valide.
+# Le confinement (_clamp_to_room) vise TOUJOURS cette salle, jamais la bande où le x courant a
+# glissé : sans ça, un ennemi poussé à x<0 (téléport/invocation près du mur) était « clampé »
+# dans une salle fantôme hors écran, inatteignable -> la salle ne se vidait jamais (softlock).
+# -9999 = non défini (sera déduit de la position de spawn, ou hérité de l'invocateur).
+var home_room: int = -9999
 
 var _base_tint := Color.WHITE
 var _last_hit_attack_id := -1
@@ -83,6 +89,10 @@ var _eanim_factor := 0.45             # taille écran selon la cellule du pack (
 func _ready() -> void:
 	_configure_type()
 	add_to_group("enemies")
+	# Salle propriétaire : déduite de la position de spawn (toujours dans une vraie salle), sauf
+	# si un invocateur l'a déjà fixée. maxi(0,…) protège d'un spawn décalé juste hors du mur.
+	if home_room == -9999:
+		home_room = maxi(0, GameData.room_index_at(global_position.x))
 	_coop = NetManager.active
 	_net_pos = global_position
 	_net_health = health
@@ -401,7 +411,7 @@ func _physics_process(delta: float) -> void:
 ## Joueur le plus proche DANS LA MÊME SALLE (coop). En salle unique, tous les joueurs
 ## sont dans la salle 0 -> comportement inchangé.
 func _nearest_player() -> Node2D:
-	var my_room := GameData.room_index_at(global_position.x)
+	var my_room: int = home_room if home_room != -9999 else GameData.room_index_at(global_position.x)
 	var best: Node2D = null
 	var bd := INF
 	for p in get_tree().get_nodes_in_group("players"):
@@ -587,6 +597,7 @@ func _spawn_sibling(type: int, pos: Vector2) -> void:
 	e.target = target
 	e.projectile_parent = projectile_parent
 	e.global_position = pos
+	e.home_room = home_room          # hérite de la salle de l'invocateur (le x décalé peut être < 0)
 	get_parent().call_deferred("add_child", e)
 
 ## Affixe EXPLOSIF : détonation à la mort (dégâts de zone au(x) joueur(s) proche(s) + éclat).
@@ -622,7 +633,12 @@ func _affix_explode() -> void:
 func _clamp_to_room() -> void:
 	var m := GameData.WALL_MARGIN
 	var s := GameData.ROOM_SIZE
-	var ox := GameData.room_index_at(global_position.x) * GameData.room_stride()
+	# IMPORTANT : on confine vers la salle PROPRIÉTAIRE (home_room), pas vers room_index_at(x) :
+	# si l'ennemi a glissé hors de sa salle (x<0, ou dans l'écart entre salles coop), cette
+	# dernière renverrait une salle voisine/fantôme et l'y laisserait bloqué. home_room le
+	# ramène toujours dans sa vraie salle.
+	var hr: int = home_room if home_room != -9999 else maxi(0, GameData.room_index_at(global_position.x))
+	var ox := hr * GameData.room_stride()
 	global_position.x = clampf(global_position.x, ox + m, ox + s.x - m)
 	global_position.y = clampf(global_position.y, m, s.y - m)
 
