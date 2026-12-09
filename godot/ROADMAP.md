@@ -256,6 +256,16 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
 - ✅ #12 Coop approfondi : couloir à 2 CHAMBRES par joueur (2 portes internes) ouvertes par les interrupteurs correspondants du voisin → coordination cross-salle en plusieurs étapes. FAIT.
 - ✅ #13 Accessibilité : taille du texte (85/100/120/140%) appliquée aux menus + HUD ; filtre daltonien plein écran (protanopie/deutéranopie/tritanopie, shader). FAIT.
 - ✅ Inventaire (TAB) : panneau récap (classe, PV/or, arme, objet, bombes/clés, reliques) ; bouton Fermer. Textures dédiées Sorcier/Nécromancien câblées (repli sorcerer.png/necromancer.png). Portail de fin de boss : E pour descendre au monde suivant (plus d'enchaînement auto). FAIT.
-- 🟡 #11 Twist « tu es la malédiction » : COMMENCÉ. Dès le 2e cycle NG+ (`is_curse_cycle`), les ennemis FUIENT le joueur et n'osent plus l'attaquer (seul le boss = ton reflet combat), le joueur est corrompu (aura sombre + teinte violette), et une bannière de révélation s'affiche à l'entrée. À approfondir (issue finale, corruption des salles…).
+- 🟡 #11 Twist « tu es la malédiction » : APPROFONDI (commit `bccc2e9`). Base : dès le 2e cycle NG+
+  (`is_curse_cycle`), les ennemis FUIENT et n'osent plus attaquer, le joueur est corrompu (aura
+  sombre + teinte violette), bannière de révélation à l'entrée. **Ajouts** : (a) **corruption des
+  salles** — `curse_taint` monte à chaque salle/prédation, l'ambiance vire au violet de plus en plus
+  sombre (`curse_ambient`) ; (b) **prédation** — les créatures rattrapées sont DÉVORÉES au contact
+  (popup, petit soin, retrait propre → la salle se nettoie, fini le fuyard inatteignable) ; (c)
+  **révélation escaladée** — le sous-texte enfle monde après monde (`curse_banner`) ; (d) **issue
+  finale** — vaincre le dernier monde en cycle-malédiction affiche « LA BOUCLE » (pas de fin ; on
+  entre affronter son reflet) + succès secret `curse_ending_seen`. Loc FR/EN. Test `test_curse`
+  (16 checks) FAILS 0. RESTE : validation EN JEU du ressenti (rythme de corruption, prédation), et
+  option d'une vraie fin de boucle (écran dédié) à décider.
 - Coop approfondi : navigation multi-salles par joueur, énigmes cross-salle riches.
 - Accessibilité (taille texte, daltonisme…).
