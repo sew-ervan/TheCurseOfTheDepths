@@ -159,7 +159,20 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
     fenêtres d'opportunité préservées ; équilibrage solo vs coop vérifié ; validé par simulation de
     dégâts **ET** combats réels en jeu ; sauvegardes/progression intactes.
 
-- ☐ **[P3 — Priorité élevée] Encadrement des statistiques selon mondes & niveaux.**
+- 🟡 **[P3 — Priorité élevée] Encadrement des statistiques selon mondes & niveaux.**
+  PLAFONDS IMPLÉMENTÉS + TESTÉS (commit `a4f6e3c`) — reste la validation de l'équilibre ressenti en jeu.
+  - *Fait* : les améliorations de forge n'avaient **aucun plafond** (farm d'or illimité → joueur trop
+    fort trop tôt). Ajout d'un **niveau MAX par stat** (health 8/+160, damage 8/+24, armor 6/+18,
+    speed 5/+60), achat refusé au plafond, `meta_bonus` écrêté (cap sans supprimer la valeur stockée),
+    menu forge affiche « MAX ». **Crit plafonné à 75 %** (reste une chance, jamais garanti),
+    **vitesse joueur plafonnée à 360 px/s** (jouabilité) — reliques/forge utiles jusqu'à la borne, pas
+    dévaluées en-deçà. Pas de système de niveau/XP dans le jeu : la « progression » = profondeur de
+    monde + forge (désormais capée) + reliques. Tests : `test_statcaps` FAILS 0 ; non-régression
+    `test_forge` / `test_forge_ui` FAILS 0.
+  - *Reste à faire* : confirmer **en jeu** que la courbe de puissance reste exigeante à chaque stade et
+    que les bornes choisies « se répondent » bien avec les PV boss P2 (cohérence joueur↔ennemis/boss) ;
+    option à évaluer : plafonds **dépendant du monde** (plus bas tôt) plutôt que des plafonds globaux —
+    non retenu pour l'instant car il affaiblirait des reliques légitimes en cours de run.
   - *Description* : contrôler la montée des stats joueur selon le monde atteint, le niveau, la
     progression réelle et les améliorations/équipements débloqués. Empêcher des stats excessives trop
     tôt, sans supprimer les améliorations légitimes ni rendre l'équipement inutile.
