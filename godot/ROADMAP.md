@@ -212,7 +212,17 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
     simulation de dégâts comparative) ; combats non triviaux ; styles de jeu distincts préservés ;
     durées de combat avant/après comparées ; `GAMEPLAY_REFERENCE.md` à jour.
 
-- ☐ **[P5 — Priorité moyenne] Résistance des monstres : hausse progressive adaptée.**
+- 🟡 **[P5 — Priorité moyenne] Résistance des monstres : hausse progressive adaptée.**
+  PV RELEVÉS + MESURÉS (commit `37d80b1`) — reste la validation en jeu.
+  - *Fait* : TTK mesuré (`tools/sim_enemyhp.gd`) montrait des monstres ordinaires tués en ~0,3-0,5 s
+    à **tous** les mondes (quasi one-shot, résistance plate). PV de base relevés modérément (WALKER
+    40→55, CHASER 30→45, SHOOTER 25→38, SLIME 60→85, SMALL_SLIME 20→28, NECRO 80→110, SORCERER 45→65 ;
+    KAMIKAZE 15→20 = reste un bombardier fragile). Montée de **résistance par monde** renforcée
+    (0,3→0,42), **dégâts** laissés à 0,3 (ne pas alourdir les dégâts subis). TTK équipé après : trash
+    0,6-0,8 s, slimes 1,0-1,3 s, nécro 1,3-1,7 s, **croissant avec le monde** — plus de one-shot, flux
+    toujours rapide, pas de combats interminables. Non-régression `test_roomclear` / `test_events` FAILS 0.
+  - *Reste à faire* : confirmer **en jeu** que les hordes ne deviennent pas pénibles et que la coop
+    (PV déjà ×nb joueurs) reste équilibrée. TTK = ESTIMATION, pas un combat joué.
   - *Description* : augmenter la vie des monstres ordinaires par monde/niveau pour qu'ils ne meurent
     pas trop vite, avec une montée progressive suivant la progression du joueur, sans transformer les
     combats en affrontements inutilement longs.

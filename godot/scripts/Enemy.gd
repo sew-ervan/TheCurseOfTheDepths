@@ -105,32 +105,38 @@ func _tex_or(preferred: String, fallback: String) -> String:
 func _configure_type() -> void:
 	var tex_path := "res://assets/textures/chaser.png"
 	_scale = 2.0
+	# P5 — résistance des monstres : PV de base relevés (avant, les monstres ordinaires mouraient
+	# en ~0,3-0,5 s à tous les mondes, quasi one-shot). Hausse modérée (le flux de nettoyage reste
+	# rapide) ; la montée par monde est renforcée plus bas (0,3→0,42/monde).
 	match enemy_type:
 		Type.WALKER:
-			max_health = 40; speed = 70.0; damage = 10; tex_path = "res://assets/textures/walker.png"
+			max_health = 55; speed = 70.0; damage = 10; tex_path = "res://assets/textures/walker.png"
 		Type.CHASER:
-			max_health = 30; speed = 110.0; damage = 15; tex_path = "res://assets/textures/chaser.png"
+			max_health = 45; speed = 110.0; damage = 15; tex_path = "res://assets/textures/chaser.png"
 		Type.SHOOTER:
-			max_health = 25; speed = 50.0; damage = 10; tex_path = "res://assets/textures/shooter.png"
+			max_health = 38; speed = 50.0; damage = 10; tex_path = "res://assets/textures/shooter.png"
 		Type.KAMIKAZE:
-			max_health = 15; speed = 180.0; damage = 40; tex_path = "res://assets/textures/chaser.png"
+			max_health = 20; speed = 180.0; damage = 40; tex_path = "res://assets/textures/chaser.png"
 			_base_tint = Color(1.0, 0.47, 0.47)
 		Type.SLIME:
-			max_health = 60; speed = 40.0; damage = 10; tex_path = "res://assets/textures/chaser.png"; _scale = 2.8
+			max_health = 85; speed = 40.0; damage = 10; tex_path = "res://assets/textures/chaser.png"; _scale = 2.8
 		Type.SMALL_SLIME:
-			max_health = 20; speed = 80.0; damage = 5; tex_path = "res://assets/textures/chaser.png"; _scale = 1.4
+			max_health = 28; speed = 80.0; damage = 5; tex_path = "res://assets/textures/chaser.png"; _scale = 1.4
 		Type.NECROMANCER:
-			max_health = 80; speed = 30.0; damage = 15
+			max_health = 110; speed = 30.0; damage = 15
 			tex_path = _tex_or("res://assets/textures/necromancer.png", "res://assets/textures/shooter.png")
 			_base_tint = Color(0.85, 1.0, 0.85)   # léger (l'anim dessinée porte déjà la couleur toxique)
 		Type.SORCERER:
-			max_health = 45; speed = 60.0; damage = 15
+			max_health = 65; speed = 60.0; damage = 15
 			tex_path = _tex_or("res://assets/textures/sorcerer.png", "res://assets/textures/shooter.png")
 			_base_tint = Color(1.0, 0.92, 0.82)   # léger (l'anim dessinée porte déjà la couleur de feu)
-	# Difficulté + boucle NG+.
-	var mult := GameData.difficulty_mult() * (1.0 + 0.3 * GameData.loop_count)
-	max_health = int(max_health * mult)
-	damage = int(damage * mult)
+	# Difficulté + boucle NG+. P5 : la RÉSISTANCE (PV) monte un peu plus vite par monde (0,42) que
+	# les DÉGÂTS (0,3 inchangé) — les monstres tardifs tiennent mieux face à un joueur bien équipé,
+	# sans alourdir les dégâts subis (lié à un autre réglage). difficulty_mult : easy .75 / hard 1.4.
+	var hp_mult := GameData.difficulty_mult() * (1.0 + 0.42 * GameData.loop_count)
+	var dmg_mult := GameData.difficulty_mult() * (1.0 + 0.3 * GameData.loop_count)
+	max_health = int(max_health * hp_mult)
+	damage = int(damage * dmg_mult)
 	# Événement coop « Fil du rasoir » : ennemis plus dangereux (parité avec le solo +40 %).
 	if dmg_scale != 1.0:
 		damage = maxi(1, int(damage * dmg_scale))
