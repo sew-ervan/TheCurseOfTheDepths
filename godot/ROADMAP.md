@@ -136,9 +136,8 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
    réduits, 60 i/s), options Fenêtre/Résolution masquées ; boutons de menu ≥ 48 dp (DPI réel),
    listes longues défilantes au doigt, 30 i/s hors action (menus/pause) ; GLISSER au doigt dans toute
    liste (forge, inventaire, réglages) même en partant d'un bouton (pas d'appui parasite) ; HUD en
-   colonne (aucun chevauchement à 120 % ni avec un objectif sur 2 lignes), FPS en bas-gauche. ⬜ Reste :
-   essai sur
-   appareil.
+   colonne (aucun chevauchement à 120 % ni avec un objectif sur 2 lignes), FPS en bas-gauche. 
+   ⬜ Reste : essai sur appareil.
 5. ⬜ Performances : profilage sur appareil (draw calls, overdraw des lumières 2D, particules),
    paliers de qualité auto selon le GPU, limite d'énergie (30 i/s en menu).
 6. 🔨 Sauvegardes/multijoueur — fait : pause + sauvegarde de la run à la mise en arrière-plan,
