@@ -28,7 +28,7 @@ func _ready() -> void:
 	_http.timeout = 2.0
 	_session_start = int(Time.get_unix_time_from_system())
 	_load()
-	if enabled and client_id != "":
+	if enabled and client_id != "" and not GameData.is_mobile():   # pas de processus externe sur mobile
 		_launch_helper()
 
 func _load() -> void:

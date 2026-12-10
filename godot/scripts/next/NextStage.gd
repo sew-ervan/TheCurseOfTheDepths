@@ -1,0 +1,272 @@
+extends CanvasLayer
+## SCÈNE 3D du NEXT Mode (Option A) : couche de RENDU indépendante posée sur la simulation 2D.
+## - Ne s'active que si : réglage Rendu = NEXT, partie SOLO, salle avec un boss DONT LE MODÈLE 3D
+##   EXISTE (Phase 0 : Roi Gobelin). Sinon : rien n'est créé, l'image OG reste affichée telle quelle.
+## - Activée : la 2D du monde est masquée (la SIMULATION continue de tourner, intacte : collisions,
+##   IA, réseau, sauvegardes), le HUD (CanvasLayers) reste visible par-dessus, et une SubViewport 3D
+##   (monde 3D PROPRE, own_world_3d) affiche l'arène + les acteurs synchronisés via NextBridge.
+## - Désactivée (sortie de salle, autre réglage, menu) : viewport 3D LIBÉRÉ, 2D ré-affichée.
+## Aucune ressource OG n'est modifiée ni remplacée.
+
+const Bridge := preload("res://scripts/next/NextBridge.gd")
+const Actor := preload("res://scripts/next/NextActor.gd")
+const FLOOR_SHADER := preload("res://scripts/next/next_floor.gdshader")
+
+## Boss disposant d'un modèle 3D (indice de monde). Phase 0 : Roi Gobelin.
+const BOSS_MODELS := [0]
+
+var main: Node = null
+var _active := false
+var _hidden_world: Node2D = null
+var _hidden_layers: Array = []
+var _container: SubViewportContainer
+var _vp: SubViewport
+var _root3d: Node3D
+var _cam: Camera3D
+var _actors := {}              # key -> NextActor
+var _hazards := {}             # key -> MeshInstance3D
+var _cam_focus := Vector3.ZERO
+
+func _ready() -> void:
+	layer = -1                 # sous le HUD et les menus ; la 2D du monde est masquée pendant l'activité
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+
+static func boss_has_model(world_idx: int) -> bool:
+	return world_idx in BOSS_MODELS
+
+func _world() -> Node:
+	if main == null or not is_instance_valid(main):
+		return null
+	var w = main.get("_current")
+	if w == null or not is_instance_valid(w) or not w.is_in_group("world"):
+		return null
+	return w
+
+func _process(delta: float) -> void:
+	var w := _world()
+	var want := false
+	var snap := {}
+	if GameData.render_mode == GameData.RenderMode.NEXT and w != null and not NetManager.active:
+		snap = Bridge.sample(w)
+		for e in snap.entities:
+			if e.kind == "boss" and boss_has_model(int(e.get("world", -1))):
+				want = true
+	if want and not _active:
+		_activate(w, snap)
+	elif not want and _active:
+		_deactivate()
+	if _active:
+		_sync(snap, delta)
+
+func _activate(w: Node, snap: Dictionary) -> void:
+	_active = true
+	_hidden_world = w
+	w.visible = false
+	# Couches 2D d'AMBIANCE du monde (brume, post-traitement : layer < 5) masquées aussi ; le HUD et
+	# les dialogues (layer >= 5) restent par-dessus la 3D.
+	_hidden_layers.clear()
+	for c in w.get_children():
+		if c is CanvasLayer and c.layer < 5 and c.visible:
+			c.visible = false
+			_hidden_layers.append(c)
+	_container = SubViewportContainer.new()
+	_container.stretch = true
+	_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_container)
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.msaa_3d = Viewport.MSAA_2X if GameData.shaders_enabled and not GameData.is_mobile() else Viewport.MSAA_DISABLED
+	_vp.handle_input_locally = false
+	_container.add_child(_vp)
+	_root3d = Node3D.new()
+	_vp.add_child(_root3d)
+	_build_arena(snap.room, int(snap.world))
+
+func _deactivate() -> void:
+	_active = false
+	if _hidden_world and is_instance_valid(_hidden_world):
+		_hidden_world.visible = true
+	for c in _hidden_layers:
+		if is_instance_valid(c):
+			c.visible = true
+	_hidden_layers.clear()
+	_hidden_world = null
+	if _container:
+		_container.queue_free()
+	_container = null
+	_vp = null
+	_root3d = null
+	_cam = null
+	_actors.clear()
+	_hazards.clear()
+
+func _exit_tree() -> void:
+	if _active:
+		_deactivate()
+
+# ------------------------------------------------------------------ arène
+func _biome_color(w: int) -> Color:
+	var cols := [Color(0.42, 0.4, 0.36), Color(0.36, 0.38, 0.44), Color(0.46, 0.26, 0.22),
+		Color(0.4, 0.38, 0.3), Color(0.34, 0.36, 0.5), Color(0.5, 0.46, 0.38), Color(0.24, 0.2, 0.3)]
+	return cols[clampi(w, 0, cols.size() - 1)]
+
+func _build_arena(room: Rect2, w: int) -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.03, 0.025, 0.04)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.45, 0.42, 0.5)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = GameData.shaders_enabled
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.08, 0.06, 0.1)
+	env.fog_density = 0.012
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_root3d.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(30.0), 0.0)
+	sun.light_energy = 0.55
+	sun.light_color = Color(0.75, 0.75, 0.95)
+	sun.shadow_enabled = not GameData.is_mobile()
+	_root3d.add_child(sun)
+	var size_m := room.size / Bridge.PX_PER_M
+	var center := Bridge.to_3d(room.get_center())
+	# Sol : dalles procédurales (shader original), teinte du biome.
+	var floor_mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size_m
+	floor_mi.mesh = pm
+	var sm := ShaderMaterial.new()
+	sm.shader = FLOOR_SHADER
+	sm.set_shader_parameter("stone", _biome_color(w))
+	sm.set_shader_parameter("tiles", size_m / 1.6)
+	floor_mi.material_override = sm
+	floor_mi.position = center
+	_root3d.add_child(floor_mi)
+	# Murs + piliers + braseros (lumière chaude vacillante = repères de bord d'arène).
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = _biome_color(w).darkened(0.35)
+	wall_mat.roughness = 0.95
+	var h := 2.2
+	for side in 4:
+		var horiz := side < 2
+		var bm := BoxMesh.new()
+		bm.size = Vector3(size_m.x + 1.0, h, 0.6) if horiz else Vector3(0.6, h, size_m.y + 1.0)
+		var wm := MeshInstance3D.new()
+		wm.mesh = bm
+		wm.material_override = wall_mat
+		var off := Vector3(0, h * 0.5, (-size_m.y * 0.5 - 0.3) if side == 0 else (size_m.y * 0.5 + 0.3)) if horiz \
+			else Vector3((-size_m.x * 0.5 - 0.3) if side == 2 else (size_m.x * 0.5 + 0.3), h * 0.5, 0)
+		wm.position = center + off
+		_root3d.add_child(wm)
+	for cx in [-1, 1]:
+		for cz in [-1, 1]:
+			var p := center + Vector3(cx * (size_m.x * 0.5 - 0.8), 0, cz * (size_m.y * 0.5 - 0.8))
+			var pil := MeshInstance3D.new()
+			var cm := CylinderMesh.new(); cm.top_radius = 0.35; cm.bottom_radius = 0.45; cm.height = 2.6
+			pil.mesh = cm
+			pil.material_override = wall_mat
+			pil.position = p + Vector3(0, 1.3, 0)
+			_root3d.add_child(pil)
+			var fire := OmniLight3D.new()
+			fire.light_color = Color(1.0, 0.6, 0.28)
+			fire.light_energy = 1.6
+			fire.omni_range = 9.0
+			fire.position = p + Vector3(0, 2.9, 0)
+			fire.set_meta("flicker", randf() * 10.0)
+			_root3d.add_child(fire)
+			var flame := MeshInstance3D.new()
+			var fm := SphereMesh.new(); fm.radius = 0.16; fm.height = 0.4
+			flame.mesh = fm
+			var fmat := StandardMaterial3D.new()
+			fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			fmat.albedo_color = Color(1.0, 0.7, 0.3)
+			fmat.emission_enabled = true
+			fmat.emission = Color(1.0, 0.55, 0.2)
+			fmat.emission_energy_multiplier = 3.0
+			flame.material_override = fmat
+			flame.position = p + Vector3(0, 2.75, 0)
+			_root3d.add_child(flame)
+	_cam = Camera3D.new()
+	_cam.fov = 48.0
+	_cam.far = 120.0
+	_root3d.add_child(_cam)
+	_cam_focus = center
+	_cam.position = center + Vector3(0, 13.0, 10.5)
+	_cam.look_at(center)
+
+# ------------------------------------------------------------------ synchronisation
+func _sync(snap: Dictionary, delta: float) -> void:
+	if _root3d == null:
+		return
+	var seen := {}
+	var player_pos := Vector3.INF
+	var boss_pos := Vector3.INF
+	for e in snap.entities:
+		seen[e.key] = true
+		var a = _actors.get(e.key)
+		if a == null or not is_instance_valid(a):
+			a = Actor.create(e)
+			_root3d.add_child(a)
+			_actors[e.key] = a
+		a.apply(e, delta)
+		if e.kind == "player" and e.get("local", false):
+			player_pos = a.position
+		elif e.kind == "boss":
+			boss_pos = a.position
+	for k in _actors.keys():
+		if not seen.has(k):
+			var a = _actors[k]
+			if is_instance_valid(a):
+				a.vanish()
+			_actors.erase(k)
+	_sync_hazards(snap.hazards)
+	# Torches vacillantes.
+	for n in _root3d.get_children():
+		if n is OmniLight3D and n.has_meta("flicker"):
+			var ph: float = n.get_meta("flicker")
+			n.light_energy = 1.5 + 0.25 * sin(Time.get_ticks_msec() * 0.011 + ph) + 0.1 * sin(Time.get_ticks_msec() * 0.037 + ph)
+	# Caméra 3/4 : cadre le héros ET le boss (le duel reste lisible), suit en douceur.
+	if player_pos != Vector3.INF:
+		var focus := player_pos
+		var dist := 0.0
+		if boss_pos != Vector3.INF:
+			focus = player_pos.lerp(boss_pos, 0.5)
+			dist = player_pos.distance_to(boss_pos)
+		_cam_focus = _cam_focus.lerp(focus, clampf(delta * 4.0, 0.0, 1.0))
+		var back := 6.5 + clampf(dist * 0.3, 0.0, 5.0)
+		_cam.position = _cam.position.lerp(_cam_focus + Vector3(0, back * 1.15, back), clampf(delta * 4.0, 0.0, 1.0))
+		_cam.look_at(_cam_focus + Vector3(0, 0.8, 0))
+
+func _sync_hazards(list: Array) -> void:
+	var seen := {}
+	for h in list:
+		seen[h.key] = true
+		var mi: MeshInstance3D = _hazards.get(h.key)
+		if mi == null or not is_instance_valid(mi):
+			mi = MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = 0.04; cm.radial_segments = 40
+			mi.mesh = cm
+			var m := StandardMaterial3D.new()
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			var c: Color = h.color
+			m.albedo_color = Color(c.r, c.g, c.b, 0.35)
+			mi.material_override = m
+			_root3d.add_child(mi)
+			_hazards[h.key] = mi
+		var r: float = float(h.radius) / Bridge.PX_PER_M
+		mi.position = Bridge.to_3d(h.pos, 0.03)
+		mi.scale = Vector3(r, 1.0, r)
+		var mat: StandardMaterial3D = mi.material_override
+		# Plus l'impact approche, plus la zone est opaque (même lecture que le télégraphe OG).
+		mat.albedo_color.a = 0.25 + 0.45 * (1.0 - clampf(float(h.left), 0.0, 1.5) / 1.5)
+	for k in _hazards.keys():
+		if not seen.has(k):
+			if is_instance_valid(_hazards[k]):
+				_hazards[k].queue_free()
+			_hazards.erase(k)

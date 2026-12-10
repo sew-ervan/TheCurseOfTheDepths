@@ -185,6 +185,48 @@ var footprints: bool = true
 var text_scale: float = 1.0       # 0.85 / 1.0 / 1.2 / 1.4 (taille des textes d'UI)
 var colorblind: int = 0           # 0 aucun, 1 protanopie, 2 deutéranopie, 3 tritanopie
 const TEXT_SCALES := [0.85, 1.0, 1.2, 1.4]
+
+# --- Mode de RENDU : OG (2D d'origine, défaut, intact) / NEXT (couche 3D, scripts/next/) ---
+# Option A : la SIMULATION reste 2D (mêmes règles, même réseau, mêmes sauvegardes) ; NEXT n'est
+# qu'une couche de rendu 3D indépendante qui LIT l'état 2D. Phase 0 : salle du boss uniquement
+# (ailleurs le rendu OG s'affiche). Clé absente = OG -> anciennes sauvegardes de réglages inchangées.
+enum RenderMode { OG, NEXT }
+var render_mode: int = RenderMode.OG
+
+# --- MOBILE (Android) : contrôles tactiles + profil adapté ---
+# touch_mode : 0 auto (tactile seulement sur appareil mobile), 1 forcé (tablette PC / essai), 2 désactivé.
+var touch_mode: int = 0
+var touch_opacity: float = 0.55        # 0.2 → 0.9
+var touch_scale: float = 1.0           # 0.75 → 1.5 (taille des commandes)
+var touch_left_handed: bool = false    # inverse les côtés (joystick à droite)
+var touch_layout: Dictionary = {}      # id -> Vector2 (position NORMALISÉE 0..1, personnalisée)
+# État temps réel du pad d'attaque tactile (écrit par TouchControls, lu par Player — local seulement).
+var touch_aim := Vector2.ZERO
+var touch_aim_active := false
+var touch_attack := false
+var touch_shoot := false
+var touch_live := false               # commandes tactiles affichées (en jeu) -> Player ignore le clic émulé
+
+func is_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+
+func touch_controls_enabled() -> bool:
+	match touch_mode:
+		1: return true
+		2: return false
+	return is_mobile()
+
+## Premier lancement SUR MOBILE (pas de settings.cfg) : profil sobre et lisible plutôt que les
+## défauts PC (shaders/lumières dynamiques coûteux en énergie, textes trop petits sur 6").
+func apply_mobile_defaults() -> void:
+	text_scale = 1.2
+	shaders_enabled = false
+	high_particles = false
+	dynamic_lights = false
+	fps_limit_idx = 1          # 60 i/s (batterie / chauffe)
+	screen_shake = true
+	shake_intensity = 70.0
+	window_mode = 2            # plein écran natif
 var rumble_enabled: bool = true   # vibration manette (confort)
 # --- Enrichissement des réglages (options réellement fonctionnelles) ---
 var show_fps: bool = false          # compteur de FPS (coin haut-gauche)
@@ -1400,6 +1442,11 @@ func spawn_hazard_telegraph(parent: Node, pos: Vector2, radius: float, delay: fl
 	fill.scale = Vector2(sc, sc)
 	fill.modulate = Color(color.r, color.g, color.b, 0.0)
 	parent.add_child(fill)
+	# Rendu NEXT (3D) : la zone est exposée au pont simulation->rendu (aucun effet en OG).
+	fill.add_to_group("hazard_telegraph")
+	fill.set_meta("hz_radius", radius)
+	fill.set_meta("hz_color", color)
+	fill.set_meta("hz_end", Time.get_ticks_msec() + int(delay * 1000.0))
 	var tw := ring.create_tween()
 	tw.tween_property(ring, "scale", Vector2(sc, sc), delay)
 	tw.parallel().tween_property(ring, "modulate:a", 0.75, delay * 0.6)
@@ -1592,6 +1639,12 @@ func save_settings() -> void:
 	c.set_value("controls", "joy_binds", joy_binds)
 	c.set_value("controls", "deadzone", stick_deadzone)
 	c.set_value("controls", "icon_family", gamepad_icon_override)
+	c.set_value("video", "render_mode", render_mode)
+	c.set_value("touch", "mode", touch_mode)
+	c.set_value("touch", "opacity", touch_opacity)
+	c.set_value("touch", "scale", touch_scale)
+	c.set_value("touch", "left_handed", touch_left_handed)
+	c.set_value("touch", "layout", touch_layout)
 	c.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -1642,6 +1695,24 @@ func load_settings() -> void:
 		var iff := String(c.get_value("controls", "icon_family", "auto"))
 		gamepad_icon_override = iff if iff in ["auto", "xbox", "ps", "nintendo"] else "auto"
 		apply_deadzone()
+		render_mode = clampi(int(c.get_value("video", "render_mode", RenderMode.OG)), 0, 1)
+		touch_mode = clampi(int(c.get_value("touch", "mode", 0)), 0, 2)
+		touch_opacity = clampf(float(c.get_value("touch", "opacity", 0.55)), 0.2, 0.9)
+		touch_scale = clampf(float(c.get_value("touch", "scale", 1.0)), 0.75, 1.5)
+		touch_left_handed = bool(c.get_value("touch", "left_handed", false))
+		touch_layout = _sanitize_touch_layout(c.get_value("touch", "layout", {}))
+	elif is_mobile():
+		apply_mobile_defaults()
+
+## Disposition tactile lue du disque : seules des positions normalisées valides sont gardées.
+func _sanitize_touch_layout(v) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k in v:
+			var p = v[k]
+			if k is String and k.length() <= 24 and p is Vector2:
+				out[k] = Vector2(clampf(p.x, 0.0, 1.0), clampf(p.y, 0.0, 1.0))
+	return out
 
 func save_meta() -> void:
 	if dev_run or sandbox:
@@ -2624,6 +2695,9 @@ func _input(event: InputEvent) -> void:
 
 ## Étiquette de touche pour un prompt, adaptée au périphérique actif (ex. « E » ou « X »).
 func prompt_key(action: String) -> String:
+	if touch_live and not using_gamepad:
+		# Mobile : on désigne le BOUTON À L'ÉCRAN (pas une touche de clavier inexistante).
+		return L("touch_btn_" + action) if STRINGS.has("touch_btn_" + action) else L("touch_btn_generic")
 	return current_joy_name(action) if using_gamepad else current_key_name(action)
 
 # ------------------------------------------------------------------ localisation FR/EN
@@ -2642,6 +2716,26 @@ const STRINGS := {
 	"back": {"fr": "Retour", "en": "Back"},
 	"yes": {"fr": "Oui", "en": "Yes"},
 	"confirm_leave": {"fr": "Quitter la partie ?\nLa progression de cette run sera perdue.", "en": "Leave the run?\nThis run's progress will be lost."},
+	"opt_touch": {"fr": "Commandes tactiles", "en": "Touch controls"},
+	"touch_auto": {"fr": "Auto (mobile)", "en": "Auto (mobile)"},
+	"touch_on": {"fr": "Activées", "en": "On"},
+	"touch_off": {"fr": "Désactivées", "en": "Off"},
+	"opt_touch_left": {"fr": "Mode gaucher (joystick à droite)", "en": "Left-handed (stick on the right)"},
+	"touch_layout": {"fr": "Disposition des commandes tactiles", "en": "Touch controls layout"},
+	"touch_edit_hint": {"fr": "Glisse une commande pour la déplacer", "en": "Drag a control to move it"},
+	"touch_smaller": {"fr": "Plus petit", "en": "Smaller"},
+	"touch_bigger": {"fr": "Plus grand", "en": "Bigger"},
+	"touch_fainter": {"fr": "Plus discret", "en": "Fainter"},
+	"touch_stronger": {"fr": "Plus visible", "en": "Stronger"},
+	"touch_reset": {"fr": "Réinitialiser", "en": "Reset"},
+	"touch_done": {"fr": "Terminé", "en": "Done"},
+	"touch_btn_interact": {"fr": "Action", "en": "Action"},
+	"touch_btn_dash": {"fr": "Esquive", "en": "Dash"},
+	"touch_btn_active_item": {"fr": "Objet", "en": "Item"},
+	"touch_btn_generic": {"fr": "bouton", "en": "button"},
+	"opt_render_mode": {"fr": "Rendu", "en": "Rendering"},
+	"render_og": {"fr": "OG — 2D d'origine", "en": "OG — original 2D"},
+	"render_next": {"fr": "NEXT — 3D (prototype : salle du boss)", "en": "NEXT — 3D (prototype: boss room)"},
 	"confirm_restart": {"fr": "Recommencer depuis le monde 1 ?\nLe stuff et la progression de cette run seront perdus.", "en": "Restart from world 1?\nThis run's gear and progress will be lost."},
 	"pause_hint": {"fr": "%s : Reprendre", "en": "%s: Resume"},
 	"music": {"fr": "Musique", "en": "Music"},

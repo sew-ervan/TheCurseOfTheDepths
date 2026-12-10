@@ -1,6 +1,103 @@
 # The Curse of the Depths — Roadmap (Godot)
 
-Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12)
+Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12-10, audit général)
+
+## 📊 État réel (audit 2026-12-10, vérifié dans le code)
+Légende : ✅ terminé (implémenté + vérifié automatiquement) · 🟡 implémenté, **validation EN JEU
+manquante** · 🔨 en cours · ⬜ à faire · ⛔ bloqué. « Vérifié » = tests headless/réseau exécutés,
+JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHECKLIST.md`).
+
+| Sujet | État | Priorité | Prochaine action | Terminé quand |
+|---|---|---|---|---|
+| Jeu OG solo (contenu, boss, forge, hub, sauvegardes) | ✅ | — | — | — |
+| P1 salle bloquée mondes 3+ | 🟡 | haute | jouer mondes 3-7 (nécromancien) | salle franchie sur plusieurs graines, solo + coop |
+| P2 PV/mécaniques boss (garde, désespoir) | 🟡 | très haute | duel des boss 6-7 en jeu | TTK ressenti OK, ouvertures lisibles |
+| P3 plafonds de stats (+ reliques plafonnées hors tirage) | 🟡 | haute | run complète équipée | aucune stat cassée, courbe exigeante |
+| P4 armes / P5 résistance monstres | 🟡 | moyenne | runs avec chaque arme | ni « one-shot », ni éponges |
+| Diversité attaques boss/ennemis | ✅ | — | — | patterns + signatures + IA (fente/ruée/anneau/invocation) déjà en place |
+| Cohérence de run (monde 1, coop sync, corruption) | 🟡 | haute | checklist « Cohérence de run » | 4 points cochés |
+| Coop robustesse #8 (déconnexions) | ✅ | — | essai optionnel 2 PC | testé réseau réel (`test_coop_drop`) |
+| #11 twist + écran de fin | 🟡 | moyenne | jouer un cycle NG+2 | ressenti validé |
+| Builds Win/Linux | ✅ | — | — | rebuild `c4c4885` vérifié |
+| **NEXT Mode 3D** | 🔨 Phase 0 | moyenne | voir section OG/NEXT | Phase 0 jouée et validée |
+| **Android** | 🔨 phases 1-3 | moyenne | voir section Android | APK lancé sur appareil réel |
+| Steam (succès, classements) | ⛔ | — | compte Steamworks + App ID | — |
+| Publication itch.io | ⛔ | — | identifiants butler (user) | — |
+| Mise en vente | ⛔ | — | confirmation des licences tierces (user) | — |
+
+## 🧊 OG / NEXT (2D d'origine / rendu 3D) — Option A
+**Principe (inchangé)** : OG reste le jeu complet et le DÉFAUT. NEXT = couche de rendu 3D
+INDÉPENDANTE qui LIT la simulation 2D (mêmes règles, même réseau, mêmes sauvegardes). Aucun
+sprite OG n'est remplacé ; aucune conversion massive.
+
+**État réel au 2026-12-10** (avant : RIEN n'existait — aucun nœud 3D, aucun modèle) :
+- ✅ **Sélection OG/NEXT** : Réglages › Vidéo › « Rendu » (`GameData.render_mode`, `settings.cfg`
+  [video] render_mode ; clé absente = OG → réglages existants inchangés).
+- ✅ **Pont simulation → rendu** : `scripts/next/NextBridge.gd` — instantané neutre (joueurs,
+  ennemis, boss + garde/désespoir/phase/attaque/intro, projectiles, zones télégraphiées) ; conversion
+  2D→3D unique (1 m = 64 px). Lecture seule.
+- ✅ **Scène 3D Phase 0** : `scripts/next/NextStage.gd` — SubViewport à monde 3D propre, arène
+  (sol à dalles PROCÉDURALES `next_floor.gdshader`, murs, piliers, braseros vacillants, brouillard),
+  caméra 3/4 qui cadre le duel, zones de danger projetées au sol. S'active SEULEMENT en solo, dans
+  la salle d'un boss ayant un modèle 3D ; sinon rien n'est créé. HUD OG conservé par-dessus.
+- ✅ **Modèle 3D** : Roi Gobelin (monde 1) — low-poly procédural original (couronne à gemmes,
+  massue cloutée, cape, yeux lumineux) ; héros (6 variantes de classe) ; sbires par type ; projectiles.
+- ✅ **Animations 3D** procédurales pilotées par l'état : marche, respiration, frappe (armer/abattre),
+  garde (bras croisés + dôme), désespoir (teinte + accélération), flash de coup, intro, disparition.
+- Vérifié : compilation + logique d'activation/retour OG (`tools/check_next.gd`) + **capture rendue
+  720p** (scène lisible). **NON joué en jeu.**
+**Phases suivantes :**
+- ⬜ Phase 0 (fin) : jouer le duel complet en NEXT ; ajouter popups de dégâts et projectiles boss
+  spécifiques en 3D. *Terminé quand* : combat complet jouable sans perte d'information vs OG.
+- ⬜ Phase 1 : modèles des 6 autres boss + Reflet (un par un ; chaque boss reste OG tant que son
+  modèle n'existe pas). *Dépend* : Phase 0 validée.
+- ⬜ Phase 2 : salles normales (portes, coffres, pièges, hazards, butin) → le pont doit exposer
+  l'environnement de salle (aujourd'hui : acteurs + télégraphes seulement).
+- ⬜ Phase 3 : hub + forge en 3D ; Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé
+  des clients — reste à lever la restriction solo et tester).
+- ⬜ Mobile : NEXT désactivé par défaut sur Android (budget GPU) ; à réévaluer après mesures.
+
+## 📱 Version mobile ANDROID
+**Objectif réaliste** : Android 8+ (API 26), arm64, appareils ~2019+ (Vulkan ; repli OpenGL ES 3
+activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibilité universelle.
+**Étude de compatibilité (faite)** :
+- Architecture : 100 % GDScript, aucune GDExtension/plugin natif → portable tel quel.
+- Rendu : projet Forward+ ; mobile → méthode « mobile » + repli OpenGL3 (réglés). 2D en pixel art,
+  shaders d'écran (post/brume) coûteux → coupés par défaut sur mobile (profil dédié).
+- Mémoire : textures 2D lourdes (spritesheets HD, portraits) → à mesurer ; compression ETC2/ASTC
+  activée pour l'import. Musiques OGG en streaming (OK).
+- Écrans : base 1280×720 « canvas_items/expand » → s'adapte aux 18:9-21:9 ; orientation paysage.
+  Zones sûres (encoches) : ⬜ à gérer (`DisplayServer.get_display_safe_area`).
+- Sauvegardes : `user://` = stockage privé de l'appli (aucune permission). Format ConfigFile
+  identique au PC → transfert PC↔mobile possible (export/import manuel ⬜).
+- Réseau : ENet UDP fonctionne (permission INTERNET ajoutée) ; coop LAN Wi-Fi possible ; service
+  d'amis HTTP OK. Discord : désactivé sur mobile (processus externe impossible).
+- Export : APK direct possible sans gradle ; **AAB (Google Play) exige le build gradle** + JDK/SDK.
+**Phases :**
+1. ✅ Audit de compatibilité (ci-dessus).
+2. 🔨 Préparation projet/export — fait : preset « Android » (arm64, immersif, INTERNET/vibreur,
+   paquet `io.ervan34.curseofthedepths`), réglages mobiles du projet (paysage, retour Android géré,
+   rendu mobile + repli GL, ETC2/ASTC). ⛔ Reste : installer JDK 17 + Android SDK + templates
+   Android 4.7 (côté user) puis premier export.
+3. 🔨 Commandes tactiles — fait (`scripts/mobile/TouchControls.gd`) : joystick FLOTTANT analogique,
+   pad d'attaque (tap = visée auto, glisser = visée), pad de tir si arme à distance, esquive/objet
+   (recharge affichée)/bombe (compteur)/interaction, pause/carte/inventaire, tailles en MILLIMÈTRES
+   (DPI), mode gaucher, opacité/taille, ÉDITEUR de disposition (glisser-déposer), retour haptique.
+   Filtre du clic souris émulé (Player). Invites « appuie sur E » → nom du bouton tactile.
+   ⬜ Reste : tester sur appareil, réglage fin des positions par défaut.
+4. 🔨 Interface — fait : profil mobile au 1er lancement (texte 120 %, shaders/particules/lumières
+   réduits, 60 i/s), options Fenêtre/Résolution masquées. ⬜ Reste : zones sûres, menus à cibles
+   ≥ 9 mm (audit écran par écran), forge/inventaire au toucher (glisser), HUD compact.
+5. ⬜ Performances : profilage sur appareil (draw calls, overdraw des lumières 2D, particules),
+   paliers de qualité auto selon le GPU, limite d'énergie (30 i/s en menu).
+6. 🔨 Sauvegardes/multijoueur — fait : pause + sauvegarde de la run à la mise en arrière-plan,
+   bouton Retour = Échap. ⬜ Reste : export/import de sauvegarde PC↔mobile, test coop Wi-Fi.
+7. ⬜ Exports APK/AAB (signature release : keystore à créer côté user).
+8. ⬜ Tests sur appareils (au moins : 1 milieu de gamme 2020, 1 récent, 1 tablette).
+9. ⬜ Publication Google Play (compte développeur, fiche, classification, politique de
+   confidentialité) — ⛔ décision/compte user.
+*Terminé quand* : une run complète jouée au tactile sur un appareil milieu de gamme à ≥ 50 i/s,
+sauvegarde reprise après mise en arrière-plan, coop Wi-Fi 2 appareils OK.
 
 ## ✅ Fait
 Solo : 6 classes (Guerrier/Assassin/Mage/Berserker/Rôdeur/Paladin), 7 mondes (rotation NG+),
