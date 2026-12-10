@@ -51,8 +51,11 @@ sprite OG n'est remplacé ; aucune conversion massive.
   dégâts » respecté). RESTE : jouer le duel complet en NEXT ; projectiles boss
   spécifiques en 3D. *Terminé quand* : combat complet jouable sans perte d'information vs OG.
 - 🔨 Phase 1 : FAIT 2026-12-10 : **Roi Liche** (monde 2 : liche flottante, robe en lambeaux, crâne aux
-  orbites glacées, couronne de fer, bâton à orbe, cercle runique ; capture 720p vérifiée). RESTE : Reine
-  Démoniaque, Roi Golem, Aetherax, Le Créateur, L'Ombre, Le Reflet (un par un ; chaque boss reste OG tant que son
+  orbites glacées, couronne de fer, bâton à orbe, cercle runique ; capture 720p vérifiée), **Reine
+  Démoniaque** (monde 3 : ailes membraneuses battantes, cornes, trident enflammé, queue) et **Roi Golem**
+  (monde 4 : blocs de pierre moussue, fissures de lave qui s'embrasent en désespoir, démarche lourde,
+  couronne de cristaux) ; captures 720p vérifiées. RESTE :
+  Aetherax, Le Créateur, L'Ombre, Le Reflet (un par un ; chaque boss reste OG tant que son
   modèle n'existe pas). *Dépend* : Phase 0 validée.
 - ⬜ Phase 2 : salles normales (portes, coffres, pièges, hazards, butin) → le pont doit exposer
   l'environnement de salle (aujourd'hui : acteurs + télégraphes seulement).

@@ -23,6 +23,9 @@ var _base_cols: Array = []
 var _eye_mat: StandardMaterial3D
 var _hover := false             # créature flottante (pas de jambes : lévitation)
 var _rune: MeshInstance3D = null
+var _wings: Array = []          # pivots d'ailes (battement)
+var _heavy := false             # démarche lourde (golem)
+var _crack_mat: StandardMaterial3D = null   # fissures lumineuses (s'embrasent en désespoir)
 
 var _t := 0.0
 var _prev_pos := Vector3.INF
@@ -47,6 +50,8 @@ static func create(snap_ent: Dictionary) -> Node3D:
 		"boss":
 			match int(snap_ent.get("world", 0)):
 				1: a._build_lich_king()
+				2: a._build_demon_queen()
+				3: a._build_golem_king()
 				_: a._build_goblin_king()
 		"player":
 			a._build_hero(int(snap_ent.get("cls", 0)))
@@ -247,6 +252,116 @@ func _build_lich_king() -> void:
 	_dome = _part(self, _sphere(1.8), dm, Vector3(0, 1.6, 0))
 	_dome.visible = false
 
+## LA REINE DÉMONIAQUE (boss du monde 3) — NEXT Phase 1. Silhouette ÉLANCÉE et verticale :
+## peau écarlate, longues cornes recourbées, grandes ailes membraneuses (battement animé), robe
+## fendue, queue, trident enflammé (porte les attaques). Glisse plus qu'elle ne marche.
+func _build_demon_queen() -> void:
+	_height = 3.0
+	var skin := _mat(Color(0.72, 0.16, 0.14), 0.6, 0.0, true)
+	var skin_dk := _mat(Color(0.45, 0.08, 0.1), 0.7, 0.0, true)
+	var dress := _mat(Color(0.16, 0.04, 0.07), 0.75, 0.0, true)
+	var horn := _mat(Color(0.18, 0.13, 0.12), 0.5, 0.2)
+	var gold := _mat(Color(0.95, 0.72, 0.28), 0.35, 0.45)
+	gold.emission_enabled = true
+	gold.emission = Color(0.6, 0.35, 0.08)
+	gold.emission_energy_multiplier = 0.35
+	var wing := _mat(Color(0.35, 0.06, 0.1), 0.8)
+	wing.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fire := _emissive(Color(1.0, 0.5, 0.12), 3.0)
+	_eye_mat = _emissive(Color(1.0, 0.65, 0.1), 3.0)
+	_body = _pivot(self, Vector3.ZERO)
+	# Robe longue (pas de jambes visibles) + pans fendus.
+	_part(_body, _cyl(0.3, 0.7, 1.5, 14), dress, Vector3(0, 0.78, 0))
+	for sx in [-0.38, 0.38]:
+		_part(_body, _prism(Vector3(0.3, 0.6, 0.05)), skin_dk, Vector3(sx, 0.32, 0.45), Vector3(PI, 0, 0))
+	var torso := _pivot(_body, Vector3(0, 1.85, 0))
+	_part(torso, _cyl(0.24, 0.32, 0.7, 12), skin, Vector3.ZERO)
+	_part(torso, _box(Vector3(0.5, 0.18, 0.34)), gold, Vector3(0, 0.12, 0.02))                # parure
+	_part(torso, _cyl(0.33, 0.33, 0.09, 14), gold, Vector3(0, -0.36, 0))                        # ceinture
+	# Queue (3 segments) terminée en pointe.
+	var tail := _pivot(_body, Vector3(0, 0.9, -0.55))
+	_part(tail, _cyl(0.05, 0.1, 0.8), skin_dk, Vector3(0, -0.2, -0.3), Vector3(-1.0, 0, 0))
+	_part(tail, _prism(Vector3(0.22, 0.25, 0.05)), skin_dk, Vector3(0, -0.5, -0.72), Vector3(-1.9, 0, 0))
+	# Ailes (pivots aux omoplates) : battement lent, rapide en désespoir.
+	for sx in [-1.0, 1.0]:
+		var wp := _pivot(torso, Vector3(0.18 * sx, 0.25, -0.22))
+		_part(wp, _box(Vector3(1.5, 0.05, 0.9)), wing, Vector3(0.78 * sx, 0.25, -0.15), Vector3(0, 0, 0.35 * sx))
+		_part(wp, _cyl(0.03, 0.05, 1.6), horn, Vector3(0.75 * sx, 0.55, -0.15), Vector3(0, 0, -1.2 * sx))   # nervure
+		_wings.append(wp)
+	_head = _pivot(torso, Vector3(0, 0.6, 0.02))
+	_part(_head, _sphere(0.23), skin, Vector3.ZERO, Vector3.ZERO, Vector3(0.9, 1.1, 1.0))
+	_part(_head, _sphere(0.045), _eye_mat, Vector3(-0.08, 0.04, 0.2))
+	_part(_head, _sphere(0.045), _eye_mat, Vector3(0.08, 0.04, 0.2))
+	_part(_head, _cyl(0.26, 0.18, 0.5, 10), _mat(Color(0.08, 0.04, 0.06)), Vector3(0, -0.05, -0.12), Vector3(0.35, 0, 0))   # chevelure
+	for sx in [-1.0, 1.0]:   # cornes recourbées vers l'arrière
+		_part(_head, _cyl(0.0, 0.07, 0.45), horn, Vector3(0.17 * sx, 0.28, -0.02), Vector3(-0.5, 0, -0.45 * sx))
+		_part(_head, _cyl(0.0, 0.05, 0.35), horn, Vector3(0.3 * sx, 0.5, -0.2), Vector3(-1.4, 0, -0.3 * sx))
+	_part(_head, _cyl(0.2, 0.22, 0.07, 12), gold, Vector3(0, 0.2, 0))   # diadème
+	_arm_l = _pivot(torso, Vector3(-0.34, 0.25, 0))
+	_part(_arm_l, _capsule(0.07, 0.75), skin, Vector3(0, -0.34, 0))
+	_arm_r = _pivot(torso, Vector3(0.34, 0.25, 0))
+	_part(_arm_r, _capsule(0.07, 0.75), skin, Vector3(0, -0.34, 0))
+	_weapon = _pivot(_arm_r, Vector3(0, -0.7, 0.05))
+	_part(_weapon, _cyl(0.03, 0.03, 2.2), horn, Vector3(0, 0.3, 0))
+	for k in [-0.13, 0.0, 0.13]:
+		_part(_weapon, _cyl(0.0, 0.035, 0.32), gold, Vector3(k, 1.5, 0))
+	_part(_weapon, _sphere(0.12), fire, Vector3(0, 1.48, 0))
+	_dome = _make_dome(Color(1.0, 0.4, 0.25), 1.8, 1.5)
+
+## LE ROI GOLEM (boss du monde 4) — NEXT Phase 1. Silhouette MASSIVE et horizontale : blocs de
+## pierre moussue, fissures lumineuses (s'embrasent en désespoir), bras démesurés aux poings de roc,
+## petite tête enfoncée entre les épaules, couronne de cristaux. Démarche lourde et lente.
+func _build_golem_king() -> void:
+	_height = 3.4
+	_heavy = true
+	var stone := _mat(Color(0.46, 0.44, 0.4), 0.95, 0.0, true)
+	var stone_dk := _mat(Color(0.32, 0.31, 0.29), 0.95, 0.0, true)
+	var moss := _mat(Color(0.24, 0.42, 0.18), 0.95)
+	var crystal := _emissive(Color(0.4, 0.95, 0.75), 1.8)
+	_crack_mat = _emissive(Color(1.0, 0.55, 0.15), 1.2)
+	_eye_mat = _emissive(Color(1.0, 0.7, 0.2), 3.0)
+	_body = _pivot(self, Vector3.ZERO)
+	for sx in [-0.55, 0.55]:
+		var hip := _pivot(_body, Vector3(sx, 1.0, 0))
+		_part(hip, _box(Vector3(0.55, 0.95, 0.6)), stone_dk, Vector3(0, -0.5, 0))
+		_part(hip, _box(Vector3(0.7, 0.22, 0.8)), stone, Vector3(0, -0.95, 0.08))
+		_legs.append(hip)
+	var torso := _pivot(_body, Vector3(0, 1.9, 0))
+	_part(torso, _box(Vector3(1.7, 1.25, 1.05)), stone, Vector3.ZERO, Vector3(0.08, 0, 0))
+	_part(torso, _box(Vector3(1.25, 0.5, 0.9)), stone_dk, Vector3(0, -0.75, 0))           # bassin
+	_part(torso, _box(Vector3(1.0, 0.14, 1.1)), moss, Vector3(0, 0.66, -0.05))            # mousse
+	# Fissures lumineuses sur le torse (lignes fines émissives).
+	for c in [[Vector3(-0.3, 0.2, 0.54), 0.5], [Vector3(0.25, -0.1, 0.54), -0.7], [Vector3(0.0, 0.35, 0.54), 1.4]]:
+		_part(torso, _box(Vector3(0.55, 0.05, 0.02)), _crack_mat, c[0], Vector3(0, 0, c[1]))
+	_part(torso, _sphere(0.18), _crack_mat, Vector3(0, 0.05, 0.5), Vector3.ZERO, Vector3(1, 1, 0.3))   # cœur de lave
+	_head = _pivot(torso, Vector3(0, 0.78, 0.2))
+	_part(_head, _box(Vector3(0.6, 0.45, 0.55)), stone_dk, Vector3.ZERO)
+	_part(_head, _box(Vector3(0.12, 0.06, 0.05)), _eye_mat, Vector3(-0.14, 0.03, 0.28))
+	_part(_head, _box(Vector3(0.12, 0.06, 0.05)), _eye_mat, Vector3(0.14, 0.03, 0.28))
+	for i in 5:   # couronne de cristaux
+		var x := -0.22 + 0.11 * i
+		_part(_head, _prism(Vector3(0.1, 0.25 + 0.12 * float(i % 2), 0.1)), crystal, Vector3(x, 0.35, 0))
+	_arm_l = _pivot(torso, Vector3(-1.05, 0.4, 0))
+	_part(_arm_l, _box(Vector3(0.5, 1.2, 0.55)), stone, Vector3(0, -0.6, 0))
+	_part(_arm_l, _box(Vector3(0.75, 0.65, 0.75)), stone_dk, Vector3(0, -1.4, 0.05))
+	_part(_arm_l, _box(Vector3(0.5, 0.12, 0.6)), moss, Vector3(0, 0.05, 0))
+	_arm_r = _pivot(torso, Vector3(1.05, 0.4, 0))
+	_part(_arm_r, _box(Vector3(0.5, 1.2, 0.55)), stone, Vector3(0, -0.6, 0))
+	_part(_arm_r, _box(Vector3(0.8, 0.7, 0.8)), stone_dk, Vector3(0, -1.42, 0.05))
+	_part(_arm_r, _prism(Vector3(0.25, 0.35, 0.25)), crystal, Vector3(0.1, -1.05, 0.3), Vector3(0.6, 0, 0))
+	_dome = _make_dome(Color(1.0, 0.75, 0.35), 2.2, 1.8)
+
+## Dôme de GARDE (miroir du halo 2D), teinté par boss.
+func _make_dome(col: Color, radius: float, y: float) -> MeshInstance3D:
+	var dm := StandardMaterial3D.new()
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.albedo_color = Color(col.r, col.g, col.b, 0.0)
+	dm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var d := _part(self, _sphere(radius), dm, Vector3(0, y, 0))
+	d.visible = false
+	return d
+
 ## Héros : silhouette commune, tenue/arme selon la classe (couleurs reprises des icônes de classe).
 func _build_hero(cls: int) -> void:
 	_height = 1.5
@@ -391,7 +506,7 @@ func _animate_rig(_delta: float) -> void:
 		return
 	var walk := clampf(_speed / 3.5, 0.0, 1.0)
 	var spd_mul := 1.0 + _desp_w * 0.5
-	var cyc := _t * 9.0 * spd_mul
+	var cyc := _t * (4.5 if _heavy else 9.0) * spd_mul   # golem : pas lents et lourds
 	var swing := sin(cyc) * 0.7 * walk
 	for i in _legs.size():
 		_legs[i].rotation.x = swing * (1.0 if i == 0 else -1.0)
@@ -402,6 +517,18 @@ func _animate_rig(_delta: float) -> void:
 		_body.position.y = sin(_t * (3.0 if kind == "enemy" else 1.6)) * (0.12 if kind == "enemy" else 0.18) + (0.25 if _hover else 0.0)
 		if _hover:
 			_body.rotation.z = sin(_t * 1.1) * 0.04 * (1.0 + _desp_w)
+	if _heavy:
+		_body.position.y += absf(sin(cyc)) * 0.1 * walk      # chaque pas « tombe »
+		_body.rotation.z = sin(cyc) * 0.05 * walk            # balancement d'épaules
+	for i in _wings.size():
+		# Battement : lent au repos, ample en attaque/désespoir ; ailes repliées pendant la garde.
+		var amp := 0.25 + 0.25 * _desp_w + (0.3 if _atk > 0.0 else 0.0)
+		var flap := sin(_t * (2.2 + 3.0 * _desp_w)) * amp
+		var side := -1.0 if i == 0 else 1.0
+		_wings[i].rotation.y = side * (flap - 0.9 * _guard_w)
+		_wings[i].rotation.z = side * 0.15 * sin(_t * 2.2)
+	if _crack_mat:
+		_crack_mat.emission_energy_multiplier = 1.2 + 3.5 * _desp_w + 0.6 * sin(_t * 3.0) * (0.3 + _desp_w)
 	if _rune:
 		_rune.rotation.y += _delta * (0.6 + 1.8 * _desp_w)
 		var rm: StandardMaterial3D = _rune.material_override
