@@ -28,6 +28,8 @@ l'entrée de la salle du boss, les autres salles restent accessibles), **▶ Le 
       que de ce que tu ramasses (plus de reliques gratuites à chaque monde).
 - [ ] Quitter en pleine run avec des reliques/bombes, relancer, « Reprendre » : elles sont toujours là.
 - [ ] Coop LAN (2 instances) : le client voit bien « GARDE » et « DÉSESPOIR » sur les boss finaux.
+      (La transmission réseau est déjà vérifiée automatiquement par `tools/test_coop_net.gd` ;
+      reste le ressenti : est-ce lisible pour l'invité en plein combat ?)
 
 **Tes sauvegardes ne sont pas touchées.** Pendant une run de test, rien n'est écrit : ni la méta
 (or, forge, succès, stats), ni la run reprenable, ni le classement. Au retour au menu principal,
