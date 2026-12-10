@@ -153,8 +153,8 @@ d'ajuster précisément).
 - [ ] NEXT coop (donjon partagé, 2 postes) : chacun voit la 3D, sa caméra suit SON héros ; herses
       fermées pendant le combat, levées après ; passage de porte en équipe ; explosions visibles.
 - [ ] NEXT coop « énigmes » (2 postes) : chacun voit SA salle en 3D ; tirer un levier -> le bras bascule
-      (lampe verte) et la herse du voisin s'enfonce dans le sol ; le chiffre au-dessus d'une herse = salle
-      du levier qui l'ouvre ; clé ramassée disparaît ; tous en zone verte -> salle de boss en 3D.
+      (lampe pleine, couleur de la paire) et la herse du voisin s'enfonce dans le sol ; le nom au-dessus
+      d'une herse = joueur qui détient son levier ; clé ramassée disparaît ; tous sur le sceau -> boss en 3D.
 - [ ] HUD : texte à 120 % (Réglages) + défi quotidien actif -> lignes du HUD sans chevauchement ;
       compteur FPS en bas à gauche.
 - [ ] (Appareil Android) forge / inventaire / réglages : glisser au doigt fait défiler, même en partant
@@ -162,3 +162,23 @@ d'ajuster précisément).
 - [ ] Coop donjon partagé (OG ou NEXT) : l'équipe reste dans la salle de départ à l'apparition ;
       entrer dans une salle sûre ne renvoie plus en arrière ; on peut ressortir par la porte d'entrée
       après s'en être éloigné.
+
+## Lot PB1-PB9 (2026-12-10)
+- [ ] PB1 : réveil d'un boss -> carte du boss entière à l'écran ; ses répliques n'arrivent qu'APRÈS, une à la fois.
+- [ ] PB2 : mur secret = pierre fissurée (plus d'ébauche) ; bombe -> poussière, passage ouvert.
+- [ ] PB3 : boss tué -> portail ; sortir de la salle puis revenir -> portail toujours là ; objectif « retourne au portail ».
+- [ ] PB4 : bombe posée -> rebond, mèche qui brûle, cercle d'avertissement = vraie portée, clignote avant
+      l'explosion ; explosion (éclair, anneau, éclats, fumée, brûlure au sol) ; dégâts au même instant ;
+      ennemi « volatil » : explosion violette ; idem en NEXT et en coop (les 2 postes).
+- [ ] PB5 : boutique ouverte -> Échap / Start / B ferme ET ouvre la pause ; on ne traverse plus le marchand
+      (ni le forgeron du campement), on peut toujours lui parler.
+- [ ] PB6 : coop NEXT, les 2 postes en 3D -> portes/herses visibles dès l'arrivée dans chaque salle.
+- [ ] PB7 : coop « Énigmes » (seul ou à 2) : leviers/herses/sceau dessinés ; un levier et la herse qu'il
+      ouvre ont même couleur + même rune ; à 2 : « → Nom » sur le levier, « ← Nom » sur la herse ; objectif
+      qui change (tirer -> attendre -> sceau -> équipe x/n) ; alerte « Herse ouverte par X ! ».
+- [ ] PB8 : HUD : PV « 750 / 1 000 PV » (traînée rouge qui rattrape, pulsation en danger) ; emplacements
+      R/F/dash avec recharge radiale ; barre de boss (repères 2/3 et 1/3, PHASE II/III, rage) sans
+      chevauchement ; en coop : carte de l'équipier (PV, À TERRE, Déconnecté, latence) ; rien ne masque
+      boss/portes/télégraphes ; en NEXT : chiffres de dégâts de taille normale.
+- [ ] PB9 : lancer 10 parties (solo + coop) : jamais de monde vide.
+- [ ] Android : APK installé depuis le lien Wi-Fi ; le jeu se lance, commandes tactiles OK, HUD lisible.
