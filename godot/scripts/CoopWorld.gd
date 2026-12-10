@@ -35,6 +35,9 @@ var _glow_env: WorldEnvironment
 var _key_label: Label
 var _hud: Control                     # (PB8) HUD dessiné commun (PV, ressources, actions, boss, équipiers)
 const GAME_HUD := preload("res://scripts/ui/GameHud.gd")
+const PZ := preload("res://scripts/coop/PuzzleProps.gd")   # (PB7) levier / herse / sceau dessinés
+var _seals: Array = []            # par salle : PZ.Seal (zone d'arrivée, s'illumine si occupée)
+var _obj_label: Label             # objectif DYNAMIQUE (quoi faire maintenant, et pour qui)
 var _win_label: Label
 
 signal session_ended   # fin de partie coop (victoire) -> Main revient au menu
@@ -64,10 +67,11 @@ func _ready() -> void:
 ## Une salle par joueur, juxtaposées horizontalement (déterministe sur tous les peers).
 func _build_arena() -> void:
 	_n = maxi(1, NetManager.peers.size())
-	_levers.resize(_n); _gates.resize(_n); _goals.resize(_n); _keys.resize(_n)
+	_levers.resize(_n); _gates.resize(_n); _goals.resize(_n); _keys.resize(_n); _seals.resize(_n)
 	for i in _n:
 		_build_room(i)
 	_build_plain_room(_n)              # salle de boss commune (après les salles des joueurs)
+	_label_pairs()
 	_amb = CanvasModulate.new()
 	_amb.color = Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
 	add_child(_amb)
@@ -143,21 +147,20 @@ func _build_room_shell(i: int) -> void:
 ##   ─gate1(x0.64)→ Chambre 3 : clé + zone d'arrivée (x0.82).
 func _build_coop_props(i: int, o: Vector2, s: Vector2) -> void:
 	_levers[i] = [
-		_make_lever(o + Vector2(s.x * 0.15, s.y * 0.5)),
-		_make_lever(o + Vector2(s.x * 0.50, s.y * 0.5)),
+		_make_lever(o + Vector2(s.x * 0.15, s.y * 0.5), i, 0),
+		_make_lever(o + Vector2(s.x * 0.50, s.y * 0.5), i, 1),
 	]
 	_gates[i] = [
-		_make_gate(o, s, s.x * 0.36),
-		_make_gate(o, s, s.x * 0.64),
+		_make_gate(o, s, s.x * 0.36, i, 0),
+		_make_gate(o, s, s.x * 0.64, i, 1),
 	]
 	# Zone d'arrivée (chambre 3, derrière les 2 portes).
 	var goal := Rect2(o + Vector2(s.x * 0.82, s.y * 0.5 - 120), Vector2(190, 240))
-	var gm := ColorRect.new()
-	gm.color = Color(0.3, 0.8, 0.35, 0.55)
-	gm.size = goal.size
-	gm.position = goal.position
-	gm.z_index = -8
-	add_child(gm)
+	var seal := PZ.Seal.new()
+	seal.position = goal.position
+	seal.size = goal.size
+	add_child(seal)
+	_seals[i] = seal
 	_goals[i] = goal
 
 	# Clé partagée (chambre 3).
@@ -166,17 +169,22 @@ func _build_coop_props(i: int, o: Vector2, s: Vector2) -> void:
 	ks.position = o + Vector2(s.x * 0.74, s.y * 0.30)
 	ks.scale = Vector2(1.8, 1.8)
 	add_child(ks)
+	var kt := ks.create_tween().set_loops()          # flotte doucement (repère visuel)
+	kt.tween_property(ks, "position:y", ks.position.y - 8.0, 0.8).set_trans(Tween.TRANS_SINE)
+	kt.tween_property(ks, "position:y", ks.position.y, 0.8).set_trans(Tween.TRANS_SINE)
 	_keys[i] = {"node": ks, "collected": false}
 
-func _make_lever(center: Vector2) -> Dictionary:
-	var lv := ColorRect.new()
-	lv.color = Color(0.55, 0.4, 0.2)
-	lv.size = Vector2(40, 90)
-	lv.position = center - Vector2(20, 45)
+## Levier de la salle `room` (k-ième) : sa couleur/rune est celle de la herse qu'il ouvre ailleurs.
+func _make_lever(center: Vector2, room: int, k: int) -> Dictionary:
+	var lv := PZ.Lever.new()
+	lv.position = center
+	lv.color = PZ.pair_color(room, k)
+	lv.shape = room * 2 + k
 	add_child(lv)
 	return {"center": center, "visual": lv, "pulled": false}
 
-func _make_gate(o: Vector2, s: Vector2, dx: float) -> Dictionary:
+## Herse (i, k) : porte la couleur/rune du levier qui l'ouvre (salle _dep_room(i, k), levier k).
+func _make_gate(o: Vector2, s: Vector2, dx: float, i: int, k: int) -> Dictionary:
 	var gx := o.x + dx
 	var body := StaticBody2D.new()
 	body.collision_layer = 2
@@ -187,12 +195,36 @@ func _make_gate(o: Vector2, s: Vector2, dx: float) -> Dictionary:
 	col.shape = shape
 	body.add_child(col)
 	add_child(body)
-	var gv := ColorRect.new()             # rouge = verrouillée (cohérent avec les portes de salle)
-	gv.color = Color(0.85, 0.2, 0.2, 0.75)
+	var dep := _dep_room(i, k)
+	var gv := PZ.Portcullis.new()
 	gv.size = Vector2(30, s.y - 2 * WALL)
 	gv.position = Vector2(gx - 15, o.y + WALL)
+	gv.color = PZ.pair_color(dep, k)
+	gv.shape = dep * 2 + k
 	add_child(gv)
 	return {"shape": col, "visual": gv, "open": false}
+
+## Nom du joueur de la salle i (même ordre que l'apparition des joueurs : NetManager.peers).
+func _room_player_name(i: int) -> String:
+	var j := 0
+	for id in NetManager.peers:
+		if j == i:
+			if multiplayer.has_multiplayer_peer() and id == multiplayer.get_unique_id():
+				return GameData.L("coop_you")
+			return str((NetManager.peers[id] as Dictionary).get("name", "J%d" % (i + 1)))
+		j += 1
+	return GameData.L("coop_you") if _n == 1 else "J%d" % (i + 1)
+
+## Étiquettes « → Nom » (levier : à qui il ouvre) et « ← Nom » (herse : qui doit tirer).
+func _label_pairs() -> void:
+	if _n <= 1:
+		return                 # seul : la couleur/rune suffit (« → toi » partout serait du bruit)
+	for i in _n:
+		for k in _gates[i].size():
+			var dep := _dep_room(i, k)
+			_gates[i][k].visual.label = "← " + _room_player_name(dep)
+			if dep < _levers.size() and k < _levers[dep].size():
+				_levers[dep][k].visual.label = "→ " + _room_player_name(i)
 
 func _add_tiled(tex: Texture2D, pos: Vector2, size: Vector2, z: int) -> void:
 	var spr := Sprite2D.new()
@@ -227,7 +259,8 @@ func _build_hud() -> void:
 	col.position.y = 12.0 + _hud.panel_height()
 	var lbl := Label.new()
 	lbl.add_theme_font_size_override("font_size", 20)
-	lbl.text = GameData.L("coop_lever_hint")
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
+	_obj_label = lbl
 	col.add_child(lbl)
 	_room_name_label = Label.new()
 	_room_name_label.add_theme_font_size_override("font_size", 24)
@@ -507,6 +540,7 @@ func _process(_delta: float) -> void:
 		_hud.set_player(GAME_HUD.player_state(me))
 		_hud.set_mates(_hud_mates(me))
 		_hud_boss()
+	_update_puzzle_ui(me)
 	# Nom de la salle courante du joueur local.
 	if _room_name_label:
 		var ri := GameData.room_index_at(me.global_position.x)
@@ -614,7 +648,7 @@ func request_pull_lever(i: int, k: int) -> void:
 func net_set_lever(i: int, k: int) -> void:
 	if i >= 0 and i < _levers.size() and k >= 0 and k < _levers[i].size():
 		_levers[i][k].pulled = true
-		_levers[i][k].visual.color = Color(0.4, 0.9, 0.4)
+		_levers[i][k].visual.pulled = true            # bras basculé + rune pleine (animé)
 
 ## Salle dont dépend la porte (i, k). Interdépendance CROISSANTE avec le nombre de joueurs :
 ## à 2 joueurs, dépendance simple sur le voisin (i+1) ; à 3+ joueurs, les DEUX portes d'une
@@ -641,7 +675,9 @@ func net_set_gates(states: Array) -> void:
 			var open: bool = states[i][k]
 			_gates[i][k].open = open
 			_gates[i][k].shape.set_deferred("disabled", open)   # sûr hors phase physique
-			_gates[i][k].visual.visible = not open
+			if open and not _gates[i][k].visual.open:
+				_on_gate_opened(i, k)
+			_gates[i][k].visual.open = open                 # la herse se relève (animée)
 
 @rpc("authority", "reliable", "call_local")
 func net_collect_key(i: int) -> void:
@@ -791,3 +827,57 @@ func _hud_boss() -> void:
 	var mx := maxf(1.0, float(b.max_health))
 	var ph := 1 + (1 if float(b.health) < mx * 2.0 / 3.0 else 0) + (1 if float(b.health) < mx / 3.0 else 0)
 	_hud.set_boss({"name": str(b.boss_name), "hp": int(b.health), "max": int(mx), "phase": ph, "enraged": bool(b.get("_enraged"))})
+
+# ------------------------------------------------------------------ énigmes : retours au joueur (PB7)
+## Une herse s'ouvre : son, et alerte si elle est dans MA salle (« Herse ouverte par Léa ! »).
+func _on_gate_opened(i: int, k: int) -> void:
+	var me := _local_player()
+	if me == null or GameData.room_index_at(me.global_position.x) != i:
+		return
+	GameData.play_sfx("sfx_shield", -4.0)
+	if _hud:
+		_hud.alert(GameData.L("coop_gate_opened") % _room_player_name(_dep_room(i, k)), PZ.pair_color(_dep_room(i, k), k))
+
+## Objectif dynamique du joueur local + sceaux occupés (calcul local : positions répliquées).
+func _update_puzzle_ui(me: Node2D) -> void:
+	var on_seal := 0
+	for i in _n:
+		var occ := false
+		for p in get_tree().get_nodes_in_group("players"):
+			if GameData.room_index_at(p.global_position.x) == i and _goals[i].has_point(p.global_position):
+				occ = true
+		if _seals[i]:
+			_seals[i].occupied = occ
+		on_seal += 1 if occ else 0
+	if _obj_label == null:
+		return
+	var r := GameData.room_index_at(me.global_position.x)
+	var txt := ""
+	if _boss_started or r < 0 or r >= _n:
+		txt = ""
+	else:
+		var targets: Array = []
+		for k in _levers[r].size():
+			if not _levers[r][k].pulled:
+				for i in _n:
+					for kk in _gates[i].size():
+						if kk == k and _dep_room(i, kk) == r:
+							var nm := _room_player_name(i)
+							if not nm in targets:
+								targets.append(nm)
+		var waiting: Array = []
+		for k in _gates[r].size():
+			if not _gates[r][k].open:
+				var nm2 := _room_player_name(_dep_room(r, k))
+				if not nm2 in waiting:
+					waiting.append(nm2)
+		if not targets.is_empty():
+			txt = GameData.L("coop_obj_pull_self") if targets == [GameData.L("coop_you")] else GameData.L("coop_obj_pull") % ", ".join(targets)
+		elif not waiting.is_empty():
+			txt = GameData.L("coop_obj_wait") % ", ".join(waiting)
+		elif not _goals[r].has_point(me.global_position):
+			txt = GameData.L("coop_obj_seal")
+		else:
+			txt = GameData.L("coop_obj_hold") % [on_seal, _n]
+	_obj_label.text = ("▶ " + txt) if txt != "" else ""
+	_obj_label.visible = txt != ""

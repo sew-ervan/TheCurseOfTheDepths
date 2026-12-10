@@ -316,13 +316,16 @@ static func puzzle_layout(cw: Node, i: int) -> Dictionary:
 	var n: int = int(cw.get("_n"))
 	if i < 0 or i >= n:
 		return lay
-	var pz := {"levers": [], "gates": [], "goal": cw.get("_goals")[i], "deps": []}
+	var pz := {"levers": [], "gates": [], "goal": cw.get("_goals")[i], "deps": [], "lever_cols": [], "gate_cols": [], "gate_names": []}
 	for lv in cw.get("_levers")[i]:
 		pz.levers.append(lv.center)
+		pz.lever_cols.append(lv.visual.get("color") if lv.visual.get("color") != null else Color(0.95, 0.25, 0.2))   # (PB7) couleur de paire
 	for k in (cw.get("_gates")[i] as Array).size():
 		var gv = cw.get("_gates")[i][k].visual
 		pz.gates.append(Rect2(gv.position, gv.size))
 		pz.deps.append(int(cw.call("_dep_room", i, k)))
+		pz.gate_cols.append(gv.get("color") if gv.get("color") != null else Color(0.85, 0.2, 0.2))
+		pz.gate_names.append(str(cw.call("_room_player_name", int(cw.call("_dep_room", i, k)))) if cw.has_method("_room_player_name") and n > 1 else "")   # seul : pas de nom
 	var kn = cw.get("_keys")[i].node
 	pz["key"] = kn.position if is_instance_valid(kn) else o + s * 0.5
 	lay["puzzle"] = pz

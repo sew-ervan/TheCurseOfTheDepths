@@ -90,6 +90,9 @@ func _run_host(nm, stage) -> void:
 	for e in get_nodes_in_group("enemies"):
 		e.queue_free()                         # test de rendu : pas de combat pendant l'énigme
 	await _common(w, stage, 0)
+	_check("PB7 : herse 0 étiquetée « ← <nom de l'invité> », levier correspondant « → toi »", \
+		w._gates[0][0].visual.label.begins_with("← ") and w._gates[0][0].visual.label != "← " + gd_L("coop_you") \
+		and w._levers[1][0].visual.label == "→ " + gd_L("coop_you") and w._gates[0][0].visual.color == w._levers[1][0].visual.color)
 	await _sleep(1.0)
 	w.request_pull_lever(1, 0)                 # levier 0 de la salle 1 -> ouvre la herse 0 de la salle 0
 	await _wait(func(): return stage._room3d._pz_gates[0].position.y < -1.5, 4.0)
@@ -116,9 +119,10 @@ func _run_client(nm, stage) -> void:
 	var lever_on := func():
 		var lv: Node3D = stage._room3d._pz_levers[0]
 		var lamp: StandardMaterial3D = (lv.get_node("lamp") as MeshInstance3D).material_override
-		return lv.get_node("arm").rotation.z < -0.4 and lamp.albedo_color.g > 0.8
+		var pc: Color = lv.get_node("lamp").get_meta("pair", Color.BLACK)   # (PB7) couleur de la paire, pleine une fois tiré
+		return lv.get_node("arm").rotation.z < -0.4 and lamp.albedo_color.is_equal_approx(pc) and pc.v > 0.8
 	await _wait(lever_on, 10.0)
-	_check("client : levier tiré (RPC) -> bras basculé + lampe verte", lever_on.call())
+	_check("client : levier tiré (RPC) -> bras basculé + lampe pleine (couleur de paire)", lever_on.call())
 	_check("client : l'autre levier reste relevé", stage._room3d._pz_levers[1].get_node("arm").rotation.z > 0.4)
 	await _boss_phase(w, stage)
 # ------------------------------------------------------------------ utilitaires
@@ -156,3 +160,6 @@ func _check(label: String, ok: bool) -> void:
 	print(("  [%s] OK   " if ok else "  [%s] FAIL ") % _role + label)
 	if not ok:
 		_fails += 1
+
+func gd_L(k: String) -> String:
+	return get_root().get_node("GameData").L(k)
