@@ -90,10 +90,12 @@ func _ready() -> void:
 	$ProjectileSpawner.spawn_function = _make_projectile
 	$BossSpawner.spawn_function = _make_boss
 	if multiplayer.is_server():
-		await get_tree().create_timer(0.8).timeout
+		await _wait_clients_ready()    # poignée de main : chaque client a SA scène prête (plus de délai fixe)
 		_spawn_players()
 		net_setup_room.rpc(0, 0)
 		_host_populate_room(-1)
+	else:
+		_announce_ready()
 
 # ------------------------------------------------------------------ salle (coque fixe)
 func _build_room_shell() -> void:
@@ -1027,3 +1029,43 @@ func _on_peer_dropped(id: int) -> void:
 	var node := _players.get_node_or_null(str(id))
 	if node:
 		node.queue_free()
+
+# ------------------------------------------------------------------ démarrage : poignée de main réseau
+## BUG « monde vide en coop » corrigé : l'hôte attendait un délai FIXE (0,8 s) avant de faire apparaître
+## joueurs/ennemis et de construire la salle ; un client plus lent (gros chargement, téléphone, Wi-Fi)
+## n'avait pas encore SA scène -> réplications et RPC perdus -> carte vide chez lui. Désormais chaque
+## client annonce qu'il est prêt (répété tant que l'hôte n'a pas confirmé) ; l'hôte attend TOUS les
+## postes (borne de sécurité 12 s, journalisée) avant de lancer la partie.
+var _ready_peers := {}
+var _host_started := false
+
+func _announce_ready() -> void:
+	while is_inside_tree() and not _host_started and multiplayer.has_multiplayer_peer():
+		net_client_ready.rpc_id(1)
+		await get_tree().create_timer(0.5).timeout
+
+@rpc("any_peer", "reliable")
+func net_client_ready() -> void:
+	if multiplayer.is_server():
+		_ready_peers[multiplayer.get_remote_sender_id()] = true
+
+@rpc("authority", "reliable")
+func net_host_started() -> void:
+	_host_started = true
+
+func _wait_clients_ready() -> void:
+	var t0 := Time.get_ticks_msec()
+	while is_inside_tree():
+		var missing: Array = []
+		for id in NetManager.peers:
+			if int(id) != 1 and not _ready_peers.has(int(id)):
+				missing.append(int(id))
+		if missing.is_empty():
+			break
+		if Time.get_ticks_msec() - t0 > 12000:
+			GameData.launch_step("Coop : clients non prêts après 12 s -> lancement quand même", str(missing))
+			break
+		await get_tree().create_timer(0.1).timeout
+	_host_started = true
+	net_host_started.rpc()
+	GameData.launch_step("Coop : tous les postes prêts -> génération/apparitions", "attente %d ms" % (Time.get_ticks_msec() - t0))

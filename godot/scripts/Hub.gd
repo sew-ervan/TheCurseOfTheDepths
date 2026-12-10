@@ -204,7 +204,8 @@ func _build_blacksmith() -> void:
 	label.position = pos + Vector2(-45, 90)
 	label.add_theme_font_size_override("font_size", GameData.fs(20))
 	add_child(label)
-	_blacksmith_rect = Rect2(pos - Vector2(85, 85), Vector2(180, 180))
+	_blacksmith_rect = Rect2(pos - Vector2(85, 85), Vector2(180, 225))   # descend sous le socle solide (PB5-B)
+	GameData.add_npc_blocker(self, pos + Vector2(0, 62), Vector2(130, 44))   # socle + enclume solides (PB5-B)
 
 func _build_door() -> void:
 	var s := GameData.ROOM_SIZE

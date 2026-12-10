@@ -422,6 +422,8 @@ func _start_dungeon() -> void:
 	add_child(_current)
 	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo : le monde se fige
 	_current.died.connect(_on_died)
+	if _current.has_signal("load_failed"):
+		_current.load_failed.connect(_on_world_load_failed)
 	_current.completed.connect(_on_completed)
 	GameData.launch_step("Donjon SOLO opérationnel (gameplay actif)")
 
@@ -454,7 +456,16 @@ func _resume_from(d: Dictionary) -> void:
 	add_child(_current)
 	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (reprise de run)
 	_current.died.connect(_on_died)
+	if _current.has_signal("load_failed"):
+		_current.load_failed.connect(_on_world_load_failed)
 	_current.completed.connect(_on_completed)
+
+## Monde impossible à charger (après nouvelles tentatives) : retour propre au menu + message clair,
+## jamais une partie bloquée dans une carte vide. Le détail technique est dans le journal de lancement.
+func _on_world_load_failed(reason: String) -> void:
+	GameData.launch_step("Retour au menu : monde non chargé", reason)
+	_show_menu()
+	_show_toast(GameData.L("world_load_failed"))
 
 func _on_died() -> void:
 	_state = State.GAMEOVER
@@ -631,6 +642,8 @@ func _start_nightmare() -> void:
 	add_child(_current)
 	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (affrontement nocturne)
 	_current.died.connect(_on_died)
+	if _current.has_signal("load_failed"):
+		_current.load_failed.connect(_on_world_load_failed)
 	_current.completed.connect(_on_completed)
 
 ## Fin d'une run quotidienne : calcule le score, l'enregistre s'il bat le record, l'affiche.

@@ -60,17 +60,22 @@ func _ready() -> void:
 		add_child(_fog_layer)
 	if GameData.high_particles:
 		add_child(GameData.build_ambient_particles(_biome))   # ambiance vivante par biome
+	# Salle d'entrée : reprise de run -> salle sauvegardée ; sinon salle de départ.
+	# (BUG « monde vide », corrigé : le bloc des présages avait été inséré ENTRE ce `if` et son `else`,
+	# qui était devenu le `else` du présage -> avec un présage actif (40 % des runs neuves) AUCUNE
+	# salle n'était chargée, et une reprise de run était renvoyée en salle (0, 0).)
 	if not GameData.pending_run.is_empty():
 		_apply_run(GameData.pending_run)
 		GameData.pending_run = {}
+	else:
+		_load_room(Vector2i(0, 0), GameData.ROOM_SIZE * 0.5)
+	_ensure_world_loaded()
 	# Présage de run : annonce (une fois) + relique de départ éventuelle (« Famine »).
 	if not GameData.run_omen.is_empty() and not GameData.omen_relic_given:
 		GameData.omen_relic_given = true
 		_toast("✦ " + GameData.omen_text())
 		if GameData.omen_start_relic() and _player != null:
 			_player.grant_relic(GameData.random_relic(_player.relics, _player.capped_relics()))
-	else:
-		_load_room(Vector2i(0, 0), GameData.ROOM_SIZE * 0.5)
 	_on_health_changed(_player.health, _player.max_health)
 	if GameData.nightmare_mode:
 		_enter_nightmare()
@@ -511,6 +516,47 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 	_fade_in()
 	_save_run()   # auto-sauvegarde à chaque salle (reprise possible)
 
+## GARDE-FOU de démarrage : jamais de partie dans un monde vide. Vérifie que la carte est générée,
+## qu'une salle est instanciée et que le joueur y est placé. Échec -> diagnostic + nouvelle
+## tentative (salle de départ, puis régénération avec une autre graine) ; échec définitif -> message
+## et retour au menu (signal load_failed), au lieu d'une carte vide silencieuse.
+signal load_failed(reason: String)
+func _ensure_world_loaded() -> void:
+	var why := _world_load_problem()
+	if why == "":
+		return
+	GameData.launch_step("Monde incomplet au démarrage", why)
+	push_warning("World : démarrage incomplet (%s) -> nouvelle tentative" % why)
+	if not _world.is_empty() and not _find_room(Vector2i.ZERO).is_empty():
+		_load_room(Vector2i.ZERO, GameData.ROOM_SIZE * 0.5)        # salle sauvegardée introuvable
+		why = _world_load_problem()
+	var tries := 0
+	while why != "" and tries < 3 and not GameData.nightmare_mode:
+		tries += 1
+		GameData.run_seed = hash([GameData.run_seed, tries])
+		_world = _gen.generate_world(GameData.current_world(), GameData.difficulty, GameData.run_seed)
+		_load_room(Vector2i.ZERO, GameData.ROOM_SIZE * 0.5)
+		why = _world_load_problem()
+		GameData.launch_step("Régénération du monde (essai %d)" % tries, why if why != "" else "OK")
+	if why != "":
+		push_error("World : chargement impossible (%s)" % why)
+		GameData.launch_step("ÉCHEC définitif du chargement du monde", why)
+		load_failed.emit.call_deferred(why)
+
+## "" si le monde est jouable, sinon la raison (diagnostic lisible).
+func _world_load_problem() -> String:
+	if _world.is_empty():
+		return "carte non générée (0 salle)"
+	if _find_room(Vector2i.ZERO).is_empty():
+		return "salle de départ (0,0) absente de la carte"
+	if _room == null or not is_instance_valid(_room) or not _room.is_inside_tree():
+		return "aucune salle instanciée"
+	if _room.get_child_count() == 0:
+		return "salle instanciée vide"
+	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree():
+		return "joueur absent"
+	return ""
+
 ## Fondu depuis le noir (transition douce à l'entrée d'une salle).
 func _fade_in() -> void:
 	if _fade == null or not is_instance_valid(_fade):
@@ -526,8 +572,11 @@ func _update_objective() -> void:
 	var total := 0
 	var cleared := 0
 	var boss_visited := false
+	var boss_down := false             # (PB3) boss vaincu -> portail ouvert, quelle que soit la salle
 	for r in _world:
 		if r.get("type", -1) == WorldGenerator.RoomType.BOSS:
+			if r.get("cleared", false):
+				boss_down = true
 			if r.get("visited", false):
 				boss_visited = true
 			continue
@@ -538,7 +587,9 @@ func _update_objective() -> void:
 			cleared += 1
 	var in_boss: bool = _find_room(_grid).get("type", -1) == WorldGenerator.RoomType.BOSS
 	var line := ""
-	if in_boss and _room and _room.has_method("boss_dormant") and _room.boss_dormant():
+	if boss_down:
+		line = GameData.L("obj_portal") % GameData.prompt_key("interact") if in_boss else GameData.L("obj_return_portal")
+	elif in_boss and _room and _room.has_method("boss_dormant") and _room.boss_dormant():
 		line = GameData.L("obj_challenge") % GameData.prompt_key("interact")   # défie-le (E/X)
 	elif in_boss:
 		line = GameData.L("obj_fight_boss")
@@ -706,11 +757,14 @@ func apply_video_settings() -> void:
 func _show_boss_intro() -> void:
 	# La "boucle" NG+ = nombre de cycles complets (pas l'index de monde) : ainsi chaque boss
 	# montre son intro UNIQUE à la 1re descente, puis les répliques NG+ aux cycles suivants.
-	_intro_label.text = GameData.get_boss_intro(GameData.current_world(), int(GameData.loop_count / GameData.WORLD_COUNT))
-	_intro_label.visible = true
-	await get_tree().create_timer(7.0).timeout
-	if is_instance_valid(_intro_label):
-		_intro_label.visible = false
+	# (PB1) L'intro passe par la MÊME bannière que les répliques du boss, en file d'attente : avant,
+	# le bandeau d'intro et la réplique de classe s'affichaient en même temps, superposés.
+	var intro := GameData.get_boss_intro(GameData.current_world(), int(GameData.loop_count / GameData.WORLD_COUNT))
+	var cut := intro.find(" — ")
+	if cut > 0:
+		_boss_say(intro.substr(0, cut), intro.substr(cut + 3), true, true)
+	else:
+		_boss_say("", intro, true, true)
 
 func _set_camera_limits() -> void:
 	var cam := _player.get_node("Camera2D") as Camera2D
@@ -931,8 +985,11 @@ func _build_boss_dialog() -> void:
 	add_child(_bdlg)
 	_bdlg_panel = PanelContainer.new()
 	_bdlg_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_bdlg_panel.offset_left = -360; _bdlg_panel.offset_right = 360
-	_bdlg_panel.offset_top = -150; _bdlg_panel.offset_bottom = -40
+	_bdlg_panel.offset_left = -380; _bdlg_panel.offset_right = 380
+	_bdlg_panel.offset_top = -170; _bdlg_panel.offset_bottom = -40
+	# Si le contenu dépasse : grandit vers le HAUT et des deux côtés (reste centré, jamais hors écran).
+	_bdlg_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_bdlg_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.05, 0.09, 0.92)
 	sb.border_color = Color(0.85, 0.3, 0.3, 0.9)
@@ -941,8 +998,12 @@ func _build_boss_dialog() -> void:
 	_bdlg.add_child(_bdlg_panel)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14)
 	_bdlg_portrait = TextureRect.new()
-	_bdlg_portrait.custom_minimum_size = Vector2(84, 84)
+	_bdlg_portrait.custom_minimum_size = Vector2(96, 96)
+	# (PB1) Sans IGNORE_SIZE, la taille minimale = celle de l'IMAGE du portrait (grande illustration)
+	# -> bannière démesurée, poussée hors de l'écran, portrait coupé en bas.
+	_bdlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bdlg_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_bdlg_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(_bdlg_portrait)
 	var vb := VBoxContainer.new(); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bdlg_name = Label.new()
@@ -958,12 +1019,37 @@ func _build_boss_dialog() -> void:
 	hb.add_child(vb)
 	_bdlg_panel.add_child(hb)
 
-## Affiche une réplique de boss (portrait + nom + texte), fondu, non bloquant, anti-chevauchement.
-func _boss_say(bname: String, text: String) -> void:
+## Affiche une réplique de boss (portrait + nom + texte), fondu, non bloquant. Les répliques passent
+## par une FILE : jamais deux bannières superposées (intro puis réplique de classe, phases…).
+## `raw` : texte déjà entre guillemets ; `first` : prioritaire (intro, passe devant la file).
+var _bdlg_queue: Array = []
+var _bdlg_busy := false
+func _boss_say(bname: String, text: String, raw := false, first := false) -> void:
+	var line := [bname, text if raw else "« %s »" % text]
+	if first:
+		_bdlg_queue.push_front(line)
+	else:
+		_bdlg_queue.append(line)
+	while _bdlg_queue.size() > 4:            # rafale : on garde les plus récentes
+		_bdlg_queue.remove_at(1)
+	_bdlg_pump()
+
+func _bdlg_pump() -> void:
+	if _bdlg_busy or _bdlg_queue.is_empty():
+		return
+	# Pendant la cinématique d'éveil (carte portrait + nom en bas à gauche, ~2,6 s), on patiente :
+	# les deux cartes occupaient le même bas d'écran.
+	var ab = _room.get_active_boss() if (_room and is_instance_valid(_room) and _room.has_method("get_active_boss")) else null
+	if ab != null and bool(ab.get("_in_intro")):
+		get_tree().create_timer(0.3).timeout.connect(_bdlg_pump)
+		return
+	_bdlg_busy = true
+	var line: Array = _bdlg_queue.pop_front()
 	if _bdlg == null or not is_instance_valid(_bdlg):
 		_build_boss_dialog()
-	_bdlg_name.text = bname
-	_bdlg_text.text = "« %s »" % text
+	_bdlg_name.text = str(line[0])
+	_bdlg_name.visible = str(line[0]) != ""
+	_bdlg_text.text = str(line[1])
 	# Portrait discret : illustration dédiée du boss (lisible en petit) sinon repli sur le sprite.
 	var b = _room.get_active_boss() if (_room and _room.has_method("get_active_boss")) else null
 	if b != null:
@@ -978,9 +1064,13 @@ func _boss_say(bname: String, text: String) -> void:
 		_bdlg_tw.kill()
 	_bdlg_tw = create_tween()
 	_bdlg_tw.tween_property(_bdlg_panel, "modulate:a", 1.0, 0.25)
-	_bdlg_tw.tween_interval(3.6)
-	_bdlg_tw.tween_property(_bdlg_panel, "modulate:a", 0.0, 0.5)
-	_bdlg_tw.tween_callback(func(): if is_instance_valid(_bdlg): _bdlg.visible = false)
+	# Durée de lecture proportionnelle au texte (intro longue ≈ 7 s, réplique courte ≈ 3,6 s).
+	_bdlg_tw.tween_interval(clampf(1.2 + _bdlg_text.text.length() / 22.0, 3.6, 9.0))
+	_bdlg_tw.tween_property(_bdlg_panel, "modulate:a", 0.0, 0.4)
+	_bdlg_tw.tween_callback(func():
+		if is_instance_valid(_bdlg): _bdlg.visible = false
+		_bdlg_busy = false
+		_bdlg_pump())
 
 func _grant_free_relic() -> void:
 	var relic := GameData.random_relic(_player.relics, _player.capped_relics())
@@ -1114,6 +1204,16 @@ func _open_shop() -> void:
 		vbox.add_child(b)
 		if first_btn == null:
 			first_btn = b
+	# (PB5-A) Échap / Start / B ferment la BOUTIQUE (et seulement elle). Sans ce raccourci, la
+	# touche remontait jusqu'à Main._unhandled_input -> le menu pause s'ouvrait par-dessus.
+	var evs: Array = []
+	for act in ["pause", "ui_cancel"]:
+		var ev := InputEventAction.new(); ev.action = act
+		evs.append(ev)
+	var sc := Shortcut.new()
+	sc.events = evs
+	panel.close.shortcut = sc
+	panel.close.shortcut_in_tooltip = false
 	panel.close.pressed.connect(func():
 		layer.queue_free()
 		_shop_open = false

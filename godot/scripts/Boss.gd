@@ -645,6 +645,7 @@ func start_intro() -> void:
 		box.add_theme_constant_override("separation", 14)
 		box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		box.offset_left = 44; box.offset_top = -150; box.offset_bottom = -50
+		box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.modulate.a = 0.0
 		if GameData.has_boss_portrait(world_idx):
@@ -657,6 +658,7 @@ func start_intro() -> void:
 			var tr := TextureRect.new()
 			tr.texture = load(GameData.boss_portrait_path(world_idx))
 			tr.custom_minimum_size = Vector2(96, 96)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE        # (PB1) sinon taille = image 512² -> carte démesurée
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # portrait lisse 512² réduit -> anti-crénelage
 			frame.add_child(tr)
