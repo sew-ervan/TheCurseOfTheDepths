@@ -368,18 +368,28 @@ func _spawn_secret_wall(center: Vector2, rng: RandomNumberGenerator) -> void:
 	shape.size = size
 	col.shape = shape
 	body.add_child(col)
-	var vis := ColorRect.new()               # pierre fissurée (visuellement distincte)
-	vis.color = Color(0.3, 0.28, 0.24)
-	vis.size = size
-	vis.position = -size * 0.5
+	# (PB2) Visuel : le MÊME bloc de pierre que les piliers, mais FISSURÉ (secret_wall.png, généré par
+	# tools/gen_secret_wall.gd) — remplace l'ancien carré uni + 3 barres sombres (ébauche).
+	var vis := Sprite2D.new()
+	vis.texture = load("res://assets/textures/secret_wall.png")
+	vis.scale = size / 64.0
+	vis.flip_h = rng.randf() < 0.5               # variété d'une salle à l'autre
 	body.add_child(vis)
-	for i in 3:                              # quelques fissures
-		var crack := ColorRect.new()
-		crack.color = Color(0.12, 0.1, 0.09)
-		crack.size = Vector2(6, rng.randf_range(30, 80))
-		crack.position = Vector2(rng.randf_range(-45, 40), rng.randf_range(-45, 0))
-		crack.rotation = rng.randf_range(-0.6, 0.6)
-		body.add_child(crack)
+	# Indice discret : quelques grains de poussière tombent des fissures.
+	var dust := CPUParticles2D.new()
+	dust.amount = maxi(1, int(4 * GameData.particle_scale()))
+	dust.lifetime = 1.4
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2(size.x * 0.35, 4)
+	dust.position = Vector2(0, -size.y * 0.15)
+	dust.direction = Vector2.DOWN
+	dust.spread = 10.0
+	dust.gravity = Vector2(0, 60)
+	dust.initial_velocity_min = 5.0; dust.initial_velocity_max = 15.0
+	dust.scale_amount_min = 1.5; dust.scale_amount_max = 2.5
+	dust.color = Color(0.7, 0.65, 0.55, 0.7)
+	body.add_child(dust)
+	GameData.add_occluder(body, size)            # ombre portée comme les piliers
 	add_child(body)
 	_secret_walls.append({"center": center, "body": body, "broken": false})
 
