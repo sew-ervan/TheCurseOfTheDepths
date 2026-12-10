@@ -50,15 +50,16 @@ sprite OG n'est remplacé ; aucune conversion massive.
 - 🔨 Phase 0 (fin) : FAIT 2026-12-10 : chiffres de dégâts 3D (Label3D face caméra, réglage « chiffres de
   dégâts » respecté). RESTE : jouer le duel complet en NEXT ; projectiles boss
   spécifiques en 3D. *Terminé quand* : combat complet jouable sans perte d'information vs OG.
-- 🔨 Phase 1 : FAIT 2026-12-10 : **Roi Liche** (monde 2 : liche flottante, robe en lambeaux, crâne aux
+- ✅ Phase 1 (modèles) : FAIT 2026-12-10, TOUS les boss : **Roi Liche** (monde 2 : liche flottante, robe en lambeaux, crâne aux
   orbites glacées, couronne de fer, bâton à orbe, cercle runique ; capture 720p vérifiée), **Reine
   Démoniaque** (monde 3 : ailes membraneuses battantes, cornes, trident enflammé, queue) et **Roi Golem**
   (monde 4 : blocs de pierre moussue, fissures de lave qui s'embrasent en désespoir, démarche lourde,
   couronne de cristaux), **Aetherax** (monde 5 : spectre cosmique étoilé, orbes et anneau-serpent en
   orbite = la boucle) et **Le Créateur** (monde 6 : statue d'or sans visage, bras ouverts, auréole
-  rayonnante qui tourne) ; captures 720p vérifiées. RESTE :
-  L'Ombre Primordiale, Le Reflet + forme finale du Créateur (un par un ; chaque boss reste OG tant que son
-  modèle n'existe pas). *Dépend* : Phase 0 validée.
+  rayonnante qui tourne ; sa **Forme Finale** se transforme en place : ×1.6, or rosé, auréole magenta,
+  caméra qui recule), **L'Ombre Primordiale** (monde 7 : l'ombre du Créateur, matière de nuit, lueurs
+  violettes, lambeaux d'ombre en orbite) et **Le Reflet** (monde nocturne : TON héros, de ta classe,
+  à taille de boss et corrompu en violet) ; captures 720p vérifiées. RESTE (🟡) : jouer chaque duel en NEXT.
 - ⬜ Phase 2 : salles normales (portes, coffres, pièges, hazards, butin) → le pont doit exposer
   l'environnement de salle (aujourd'hui : acteurs + télégraphes seulement).
 - ⬜ Phase 3 : hub + forge en 3D ; Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé

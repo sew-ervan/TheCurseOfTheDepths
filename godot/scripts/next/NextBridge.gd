@@ -46,6 +46,9 @@ static func sample(world: Node) -> Dictionary:
 			d["guard"] = bool(e.get("_guarding"))
 			d["desperate"] = bool(e.get("_desperate"))
 			d["intro"] = bool(e.get("_in_intro"))
+			d["reflection"] = bool(e.get("reflection"))
+			d["rcls"] = int(e.get("reflection_class"))
+			d["final"] = bool(e.get("_second_form"))
 			d["active"] = bool(e.get("active"))
 			d["attacking"] = float(e.get("_atk_anim_t")) > 0.0
 			d["enraged"] = bool(e.get("_enraged"))

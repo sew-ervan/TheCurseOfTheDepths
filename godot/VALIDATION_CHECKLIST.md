@@ -132,3 +132,5 @@ d'ajuster précisément).
       Roi Golem 3D (pas lourds, fissures qui s'embrasent en désespoir).
 - [ ] NEXT : F10 → monde 5 → Aetherax 3D (orbes + anneau en orbite, s'emballent en désespoir) ;
       monde 6 → Le Créateur 3D (auréole qui tourne, lévitation).
+- [ ] NEXT : monde 7 → L'Ombre Primordiale 3D ; Créateur vaincu une 1re fois → le modèle grandit
+      et vire au magenta SANS saut, caméra qui recule ; monde nocturne → Le Reflet = ton héros corrompu.
