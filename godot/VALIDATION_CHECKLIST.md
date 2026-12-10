@@ -136,3 +136,7 @@ d'ajuster précisément).
       et vire au magenta SANS saut, caméra qui recule ; monde nocturne → Le Reflet = ton héros corrompu.
 - [ ] NEXT : chaque boss tire SON projectile 3D (Liche = glace, Reine = feu, Golem = roche…) ;
       tirs hostiles bien lisibles pour l'esquive ; flèches de l'archer orientées.
+- [ ] NEXT Phase 2 : Réglages › Rendu = NEXT dès la salle de départ → salles normales en 3D (murs,
+      portes, herses qui se lèvent au nettoyage, seuils verts, piliers, pièges, caisses, coffres
+      qui s'ouvrent, butin) ; un pilier devant le héros devient translucide ; boutique / trésor /
+      pacte → retour automatique à l'image OG, puis 3D à nouveau dans la salle suivante.

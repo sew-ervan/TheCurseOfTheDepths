@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## SCÈNE 3D du NEXT Mode (Option A) : couche de RENDU indépendante posée sur la simulation 2D.
-## - Ne s'active que si : réglage Rendu = NEXT, partie SOLO, salle avec un boss DONT LE MODÈLE 3D
-##   EXISTE (Phase 0 : Roi Gobelin). Sinon : rien n'est créé, l'image OG reste affichée telle quelle.
+## - Ne s'active que si : réglage Rendu = NEXT, partie SOLO, et (salle dont TOUT le contenu est
+##   représentable en 3D — Phase 2, cf. NextBridge.room_supported — ou boss DONT LE MODÈLE 3D
+##   EXISTE). Sinon : rien n'est créé, l'image OG reste affichée telle quelle.
 ## - Activée : la 2D du monde est masquée (la SIMULATION continue de tourner, intacte : collisions,
 ##   IA, réseau, sauvegardes), le HUD (CanvasLayers) reste visible par-dessus, et une SubViewport 3D
 ##   (monde 3D PROPRE, own_world_3d) affiche l'arène + les acteurs synchronisés via NextBridge.
@@ -11,6 +12,7 @@ extends CanvasLayer
 const Bridge := preload("res://scripts/next/NextBridge.gd")
 const Actor := preload("res://scripts/next/NextActor.gd")
 const FLOOR_SHADER := preload("res://scripts/next/next_floor.gdshader")
+const RoomRender := preload("res://scripts/next/NextRoom.gd")
 
 ## Boss disposant d'un modèle 3D (indice de monde) : 0 Roi Gobelin (Phase 0), 1 Roi Liche (Phase 1).
 const BOSS_MODELS := [0, 1, 2, 3, 4, 5, 6]   # + Le Reflet (drapeau « reflection », tout monde)
@@ -26,6 +28,10 @@ var _cam: Camera3D
 var _actors := {}              # key -> NextActor
 var _hazards := {}             # key -> MeshInstance3D
 var _cam_focus := Vector3.ZERO
+var _room3d: Node3D = null     # décor de salle (Phase 2) ; null en arène de boss générique
+var _room_id := 0              # salle rendue (reconstruction au changement de salle)
+var _room_node: Node = null
+var _skip_walls := false       # les vrais murs (avec portes) viennent du décor de salle
 
 func _ready() -> void:
 	layer = -1                 # sous le HUD et les menus ; la 2D du monde est masquée pendant l'activité
@@ -46,16 +52,34 @@ func _process(delta: float) -> void:
 	var w := _world()
 	var want := false
 	var snap := {}
+	var room: Node = null
+	var room_ok := false
 	if GameData.render_mode == GameData.RenderMode.NEXT and w != null and not NetManager.active:
 		snap = Bridge.sample(w)
+		room = w.get("_room")
+		# Phase 2 : toute salle dont le contenu est ENTIÈREMENT représentable en 3D.
+		room_ok = Bridge.room_supported(room)
+		want = room_ok
 		for e in snap.entities:
 			if e.kind == "boss" and (boss_has_model(int(e.get("world", -1))) or bool(e.get("reflection", false))):
 				want = true
+	# Changement de salle : on reconstruit le décor (la salle précédente est libérée).
+	if _active and want and room != null and room.get_instance_id() != _room_id:
+		_deactivate()
+	_skip_walls = room_ok
 	if want and not _active:
 		_activate(w, snap)
+		_room_node = room
+		_room_id = room.get_instance_id() if room != null else 0
+		if room_ok:
+			_room3d = RoomRender.new()
+			_root3d.add_child(_room3d)
+			_room3d.build(Bridge.room_layout(room), _biome_color(int(snap.world)))
 	elif not want and _active:
 		_deactivate()
 	if _active:
+		if _room3d and is_instance_valid(_room_node):
+			_room3d.sync(Bridge.room_props(_room_node), delta, _hero_pos())
 		_sync(snap, delta)
 
 func _activate(w: Node, snap: Dictionary) -> void:
@@ -100,6 +124,9 @@ func _deactivate() -> void:
 	_cam = null
 	_actors.clear()
 	_hazards.clear()
+	_room3d = null
+	_room_node = null
+	_room_id = 0
 
 func _exit_tree() -> void:
 	if _active:
@@ -151,7 +178,7 @@ func _build_arena(room: Rect2, w: int) -> void:
 	wall_mat.albedo_color = _biome_color(w).darkened(0.35)
 	wall_mat.roughness = 0.95
 	var h := 2.2
-	for side in 4:
+	for side in (0 if _skip_walls else 4):   # salle réelle : murs à portes construits par NextRoom
 		var horiz := side < 2
 		var bm := BoxMesh.new()
 		bm.size = Vector3(size_m.x + 1.0, h, 0.6) if horiz else Vector3(0.6, h, size_m.y + 1.0)
@@ -273,3 +300,11 @@ func _sync_hazards(list: Array) -> void:
 			if is_instance_valid(_hazards[k]):
 				_hazards[k].queue_free()
 			_hazards.erase(k)
+
+## Position 3D du héros local (pour le fondu des piliers qui le masqueraient).
+func _hero_pos() -> Vector3:
+	for k in _actors:
+		var a = _actors[k]
+		if is_instance_valid(a) and a.kind == "player":
+			return a.position
+	return Vector3.INF
