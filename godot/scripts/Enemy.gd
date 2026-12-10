@@ -12,6 +12,7 @@ const ENEMY_SCENE := preload("res://scenes/enemies/Enemy.tscn")
 
 ## Affixes : traits aléatoires qui varient les combats et haussent la difficulté.
 enum Affix { NONE, SWIFT, EXPLOSIVE, VAMPIRIC, SHIELDED }
+const AFFIX_BLAST_R := 120.0   # rayon de la détonation des ennemis explosifs (dégâts = cercle affiché)
 
 ## Profil comportemental (IA) par type d'ennemi. Les profils sont générés HORS LIGNE par
 ## l'outil Go (tools/ai) -> assets/data/ai_profiles.json, puis consommés par AIBrain à
@@ -626,22 +627,13 @@ func _affix_explode() -> void:
 		if is_multiplayer_authority():
 			var cw := get_tree().get_first_node_in_group("coop_world")
 			if cw and cw.has_method("explosion_hit"):
-				cw.explosion_hit(global_position, 120.0, int(damage * 1.5))
+				cw.explosion_hit(global_position, AFFIX_BLAST_R, int(damage * 1.5))
 		return
 	# Solo : éclat local + dégâts au(x) joueur(s) proche(s).
-	var flash := Sprite2D.new()
-	flash.texture = GameData.light_texture()
-	flash.modulate = Color(1.0, 0.55, 0.2, 0.9)
-	flash.scale = Vector2(5.0, 5.0)
-	flash.global_position = global_position
-	flash.z_index = 40
-	parent.add_child(flash)
-	var tw := flash.create_tween()
-	tw.tween_property(flash, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(flash.queue_free)
-	GameData.spawn_shockwave(parent, global_position)   # distorsion d'onde de choc
+	# (PB4) animation d'explosion commune (rayon affiché = rayon des dégâts ci-dessous).
+	preload("res://scripts/fx/BombFx.gd").explode(parent, global_position, AFFIX_BLAST_R, "volatile")
 	for p in get_tree().get_nodes_in_group("players"):
-		if p.global_position.distance_to(global_position) < 120.0 and p.has_method("take_damage") and not p.is_invincible():
+		if p.global_position.distance_to(global_position) < AFFIX_BLAST_R and p.has_method("take_damage") and not p.is_invincible():
 			p.take_damage(int(damage * 1.5), (p.global_position - global_position).normalized() * 300.0)
 
 func _clamp_to_room() -> void:

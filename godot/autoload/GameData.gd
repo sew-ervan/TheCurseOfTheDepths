@@ -1524,14 +1524,19 @@ var next_active := false
 var next_blasts: Array = []
 
 func _note_blast(world_pos: Vector2) -> void:
+	note_blast(world_pos, 0.0, "")
+
+## (PB4) Explosion pour la couche NEXT, avec son RAYON de dégâts (px) et son type (couleur).
+func note_blast(world_pos: Vector2, radius: float, kind: String) -> void:
 	var now := Time.get_ticks_msec()
 	next_blasts = next_blasts.filter(func(b): return now - int(b.t) < 1000)
 	if next_blasts.size() < 24:
-		next_blasts.append({"pos": world_pos, "t": now})
+		next_blasts.append({"pos": world_pos, "t": now, "radius": radius, "kind": kind})
 
 ## Onde de choc à une position du MONDE (convertie en coordonnées écran). Brève distorsion.
-func spawn_shockwave(world_node: Node, world_pos: Vector2) -> void:
-	_note_blast(world_pos)
+func spawn_shockwave(world_node: Node, world_pos: Vector2, note := true) -> void:
+	if note:
+		_note_blast(world_pos)
 	if next_active:
 		return
 	if not shaders_enabled or world_node == null:

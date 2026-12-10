@@ -411,6 +411,34 @@ func _make_prop(kind: String, it: Dictionary) -> Node3D:
 			_mesh_at(n, _sphere(0.24), _mat(Color(0.1, 0.1, 0.12), 0.4, 0.3), Vector3(0, 0.24, 0))
 			var fuse := _mesh_at(n, _sphere(0.06), _glow(Color(1.0, 0.5, 0.15), 4.0), Vector3(0, 0.52, 0))
 			fuse.name = "fuse"
+			# (PB4) corps à part (rebond de pose / gonflement) + cercle de danger au RAYON EXACT des
+			# dégâts, affiché pendant l'alerte (même lecture que l'OG : la zone vue = la hitbox).
+			var r: float = float(it.get("radius", 240.0)) / Bridge.PX_PER_M
+			var ring := MeshInstance3D.new()
+			var tor := TorusMesh.new(); tor.inner_radius = r - 0.06; tor.outer_radius = r; tor.rings = 48; tor.ring_segments = 6
+			ring.mesh = tor
+			var rm := _glow(Color(1.0, 0.3, 0.2), 2.5)
+			rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			ring.material_override = rm
+			ring.position.y = 0.04
+			ring.scale = Vector3(1, 0.2, 1)
+			ring.name = "ring"
+			ring.visible = false
+			n.add_child(ring)
+			var disc := MeshInstance3D.new()
+			var pm := PlaneMesh.new(); pm.size = Vector2(r * 2.0, r * 2.0)
+			disc.mesh = pm
+			var dm := StandardMaterial3D.new()
+			dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			dm.albedo_texture = GameData.light_texture()
+			dm.albedo_color = Color(1.0, 0.25, 0.15, 0.0)
+			disc.material_override = dm
+			disc.position.y = 0.03
+			disc.name = "disc"
+			n.add_child(disc)
+			n.set_meta("age", 0.0)
 	n.position = Bridge.to_3d(it.pos)
 	return n
 
@@ -430,7 +458,21 @@ func _update_prop(kind: String, n: Node3D, it: Dictionary, delta: float) -> void
 			# Mèche qui clignote de plus en plus vite avant l'explosion (même lecture que l'OG).
 			var f: float = it.fuse
 			n.get_node("fuse").visible = int(_t * (6.0 + (1.6 - f) * 14.0)) % 2 == 0
-			n.scale = Vector3.ONE * (1.0 + 0.12 * maxf(0.0, 0.6 - f))
+			# pose : chute + rebond (0,2 s) ; alerte : gonflement + tremblement, cercle de danger.
+			var age: float = float(n.get_meta("age", 0.0)) + delta
+			n.set_meta("age", age)
+			var drop := clampf(age / 0.2, 0.0, 1.0)
+			var y := (1.0 - (1.0 - pow(1.0 - drop, 3.0))) * 0.45 + sin(drop * PI) * (1.0 - drop) * 0.2
+			var w := clampf((0.6 - f) / 0.6, 0.0, 1.0)
+			var sw := 1.0 + 0.18 * w + (0.05 * sin(_t * 40.0) if w > 0.0 else 0.0)
+			for c in n.get_children():
+				if c.name != "ring" and c.name != "disc":
+					c.position.y = (0.24 if c.name != "fuse" else 0.52) * sw + y
+					c.scale = Vector3.ONE * sw
+			var ring: MeshInstance3D = n.get_node("ring")
+			ring.visible = w > 0.0
+			(ring.material_override as StandardMaterial3D).albedo_color.a = 0.45 + 0.4 * (0.5 + 0.5 * sin(_t * 26.0))
+			(n.get_node("disc").material_override as StandardMaterial3D).albedo_color.a = 0.28 * w
 
 ## Pilier ENTRE la caméra (3/4, au sud) et le héros : il devient translucide pour ne jamais cacher
 ## le héros (la 2D, vue de dessus, n'a pas ce problème -> aucune perte d'information en NEXT).

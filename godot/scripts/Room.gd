@@ -36,6 +36,9 @@ var _altar: Dictionary = {}        # {center, node, used}  pacte (salle démonia
 var _spikes: Array = []            # [{rect}]  pièges à pics (dégâts au contact)
 var _spike_cd := 0.0
 var _bombs_active: Array = []      # [{node, pos, fuse}] bombes posées par le joueur
+const BOMB_FX := preload("res://scripts/fx/BombFx.gd")
+const BOMB_FUSE := 1.6                 # mèche (s)
+const BOMB_RADIUS := 240.0             # rayon des dégâts (px) = cercle de danger affiché
 var _secret_walls: Array = []      # [{center, body, broken}] murs cassables (secret)
 var _poison: Array = []            # [{center, radius}] flaques de poison (DoT)
 var _turrets: Array = []           # [{pos, cd}] tourelles qui tirent
@@ -821,24 +824,20 @@ func _handle_bombs(delta: float) -> void:
 	for i in range(_bombs_active.size() - 1, -1, -1):
 		var b = _bombs_active[i]
 		b.fuse -= delta
-		var fast: float = 6.0 if b.fuse < 0.6 else 3.0
-		b.node.modulate = Color(1, 0.3, 0.3) if int(b.fuse * fast) % 2 == 0 else Color.WHITE
+		b.node.set_fuse(b.fuse)                   # (PB4) mèche / alerte / cercle de danger dessinés par BombFx
 		if b.fuse <= 0.0:
-			_explode(b.pos, 240.0)
+			_explode(b.pos, BOMB_RADIUS)
 			b.node.queue_free()
 			_bombs_active.remove_at(i)
 
 func _place_bomb(pos: Vector2) -> void:
-	var node := ColorRect.new()
-	node.color = Color(0.1, 0.1, 0.12)
-	node.size = Vector2(44, 44)
-	node.position = pos - Vector2(22, 22)
-	node.z_index = 5
-	add_child(node)
-	_bombs_active.append({"node": node, "pos": pos, "fuse": 1.6})
+	# (PB4) Bombe animée (pose + rebond, mèche, alerte au rayon EXACT des dégâts) — visuel seul.
+	var node: Node2D = BOMB_FX.make_bomb(self, pos, BOMB_FUSE, BOMB_RADIUS)
+	_bombs_active.append({"node": node, "pos": pos, "fuse": BOMB_FUSE})
 
 func _explode(pos: Vector2, radius: float) -> void:
-	_explosion_fx(pos)
+	BOMB_FX.explode(self, pos, radius, "bomb")   # (PB4) même frame que les dégâts ci-dessous
+	GameData.play_sfx("sfx_explosion", -2.0)
 	if player and is_instance_valid(player):
 		player.shake(14.0)             # grosse secousse à l'explosion (réglage gameplay)
 	GameData.rumble(0.6, 0.9, 0.35)    # vibration forte à l'explosion
@@ -860,19 +859,6 @@ func _explode(pos: Vector2, radius: float) -> void:
 	# Risque : la bombe blesse aussi le poseur s'il reste trop près.
 	if player.global_position.distance_to(pos) < radius * 0.5 and not player.is_invincible():
 		player.take_damage(20, (player.global_position - pos).normalized() * 300.0)
-
-func _explosion_fx(pos: Vector2) -> void:
-	var p := CPUParticles2D.new()
-	p.position = pos
-	p.one_shot = true; p.emitting = true; p.amount = maxi(1, int(24 * GameData.particle_scale())); p.lifetime = 0.5
-	p.explosiveness = 1.0; p.spread = 180.0
-	p.initial_velocity_min = 120.0; p.initial_velocity_max = 380.0
-	p.gravity = Vector2.ZERO
-	p.scale_amount_min = 3.0; p.scale_amount_max = 6.0
-	p.color = Color(1, 0.6, 0.2)
-	p.finished.connect(p.queue_free)
-	add_child(p)
-	GameData.play_sfx("hit")
 
 func _check_spikes(delta: float) -> void:
 	if _spike_cd > 0.0:
