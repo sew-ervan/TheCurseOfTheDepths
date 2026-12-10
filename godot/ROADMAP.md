@@ -21,7 +21,13 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
 - ✅ #5 Onboarding (écran de commandes au 1er campement, persisté `tutorial_seen`, rejouable via Réglages) + écran de stats de fin de run (monde/NG+, kills+élites, salles, or, dégâts subis, temps ; suivi dans GameData.run_stats). FAIT.
 - ✅ #6 Localisation FR/EN complète (gameplay) : HUD, toasts coffre/relique/pacte, boutique, noms de salles (types + biome/préfixe procéduraux), textes coop, et intros de boss (lore traduit, twist « You are the curse » préservé). FAIT.
 - ✅ #7 Équilibrage + patterns de boss variés : correction majeure du scaling NG+ des boss (était ×1.4 PAR monde = exponentiel dès la 1re descente ; désormais ×1.4 par PALIER NG+). Patterns signature par boss (visé/anneau/spirale/double anneau/charge/2ᵉ forme). Textures projectile SFML réintégrées (spritesheet orbe, blend additif). FAIT. (Fine-tuning classes/économie laissé au playtest.)
-- 🟡 #8 Coop robustesse : anti-softlock sur déconnexion (levier auto-tiré → porte du voisin ouverte, réanimation annulée, perso figé retiré) + message dédié « hôte parti » + visée manette. FAIT & validé (2 instances). RESTE (gros chantier, reporté) : drop-in mid-donjon (incompatible avec le layout salle-par-joueur figé au départ) et migration d'hôte transparente (impossible en ENet client-serveur sans refonte).
+- 🟡 #8 Coop robustesse : anti-softlock sur déconnexion (levier auto-tiré → porte du voisin ouverte, réanimation annulée, perso figé retiré) + message dédié « hôte parti » + visée manette. FAIT & validé (2 instances). **Test réseau automatisé (2026-12-10)** : `tools/test_coop_drop.gd`
+  (2 processus, localhost, vrais Main/NetManager/mondes coop), 4 scénarios FAILS 0 — invité qui QUITTE
+  en pleine salle (mode énigmes) : leviers de sa salle tirés, portes de la salle de l'hôte OUVERTES,
+  réanimation annulée, perso retiré, partie continue ; invité dont le processus est TUÉ : idem, détecté
+  en ~9 s (délai ENet) ; mode partagé : perso retiré ; HÔTE qui quitte : invité ramené au menu avec
+  l'écran « hôte parti », monde nettoyé, session fermée, pas de pause figée. Contre-épreuve (protections
+  désactivées) = 9 FAIL. RESTE (gros chantier, reporté) : drop-in mid-donjon (incompatible avec le layout salle-par-joueur figé au départ) et migration d'hôte transparente (impossible en ENet client-serveur sans refonte).
 - ✅ **Export builds Godot (Win/Linux)** : `export_presets.cfg` (presets « Windows Desktop » +
   « Linux », PCK embarqué = fichier unique) ; templates 4.7 installés ; builds générés dans
   `dist/windows/The Curse of the Depths.exe` et `dist/linux/The Curse of the Depths.x86_64`
@@ -34,6 +40,11 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   RELEASE 4.7 (et différents du template debug) → `OS.is_debug_build()` = faux → `dev_tools_enabled()`
   = faux. (Les binaires release ignorent `--script` : pas de sonde possible dedans ; la même sonde
   sur l'éditeur debug ouvre bien l'écran F10 → contrôle positif.)
+  **Rebuild 2026-12-10 (2)** (code `c4c4885`, cohérence de run) : Windows + Linux ré-exportés, démarrent
+  et quittent proprement (Windows natif, Linux via WSL), toujours identiques au template RELEASE (F10
+  absent). Contenu PROUVÉ : le pack des deux binaires, ouvert depuis un projet vide, contient les
+  nouveaux identifiants (`start_new_run`, `capped_relics`, `_confirm_restart_run`, `sandbox`…) —
+  contre-épreuve : un identifiant inexistant n'est pas trouvé ; `tools/` absent du pack.
 
 ## 🎨 Reste — bloqué par de l'art (câblage prêt)
 - ✅ Sprites Berserker/Rôdeur/Paladin + monstre mage (Sorcier) : basés sur du VRAI
