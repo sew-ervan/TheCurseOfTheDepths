@@ -71,8 +71,6 @@ sprite OG n'est remplacé ; aucune conversion massive.
   → repli OG automatique (`room_supported`), aucune perte d'information. `tools/check_next_rooms.gd`
   (12 vérifs) FAILS 0 ; captures 720p. RESTE (🟡) : jouer des salles en NEXT ; modéliser marchand,
   casino, piédestal, autel, énigme, portail (puis plus aucun repli OG).
-  Ancienne note : le pont devait exposer
-  l'environnement de salle (aujourd'hui : acteurs + télégraphes seulement).
 - ⬜ Phase 3 : hub + forge en 3D ; Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé
   des clients — reste à lever la restriction solo et tester).
 - ⬜ Mobile : NEXT désactivé par défaut sur Android (budget GPU) ; à réévaluer après mesures.
