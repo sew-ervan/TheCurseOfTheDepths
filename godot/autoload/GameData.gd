@@ -1775,6 +1775,74 @@ func load_meta() -> void:
 				var r := String(wr.get(wt, ""))
 				weapon_rune[wt] = r if (r == "" or r in RUNE_IDS) else ""
 
+# ------------------------------------------------------------------ transfert de progression
+## Code de TRANSFERT (PC <-> mobile, ou changement de machine) : la progression méta (or, forge,
+## succès, stats, lore) en texte copiable. Format « CDP1.<base64 deflate>.<8 hex> » ; le suffixe
+## détecte une copie tronquée/altérée par erreur (ce n'est PAS un anti-triche : la sauvegarde locale
+## est de toute façon relue avec bornes par load_meta). Les RÉGLAGES ne voyagent pas (propres à
+## l'appareil : tactile d'un côté, souris de l'autre). La run en cours non plus (session locale).
+const TRANSFER_PREFIX := "CDP1"
+const TRANSFER_MAX_BYTES := 65536
+
+func export_progress_code() -> String:
+	save_meta()
+	var raw := FileAccess.get_file_as_bytes(META_PATH)
+	if raw.is_empty():
+		# Pas encore de fichier (premier lancement / bac à sable) : on sérialise l'état en mémoire.
+		raw = _meta_config().encode_to_text().to_utf8_buffer()
+	var packed := raw.compress(FileAccess.COMPRESSION_DEFLATE)
+	var b64 := Marshalls.raw_to_base64(packed)
+	return "%s.%d.%s.%s" % [TRANSFER_PREFIX, raw.size(), b64, b64.sha256_text().substr(0, 8)]
+
+## Importe un code. Renvoie "" si OK, sinon une clé d'erreur localisée. Sauvegarde l'ancienne
+## progression dans meta.cfg.bak AVANT de la remplacer (retour arrière possible).
+func import_progress_code(code: String) -> String:
+	var parts := code.strip_edges().replace("\n", "").replace(" ", "").split(".")
+	if parts.size() != 4 or parts[0] != TRANSFER_PREFIX:
+		return "transfer_err_format"
+	var size := int(parts[1])
+	if size <= 0 or size > TRANSFER_MAX_BYTES:
+		return "transfer_err_format"
+	if parts[2].sha256_text().substr(0, 8) != parts[3]:
+		return "transfer_err_damaged"
+	var raw := Marshalls.base64_to_raw(parts[2]).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	if raw.size() != size:
+		return "transfer_err_damaged"
+	var c := ConfigFile.new()
+	if c.parse(raw.get_string_from_utf8()) != OK or not c.has_section("meta"):
+		return "transfer_err_damaged"
+	if dev_run or sandbox:
+		return "transfer_err_locked"      # tests / raccourcis DEV : jamais d'écriture réelle
+	if FileAccess.file_exists(META_PATH):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(META_PATH),
+			ProjectSettings.globalize_path(META_PATH + ".bak"))
+	if c.save(META_PATH) != OK:
+		return "transfer_err_write"
+	load_meta()                            # relecture BORNÉE (types, plafonds) du contenu importé
+	return ""
+
+## État méta en mémoire -> ConfigFile (même format que save_meta), pour l'export sans fichier.
+func _meta_config() -> ConfigFile:
+	var c := ConfigFile.new()
+	c.set_value("meta", "gold", meta_gold)
+	c.set_value("meta", "max_loop", max_loop)
+	c.set_value("meta", "tutorial_seen", tutorial_seen)
+	c.set_value("meta", "unlocks", unlocks)
+	c.set_value("meta", "daily_scores", daily_scores)
+	c.set_value("meta", "achievements", achievements)
+	c.set_value("meta", "meta_stats", meta_stats)
+	c.set_value("meta", "earned_titles", earned_titles)
+	c.set_value("meta", "active_title", active_title)
+	c.set_value("meta", "found_lore", found_lore)
+	for k in meta_upgrades:
+		c.set_value("upgrades", k, meta_upgrades[k])
+	c.set_value("forge", "shards", meta_shards)
+	c.set_value("forge", "tier", forge_tier)
+	c.set_value("forge", "extra_relics", forge_extra_relics)
+	c.set_value("forge", "mastery", weapon_mastery)
+	c.set_value("forge", "runes", weapon_rune)
+	return c
+
 # ------------------------------------------------------------------ forgeron (upgrades)
 func upgrade_cost(key: String) -> int:
 	return UPGRADE_DEFS[key]["base"] * (meta_upgrades[key] + 1)
@@ -2733,6 +2801,17 @@ const STRINGS := {
 	"touch_btn_dash": {"fr": "Esquive", "en": "Dash"},
 	"touch_btn_active_item": {"fr": "Objet", "en": "Item"},
 	"touch_btn_generic": {"fr": "bouton", "en": "button"},
+	"transfer_title": {"fr": "Transférer ma progression", "en": "Transfer my progress"},
+	"transfer_help": {"fr": "Copie ton code ici, colle-le sur l'autre appareil (PC ou mobile).\nOr, forge, succès et stats sont transférés ; les réglages restent propres à chaque appareil.", "en": "Copy your code here, paste it on the other device (PC or mobile).\nGold, forge, achievements and stats are transferred; settings stay per device."},
+	"transfer_copy": {"fr": "Copier mon code", "en": "Copy my code"},
+	"transfer_paste": {"fr": "Coller un code", "en": "Paste a code"},
+	"transfer_copied": {"fr": "Code copié dans le presse-papiers", "en": "Code copied to clipboard"},
+	"transfer_confirm": {"fr": "Remplacer ta progression par celle du code ?\n(L'actuelle est gardée en secours : meta.cfg.bak)", "en": "Replace your progress with the code's?\n(The current one is kept as backup: meta.cfg.bak)"},
+	"transfer_ok": {"fr": "Progression importée", "en": "Progress imported"},
+	"transfer_err_format": {"fr": "Ce n'est pas un code de progression valide", "en": "This is not a valid progress code"},
+	"transfer_err_damaged": {"fr": "Code incomplet ou abîmé : recopie-le en entier", "en": "Code incomplete or damaged: copy it again in full"},
+	"transfer_err_locked": {"fr": "Import impossible pendant une partie de test", "en": "Import unavailable during a test run"},
+	"transfer_err_write": {"fr": "Écriture impossible (stockage plein ?)", "en": "Could not write (storage full?)"},
 	"opt_render_mode": {"fr": "Rendu", "en": "Rendering"},
 	"render_og": {"fr": "OG — 2D d'origine", "en": "OG — original 2D"},
 	"render_next": {"fr": "NEXT — 3D (prototype : salle du boss)", "en": "NEXT — 3D (prototype: boss room)"},

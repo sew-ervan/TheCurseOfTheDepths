@@ -104,7 +104,23 @@ func _pos(id: String) -> Vector2:
 	var n: Vector2 = GameData.touch_layout.get(id, DEFAULTS[id])
 	if GameData.touch_left_handed and not GameData.touch_layout.has(id):
 		n.x = 1.0 - n.x
-	return Vector2(n.x * _canvas.size.x, n.y * _canvas.size.y)
+	var s := _safe_rect()
+	return s.position + Vector2(n.x * s.size.x, n.y * s.size.y)
+
+## Zone SÛRE de l'écran (hors encoche / coins arrondis / barre gestuelle), en coordonnées du canvas.
+## Les positions normalisées des commandes s'y rapportent -> aucun bouton sous une encoche.
+func _safe_rect() -> Rect2:
+	var full := Rect2(Vector2.ZERO, _canvas.size)
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if win.x <= 0.0 or win.y <= 0.0 or safe.size.x <= 0.0 or safe.size.y <= 0.0:
+		return full
+	var k := _canvas.size / win
+	var r := Rect2(safe.position * k, safe.size * k).intersection(full)
+	# Zone sûre aberrante (API non fiable sur certains appareils) -> écran entier.
+	if r.size.x < full.size.x * 0.6 or r.size.y < full.size.y * 0.6:
+		return full
+	return r
 
 func _player() -> Node:
 	for p in get_tree().get_nodes_in_group("players"):
@@ -141,8 +157,9 @@ func _hit(pos: Vector2) -> String:
 	return best
 
 func _in_stick_zone(pos: Vector2) -> bool:
-	var x := pos.x / maxf(_canvas.size.x, 1.0)
-	var y := pos.y / maxf(_canvas.size.y, 1.0)
+	var s := _safe_rect()
+	var x := (pos.x - s.position.x) / maxf(s.size.x, 1.0)
+	var y := (pos.y - s.position.y) / maxf(s.size.y, 1.0)
 	var in_x := (x > 1.0 - STICK_ZONE_X) if GameData.touch_left_handed else (x < STICK_ZONE_X)
 	return in_x and y > 0.18
 
@@ -161,8 +178,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if editing:
 			if _drag_id != "":
-				var n := Vector2(clampf(event.position.x / _canvas.size.x, 0.03, 0.97),
-					clampf(event.position.y / _canvas.size.y, 0.04, 0.96))
+				var s := _safe_rect()
+				var n := Vector2(clampf((event.position.x - s.position.x) / s.size.x, 0.03, 0.97),
+					clampf((event.position.y - s.position.y) / s.size.y, 0.04, 0.96))
 				GameData.touch_layout[_drag_id] = n
 		else:
 			_on_move(event.index, event.position)

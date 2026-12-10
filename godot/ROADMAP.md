@@ -47,9 +47,12 @@ sprite OG n'est remplacé ; aucune conversion massive.
 - Vérifié : compilation + logique d'activation/retour OG (`tools/check_next.gd`) + **capture rendue
   720p** (scène lisible). **NON joué en jeu.**
 **Phases suivantes :**
-- ⬜ Phase 0 (fin) : jouer le duel complet en NEXT ; ajouter popups de dégâts et projectiles boss
+- 🔨 Phase 0 (fin) : FAIT 2026-12-10 : chiffres de dégâts 3D (Label3D face caméra, réglage « chiffres de
+  dégâts » respecté). RESTE : jouer le duel complet en NEXT ; projectiles boss
   spécifiques en 3D. *Terminé quand* : combat complet jouable sans perte d'information vs OG.
-- ⬜ Phase 1 : modèles des 6 autres boss + Reflet (un par un ; chaque boss reste OG tant que son
+- 🔨 Phase 1 : FAIT 2026-12-10 : **Roi Liche** (monde 2 : liche flottante, robe en lambeaux, crâne aux
+  orbites glacées, couronne de fer, bâton à orbe, cercle runique ; capture 720p vérifiée). RESTE : Reine
+  Démoniaque, Roi Golem, Aetherax, Le Créateur, L'Ombre, Le Reflet (un par un ; chaque boss reste OG tant que son
   modèle n'existe pas). *Dépend* : Phase 0 validée.
 - ⬜ Phase 2 : salles normales (portes, coffres, pièges, hazards, butin) → le pont doit exposer
   l'environnement de salle (aujourd'hui : acteurs + télégraphes seulement).
@@ -84,14 +87,17 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
    (recharge affichée)/bombe (compteur)/interaction, pause/carte/inventaire, tailles en MILLIMÈTRES
    (DPI), mode gaucher, opacité/taille, ÉDITEUR de disposition (glisser-déposer), retour haptique.
    Filtre du clic souris émulé (Player). Invites « appuie sur E » → nom du bouton tactile.
+   **Zones sûres** (encoches, coins arrondis) : commandes placées dans `get_display_safe_area` (FAIT).
    ⬜ Reste : tester sur appareil, réglage fin des positions par défaut.
 4. 🔨 Interface — fait : profil mobile au 1er lancement (texte 120 %, shaders/particules/lumières
-   réduits, 60 i/s), options Fenêtre/Résolution masquées. ⬜ Reste : zones sûres, menus à cibles
+   réduits, 60 i/s), options Fenêtre/Résolution masquées. ⬜ Reste : menus à cibles
    ≥ 9 mm (audit écran par écran), forge/inventaire au toucher (glisser), HUD compact.
 5. ⬜ Performances : profilage sur appareil (draw calls, overdraw des lumières 2D, particules),
    paliers de qualité auto selon le GPU, limite d'énergie (30 i/s en menu).
 6. 🔨 Sauvegardes/multijoueur — fait : pause + sauvegarde de la run à la mise en arrière-plan,
-   bouton Retour = Échap. ⬜ Reste : export/import de sauvegarde PC↔mobile, test coop Wi-Fi.
+   bouton Retour = Échap ; **transfert de progression PC↔mobile** (Réglages › Gameplay : code copié
+   / collé via le presse-papiers, contrôle d'intégrité, ancienne progression gardée en `meta.cfg.bak`,
+   relecture bornée ; `tools/check_transfer.gd` FAILS 0). ⬜ Reste : test coop Wi-Fi.
 7. ⬜ Exports APK/AAB (signature release : keystore à créer côté user).
 8. ⬜ Tests sur appareils (au moins : 1 milieu de gamme 2020, 1 récent, 1 tablette).
 9. ⬜ Publication Google Play (compte développeur, fiche, classification, politique de
