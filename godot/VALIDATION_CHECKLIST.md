@@ -124,6 +124,10 @@ d'ajuster précisément).
 - [ ] Éditeur de disposition : déplacer, agrandir, opacité, réinitialiser ; conservé après relance.
 - [ ] Commandes masquées dans les menus et la pause ; aucune attaque « fantôme » en touchant un bouton.
 - [ ] (Appareil Android) mise en arrière-plan → pause + run reprenable ; bouton Retour = pause.
+- [ ] (Appareil Android à encoche) menus, HUD, dialogues et popups entièrement HORS de l'encoche et de la
+      barre gestuelle ; fondu de salle / bandes ciné / filtre daltonien couvrent bien tout l'écran.
+- [ ] (Appareil Android) boutons de menu confortables au doigt ; une liste longue défile au doigt.
+- [ ] (Appareil Android) avec le compteur FPS : 30 au menu / en pause, la limite réglée en jeu.
 - [ ] NEXT : chiffres de dégâts 3D lisibles (et masqués si l'option « chiffres de dégâts » est coupée).
 - [ ] NEXT : F10 → monde 2 → boss : le Roi Liche 3D flotte, son cercle runique s'intensifie en désespoir.
 - [ ] Transfert : Réglages › Gameplay › Transférer → « Copier mon code » sur une machine, « Coller un

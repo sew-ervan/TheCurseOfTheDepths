@@ -106,9 +106,10 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
 - Mémoire : textures 2D lourdes (spritesheets HD, portraits) → à mesurer ; compression ETC2/ASTC
   activée pour l'import. Musiques OGG en streaming (OK).
 - Écrans : base 1280×720 « canvas_items/expand » → s'adapte aux 18:9-21:9 ; orientation paysage.
-  Zones sûres (encoches) : ✅ gérées pour les commandes tactiles (`get_display_safe_area`) ; ⬜ HUD/menus.
+  Zones sûres (encoches) : ✅ commandes tactiles ET HUD/menus/dialogues (couches ramenées dans la zone sûre ;
+  effets plein écran exclus) — `tools/check_mobile_ui.gd`.
 - Sauvegardes : `user://` = stockage privé de l'appli (aucune permission). Format ConfigFile
-  identique au PC → transfert PC↔mobile possible (export/import manuel ⬜).
+  identique au PC → transfert PC↔mobile ✅ (code de transfert, voir phase 6).
 - Réseau : ENet UDP fonctionne (permission INTERNET ajoutée) ; coop LAN Wi-Fi possible ; service
   d'amis HTTP OK. Discord : désactivé sur mobile (processus externe impossible).
 - Export : APK direct possible sans gradle ; **AAB (Google Play) exige le build gradle** + JDK/SDK.
@@ -126,8 +127,9 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
    **Zones sûres** (encoches, coins arrondis) : commandes placées dans `get_display_safe_area` (FAIT).
    ⬜ Reste : tester sur appareil, réglage fin des positions par défaut.
 4. 🔨 Interface — fait : profil mobile au 1er lancement (texte 120 %, shaders/particules/lumières
-   réduits, 60 i/s), options Fenêtre/Résolution masquées. ⬜ Reste : menus à cibles
-   ≥ 9 mm (audit écran par écran), forge/inventaire au toucher (glisser), HUD compact.
+   réduits, 60 i/s), options Fenêtre/Résolution masquées ; boutons de menu ≥ 48 dp (DPI réel),
+   listes longues défilantes au doigt, 30 i/s hors action (menus/pause). ⬜ Reste : essai sur
+   appareil, forge/inventaire au toucher (glisser), HUD compact.
 5. ⬜ Performances : profilage sur appareil (draw calls, overdraw des lumières 2D, particules),
    paliers de qualité auto selon le GPU, limite d'énergie (30 i/s en menu).
 6. 🔨 Sauvegardes/multijoueur — fait : pause + sauvegarde de la run à la mise en arrière-plan,

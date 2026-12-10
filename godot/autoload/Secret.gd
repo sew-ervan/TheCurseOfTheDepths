@@ -165,6 +165,7 @@ func rainbow_color() -> Color:
 func _build_overlay() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 95                      # au-dessus du jeu (0) et des menus (10)
+	_layer.set_meta("fullscreen_fx", true)
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_layer)
 	_rect = ColorRect.new()

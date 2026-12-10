@@ -433,6 +433,7 @@ func _process(delta: float) -> void:
 			combo = 0
 	_update_fps_counter()
 
+
 ## Compteur de FPS optionnel (coin haut-gauche), créé à la demande.
 var _fps_layer: CanvasLayer
 var _fps_label: Label
@@ -590,6 +591,119 @@ func _ready() -> void:
 		_update_gamepad_indicator())
 	_ensure_joy_mappings()
 	_update_gamepad_indicator()
+	if is_mobile():
+		setup_mobile_ui.call_deferred()
+
+# ------------------------------------------------------------------ mobile : UI adaptée au toucher
+## Trois adaptations RÉELLES de l'interface sur téléphone (sans effet sur PC) :
+##  1. ZONES SÛRES : chaque couche d'interface (HUD, menus, dialogues, popups) est ramenée dans la
+##     zone sûre de l'écran (encoche, coins arrondis, barre gestuelle) par une mise à l'échelle
+##     uniforme + décalage de la couche entière -> ancrages et entrées tactiles restent justes.
+##     Les couches d'EFFET plein écran (filtres, fondus, brume, bandes ciné) gardent tout l'écran :
+##     elles portent la méta « fullscreen_fx » (ou layer < 5 : monde, post-traitement, rendu 3D).
+##  2. CIBLES TACTILES : tout bouton d'interface mesure au moins 48 dp de haut (recommandation
+##     Android Material, ≈ 7,6 mm) quel que soit l'écran (converti via le DPI réel).
+##  3. ÉNERGIE : 30 i/s hors action (menus, lobby, jeu en pause) ; la limite choisie en jeu.
+var mobile_ui_test := false          # tests : force ces adaptations hors mobile
+var safe_area_test := Rect2()        # tests : zone sûre simulée (coordonnées canvas) ; vide = réelle
+var dpi_test := 0.0                  # tests : DPI simulé ; 0 = réel
+var _mobile_ui_on := false
+const TOUCH_TARGET_DP := 48.0
+const MENU_FPS := 30
+
+func mobile_ui_active() -> bool:
+	return _mobile_ui_on
+
+func setup_mobile_ui() -> void:
+	if _mobile_ui_on:
+		return
+	_mobile_ui_on = true
+	get_tree().node_added.connect(_on_node_added_mobile)
+	get_viewport().size_changed.connect(refit_safe_ui)   # rotation / redimensionnement
+	var tick := Timer.new()
+	tick.wait_time = 0.5
+	tick.process_mode = Node.PROCESS_MODE_ALWAYS   # GameData est figé en pause : ce minuteur, non
+	tick.timeout.connect(_update_power_save)
+	add_child(tick)
+	tick.start()
+	for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		_fit_layer(n)
+	for n in get_tree().root.find_children("*", "BaseButton", true, false):
+		_touch_min(n)
+
+## Zone sûre en coordonnées du CANVAS (1280×720 étiré). Écran entier si l'API est absente ou
+## aberrante (même garde-fou que les commandes tactiles).
+func ui_safe_rect() -> Rect2:
+	var full := get_viewport().get_visible_rect()
+	if safe_area_test.size != Vector2.ZERO:
+		return safe_area_test.intersection(full)
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if win.x <= 0.0 or win.y <= 0.0 or safe.size.x <= 0.0 or safe.size.y <= 0.0:
+		return full
+	var k := full.size / win
+	var r := Rect2(safe.position * k, safe.size * k).intersection(full)
+	if r.size.x < full.size.x * 0.6 or r.size.y < full.size.y * 0.6:
+		return full
+	return r
+
+func _is_ui_layer(l: CanvasLayer) -> bool:
+	return l.layer >= 5 and not bool(l.get_meta("fullscreen_fx", false)) and not l.has_method("_safe_rect")
+
+func _on_node_added_mobile(n: Node) -> void:
+	if n is CanvasLayer:
+		_fit_layer.call_deferred(n)      # différé : le numéro de couche / la méta sont posés après
+	elif n is BaseButton:
+		_touch_min.call_deferred(n)
+
+func _fit_layer(l) -> void:
+	if l == null or not is_instance_valid(l) or not (l is CanvasLayer) or not _is_ui_layer(l):
+		return
+	var full := get_viewport().get_visible_rect()
+	var s := ui_safe_rect()
+	var k := minf(s.size.x / full.size.x, s.size.y / full.size.y)
+	l.scale = Vector2(k, k)
+	l.offset = s.position + (s.size - full.size * k) * 0.5
+	if not l.is_in_group("safe_ui"):
+		l.add_to_group("safe_ui")
+
+func refit_safe_ui() -> void:
+	for l in get_tree().get_nodes_in_group("safe_ui"):
+		_fit_layer(l)
+
+## Hauteur minimale d'un bouton (canvas px) = 48 dp physiques, bornée pour rester raisonnable.
+func touch_target_px() -> float:
+	var dpi := dpi_test if dpi_test > 0.0 else float(DisplayServer.screen_get_dpi())
+	if dpi <= 0.0:
+		dpi = 160.0
+	var win_h := float(DisplayServer.window_get_size().y)
+	var canvas_h := get_viewport().get_visible_rect().size.y
+	if win_h <= 0.0:
+		win_h = canvas_h
+	var px_window := TOUCH_TARGET_DP * dpi / 160.0
+	return clampf(px_window * canvas_h / win_h, 40.0, 96.0)
+
+func _touch_min(b) -> void:
+	if b == null or not is_instance_valid(b) or not (b is BaseButton):
+		return
+	# Seuls les boutons PLACÉS PAR UN CONTENEUR (menus, listes) grandissent : un bouton posé à la main
+	# (ancré à un coin) grandirait hors de l'écran et sa position a été choisie exprès.
+	if not (b.get_parent() is Container):
+		return
+	var t := touch_target_px()
+	if b.custom_minimum_size.y < t:
+		b.custom_minimum_size.y = t
+
+## Économie d'énergie : 30 i/s quand rien ne bouge (menus, lobby, pause), sinon la limite réglée.
+func _update_power_save() -> void:
+	if not _mobile_ui_on:
+		return
+	var idle: bool = get_tree().paused or get_tree().get_nodes_in_group("players").is_empty()
+	var want: int = MENU_FPS if idle else FPS_VALUES[clampi(fps_limit_idx, 0, 3)]
+	if want != 0 and FPS_VALUES[clampi(fps_limit_idx, 0, 3)] != 0:
+		want = mini(want, FPS_VALUES[clampi(fps_limit_idx, 0, 3)])
+	if Engine.max_fps != want:
+		Engine.max_fps = want
 
 # ------------------------------------------------------------------ audio
 ## Crée les bus Music/SFX et pose un égaliseur sur la musique : MOINS d'aigu,
@@ -980,6 +1094,7 @@ func apply_colorblind() -> void:
 	if _cb_layer == null:
 		_cb_layer = CanvasLayer.new()
 		_cb_layer.layer = 100
+		_cb_layer.set_meta("fullscreen_fx", true)   # filtre daltonien : TOUT l'écran (pas de zone sûre)
 		add_child(_cb_layer)
 		_cb_rect = ColorRect.new()
 		_cb_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1494,6 +1609,7 @@ func spawn_shockwave_delayed(world_node: Node, world_pos: Vector2, delay: float)
 func show_letterbox(parent: Node, ratio: float = 0.11) -> CanvasLayer:
 	var layer := CanvasLayer.new()
 	layer.layer = 40
+	layer.set_meta("fullscreen_fx", true)          # bandes ciné : bords réels de l'écran
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	var top := ColorRect.new()
 	top.color = Color(0, 0, 0)
