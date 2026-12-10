@@ -13,7 +13,7 @@ const Actor := preload("res://scripts/next/NextActor.gd")
 const FLOOR_SHADER := preload("res://scripts/next/next_floor.gdshader")
 
 ## Boss disposant d'un modèle 3D (indice de monde) : 0 Roi Gobelin (Phase 0), 1 Roi Liche (Phase 1).
-const BOSS_MODELS := [0, 1, 2, 3]
+const BOSS_MODELS := [0, 1, 2, 3, 4, 5]
 
 var main: Node = null
 var _active := false

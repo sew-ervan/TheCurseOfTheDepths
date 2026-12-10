@@ -24,6 +24,7 @@ var _eye_mat: StandardMaterial3D
 var _hover := false             # créature flottante (pas de jambes : lévitation)
 var _rune: MeshInstance3D = null
 var _wings: Array = []          # pivots d'ailes (battement)
+var _orbits: Array = []         # pivots en rotation continue (orbes d'Aetherax, auréole du Créateur)
 var _heavy := false             # démarche lourde (golem)
 var _crack_mat: StandardMaterial3D = null   # fissures lumineuses (s'embrasent en désespoir)
 
@@ -52,6 +53,8 @@ static func create(snap_ent: Dictionary) -> Node3D:
 				1: a._build_lich_king()
 				2: a._build_demon_queen()
 				3: a._build_golem_king()
+				4: a._build_aetherax()
+				5: a._build_creator()
 				_: a._build_goblin_king()
 		"player":
 			a._build_hero(int(snap_ent.get("cls", 0)))
@@ -351,6 +354,107 @@ func _build_golem_king() -> void:
 	_part(_arm_r, _prism(Vector3(0.25, 0.35, 0.25)), crystal, Vector3(0.1, -1.05, 0.3), Vector3(0.6, 0, 0))
 	_dome = _make_dome(Color(1.0, 0.75, 0.35), 2.2, 1.8)
 
+## AETHERAX L'INFINI (boss du monde 5) — NEXT Phase 1. Fidèle au sprite 2D : spectre cosmique
+## violet, colonne ondulante sans bras, base renflée, yeux bleus, poussière d'étoiles dans le
+## corps. Thème « la boucle » : orbes bleus en orbite et anneau-serpent (ouroboros) incliné qui
+## tournent autour de lui, plus vite en désespoir.
+func _build_aetherax() -> void:
+	_height = 3.4
+	_hover = true
+	var void_mat := _mat(Color(0.42, 0.3, 0.68), 0.35, 0.0, true)
+	void_mat.emission_enabled = true
+	void_mat.emission = Color(0.3, 0.18, 0.55)
+	void_mat.emission_energy_multiplier = 0.6
+	var void_dk := _mat(Color(0.2, 0.12, 0.36), 0.4, 0.0, true)
+	var star := _emissive(Color(0.9, 0.92, 1.0), 3.0)
+	var orb := _emissive(Color(0.4, 0.75, 1.0), 3.2)
+	_eye_mat = _emissive(Color(0.55, 0.95, 1.0), 3.5)
+	_body = _pivot(self, Vector3.ZERO)
+	# Base renflée en trois lobes (comme le sprite), puis colonne ondulante.
+	for i in 3:
+		var a := TAU * float(i) / 3.0 + 0.5
+		_part(_body, _sphere(0.55), void_dk, Vector3(sin(a) * 0.35, 0.5, cos(a) * 0.35), Vector3.ZERO, Vector3(1, 0.8, 1))
+	var torso := _pivot(_body, Vector3(0, 1.0, 0))
+	var seg := 7
+	for i in seg:
+		var t := float(i) / float(seg - 1)
+		var r := lerpf(0.5, 0.26, t)
+		_part(torso, _sphere(r), void_mat if i % 2 == 0 else void_dk,
+			Vector3(sin(t * PI * 1.5) * 0.18, t * 1.8, 0), Vector3.ZERO, Vector3(1, 1.25, 1))
+	_head = _pivot(torso, Vector3(sin(PI * 1.5) * 0.18, 2.05, 0))
+	_part(_head, _sphere(0.3), void_mat, Vector3.ZERO, Vector3.ZERO, Vector3(0.9, 1.3, 0.95))
+	_part(_head, _sphere(0.06), _eye_mat, Vector3(-0.1, 0.1, 0.25))
+	_part(_head, _sphere(0.06), _eye_mat, Vector3(0.1, 0.1, 0.25))
+	# Poussière d'étoiles (déterministe : même ciel à chaque combat).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 26:
+		var h := rng.randf_range(0.2, 2.9)
+		var a := rng.randf() * TAU
+		var rr := lerpf(0.62, 0.3, h / 2.9)
+		_part(_body, _sphere(rng.randf_range(0.015, 0.035)), star, Vector3(sin(a) * rr, h, cos(a) * rr))
+	# Pas de bras : les « attaques » sont portées par l'orbite (pivot _weapon = anneau d'orbes).
+	_arm_l = _pivot(torso, Vector3(-0.3, 1.4, 0))
+	_arm_r = _pivot(torso, Vector3(0.3, 1.4, 0))
+	var ring := _pivot(self, Vector3(0, 1.7, 0))
+	ring.rotation = Vector3(0.35, 0, 0.2)
+	for i in 3:
+		var a := TAU * float(i) / 3.0
+		_part(ring, _sphere(0.16), orb, Vector3(sin(a) * 1.35, 0, cos(a) * 1.35))
+	var tor := TorusMesh.new(); tor.inner_radius = 1.55; tor.outer_radius = 1.63; tor.rings = 40
+	_part(ring, tor, _emissive(Color(0.55, 0.4, 1.0), 1.6), Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.4, 1))
+	_part(ring, _prism(Vector3(0.22, 0.3, 0.14)), void_dk, Vector3(1.59, 0, 0), Vector3(0, 0, -PI / 2))   # tête du serpent
+	_orbits.append(ring)
+	_rune = _part(self, _torus_flat(1.0, 1.08), _emissive(Color(0.5, 0.35, 1.0), 1.0), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	_dome = _make_dome(Color(0.6, 0.5, 1.0), 2.0, 1.7)
+
+## LE CRÉATEUR (boss du monde 6) — NEXT Phase 1. Fidèle au sprite 2D : figure d'or lisse et
+## sans visage, bras ouverts comme une statue de bénédiction, auréole dorée. Lévite, rayons de
+## lumière derrière lui ; l'auréole tourne et s'emballe en désespoir (forme finale).
+func _build_creator() -> void:
+	_height = 3.4
+	_hover = true
+	var gold := _mat(Color(0.92, 0.76, 0.32), 0.25, 0.55, true)
+	gold.emission_enabled = true
+	gold.emission = Color(0.55, 0.4, 0.1)
+	gold.emission_energy_multiplier = 0.45
+	var gold_dk := _mat(Color(0.6, 0.45, 0.16), 0.35, 0.5, true)
+	var halo := _emissive(Color(1.0, 0.86, 0.4), 2.6)
+	_eye_mat = _emissive(Color(1.0, 0.95, 0.75), 1.2)
+	_body = _pivot(self, Vector3.ZERO)
+	# Corps : robe-goutte d'un seul tenant (pointe en bas, comme le sprite).
+	_part(_body, _cyl(0.55, 0.12, 1.4, 18), gold_dk, Vector3(0, 0.75, 0))
+	var torso := _pivot(_body, Vector3(0, 1.85, 0))
+	_part(torso, _sphere(0.6), gold, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 1.25, 0.8))
+	_part(torso, _box(Vector3(0.06, 1.3, 0.04)), _emissive(Color(1.0, 0.9, 0.55), 0.7), Vector3(0, 0.05, 0.47))   # veine de lumière
+	_head = _pivot(torso, Vector3(0, 0.95, 0))
+	_part(_head, _sphere(0.3), gold, Vector3.ZERO, Vector3.ZERO, Vector3(0.95, 1.15, 0.95))
+	_part(_head, _sphere(0.07), _eye_mat, Vector3(0.1, 0.12, 0.25))   # reflet (pas de visage)
+	# Auréole verticale derrière la tête + rayons.
+	var hp := _pivot(_head, Vector3(0, 0.15, -0.2))
+	var tor := TorusMesh.new(); tor.inner_radius = 0.5; tor.outer_radius = 0.58; tor.rings = 32
+	_part(hp, tor, halo, Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	for i in 12:
+		var a := TAU * float(i) / 12.0
+		_part(hp, _box(Vector3(0.03, 0.28, 0.02)), _emissive(Color(1.0, 0.9, 0.55), 1.2),
+			Vector3(sin(a) * 0.78, cos(a) * 0.78, -0.02), Vector3(0, 0, -a))
+	hp.set_meta("spin_z", true)
+	_orbits.append(hp)
+	# Bras ouverts en bénédiction (gros lobes du sprite).
+	_arm_l = _pivot(torso, Vector3(-0.55, 0.3, 0))
+	_part(_arm_l, _capsule(0.24, 1.0), gold, Vector3(-0.25, -0.35, 0), Vector3(0, 0, -0.5))
+	_arm_r = _pivot(torso, Vector3(0.55, 0.3, 0))
+	_part(_arm_r, _capsule(0.24, 1.0), gold, Vector3(0.25, -0.35, 0), Vector3(0, 0, 0.5))
+	_weapon = _pivot(_arm_r, Vector3(0.5, -0.8, 0.1))
+	_part(_weapon, _sphere(0.14), halo, Vector3.ZERO)   # paume lumineuse
+	_rune = _part(self, _torus_flat(1.2, 1.3), _emissive(Color(1.0, 0.8, 0.35), 1.2), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	_dome = _make_dome(Color(1.0, 0.9, 0.5), 2.1, 1.8)
+
+## Anneau plat au sol (cercle runique).
+func _torus_flat(r_in: float, r_out: float) -> TorusMesh:
+	var t := TorusMesh.new(); t.inner_radius = r_in; t.outer_radius = r_out; t.rings = 40
+	return t
+
 ## Dôme de GARDE (miroir du halo 2D), teinté par boss.
 func _make_dome(col: Color, radius: float, y: float) -> MeshInstance3D:
 	var dm := StandardMaterial3D.new()
@@ -527,6 +631,13 @@ func _animate_rig(_delta: float) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		_wings[i].rotation.y = side * (flap - 0.9 * _guard_w)
 		_wings[i].rotation.z = side * 0.15 * sin(_t * 2.2)
+	for o in _orbits:
+		# La boucle tourne sans fin ; s'emballe en attaque et en désespoir.
+		var spd := _delta * (0.9 + 2.2 * _desp_w + (1.5 if _atk > 0.0 else 0.0))
+		if o.has_meta("spin_z"):
+			o.rotation.z += spd * 0.5     # auréole : tourne dans son plan
+		else:
+			o.rotation.y += spd
 	if _crack_mat:
 		_crack_mat.emission_energy_multiplier = 1.2 + 3.5 * _desp_w + 0.6 * sin(_t * 3.0) * (0.3 + _desp_w)
 	if _rune:
