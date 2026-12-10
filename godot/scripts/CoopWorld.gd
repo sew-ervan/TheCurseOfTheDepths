@@ -33,6 +33,8 @@ var _peer_room: Dictionary = {}   # id du peer -> index de salle (stable, pour l
 var _amb: CanvasModulate
 var _glow_env: WorldEnvironment
 var _key_label: Label
+var _hud: Control                     # (PB8) HUD dessiné commun (PV, ressources, actions, boss, équipiers)
+const GAME_HUD := preload("res://scripts/ui/GameHud.gd")
 var _win_label: Label
 
 signal session_ended   # fin de partie coop (victoire) -> Main revient au menu
@@ -219,7 +221,10 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5           # couche HUD (comme World/SharedWorld) : au-dessus du rendu 3D NEXT, zone sûre mobile
 	add_child(layer)
+	_hud = GAME_HUD.new()
+	layer.add_child(_hud)
 	var col := GameData.hud_column(layer)    # lignes empilées (aucun chevauchement)
+	col.position.y = 12.0 + _hud.panel_height()
 	var lbl := Label.new()
 	lbl.add_theme_font_size_override("font_size", 20)
 	lbl.text = GameData.L("coop_lever_hint")
@@ -498,6 +503,10 @@ func _process(_delta: float) -> void:
 	var me := _local_player()
 	if me == null:
 		return
+	if _hud:
+		_hud.set_player(GAME_HUD.player_state(me))
+		_hud.set_mates(_hud_mates(me))
+		_hud_boss()
 	# Nom de la salle courante du joueur local.
 	if _room_name_label:
 		var ri := GameData.room_index_at(me.global_position.x)
@@ -755,3 +764,30 @@ func _wait_clients_ready() -> void:
 	_host_started = true
 	net_host_started.rpc()
 	GameData.launch_step("Coop : tous les postes prêts -> génération/apparitions", "attente %d ms" % (Time.get_ticks_msec() - t0))
+
+# ------------------------------------------------------------------ HUD (PB8)
+func _hud_mates(me: Node) -> Array:
+	var out: Array = []
+	var connected_ids: Array = Array(multiplayer.get_peers()) + [multiplayer.get_unique_id()]
+	for p in get_tree().get_nodes_in_group("players"):
+		if p == me or not is_instance_valid(p):
+			continue
+		var id := str(p.name).to_int()
+		var info: Dictionary = NetManager.peers.get(id, {})
+		out.append({"name": str(info.get("name", "J%d" % id)), "class": int(info.get("class", p.get("player_class"))),
+			"hp": int(p.health), "max": int(p.max_health), "downed": bool(p.is_downed), "connected": id in connected_ids})
+	return out
+
+## Barre de boss : le boss commun (groupe « boss ») quand il est présent.
+func _hud_boss() -> void:
+	var b: Node = null
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and e.get("boss_name") != null and e.get("max_health") != null:
+			b = e
+			break
+	if b == null:
+		_hud.set_boss({})
+		return
+	var mx := maxf(1.0, float(b.max_health))
+	var ph := 1 + (1 if float(b.health) < mx * 2.0 / 3.0 else 0) + (1 if float(b.health) < mx / 3.0 else 0)
+	_hud.set_boss({"name": str(b.boss_name), "hp": int(b.health), "max": int(mx), "phase": ph, "enraged": bool(b.get("_enraged"))})

@@ -846,7 +846,7 @@ func _damage_popup(amount: int) -> void:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.fixed_size = true
-	l.pixel_size = 0.0022
+	l.pixel_size = 0.0011        # (PB8) taille proche du chiffre OG (0,0022 = ~12 % de l'écran, masquait la barre de boss)
 	l.font_size = 40 if amount < 50 else 54
 	l.outline_size = 10
 	l.outline_modulate = Color(0.05, 0.03, 0.05, 0.9)

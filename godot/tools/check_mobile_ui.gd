@@ -130,7 +130,10 @@ func _initialize() -> void:
 		for b in range(a + 1, labs.size()):
 			if labs[a].get_global_rect().grow(-1.0).intersects(labs[b].get_global_rect().grow(-1.0)):
 				overl += 1
-	_check("HUD : %d lignes, aucun chevauchement (objectif sur 2 lignes, texte 120 %%)" % labs.size(), labs.size() >= 3 and overl == 0)
+	# (PB8) PV/ressources/objet sont DESSINÉS par GameHud : seul l'objectif reste en texte ; il doit
+	# commencer SOUS le panneau PV (même calque, coordonnées locales).
+	var below: bool = w._obj_label.get_global_rect().position.y >= w._hud.get_global_rect().position.y + w._hud.panel_height() - 1.0
+	_check("HUD : %d ligne(s) texte, aucun chevauchement, objectif sous le panneau PV (objectif sur 2 lignes, texte 120 %%)" % labs.size(), labs.size() >= 1 and overl == 0 and below)
 	await create_timer(0.7).timeout
 	var lim: int = gd.FPS_VALUES[clampi(gd.fps_limit_idx, 0, 3)]
 	_check("en action : limite réglée (%d attendu, %d)" % [lim, Engine.max_fps], Engine.max_fps == lim)
