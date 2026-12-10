@@ -572,8 +572,11 @@ func _update_objective() -> void:
 	var total := 0
 	var cleared := 0
 	var boss_visited := false
+	var boss_down := false             # (PB3) boss vaincu -> portail ouvert, quelle que soit la salle
 	for r in _world:
 		if r.get("type", -1) == WorldGenerator.RoomType.BOSS:
+			if r.get("cleared", false):
+				boss_down = true
 			if r.get("visited", false):
 				boss_visited = true
 			continue
@@ -584,7 +587,9 @@ func _update_objective() -> void:
 			cleared += 1
 	var in_boss: bool = _find_room(_grid).get("type", -1) == WorldGenerator.RoomType.BOSS
 	var line := ""
-	if in_boss and _room and _room.has_method("boss_dormant") and _room.boss_dormant():
+	if boss_down:
+		line = GameData.L("obj_portal") % GameData.prompt_key("interact") if in_boss else GameData.L("obj_return_portal")
+	elif in_boss and _room and _room.has_method("boss_dormant") and _room.boss_dormant():
 		line = GameData.L("obj_challenge") % GameData.prompt_key("interact")   # défie-le (E/X)
 	elif in_boss:
 		line = GameData.L("obj_fight_boss")
@@ -1199,6 +1204,16 @@ func _open_shop() -> void:
 		vbox.add_child(b)
 		if first_btn == null:
 			first_btn = b
+	# (PB5-A) Échap / Start / B ferment la BOUTIQUE (et seulement elle). Sans ce raccourci, la
+	# touche remontait jusqu'à Main._unhandled_input -> le menu pause s'ouvrait par-dessus.
+	var evs: Array = []
+	for act in ["pause", "ui_cancel"]:
+		var ev := InputEventAction.new(); ev.action = act
+		evs.append(ev)
+	var sc := Shortcut.new()
+	sc.events = evs
+	panel.close.shortcut = sc
+	panel.close.shortcut_in_tooltip = false
 	panel.close.pressed.connect(func():
 		layer.queue_free()
 		_shop_open = false

@@ -67,6 +67,13 @@ func _ready() -> void:
 	_spawn_contents()
 	_apply_room_event()
 	_cleared = _count_enemies() == 0
+	# (PB3) Boss déjà vaincu (retour dans la salle, reprise de run) : le portail est un ÉTAT de la
+	# progression — salle du boss nettoyée => portail ouvert — et non un objet créé une seule fois
+	# à la mort du boss (il disparaissait dès qu'on changeait de salle).
+	if int(room_data.get("type", -1)) == WorldGenerator.RoomType.BOSS and _cleared \
+			and (bool(room_data.get("cleared", false)) or bool(room_data.get("portal", false))) and not _has_portal:
+		room_data["portal"] = true
+		_spawn_exit_portal()
 	if _cleared:
 		room_data["cleared"] = true
 		_open_gates()
@@ -609,6 +616,9 @@ func _spawn_merchant() -> void:
 	m.z_index = 1                                  # marchand au-dessus du comptoir
 	_has_merchant = true
 	_merchant_rect = Rect2(pos - Vector2(100, 120), Vector2(200, 220))
+	# (PB5-B) on ne traverse plus le marchand : comptoir solide (interaction à 110 px du centre
+	# toujours atteignable par devant ou derrière : bords du corps à -10 / +70 px).
+	GameData.add_npc_blocker(self, pos + Vector2(0, 30), Vector2(200, 80))
 
 ## Bandit manchot (port SFML) : parier 10 or (E) pour un résultat aléatoire.
 ## Machine à sous MAUDITE dessinée (assets/textures/casino.png) — identité propre au lieu.
@@ -778,6 +788,7 @@ func _check_cleared() -> void:
 		elif type == WorldGenerator.RoomType.CURSED:
 			_spawn_reward_chest(2)
 		elif type == WorldGenerator.RoomType.BOSS:
+			room_data["portal"] = true    # ÉTAT de progression : le portail reste ouvert (PB3)
 			_spawn_exit_portal()          # boss vaincu : portail vers le monde suivant (E)
 		room_cleared.emit()
 

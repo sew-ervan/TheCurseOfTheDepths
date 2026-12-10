@@ -1670,6 +1670,24 @@ func hide_letterbox(layer: CanvasLayer) -> void:
 
 ## Ajoute un occluder rectangulaire à un corps (pilier/mur) pour que la torche projette son
 ## ombre. Gated par « Lumières dyn. » (seule la torche est une Light2D). `size` = taille du bloc.
+## PNJ SOLIDES (PB5-B) : un PNJ (marchand, forgeron du hub) bloque le passage à ses PIEDS seulement
+## (comptoir / socle) — même couche que les piliers (2) : le joueur et les ennemis le contournent,
+## les projectiles s'y arrêtent comme sur un pilier. La zone d'INTERACTION reste plus grande
+## que le corps : on parle au PNJ en se tenant devant lui. Règle commune donjon + hub.
+func add_npc_blocker(parent: Node, center: Vector2, size: Vector2) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.name = "NpcBlocker"
+	body.collision_layer = 2
+	body.collision_mask = 0
+	body.position = center
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	parent.add_child(body)
+	return body
+
 func add_occluder(body: Node2D, size: Vector2) -> void:
 	if not dynamic_lights:
 		return
@@ -3132,6 +3150,7 @@ const STRINGS := {
 	"obj_fight_boss": {"fr": "Affronte le Gardien !", "en": "Face the Guardian!"},
 	"obj_done": {"fr": "Monde vaincu !", "en": "World cleared!"},
 	"obj_portal": {"fr": "Rejoins le portail (%s) pour descendre plus bas", "en": "Reach the portal (%s) to descend deeper"},
+	"obj_return_portal": {"fr": "Le portail est ouvert : retourne dans l'Antre de la Bête pour descendre", "en": "The portal is open: return to the Beast's Lair to descend"},
 	"obj_challenge": {"fr": "Approche le Gardien et appuie sur %s pour le défier", "en": "Approach the Guardian and press %s to challenge it"},
 	"world_lbl": {"fr": "Monde", "en": "World"},
 	"room_cleared_toast": {"fr": "Salle nettoyée !", "en": "Room cleared!"},
