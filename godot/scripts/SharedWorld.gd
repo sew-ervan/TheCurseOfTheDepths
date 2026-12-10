@@ -265,6 +265,7 @@ func _build_hud() -> void:
 	# Fondu de transition (par-dessus tout), local à chaque poste.
 	var flayer := CanvasLayer.new()
 	flayer.layer = 50
+	flayer.set_meta("fullscreen_fx", true)   # fondu : tout l'écran
 	add_child(flayer)
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)

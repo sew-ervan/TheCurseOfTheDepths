@@ -1518,6 +1518,7 @@ func _ensure_lobby_ambience() -> void:
 		return
 	_lobby_fx = CanvasLayer.new()
 	_lobby_fx.layer = 9                      # sous l'UI du lobby (overlay = 10)
+	_lobby_fx.set_meta("fullscreen_fx", true)   # fond décoratif : tout l'écran
 	_lobby_fx.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_lobby_fx)
 	# Fond dégradé vertical (violet sombre -> presque noir).
@@ -2443,6 +2444,14 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 	if _n > 0 and _n * _bh + (_n - 1) * _bsep > _avail:
 		_bsep = 6
 	var _bfont: int = 26 if _bh >= 44 else 22
+	# Téléphone : on ne RÉTRÉCIT jamais un bouton sous la cible tactile (48 dp) ; si la liste ne
+	# tient plus, elle DÉFILE (glisser au doigt, suivi du focus manette) au lieu de déborder.
+	var _scroll := false
+	if GameData.mobile_ui_active():
+		_bh = maxi(_bh, int(GameData.touch_target_px()))
+		_bsep = 12
+		_bfont = 26
+		_scroll = _n * _bh + (_n - 1) * _bsep > _avail
 	var layer := CanvasLayer.new()
 	layer.layer = 10
 	var back := ColorRect.new()
@@ -2497,6 +2506,17 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 	spacer.custom_minimum_size = Vector2(0, 16)
 	vbox.add_child(spacer)
 
+	var list: VBoxContainer = vbox
+	if _scroll:
+		var sc := ScrollContainer.new()
+		sc.custom_minimum_size = Vector2(390, maxf(_avail, float(_bh) * 2.0))
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.follow_focus = true
+		vbox.add_child(sc)
+		list = VBoxContainer.new()
+		list.add_theme_constant_override("separation", _bsep)
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(list)
 	var first_btn: Button = null
 	for opt in options:
 		var btn := Button.new()
@@ -2505,7 +2525,7 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 		btn.add_theme_font_size_override("font_size", GameData.fs(_bfont))
 		btn.pressed.connect(opt.cb)
 		_style_menu_button(btn)
-		vbox.add_child(btn)
+		list.add_child(btn)
 		if first_btn == null:
 			first_btn = btn
 

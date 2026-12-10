@@ -352,8 +352,14 @@ func _build_hud() -> void:
 	_fade.color = Color(0, 0, 0, 0)
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fade.z_index = 20
-	layer.add_child(_fade)
+	# Couche PROPRE juste au-dessus du HUD (5) : même ordre d'affichage qu'avant (le fondu couvre
+	# monde + HUD, sous les dialogues/menus), mais plein écran même quand le HUD est ramené dans
+	# la zone sûre d'un téléphone à encoche.
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = 6
+	fade_layer.set_meta("fullscreen_fx", true)
+	add_child(fade_layer)
+	fade_layer.add_child(_fade)
 
 func _refresh_minimap() -> void:
 	if _minimap == null:
@@ -658,6 +664,7 @@ func _set_fog(on: bool) -> void:
 	if on and _fog == null:
 		_fog = CanvasLayer.new()
 		_fog.layer = 8
+		_fog.set_meta("fullscreen_fx", true)
 		var rect := ColorRect.new()
 		rect.color = Color(0.72, 0.75, 0.82, 0.0)
 		rect.set_anchors_preset(Control.PRESET_FULL_RECT)

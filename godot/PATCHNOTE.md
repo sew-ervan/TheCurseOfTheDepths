@@ -111,6 +111,9 @@ Nouveauté majeure absente de la version d'origine :
 - **Manette entièrement configurable** (remap clavier ET manette), détection automatique du type
   de manette (Xbox / PlayStation / Nintendo) avec icône, **navigation manette** complète dans les
   menus.
+- **Téléphone (Android)** : interface (menus, HUD, dialogues) tenue hors de l'encoche et de la barre
+  gestuelle, boutons de menu à taille de doigt (48 dp), listes longues défilantes, 30 i/s dans les
+  menus et en pause pour économiser la batterie.
 
 ---
 
