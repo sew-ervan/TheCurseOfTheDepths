@@ -63,14 +63,17 @@ sprite OG n'est remplacé ; aucune conversion massive.
   caméra qui recule), **L'Ombre Primordiale** (monde 7 : l'ombre du Créateur, matière de nuit, lueurs
   violettes, lambeaux d'ombre en orbite) et **Le Reflet** (monde nocturne : TON héros, de ta classe,
   à taille de boss et corrompu en violet) ; captures 720p vérifiées. RESTE (🟡) : jouer chaque duel en NEXT.
-- 🔨 Phase 2 : salles normales — FAIT 2026-12-10 : le pont expose le décor (`room_layout` statique :
+- ✅ Phase 2 (code) : TOUTES les salles — FAIT 2026-12-10 : le pont expose le décor (`room_layout` statique :
   murs à portes, piliers, pièges ; `room_props` dynamique : herses, seuils verts, murs secrets, pics
   rétractables, sol qui s'effondre, caisses, coffres, butin, bombes) ; rendu `NextRoom.gd` (procédural,
   sans lumière par objet) ; mur sud bas + piliers translucides quand ils masquent le héros. Activation
-  SALLE PAR SALLE : départ / normale / défi / maudite / boss ; boutique, trésor+énigme, pacte, portail
+  SALLE PAR SALLE, puis le même jour **marchand** (étal à auvent, fioles, lanterne), **casino** (bandit
+  manchot maudit, rouleaux lumineux), **piédestal** (relique flottante, grisée tant que l'énigme tient),
+  **dalles d'énigme** (couleur exacte de la simulation), **autel du pacte** (cornes, bougies éteintes une
+  fois scellé), **portail** de sortie : plus AUCUN repli OG pour les types de salle actuels (un type futur
+  non listé dans `ROOM_TYPES_3D` repasserait OG). Avant : boutique, trésor+énigme, pacte, portail
   → repli OG automatique (`room_supported`), aucune perte d'information. `tools/check_next_rooms.gd`
-  (12 vérifs) FAILS 0 ; captures 720p. RESTE (🟡) : jouer des salles en NEXT ; modéliser marchand,
-  casino, piédestal, autel, énigme, portail (puis plus aucun repli OG).
+  (18 vérifs) FAILS 0 ; captures 720p (salles, boutique, trésor, pacte, portail). RESTE (🟡) : jouer.
 - ⬜ Phase 3 : hub + forge en 3D ; Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé
   des clients — reste à lever la restriction solo et tester).
 - ⬜ Mobile : NEXT désactivé par défaut sur Android (budget GPU) ; à réévaluer après mesures.

@@ -140,3 +140,6 @@ d'ajuster précisément).
       portes, herses qui se lèvent au nettoyage, seuils verts, piliers, pièges, caisses, coffres
       qui s'ouvrent, butin) ; un pilier devant le héros devient translucide ; boutique / trésor /
       pacte → retour automatique à l'image OG, puis 3D à nouveau dans la salle suivante.
+- [ ] NEXT : boutique (marchand + casino), salle trésor (piédestal, énigme : les dalles s'allument
+      comme en OG, relique grisée puis dorée), pacte (autel ; bougies éteintes après le pacte),
+      portail de sortie après le boss — tout en 3D, plus aucun retour à l'image OG.
