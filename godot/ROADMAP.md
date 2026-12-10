@@ -28,6 +28,12 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   (ignorés par git). Rebuild : `Godot --headless --export-release "Windows Desktop" "../dist/windows/The Curse of the Depths.exe"`
   (idem « Linux »). Build Windows testé (démarre proprement). RESTE : **packaging itch.io** (butler
   + identifiants côté user).
+  **Rebuild 2026-12-10** (code `827f403`) : Windows + Linux exportés, démarrage headless OK (Windows
+  natif, Linux via WSL), écran de fin inclus, `tools/` exclu du pack. **Raccourcis F10 absents en
+  release — prouvé** : 40 Mo de code des deux binaires identiques octet pour octet au template
+  RELEASE 4.7 (et différents du template debug) → `OS.is_debug_build()` = faux → `dev_tools_enabled()`
+  = faux. (Les binaires release ignorent `--script` : pas de sonde possible dedans ; la même sonde
+  sur l'éditeur debug ouvre bien l'écran F10 → contrôle positif.)
 
 ## 🎨 Reste — bloqué par de l'art (câblage prêt)
 - ✅ Sprites Berserker/Rôdeur/Paladin + monstre mage (Sorcier) : basés sur du VRAI
@@ -113,8 +119,12 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   non transmis au spawner réseau) ; (5) **coop** : télégraphe de garde/désespoir (P2) **invisible
   chez les clients** → rejoué par RPC. Test `tools/test_bugpass.gd` (20 checks) FAILS 0 — et
   4 FAIL sur l'ancien code (régression bien couverte). Non-régression 14 tests FAILS 0.
-  RESTE : les correctifs coop (4)(5) sont testés en headless (fonctions appelées directement),
-  pas encore en partie LAN réelle à 2 instances.
+  **Coop (4)(5) testés en RÉSEAU RÉEL** : `tools/test_coop_net.gd` = 2 processus Godot (hôte +
+  client, localhost, vrais Main/NetManager/SharedWorld) — le client REÇOIT la garde (halo + état),
+  sa retombée pilotée par l'hôte, le désespoir, et le `home_room` d'une invocation : 12 checks
+  FAILS 0 ; contre-épreuve sur l'ancien code = 4 FAIL côté client. Lancement :
+  `... --script tools/test_coop_net.gd -- host` puis `-- client` (borné 60 s).
+  RESTE : ressenti en vraie partie coop jouée (lisibilité de la garde côté invité).
 - [x] **Revue reliques (polish)** : les reliques à effet binaire (multishot/lifesteal/regen/greed)
   donnaient un ramassage MORT en doublon. `multishot` rendu **cumulable** (+2 projectiles/exemplaire) ;
   `random_relic(owned)` évite de re-donner une relique binaire déjà possédée (lifesteal/regen/greed),
