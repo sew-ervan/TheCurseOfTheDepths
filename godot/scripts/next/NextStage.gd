@@ -82,7 +82,12 @@ func _process(delta: float) -> void:
 		room_ok = true
 		room = cur
 		var g: Vector2i = cur.get("_grid")
-		key = hash([cur.get_instance_id(), g.x, g.y])
+		# (PB6) la clé inclut les PORTES : le décor 3D pouvait être construit AVANT que net_setup_room
+		# (RPC) ne crée les portes de la salle -> même case, même clé -> jamais reconstruit : salle de
+		# départ sans aucune porte en 3D (visible seulement pour un poste resté en 2D).
+		var dk: Array = (cur.get("_doors") as Dictionary).keys()
+		dk.sort()
+		key = hash([cur.get_instance_id(), g.x, g.y, dk])
 	elif puzzle_ok:
 		# Coop « énigmes » : chaque poste rend la salle où se trouve SON héros (comme sa caméra 2D).
 		snap = Bridge.sample(cur)
