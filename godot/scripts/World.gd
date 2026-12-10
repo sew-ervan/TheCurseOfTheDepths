@@ -18,6 +18,8 @@ var _room_label: Label
 var _intro_label: Label
 var _toast_label: Label
 var _hud_layer: CanvasLayer
+var _hud: Control                     # (PB8) HUD dessiné commun (scripts/ui/GameHud.gd)
+const GAME_HUD := preload("res://scripts/ui/GameHud.gd")
 var _minimap: Control
 var _obj_label: Label
 var _item_label: Label
@@ -262,17 +264,25 @@ func _build_hud() -> void:
 	vig.stretch_mode = TextureRect.STRETCH_SCALE
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(vig)
+	# (PB8) HUD refondu : PV/ressources/actions/boss/alertes dessinés (cf. GameHud.gd).
+	_hud = GAME_HUD.new()
+	layer.add_child(_hud)
 	var col := GameData.hud_column(layer)    # lignes empilées (aucun chevauchement)
+	col.position.y = 12.0 + _hud.panel_height()     # objectif SOUS le panneau PV/ressources
 	_room_label = Label.new()
 	_room_label.add_theme_font_size_override("font_size", GameData.fs(26))
 	col.add_child(_room_label)
 	_hp_label = Label.new()
 	_hp_label.add_theme_font_size_override("font_size", GameData.fs(22))
 	col.add_child(_hp_label)
+	# (PB8) lieu et PV/ressources : désormais dessinés par GameHud (barre, icônes) ; les libellés
+	# texte restent tenus à jour (accessibilité / tests) mais ne s'affichent plus en double.
+	_room_label.visible = false
+	_hp_label.visible = false
 	# Compteur de combo de kills (centre-haut, apparaît à partir de x3).
 	_combo_label = Label.new()
 	_combo_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_combo_label.offset_top = 70
+	_combo_label.offset_top = 104                  # sous la barre de boss (PB8)
 	_combo_label.offset_left = -200
 	_combo_label.offset_right = 200
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -289,6 +299,7 @@ func _build_hud() -> void:
 	_item_label = Label.new()
 	_item_label.add_theme_font_size_override("font_size", GameData.fs(20))
 	col.add_child(_item_label)
+	_item_label.visible = false                     # (PB8) emplacement d'action dédié (bas-centre)
 	# Bandeau d'intro de boss (bas de l'écran, disparaît tout seul).
 	_intro_label = Label.new()
 	_intro_label.anchor_left = 0.08; _intro_label.anchor_right = 0.92
@@ -302,7 +313,7 @@ func _build_hud() -> void:
 	# Bandeau de message court (butin, achats).
 	_toast_label = Label.new()
 	_toast_label.anchor_left = 0.2; _toast_label.anchor_right = 0.8
-	_toast_label.anchor_top = 0.12; _toast_label.anchor_bottom = 0.18
+	_toast_label.anchor_top = 0.15; _toast_label.anchor_bottom = 0.21   # sous la barre de boss (PB8)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.add_theme_font_size_override("font_size", 24)
 	_toast_label.add_theme_color_override("font_color", Color(0.8, 1, 0.8))
@@ -504,6 +515,9 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 	if tier > 0:
 		wtxt += " (%s %d)" % [GameData.L("ngplus"), tier]
 	_room_label.text = "%s   ·   %s" % [wtxt, str(data.name)]
+	if _hud:
+		_hud.world_line = _room_label.text
+		_hud.show_location(str(data.name))         # (PB8) nom du lieu à l'entrée de la salle
 	_refresh_minimap()
 	var is_boss: bool = data.get("type", -1) == WorldGenerator.RoomType.BOSS
 	if is_boss:
@@ -862,6 +876,8 @@ func _refresh_hud() -> void:
 			_item_label.add_theme_color_override("font_color", Color(0.65, 0.65, 0.72))
 
 func _process(_delta: float) -> void:
+	if _hud and _player and is_instance_valid(_player):
+		_hud.set_player(GAME_HUD.player_state(_player))   # (PB8) HUD : état du joueur à chaque image
 	# Inventaire (TAB) : ouvre/ferme un panneau récapitulatif (met le jeu en pause).
 	if Input.is_action_just_pressed("inventory") and not _shop_open:
 		_toggle_inventory()
@@ -917,15 +933,18 @@ func _toggle_inventory() -> void:
 
 ## Barre de vie du boss (visible pendant le combat).
 func _update_boss_bar() -> void:
-	if _boss_bar == null:
+	# (PB8) barre de boss dessinée par GameHud (nom, repères de phase, traînée, rage) ; l'ancienne
+	# barre rouge (qui recouvrait la 1re ligne du HUD) reste masquée.
+	if _boss_bar:
+		_boss_bar.visible = false
+	if _hud == null or _room == null or not is_instance_valid(_room):
 		return
 	var boss = _room.get_active_boss() if _room.has_method("get_active_boss") else null
 	if boss and is_instance_valid(boss):
-		_boss_bar.visible = true
-		_boss_bar_fill.anchor_right = clampf(float(boss.health) / maxf(1.0, boss.max_health), 0.0, 1.0)
-		_boss_bar_label.text = boss.boss_name
+		_hud.set_boss({"name": str(boss.boss_name), "hp": int(boss.health), "max": int(boss.max_health),
+			"phase": int(boss.phase), "enraged": bool(boss.get("_enraged"))})
 	else:
-		_boss_bar.visible = false
+		_hud.set_boss({})
 
 ## Vignette rouge pulsante quand les PV sont critiques (< 25%).
 func _update_lowhp(delta: float) -> void:

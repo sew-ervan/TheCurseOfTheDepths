@@ -50,6 +50,8 @@ var _boss_bar_fill: ColorRect
 var _fade: ColorRect
 # --- HUD de parité solo (joueur LOCAL) : PV/ressources, combo, vignette, objet, minimap, inventaire ---
 var _hp_label: Label
+var _hud: Control                     # (PB8) HUD dessiné commun (scripts/ui/GameHud.gd)
+const GAME_HUD := preload("res://scripts/ui/GameHud.gd")
 var _item_label: Label
 var _combo_label: Label
 var _toast_label: Label
@@ -193,7 +195,10 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5           # AU-DESSUS du post (3) et de la brume (2) : HUD net, non étalonné
 	add_child(layer)
+	_hud = GAME_HUD.new()                    # (PB8) PV/ressources/actions/boss/équipiers dessinés
+	layer.add_child(_hud)
 	var col := GameData.hud_column(layer)    # lignes empilées (aucun chevauchement)
+	col.position.y = 12.0 + _hud.panel_height()
 	_info_label = Label.new()
 	_info_label.add_theme_font_size_override("font_size", 22)
 	_info_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.7))
@@ -224,14 +229,16 @@ func _build_hud() -> void:
 	# --- Parité HUD solo : PV/or/clés/bombes/reliques + objet actif du joueur LOCAL ---
 	_hp_label = Label.new()
 	_hp_label.add_theme_font_size_override("font_size", GameData.fs(22))
+	_hp_label.visible = false                # (PB8) remplacé par la barre de PV + icônes
 	col.add_child(_hp_label)
 	_item_label = Label.new()
 	_item_label.add_theme_font_size_override("font_size", GameData.fs(20))
+	_item_label.visible = false              # (PB8) emplacement d'action (bas-centre)
 	col.add_child(_item_label)
 	# Compteur de combo d'ÉQUIPE (kills enchaînés par tous les joueurs), centre-haut.
 	_combo_label = Label.new()
 	_combo_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_combo_label.offset_top = 78; _combo_label.offset_left = -220; _combo_label.offset_right = 220
+	_combo_label.offset_top = 104; _combo_label.offset_left = -220; _combo_label.offset_right = 220   # sous la barre de boss (PB8)
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_combo_label.add_theme_constant_override("outline_size", 6)
 	_combo_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -240,7 +247,7 @@ func _build_hud() -> void:
 	# Bandeau court (récompense de combo, relique, etc.).
 	_toast_label = Label.new()
 	_toast_label.anchor_left = 0.2; _toast_label.anchor_right = 0.8
-	_toast_label.anchor_top = 0.14; _toast_label.anchor_bottom = 0.2
+	_toast_label.anchor_top = 0.15; _toast_label.anchor_bottom = 0.21   # sous la barre de boss (PB8)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.add_theme_font_size_override("font_size", GameData.fs(24))
 	_toast_label.add_theme_color_override("font_color", Color(0.8, 1, 0.8))
@@ -408,6 +415,9 @@ func _update_hud(delta: float) -> void:
 	var lp := _local_player()
 	if lp == null or not is_instance_valid(lp):
 		return
+	if _hud:
+		_hud.set_player(GAME_HUD.player_state(lp))
+		_hud.set_mates(_hud_mates(lp))
 	if _hp_label:
 		_hp_label.text = "%s %d/%d   %s %d   %s %d   %s %d   %s %d" % [
 			GameData.L("hp_short"), lp.health, lp.max_health,
@@ -966,15 +976,18 @@ func _on_boss_died() -> void:
 		net_win.rpc()
 
 func _update_boss_bar() -> void:
-	if _boss_bar == null:
+	# (PB8) barre de boss dessinée par GameHud (même rendu qu'en solo) ; l'ancienne reste masquée.
+	if _boss_bar:
+		_boss_bar.visible = false
+	if _hud == null:
 		return
 	var boss := _enemies.get_node_or_null("boss")
 	if boss and is_instance_valid(boss) and _room_type == WorldGenerator.RoomType.BOSS:
-		_boss_bar.visible = true
-		var ratio: float = clampf(float(boss.health) / float(maxi(1, boss.max_health)), 0.0, 1.0)
-		_boss_bar_fill.anchor_right = ratio
+		_hud.set_boss({"name": str(boss.get("boss_name")) if boss.get("boss_name") != null else "", "hp": int(boss.health),
+			"max": int(boss.max_health), "phase": _boss_phase_of(boss),
+			"enraged": bool(boss.get("_enraged"))})
 	else:
-		_boss_bar.visible = false
+		_hud.set_boss({})
 
 # ------------------------------------------------------------------ fin de partie (réseau)
 @rpc("authority", "reliable", "call_local")
@@ -1061,3 +1074,43 @@ func _wait_clients_ready() -> void:
 	_host_started = true
 	net_host_started.rpc()
 	GameData.launch_step("Coop : tous les postes prêts -> génération/apparitions", "attente %d ms" % (Time.get_ticks_msec() - t0))
+
+# ------------------------------------------------------------------ HUD : équipiers (PB8)
+## Équipiers du joueur local pour le HUD : nom (lobby), classe, PV, à terre, connexion et latence
+## (hôte : aller-retour ENet de chaque client ; client : sa liaison à l'hôte).
+func _hud_mates(lp: Node) -> Array:
+	var out: Array = []
+	var connected_ids: Array = Array(multiplayer.get_peers()) + [multiplayer.get_unique_id()]
+	for p in get_tree().get_nodes_in_group("players"):
+		if p == lp or not is_instance_valid(p):
+			continue
+		var id := str(p.name).to_int()
+		var info: Dictionary = NetManager.peers.get(id, {})
+		var m := {"name": str(info.get("name", "J%d" % id)), "class": int(info.get("class", p.get("player_class"))),
+			"hp": int(p.health), "max": int(p.max_health), "downed": bool(p.is_downed),
+			"connected": id in connected_ids}
+		var ping := _peer_ping(id)
+		if ping >= 0:
+			m["ping"] = ping
+		out.append(m)
+	return out
+
+func _peer_ping(id: int) -> int:
+	var mp := multiplayer.multiplayer_peer
+	if not (mp is ENetMultiplayerPeer):
+		return -1
+	var target := id if multiplayer.is_server() else (1 if id == 1 else -1)
+	if target < 0:
+		return -1
+	var pp: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(target)
+	if pp == null:
+		return -1
+	return int(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+
+## Phase du boss lisible sur TOUS les postes : `phase` n'est calculée que chez l'hôte (take_damage) ;
+## les PV, eux, sont répliqués et les seuils sont fixes (2/3 et 1/3) -> même phase partout.
+func _boss_phase_of(boss: Node) -> int:
+	var mx := maxf(1.0, float(boss.max_health))
+	var by_hp := 1 + (1 if float(boss.health) < mx * 2.0 / 3.0 else 0) + (1 if float(boss.health) < mx / 3.0 else 0)
+	var ph = boss.get("phase")
+	return maxi(by_hp, int(ph) if ph != null else 1)

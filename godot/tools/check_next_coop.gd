@@ -59,6 +59,13 @@ func _common(w, stage) -> void:
 	# que net_setup_room ne crée les portes -> salle de départ sans porte, jamais reconstruite).
 	_check("portes 3D = portes du monde coop (%d herses / %d portes)" % [stage._room3d._gates.size(), w._doors.size()], \
 		w._doors.size() > 0 and stage._room3d._gates.size() == w._doors.size() and stage._room3d._thresholds.size() == w._doors.size())
+	# PB8 : HUD coop — PV du joueur local, équipier (nom, PV, connecté) et latence mesurée.
+	await _sleep(0.6)
+	var hud = w._hud
+	_check("HUD coop : PV du joueur local", hud != null and int(hud.p.get("max_hp", 0)) > 0)
+	_check("HUD coop : 1 équipier affiché, connecté", hud != null and hud.mates.size() == 1 and bool(hud.mates[0].connected))
+	_check("HUD coop : latence de l'équipier/hôte mesurée (%s)" % str(hud.mates[0].get("ping", "-") if hud and hud.mates.size() > 0 else "-"), \
+		hud != null and hud.mates.size() > 0 and (hud.mates[0].has("ping") or not w.multiplayer.is_server()))
 	await _wait(func(): return bool(w._doors_open), 6.0)
 	await process_frame                       # la couche 3D se synchronise à l'image suivante
 	await process_frame
