@@ -92,8 +92,11 @@ Cycle **NG+2**, **▶ Début du monde**, monde 1.
       créatures dévorées correspond à ta partie. Essaie aussi en anglais.
 
 ## #8 — Coop robustesse (2 instances)
-- [ ] Déconnexion d'un client en pleine salle : pas de softlock (levier auto, porte du voisin ouverte).
-- [ ] Départ de l'hôte : message « hôte parti » et retour propre au menu.
+- [x] Déconnexion d'un client en pleine salle : pas de softlock (levier auto, porte du voisin ouverte).
+      → vérifié automatiquement en réseau réel (`tools/test_coop_drop.gd`, départ propre ET processus tué).
+- [x] Départ de l'hôte : message « hôte parti » et retour propre au menu. → idem (`host_leave`).
+- [ ] (Optionnel, vrai LAN entre 2 PC) débrancher le câble / couper le Wi-Fi de l'invité : la porte
+      s'ouvre chez l'hôte en ~10 s.
 
 ## Cohérence de run (2026-12-10)
 - [ ] Mourir au monde 3 → « Retour au campement » → la descente repart bien du **monde 1**, sans stuff.
