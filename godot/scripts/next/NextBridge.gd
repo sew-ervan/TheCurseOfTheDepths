@@ -57,6 +57,8 @@ static func sample(world: Node) -> Dictionary:
 			d["enraged"] = bool(e.get("_enraged"))
 		ents.append(d)
 	var room = world.get("_room")
+	if room == null and world.has_node("Projectiles"):
+		room = world             # coop « donjon partagé » : projectiles portés par le monde lui-même
 	if room != null and is_instance_valid(room) and room.has_node("Projectiles"):
 		for pr in room.get_node("Projectiles").get_children():
 			if not (pr is Area2D) or pr.get("direction") == null:
@@ -222,3 +224,59 @@ static func hub_props(hub: Node) -> Dictionary:
 				pr.near_class = int(st["class"])
 		pr.near_door = (hub.get("_door_rect") as Rect2).has_point(p)
 	return pr
+
+# ------------------------------------------------------------------ coop « donjon partagé » (Phase 4)
+const _DIR_NAMES := ["north", "south", "east", "west"]   # SharedWorld.DIR_N/S/E/W
+
+## Le nœud courant est-il le monde coop « donjon partagé » (salle unique reconstruite à chaque porte) ?
+## (Le mode coop « énigmes » — salles juxtaposées — garde l'image OG.)
+static func is_shared(n: Node) -> bool:
+	return n != null and is_instance_valid(n) and n.is_in_group("coop_world") \
+		and n.get("_doors_open") != null and n.get("_grid") != null and n.get("_pillars") != null
+
+## Décor de la salle coop courante, au MÊME format que room_layout : murs (ouverts devant les
+## portes), piliers de couverture (seedés, identiques sur tous les postes), portes.
+static func shared_layout(sw: Node) -> Dictionary:
+	var s := GameData.ROOM_SIZE
+	var t: float = 40.0
+	var gap := 160.0
+	var g: Vector2i = sw.get("_grid")
+	var lay := {"id": hash([sw.get_instance_id(), g.x, g.y]), "walls": [], "pillars": [], "doors": {},
+		"spikes": [], "poison": [], "turrets": [], "mspikes": [], "collapse": []}
+	var doors: Dictionary = sw.get("_doors")
+	var c := s * 0.5
+	for dir in doors:
+		match int(dir):
+			0: lay.doors["north"] = Rect2(c.x - gap * 0.5, 0, gap, t)
+			1: lay.doors["south"] = Rect2(c.x - gap * 0.5, s.y - t, gap, t)
+			2: lay.doors["east"] = Rect2(s.x - t, c.y - gap * 0.5, t, gap)
+			_: lay.doors["west"] = Rect2(0, c.y - gap * 0.5, t, gap)
+	# Murs : chaque côté coupé autour de sa porte éventuelle (les portes coop se franchissent par
+	# proximité ; l'ouverture rend la sortie lisible, la herse dit si elle est verrouillée).
+	for side in _DIR_NAMES:
+		var full: Rect2
+		match side:
+			"north": full = Rect2(0, 0, s.x, t)
+			"south": full = Rect2(0, s.y - t, s.x, t)
+			"east": full = Rect2(s.x - t, 0, t, s.y)
+			_: full = Rect2(0, 0, t, s.y)
+		if not lay.doors.has(side):
+			lay.walls.append(full)
+			continue
+		var d: Rect2 = lay.doors[side]
+		if side == "north" or side == "south":
+			lay.walls.append(Rect2(full.position, Vector2(d.position.x - full.position.x, t)))
+			lay.walls.append(Rect2(Vector2(d.end.x, full.position.y), Vector2(full.end.x - d.end.x, t)))
+		else:
+			lay.walls.append(Rect2(full.position, Vector2(t, d.position.y - full.position.y)))
+			lay.walls.append(Rect2(Vector2(full.position.x, d.end.y), Vector2(t, full.end.y - d.end.y)))
+	for p in sw.get("_pillars"):
+		if is_instance_valid(p) and not p.is_queued_for_deletion():
+			lay.pillars.append(_body_rect(p))
+	return lay
+
+## État dynamique de la salle coop : herses fermées tant que les portes sont verrouillées.
+## (Le donjon partagé est épuré : ni butin au sol, ni coffres, ni pièges — rien d'autre à suivre.)
+static func shared_props(sw: Node) -> Dictionary:
+	return {"gates_closed": not bool(sw.get("_doors_open")), "gates": [], "secrets": [],
+		"mspikes_on": false, "collapse": [], "crates": [], "chests": [], "pickups": [], "bombs": [], "pads": []}

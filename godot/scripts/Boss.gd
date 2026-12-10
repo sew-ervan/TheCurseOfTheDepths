@@ -254,7 +254,7 @@ func _fire(d: Vector2, spd: float) -> void:
 	if _coop:
 		var cw := get_tree().get_first_node_in_group("coop_world")
 		if cw:
-			cw.spawn_enemy_projectile(global_position, d, spd, damage, false)
+			cw.spawn_enemy_projectile(global_position, d, spd, damage, false, 7 if reflection else world_idx)
 		return
 	var proj := PROJECTILE_SCENE.instantiate()
 	proj.setup(global_position, d, spd, damage, false)

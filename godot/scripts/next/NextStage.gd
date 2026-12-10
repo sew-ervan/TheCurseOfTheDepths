@@ -35,6 +35,8 @@ var _room_node: Node = null
 var _skip_walls := false       # les vrais murs (avec portes) viennent du décor de salle
 var _hub_mode := false         # Phase 3 : le hub (campement) est rendu en 3D
 var _hub3d: Node3D = null
+var _shared_mode := false      # Phase 4 : coop « donjon partagé » (SharedWorld)
+var _blasts := {}              # explosions récentes (GameData.next_blasts) -> MeshInstance3D
 
 func _ready() -> void:
 	layer = -1                 # sous le HUD et les menus ; la 2D du monde est masquée pendant l'activité
@@ -57,44 +59,61 @@ func _process(delta: float) -> void:
 	var snap := {}
 	var room: Node = null
 	var room_ok := false
-	var hub: Node = main.get("_current") if main != null and is_instance_valid(main) else null
-	var hub_ok := GameData.render_mode == GameData.RenderMode.NEXT and not NetManager.active and Bridge.is_hub(hub)
+	var key := 0                   # identité de la salle rendue (changement -> décor reconstruit)
+	var cur: Node = main.get("_current") if main != null and is_instance_valid(main) else null
+	var next_on := GameData.render_mode == GameData.RenderMode.NEXT
+	var hub_ok := next_on and not NetManager.active and Bridge.is_hub(cur)
+	# Phase 4 : coop « donjon partagé » (hôte ET clients : chaque poste rend SA réplique locale,
+	# positions déjà interpolées par la synchro réseau -> le rendu n'a rien à savoir du réseau).
+	var shared_ok := next_on and not hub_ok and Bridge.is_shared(cur)
 	if hub_ok:
 		# Phase 3 : le hub entier (statues, forge, feu de camp, porte) est représentable.
-		snap = Bridge.sample(hub)
+		snap = Bridge.sample(cur)
 		want = true
-		room = hub
-	elif GameData.render_mode == GameData.RenderMode.NEXT and w != null and not NetManager.active:
+		room = cur
+		key = cur.get_instance_id()
+	elif shared_ok:
+		snap = Bridge.sample(cur)
+		want = true
+		room_ok = true
+		room = cur
+		var g: Vector2i = cur.get("_grid")
+		key = hash([cur.get_instance_id(), g.x, g.y])
+	elif next_on and w != null and not NetManager.active:
 		snap = Bridge.sample(w)
 		room = w.get("_room")
 		# Phase 2 : toute salle dont le contenu est ENTIÈREMENT représentable en 3D.
 		room_ok = Bridge.room_supported(room)
 		want = room_ok
+		key = room.get_instance_id() if room != null and is_instance_valid(room) else 0
 		for e in snap.entities:
 			if e.kind == "boss" and (boss_has_model(int(e.get("world", -1))) or bool(e.get("reflection", false))):
 				want = true
 	# Changement de salle : on reconstruit le décor (la salle précédente est libérée).
-	if _active and want and room != null and room.get_instance_id() != _room_id:
+	if _active and want and room != null and key != _room_id:
 		_deactivate()
 	_skip_walls = room_ok
 	if want and not _active:
 		_hub_mode = hub_ok
-		_activate(hub if hub_ok else w, snap)
+		_shared_mode = shared_ok
+		_activate(cur if (hub_ok or shared_ok) else w, snap)
 		_room_node = room
-		_room_id = room.get_instance_id() if room != null else 0
+		_room_id = key
 		if room_ok:
 			_room3d = RoomRender.new()
 			_root3d.add_child(_room3d)
-			_room3d.build(Bridge.room_layout(room), _biome_color(int(snap.world)))
+			var lay: Dictionary = Bridge.shared_layout(room) if shared_ok else Bridge.room_layout(room)
+			_room3d.build(lay, _biome_color(int(snap.world)))
 		elif hub_ok:
 			_hub3d = HubRender.new()
 			_root3d.add_child(_hub3d)
-			_hub3d.build_hub(Bridge.hub_layout(hub))
+			_hub3d.build_hub(Bridge.hub_layout(cur))
 	elif not want and _active:
 		_deactivate()
 	if _active:
 		if _room3d and is_instance_valid(_room_node):
-			_room3d.sync(Bridge.room_props(_room_node), delta, _hero_pos())
+			var pr: Dictionary = Bridge.shared_props(_room_node) if _shared_mode else Bridge.room_props(_room_node)
+			_room3d.sync(pr, delta, _hero_pos())
 		elif _hub3d and is_instance_valid(_room_node):
 			var hp := Bridge.hub_props(_room_node)
 			hp["hero"] = _hero_pos()            # fondu de la porte si elle masque le héros
@@ -103,6 +122,7 @@ func _process(delta: float) -> void:
 
 func _activate(w: Node, snap: Dictionary) -> void:
 	_active = true
+	GameData.next_active = true    # l'onde de choc 2D (écran) serait mal placée : la 3D la rend
 	_hidden_world = w
 	w.visible = false
 	# Couches 2D d'AMBIANCE du monde (brume, post-traitement : layer < 5) masquées aussi ; le HUD et
@@ -147,6 +167,9 @@ func _deactivate() -> void:
 	_room3d = null
 	_hub3d = null
 	_hub_mode = false
+	_shared_mode = false
+	_blasts.clear()
+	GameData.next_active = false
 	_room_node = null
 	_room_id = 0
 
@@ -267,6 +290,7 @@ func _sync(snap: Dictionary, delta: float) -> void:
 		if a == null or not is_instance_valid(a):
 			a = Actor.create(e)
 			a.set_meta("cls", int(e.get("cls", 0)))
+			a.set_meta("local", bool(e.get("local", false)))
 			_root3d.add_child(a)
 			_actors[e.key] = a
 		a.apply(e, delta)
@@ -282,6 +306,7 @@ func _sync(snap: Dictionary, delta: float) -> void:
 				a.vanish()
 			_actors.erase(k)
 	_sync_hazards(snap.hazards)
+	_sync_blasts()
 	# Torches vacillantes.
 	for n in _root3d.get_children():
 		if n is OmniLight3D and n.has_meta("flicker"):
@@ -330,10 +355,47 @@ func _sync_hazards(list: Array) -> void:
 				_hazards[k].queue_free()
 			_hazards.erase(k)
 
-## Position 3D du héros local (pour le fondu des piliers qui le masqueraient).
+## Explosions (kamikazes, boss, coop) : boule de feu 3D qui gonfle et s'éteint en ~0,45 s, à la
+## position MONDE de l'explosion (remplace l'onde de choc 2D, calculée en coordonnées écran 2D).
+func _sync_blasts() -> void:
+	var now := Time.get_ticks_msec()
+	var seen := {}
+	for b in GameData.next_blasts:
+		var age := (now - int(b.t)) / 1000.0
+		if age > 0.45:
+			continue
+		var k := "%d_%d_%d" % [int(b.t), int(b.pos.x), int(b.pos.y)]
+		seen[k] = true
+		var mi: MeshInstance3D = _blasts.get(k)
+		if mi == null or not is_instance_valid(mi):
+			mi = MeshInstance3D.new()
+			var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 16; sm.rings = 8
+			mi.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.albedo_color = Color(1.0, 0.55, 0.2, 0.9)
+			mi.material_override = m
+			mi.position = Bridge.to_3d(b.pos, 0.6)
+			_root3d.add_child(mi)
+			_blasts[k] = mi
+		var f := clampf(age / 0.45, 0.0, 1.0)
+		mi.scale = Vector3.ONE * lerpf(0.4, 2.4, sqrt(f))
+		(mi.material_override as StandardMaterial3D).albedo_color.a = 0.9 * (1.0 - f)
+	for k in _blasts.keys():
+		if not seen.has(k):
+			if is_instance_valid(_blasts[k]):
+				_blasts[k].queue_free()
+			_blasts.erase(k)
+
+## Position 3D du héros LOCAL (fondu des piliers qui le masqueraient ; en coop, le sien).
 func _hero_pos() -> Vector3:
+	var any := Vector3.INF
 	for k in _actors:
 		var a = _actors[k]
 		if is_instance_valid(a) and a.kind == "player":
-			return a.position
-	return Vector3.INF
+			if bool(a.get_meta("local", false)):
+				return a.position
+			any = a.position
+	return any
