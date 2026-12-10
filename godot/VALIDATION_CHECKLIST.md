@@ -143,3 +143,6 @@ d'ajuster précisément).
 - [ ] NEXT : boutique (marchand + casino), salle trésor (piédestal, énigme : les dalles s'allument
       comme en OG, relique grisée puis dorée), pacte (autel ; bougies éteintes après le pacte),
       portail de sortie après le boss — tout en 3D, plus aucun retour à l'image OG.
+- [ ] NEXT : hub en 3D — statues de classe (choisir une classe : anneau doré + héros 3D change de
+      tenue/arme), forgeron (le menu de forge s'ouvre par-dessus ; étincelles à chaque achat), feu de
+      camp, porte du donjon (halo vert à l'approche) ; entrer au donjon enchaîne sur la salle 3D.

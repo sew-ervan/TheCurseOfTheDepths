@@ -74,7 +74,14 @@ sprite OG n'est remplacé ; aucune conversion massive.
   non listé dans `ROOM_TYPES_3D` repasserait OG). Avant : boutique, trésor+énigme, pacte, portail
   → repli OG automatique (`room_supported`), aucune perte d'information. `tools/check_next_rooms.gd`
   (18 vérifs) FAILS 0 ; captures 720p (salles, boutique, trésor, pacte, portail). RESTE (🟡) : jouer.
-- ⬜ Phase 3 : hub + forge en 3D ; Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé
+- ✅ Phase 3 (code) : HUB en 3D — FAIT 2026-12-10 : `NextHub.gd` (procédural) via `NextBridge.hub_layout/
+  hub_props` : 6 statues = le modèle 3D du héros de chaque classe sur socle, icône de classe (art du
+  jeu) + nom ; anneau doré sur la classe choisie (pâle sur la statue proche) ; changer de classe
+  reconstruit le héros 3D ; forge (âtre rougeoyant contre le mur ouest, enclume, forgeron qui martèle,
+  gerbe d'étincelles à chaque achat) ; feu de camp vivant ; porte du donjon face caméra (halo vert
+  renforcé à proximité, fondu si elle masque le héros). Le HUD du hub et le menu de forge (2D) restent
+  par-dessus. `tools/check_next_hub.gd` (10 vérifs) FAILS 0 ; captures 720p. RESTE (🟡) : jouer.
+- ⬜ Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé
   des clients — reste à lever la restriction solo et tester).
 - ⬜ Mobile : NEXT désactivé par défaut sur Android (budget GPU) ; à réévaluer après mesures.
 
