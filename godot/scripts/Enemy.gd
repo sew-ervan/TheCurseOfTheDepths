@@ -680,6 +680,7 @@ func try_melee_hit(rect: Rect2, dmg: int, aid: int, kb: Vector2, crit: bool = fa
 ## nettoie par comptage du groupe). Solo uniquement (le twist est une descente NG+ solo).
 func _consume_by_curse() -> void:
 	GameData.add_curse_taint(1)
+	GameData.meta_add("curse_devoured")   # compteur persistant (affiché sur l'écran de fin « LA BOUCLE »)
 	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -20),
 		GameData.L("curse_feed"), Color(0.72, 0.32, 1.0), 24)
 	GameData.play_sfx("sfx_kill", -8.0)

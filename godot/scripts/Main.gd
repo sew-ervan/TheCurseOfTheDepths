@@ -435,10 +435,7 @@ func _on_completed() -> void:
 		# Reflet (on entre toujours affronter son reflet — seule issue qui reste).
 		if was_curse:
 			GameData.mark_curse_ending()
-			_ui = _make_screen(GameData.L("curse_end_title"), [
-				{"text": GameData.L("reflet_enter"), "cb": _start_nightmare},
-				{"text": GameData.L("main_menu"), "cb": _show_menu},
-			], false, Color(0.16, 0.05, 0.22, 0.94), GameData.curse_ending_lines())
+			_show_curse_ending()
 			return
 		_ui = _make_screen(GameData.L("reflet_intro_title"), [
 			{"text": GameData.L("reflet_enter"), "cb": _start_nightmare},
@@ -450,6 +447,22 @@ func _on_completed() -> void:
 		{"text": GameData.L("continue_next"), "cb": func(): _start_hub(GameData.difficulty)},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
 	], false, Color(0.1, 0.25, 0.1, 0.85), lines)
+
+## #11 — Écran de fin DÉDIÉ du cycle-malédiction (« LA BOUCLE ») : mise en scène du héros et de
+## son reflet, texte révélé ligne à ligne, puis le choix (affronter le Reflet / menu).
+func _show_curse_ending() -> void:
+	_clear_ui()
+	get_tree().paused = true
+	# Le jingle de victoire n'a pas sa place ici : nappe de l'Abysse, en fondu lent.
+	GameData.play_music(GameData.biome_music(6), "res://assets/sounds/music_world.ogg", true, 2.5)
+	var scr: CanvasLayer = load("res://scripts/CurseEnding.gd").new()
+	scr.choice.connect(func(face: bool):
+		if face:
+			_start_nightmare()
+		else:
+			_show_menu())
+	add_child(scr)
+	_ui = scr
 
 # ------------------------------------------------------------------ raccourcis de test (DEV)
 ## Accès direct pour la VALIDATION EN JEU (cf. VALIDATION_CHECKLIST.md). Build debug uniquement.
@@ -482,10 +495,21 @@ func _show_dev_jump() -> void:
 		{"text": "▶ Début du monde", "cb": func(): _dev_launch(false, false)},
 		{"text": "▶ Devant le boss", "cb": func(): _dev_launch(true, false)},
 		{"text": "▶ Le Reflet (NG+)", "cb": func(): _dev_launch(false, true)},
+		{"text": "▶ Écran de fin « LA BOUCLE »", "cb": _dev_curse_ending},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	]
 	_ui = _make_screen("DEV — accès direct", opts, false, Color(0.05, 0.07, 0.1, 0.96),
 		["Build debug uniquement · aucune sauvegarde n'est écrite pendant ce test"])
+
+## Prévisualise l'écran de fin du cycle-malédiction (état d'une fin de boucle NG+2+, isolé).
+func _dev_curse_ending() -> void:
+	if not GameData.dev_begin():
+		_show_menu()
+		return
+	GameData.selected_class = _dev_cfg["class"]
+	GameData.loop_count = maxi(int(_dev_cfg["tier"]), 2) * GameData.WORLD_COUNT + GameData.WORLD_COUNT
+	_state = State.VICTORY
+	_show_curse_ending()
 
 func _dev_launch(to_boss: bool, reflet: bool) -> void:
 	if not GameData.dev_begin():

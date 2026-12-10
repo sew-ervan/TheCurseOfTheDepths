@@ -2127,8 +2127,12 @@ func curse_banner(world_idx: int) -> String:
 func mark_curse_ending() -> void:
 	meta_mark("curse_ending_seen")
 
+## Texte de l'écran de fin dédié (CurseEnding), révélé ligne à ligne.
 func curse_ending_lines() -> Array:
-	return [L("curse_end_body")]
+	var out: Array = []
+	for i in range(1, 7):
+		out.append(L("curse_end_l%d" % i))
+	return out
 
 # ------------------------------------------------------------------ « Le Reflet » (monde nocturne)
 ## Nom du boss-reflet (ta propre classe, corrompue).
@@ -2768,7 +2772,15 @@ const STRINGS := {
 	"curse_sub_final": {"fr": "Au bout t'attend ton reflet. L'un de vous doit cesser d'exister.", "en": "At the end your reflection waits. One of you must cease to exist."},
 	"curse_feed": {"fr": "DÉVORÉ", "en": "DEVOURED"},
 	"curse_end_title": {"fr": "LA BOUCLE", "en": "THE LOOP"},
-	"curse_end_body": {"fr": "Tu croyais descendre vers une fin. Il n'y en a pas. Tu es devenu ce que tu poursuivais, et la malédiction, c'est toi qui la portes plus bas. Ton reflet t'attend — l'affronter ne brise rien, mais c'est tout ce qu'il te reste.", "en": "You thought you were descending toward an ending. There is none. You have become what you hunted, and the curse is yours to carry deeper. Your reflection awaits — facing it breaks nothing, but it is all you have left."},
+	"curse_end_l1": {"fr": "Tu croyais descendre vers une fin.", "en": "You thought you were descending toward an ending."},
+	"curse_end_l2": {"fr": "Il n'y en a pas. Il n'y en a jamais eu.", "en": "There is none. There never was."},
+	"curse_end_l3": {"fr": "Les créatures ne fuyaient pas un héros : elles fuyaient ce que tu es devenu.", "en": "The creatures were not fleeing a hero: they were fleeing what you have become."},
+	"curse_end_l4": {"fr": "Le Créateur ne t'a jamais maudit. Il t'a seulement montré ton visage.", "en": "The Creator never cursed you. He only showed you your own face."},
+	"curse_end_l5": {"fr": "La malédiction ne t'attendait pas au fond. Tu la portais en descendant.", "en": "The curse was not waiting at the bottom. You carried it down with you."},
+	"curse_end_l6": {"fr": "Ton reflet t'attend. L'affronter ne brise rien — mais c'est tout ce qu'il te reste.", "en": "Your reflection awaits. Facing it breaks nothing — but it is all you have left."},
+	"curse_end_face": {"fr": "Affronter ton reflet", "en": "Face your reflection"},
+	"curse_end_skip": {"fr": "Appuie sur une touche pour tout afficher", "en": "Press any key to show everything"},
+	"curse_end_footer": {"fr": "Cycle NG+%d achevé  ·  Créatures dévorées : %d", "en": "Cycle NG+%d completed  ·  Creatures devoured: %d"},
 	# --- Écran de stats de fin de run ---
 	"run_summary": {"fr": "Résumé de la descente", "en": "Run summary"},
 	"st_world": {"fr": "Monde atteint", "en": "World reached"},
