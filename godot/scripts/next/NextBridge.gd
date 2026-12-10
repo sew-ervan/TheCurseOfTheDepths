@@ -62,6 +62,8 @@ static func sample(world: Node) -> Dictionary:
 				"key": "j_%d" % pr.get_instance_id(), "kind": "proj", "pos": pr.global_position,
 				"dir": pr.get("direction"), "friendly": bool(pr.get("from_player")),
 				"poison": bool(pr.get("is_poison")),
+				"arrow": bool(pr.get("arrow")), "crit": bool(pr.get("crit")),
+				"style": int(pr.get_meta("boss_style", -1)),
 			})
 	var now := Time.get_ticks_msec()
 	for h in tree.get_nodes_in_group("hazard_telegraph"):

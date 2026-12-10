@@ -134,3 +134,5 @@ d'ajuster précisément).
       monde 6 → Le Créateur 3D (auréole qui tourne, lévitation).
 - [ ] NEXT : monde 7 → L'Ombre Primordiale 3D ; Créateur vaincu une 1re fois → le modèle grandit
       et vire au magenta SANS saut, caméra qui recule ; monde nocturne → Le Reflet = ton héros corrompu.
+- [ ] NEXT : chaque boss tire SON projectile 3D (Liche = glace, Reine = feu, Golem = roche…) ;
+      tirs hostiles bien lisibles pour l'esquive ; flèches de l'archer orientées.
