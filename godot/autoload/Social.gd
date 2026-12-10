@@ -171,6 +171,8 @@ func _load() -> void:
 	scores = sc if sc is Array else []
 
 func _save() -> void:
+	if GameData.sandbox:
+		return   # script outil headless : classement/identité réels jamais réécrits
 	var c := ConfigFile.new()
 	c.set_value("id", "uid", uid)
 	c.set_value("id", "code", player_code)

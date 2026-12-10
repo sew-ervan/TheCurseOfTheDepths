@@ -18,7 +18,9 @@ func _initialize() -> void:
 	var gd = get_root().get_node("GameData")
 	var nm = get_root().get_node("NetManager")
 	gd.dev_run = true                       # aucune écriture de sauvegarde
-	gd.loop_count = 5                       # monde 6 : Le Créateur (boss final = garde)
+	# Hôte au monde 6 (Le Créateur, boss final = garde). L'invité part VOLONTAIREMENT d'une autre
+	# progression (monde 1) : le monde doit lui être IMPOSÉ par l'hôte au lancement (anti-désync).
+	gd.loop_count = 5 if _role == "host" else 0
 	gd.shaders_enabled = false
 	gd.high_particles = false
 	var main = load("res://scenes/Main.tscn").instantiate()
@@ -72,6 +74,7 @@ func _run_client(_gd, nm) -> void:
 	_check("client : monde coop reçu (game_started)", w != null)
 	if w == null:
 		return
+	_check("client : monde imposé par l'hôte (loop 0 -> 5, même donjon)", _gd_loop() == 5 and w._world_idx == 5)
 	var b = await _wait_node(func(): return _find_boss(), 15.0)
 	_check("client : boss répliqué", b != null)
 	if b == null:
@@ -102,6 +105,9 @@ func _run_client(_gd, nm) -> void:
 	_check("client : invocation rattachée à la salle 3 (home_room transmis)", saw_home)
 
 # ------------------------------------------------------------------ utilitaires
+func _gd_loop() -> int:
+	return int(get_root().get_node("GameData").loop_count)
+
 func _find_boss():
 	for e in get_nodes_in_group("enemies"):
 		if e.has_method("_set_guard"):

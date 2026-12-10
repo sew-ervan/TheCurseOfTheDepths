@@ -125,6 +125,24 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   FAILS 0 ; contre-épreuve sur l'ancien code = 4 FAIL côté client. Lancement :
   `... --script tools/test_coop_net.gd -- host` puis `-- client` (borné 60 s).
   RESTE : ressenti en vraie partie coop jouée (lisibilité de la garde côté invité).
+- 🟡 **Passe cohérence de run (2026-12-10)** — implémenté + testé headless/réseau, à confirmer en jeu.
+  (1) **Nouvelle run = monde 1** : régression de PORTAGE (le C++ remettait `m_loopCount = 0` dans
+  `restart()`/« Recommencer ») ; le portage ne remettait jamais `loop_count` à 0 → après une mort,
+  « Jouer » ou « Recommencer », on repartait au monde déjà atteint, mais seulement tant que l'appli
+  n'était pas relancée. Point d'entrée unique `GameData.start_new_run()` (Jouer, mort → campement,
+  Recommencer, run quotidienne). « Recommencer la run » demande désormais CONFIRMATION. L'écran de
+  mort et le score gardent le monde atteint (reset au choix suivant). La victoire de monde progresse
+  toujours. (2) **Run quotidienne** : démarrait au monde en mémoire → même graine, défi différent
+  selon le joueur ; forcée au monde 1. (3) **Coop** : le monde est IMPOSÉ par l'hôte au lancement
+  (`_do_start(seed, loop)`, borné) — avant, chaque poste générait depuis SA progression → désync
+  possible ; vérifié en réseau réel (invité parti du monde 1, reçoit le monde 6).
+  (4) **Bac à sable disque des tests** : `GameData.sandbox` (auto si `--script`, build debug ;
+  JAMAIS levé par `dev_end`) bloque toutes les écritures de sauvegarde. Cause : `Main._ready` →
+  `_show_menu` → `dev_end` levait `dev_run` posé par les tests → un test a écrit dans les vraies
+  sauvegardes (run factice + 2 scores ; nettoyé, run factice mise de côté). Vérifié : 16 tests,
+  sauvegardes identiques octet pour octet. `test_events` utilise le vrai joueur (24 SCRIPT ERROR
+  masquées → 0) ; `test_coopevents` n'est plus aléatoire (reliques de départ neutralisées).
+  Tests : `test_coherence` (19 checks) FAILS 0.
 - [x] **Revue reliques (polish)** : les reliques à effet binaire (multishot/lifesteal/regen/greed)
   donnaient un ramassage MORT en doublon. `multishot` rendu **cumulable** (+2 projectiles/exemplaire) ;
   `random_relic(owned)` évite de re-donner une relique binaire déjà possédée (lifesteal/regen/greed),
@@ -203,6 +221,9 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
     dévaluées en-deçà. Pas de système de niveau/XP dans le jeu : la « progression » = profondeur de
     monde + forge (désormais capée) + reliques. Tests : `test_statcaps` FAILS 0 ; non-régression
     `test_forge` / `test_forge_ui` FAILS 0.
+  - *Fait (2026-12-10)* : les reliques dont la stat est DÉJÀ au plafond (vitesse 360, crit 75 %) sont
+    écartées du tirage (`Player.capped_relics()` → `random_relic(owned, capped)`, repli sur le pool
+    complet si tout est exclu) : plus de ramassage « mort ». Test `test_coherence`.
   - *Reste à faire* : confirmer **en jeu** que la courbe de puissance reste exigeante à chaque stade et
     que les bornes choisies « se répondent » bien avec les PV boss P2 (cohérence joueur↔ennemis/boss) ;
     option à évaluer : plafonds **dépendant du monde** (plus bas tôt) plutôt que des plafonds globaux —
@@ -308,4 +329,7 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   Test `test_curse_ending` (22 checks, via le vrai `_on_completed`, FR/EN, séquence auto + skip)
   FAILS 0 ; capture rendue 720p vérifiée (tout tient à l'écran). RESTE : validation EN JEU du
   ressenti (rythme de corruption, prédation, durée/lisibilité de l'écran de fin).
+  **Cohérence (2026-12-10)** : `curse_taint` = corruption du MONDE en cours (remise à 0 au monde
+  suivant), désormais SAUVEGARDÉE avec la run (avant : effacée en quittant/reprenant) et bornée à
+  `CURSE_TAINT_FULL` (au-delà, aucun effet). Test `test_coherence`.
 - (Idée) Coop encore plus riche : énigmes cross-salle supplémentaires (base faite en #12).
