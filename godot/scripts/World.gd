@@ -60,17 +60,22 @@ func _ready() -> void:
 		add_child(_fog_layer)
 	if GameData.high_particles:
 		add_child(GameData.build_ambient_particles(_biome))   # ambiance vivante par biome
+	# Salle d'entrée : reprise de run -> salle sauvegardée ; sinon salle de départ.
+	# (BUG « monde vide », corrigé : le bloc des présages avait été inséré ENTRE ce `if` et son `else`,
+	# qui était devenu le `else` du présage -> avec un présage actif (40 % des runs neuves) AUCUNE
+	# salle n'était chargée, et une reprise de run était renvoyée en salle (0, 0).)
 	if not GameData.pending_run.is_empty():
 		_apply_run(GameData.pending_run)
 		GameData.pending_run = {}
+	else:
+		_load_room(Vector2i(0, 0), GameData.ROOM_SIZE * 0.5)
+	_ensure_world_loaded()
 	# Présage de run : annonce (une fois) + relique de départ éventuelle (« Famine »).
 	if not GameData.run_omen.is_empty() and not GameData.omen_relic_given:
 		GameData.omen_relic_given = true
 		_toast("✦ " + GameData.omen_text())
 		if GameData.omen_start_relic() and _player != null:
 			_player.grant_relic(GameData.random_relic(_player.relics, _player.capped_relics()))
-	else:
-		_load_room(Vector2i(0, 0), GameData.ROOM_SIZE * 0.5)
 	_on_health_changed(_player.health, _player.max_health)
 	if GameData.nightmare_mode:
 		_enter_nightmare()
@@ -510,6 +515,47 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 	_update_objective()
 	_fade_in()
 	_save_run()   # auto-sauvegarde à chaque salle (reprise possible)
+
+## GARDE-FOU de démarrage : jamais de partie dans un monde vide. Vérifie que la carte est générée,
+## qu'une salle est instanciée et que le joueur y est placé. Échec -> diagnostic + nouvelle
+## tentative (salle de départ, puis régénération avec une autre graine) ; échec définitif -> message
+## et retour au menu (signal load_failed), au lieu d'une carte vide silencieuse.
+signal load_failed(reason: String)
+func _ensure_world_loaded() -> void:
+	var why := _world_load_problem()
+	if why == "":
+		return
+	GameData.launch_step("Monde incomplet au démarrage", why)
+	push_warning("World : démarrage incomplet (%s) -> nouvelle tentative" % why)
+	if not _world.is_empty() and not _find_room(Vector2i.ZERO).is_empty():
+		_load_room(Vector2i.ZERO, GameData.ROOM_SIZE * 0.5)        # salle sauvegardée introuvable
+		why = _world_load_problem()
+	var tries := 0
+	while why != "" and tries < 3 and not GameData.nightmare_mode:
+		tries += 1
+		GameData.run_seed = hash([GameData.run_seed, tries])
+		_world = _gen.generate_world(GameData.current_world(), GameData.difficulty, GameData.run_seed)
+		_load_room(Vector2i.ZERO, GameData.ROOM_SIZE * 0.5)
+		why = _world_load_problem()
+		GameData.launch_step("Régénération du monde (essai %d)" % tries, why if why != "" else "OK")
+	if why != "":
+		push_error("World : chargement impossible (%s)" % why)
+		GameData.launch_step("ÉCHEC définitif du chargement du monde", why)
+		load_failed.emit.call_deferred(why)
+
+## "" si le monde est jouable, sinon la raison (diagnostic lisible).
+func _world_load_problem() -> String:
+	if _world.is_empty():
+		return "carte non générée (0 salle)"
+	if _find_room(Vector2i.ZERO).is_empty():
+		return "salle de départ (0,0) absente de la carte"
+	if _room == null or not is_instance_valid(_room) or not _room.is_inside_tree():
+		return "aucune salle instanciée"
+	if _room.get_child_count() == 0:
+		return "salle instanciée vide"
+	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree():
+		return "joueur absent"
+	return ""
 
 ## Fondu depuis le noir (transition douce à l'entrée d'une salle).
 func _fade_in() -> void:

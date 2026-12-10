@@ -3337,6 +3337,7 @@ const STRINGS := {
 	"room_cursed": {"fr": "Salle Maudite", "en": "Cursed Room"},
 	"room_devil": {"fr": "Pacte Obscur", "en": "Dark Pact"},
 	"room_depths": {"fr": "Salle des Profondeurs", "en": "Room of the Depths"},
+	"world_load_failed": {"fr": "Le donjon n'a pas pu être généré. Relance une partie (détails dans le journal).", "en": "The dungeon could not be generated. Start a new run (details in the log)."},
 	"host_left_title": {"fr": "L'hôte a quitté la partie", "en": "The host left the game"},
 	# --- Réglages : onglets + options (repris de la version SFML) ---
 	"tab_video": {"fr": "Vidéo", "en": "Video"},
