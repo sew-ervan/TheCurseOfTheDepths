@@ -80,6 +80,98 @@ static func _ratio(v, m) -> float:
 		return 1.0
 	return clampf(float(v) / float(m), 0.0, 1.0)
 
+# ------------------------------------------------------------------ Phase 2 : décor de salle
+## Types de salle que le rendu 3D sait représenter ENTIÈREMENT. Les autres (boutique, trésor +
+## énigme, pacte démoniaque) gardent l'image OG : jamais de perte d'information.
+const ROOM_TYPES_3D := [0, 1, 2, 5, 6]   # NORMAL, START, BOSS, CHALLENGE, CURSED (WorldGenerator.RoomType)
+
+## La salle `room` peut-elle être rendue en 3D sans rien perdre ? (contenu entièrement connu)
+static func room_supported(room: Node) -> bool:
+	if room == null or not is_instance_valid(room):
+		return false
+	var rd: Dictionary = room.get("room_data") if room.get("room_data") != null else {}
+	if not (int(rd.get("type", 0)) in ROOM_TYPES_3D):
+		return false
+	# Interactifs pas encore modélisés -> OG (marchand, casino, portail, piédestal, autel, énigme).
+	if room.get("_has_merchant") or room.get("_has_casino") or room.get("_has_portal") or room.get("_pz_active"):
+		return false
+	if not (room.get("_pedestal") as Dictionary).is_empty() or not (room.get("_altar") as Dictionary).is_empty():
+		return false
+	return true
+
+## Décor STATIQUE de la salle (lu une fois à l'activation) : murs, piliers, portes, pièges fixes.
+static func room_layout(room: Node) -> Dictionary:
+	var lay := {"id": room.get_instance_id(), "walls": [], "pillars": [], "doors": {},
+		"spikes": [], "poison": [], "turrets": [], "mspikes": [], "collapse": []}
+	var gates: Array = room.get("_gates")
+	var secrets := {}
+	for sw in room.get("_secret_walls"):
+		secrets[sw.body] = true
+	var s := GameData.ROOM_SIZE
+	var t: float = room.get("WALL_THICK") if room.get("WALL_THICK") != null else 40.0
+	for c in room.get_children():
+		if not (c is StaticBody2D) or c in gates or secrets.has(c):
+			continue
+		var r := _body_rect(c)
+		if r.size == Vector2.ZERO:
+			continue
+		var border := r.position.x <= t or r.position.y <= t or r.end.x >= s.x - t or r.end.y >= s.y - t
+		lay["walls" if border else "pillars"].append(r)
+	lay.doors = (room.get("_door_rects") as Dictionary).duplicate()
+	lay.spikes = (room.get("_spikes") as Array).duplicate()
+	for p in room.get("_poison"):
+		lay.poison.append({"center": p.center, "radius": p.radius})
+	for tu in room.get("_turrets"):
+		lay.turrets.append(tu.pos)
+	for ms in room.get("_moving_spikes"):
+		lay.mspikes.append(ms.rect)
+	for ct in room.get("_collapse"):
+		lay.collapse.append(ct.rect)
+	return lay
+
+## État DYNAMIQUE des décors (chaque image) : herses, murs secrets, pièges animés, butin, coffres.
+static func room_props(room: Node) -> Dictionary:
+	var pr := {"gates_closed": not (room.get("_gates") as Array).is_empty(), "gates": [],
+		"secrets": [], "mspikes_on": int(room.get("_ms_t")) % 2 == 0, "collapse": [],
+		"crates": [], "chests": [], "pickups": [], "bombs": []}
+	for g in room.get("_gates"):
+		if is_instance_valid(g):
+			pr.gates.append(_body_rect(g))
+	for sw in room.get("_secret_walls"):
+		pr.secrets.append({"rect": _body_rect(sw.body) if is_instance_valid(sw.body) else Rect2(sw.center - Vector2(55, 55), Vector2(110, 110)),
+			"broken": bool(sw.broken)})
+	for ct in room.get("_collapse"):
+		pr.collapse.append(str(ct.state))
+	for cr in room.get("_crates"):
+		if not is_instance_valid(cr.node):
+			continue
+		var iron := false
+		if cr.node.texture:
+			iron = cr.node.texture.resource_path.ends_with("crate_iron.png")
+		pr.crates.append({"key": "c_%d" % cr.node.get_instance_id(), "pos": cr.pos, "iron": iron})
+	for ch in room.get("_chests"):
+		if not is_instance_valid(ch.node):
+			continue
+		pr.chests.append({"key": "k_%d" % ch.node.get_instance_id(), "pos": ch.pos,
+			"opened": bool(ch.opened), "rare": bool(ch.get("rare", false))})
+	for pk in room.get("_pickups"):
+		if is_instance_valid(pk.node):
+			pr.pickups.append({"key": "p_%d" % pk.node.get_instance_id(), "pos": pk.node.global_position, "kind": str(pk.kind)})
+	for b in room.get("_bombs_active"):
+		if not is_instance_valid(b.node):
+			continue
+		pr.bombs.append({"key": "b_%d" % b.node.get_instance_id(), "pos": b.pos, "fuse": float(b.fuse)})
+	return pr
+
+static func _body_rect(b: Node) -> Rect2:
+	if b == null or not is_instance_valid(b):
+		return Rect2()
+	for cc in b.get_children():
+		if cc is CollisionShape2D and cc.shape is RectangleShape2D:
+			var sz: Vector2 = cc.shape.size
+			return Rect2(b.position - sz * 0.5, sz)
+	return Rect2()
+
 ## Le rendu NEXT doit-il remplacer l'image ? Phase 0 : solo, salle contenant un boss.
 static func boss_present(snap: Dictionary) -> bool:
 	for e in snap.entities:

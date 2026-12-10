@@ -63,7 +63,15 @@ sprite OG n'est remplacé ; aucune conversion massive.
   caméra qui recule), **L'Ombre Primordiale** (monde 7 : l'ombre du Créateur, matière de nuit, lueurs
   violettes, lambeaux d'ombre en orbite) et **Le Reflet** (monde nocturne : TON héros, de ta classe,
   à taille de boss et corrompu en violet) ; captures 720p vérifiées. RESTE (🟡) : jouer chaque duel en NEXT.
-- ⬜ Phase 2 : salles normales (portes, coffres, pièges, hazards, butin) → le pont doit exposer
+- 🔨 Phase 2 : salles normales — FAIT 2026-12-10 : le pont expose le décor (`room_layout` statique :
+  murs à portes, piliers, pièges ; `room_props` dynamique : herses, seuils verts, murs secrets, pics
+  rétractables, sol qui s'effondre, caisses, coffres, butin, bombes) ; rendu `NextRoom.gd` (procédural,
+  sans lumière par objet) ; mur sud bas + piliers translucides quand ils masquent le héros. Activation
+  SALLE PAR SALLE : départ / normale / défi / maudite / boss ; boutique, trésor+énigme, pacte, portail
+  → repli OG automatique (`room_supported`), aucune perte d'information. `tools/check_next_rooms.gd`
+  (12 vérifs) FAILS 0 ; captures 720p. RESTE (🟡) : jouer des salles en NEXT ; modéliser marchand,
+  casino, piédestal, autel, énigme, portail (puis plus aucun repli OG).
+  Ancienne note : le pont devait exposer
   l'environnement de salle (aujourd'hui : acteurs + télégraphes seulement).
 - ⬜ Phase 3 : hub + forge en 3D ; Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé
   des clients — reste à lever la restriction solo et tester).
