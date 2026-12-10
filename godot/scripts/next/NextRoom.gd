@@ -553,7 +553,9 @@ func _sync_interactives(pr: Dictionary, delta: float) -> void:
 func _build_puzzle(pz: Dictionary) -> void:
 	var wood := _mat(Color(0.4, 0.28, 0.16), 0.9)
 	var iron := _mat(Color(0.3, 0.3, 0.33), 0.45, 0.8)
-	for c in pz.levers:
+	for li in pz.levers.size():
+		var c = pz.levers[li]
+		var pc: Color = pz.get("lever_cols", [])[li] if li < pz.get("lever_cols", []).size() else Color(0.95, 0.25, 0.2)
 		var n := Node3D.new()
 		n.position = Bridge.to_3d(c)
 		add_child(n)
@@ -565,7 +567,8 @@ func _build_puzzle(pz: Dictionary) -> void:
 		n.add_child(arm)
 		_mesh_at(arm, _cyl(0.05, 0.05, 0.9), wood, Vector3(0, 0.45, 0))
 		_mesh_at(arm, _sphere(0.11), iron, Vector3(0, 0.92, 0))
-		var lamp := _mesh_at(n, _sphere(0.1), _glow(Color(0.95, 0.25, 0.2), 2.5), Vector3(0.3, 0.45, 0.2))
+		var lamp := _mesh_at(n, _sphere(0.1), _glow(pc, 2.5), Vector3(0.3, 0.45, 0.2))
+		lamp.set_meta("pair", pc)                   # (PB7) même couleur que la herse ouverte ailleurs
 		lamp.name = "lamp"
 		_pz_levers.append(n)
 	for gi in pz.gates.size():
@@ -581,15 +584,17 @@ func _build_puzzle(pz: Dictionary) -> void:
 		for y in [0.5, WALL_H - 0.3]:
 			_box_at(gate, Vector3(0.12, 0.12, span), iron, Vector3(0, y, 0))
 		# Plaque rouge au sol (verrou) et numéro de la salle qui détient le levier.
-		var lock := _box_at(gate, Vector3(0.5, 0.04, span), _glow(Color(0.85, 0.2, 0.2), 1.2), Vector3(0, 0.02, 0))
+		var gcol: Color = pz.get("gate_cols", [])[gi] if gi < pz.get("gate_cols", []).size() else Color(0.85, 0.2, 0.2)
+		var lock := _box_at(gate, Vector3(0.5, 0.04, span), _glow(gcol, 1.2), Vector3(0, 0.02, 0))
 		lock.name = "lock"
 		var lb := Label3D.new()
 		lb.name = "dep"
-		lb.text = "%d" % (int(pz.deps[gi]) + 1)
-		lb.font_size = 96
+		var gnm: String = str(pz.get("gate_names", [])[gi]) if gi < pz.get("gate_names", []).size() else ""
+		lb.text = ("← " + gnm) if gnm != "" else "%d" % (int(pz.deps[gi]) + 1)   # qui doit tirer le levier
+		lb.font_size = 96 if gnm == "" else 64
 		lb.outline_size = 18
 		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.modulate = Color(1.0, 0.85, 0.5)
+		lb.modulate = gcol.lerp(Color.WHITE, 0.35)
 		lb.position = Vector3(0, WALL_H + 0.45, -span * 0.5 + 0.8)   # bout NORD : visible en vue 3/4
 		gate.add_child(lb)
 		_pz_gates.append(gate)
@@ -620,7 +625,8 @@ func _sync_puzzle(pz: Dictionary, delta: float) -> void:
 		var arm: Node3D = _pz_levers[i].get_node("arm")
 		arm.rotation.z = lerpf(arm.rotation.z, -0.6 if on else 0.6, k)
 		var lm: StandardMaterial3D = (_pz_levers[i].get_node("lamp") as MeshInstance3D).material_override
-		lm.albedo_color = Color(0.3, 0.95, 0.4) if on else Color(0.95, 0.25, 0.2)
+		var pcol: Color = _pz_levers[i].get_node("lamp").get_meta("pair", Color(0.95, 0.25, 0.2))
+		lm.albedo_color = pcol if on else pcol.darkened(0.55) * (0.75 + 0.25 * sin(_t * 4.0))   # pulse tant que non tiré
 		lm.emission = lm.albedo_color
 	for i in mini(_pz_gates.size(), pz.open.size()):
 		var open: bool = pz.open[i]
