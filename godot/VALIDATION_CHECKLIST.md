@@ -130,3 +130,5 @@ d'ajuster précisément).
       code » sur l'autre → or/forge/succès identiques ; un code abîmé est refusé sans rien perdre.
 - [ ] NEXT : F10 → monde 3 → Reine Démoniaque 3D (ailes qui battent, repliées en garde) ; monde 4 →
       Roi Golem 3D (pas lourds, fissures qui s'embrasent en désespoir).
+- [ ] NEXT : F10 → monde 5 → Aetherax 3D (orbes + anneau en orbite, s'emballent en désespoir) ;
+      monde 6 → Le Créateur 3D (auréole qui tourne, lévitation).

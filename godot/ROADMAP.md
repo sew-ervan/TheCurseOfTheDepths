@@ -54,8 +54,10 @@ sprite OG n'est remplacé ; aucune conversion massive.
   orbites glacées, couronne de fer, bâton à orbe, cercle runique ; capture 720p vérifiée), **Reine
   Démoniaque** (monde 3 : ailes membraneuses battantes, cornes, trident enflammé, queue) et **Roi Golem**
   (monde 4 : blocs de pierre moussue, fissures de lave qui s'embrasent en désespoir, démarche lourde,
-  couronne de cristaux) ; captures 720p vérifiées. RESTE :
-  Aetherax, Le Créateur, L'Ombre, Le Reflet (un par un ; chaque boss reste OG tant que son
+  couronne de cristaux), **Aetherax** (monde 5 : spectre cosmique étoilé, orbes et anneau-serpent en
+  orbite = la boucle) et **Le Créateur** (monde 6 : statue d'or sans visage, bras ouverts, auréole
+  rayonnante qui tourne) ; captures 720p vérifiées. RESTE :
+  L'Ombre Primordiale, Le Reflet + forme finale du Créateur (un par un ; chaque boss reste OG tant que son
   modèle n'existe pas). *Dépend* : Phase 0 validée.
 - ⬜ Phase 2 : salles normales (portes, coffres, pièges, hazards, butin) → le pont doit exposer
   l'environnement de salle (aujourd'hui : acteurs + télégraphes seulement).
