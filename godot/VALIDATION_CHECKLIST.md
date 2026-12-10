@@ -128,3 +128,5 @@ d'ajuster précisément).
 - [ ] NEXT : F10 → monde 2 → boss : le Roi Liche 3D flotte, son cercle runique s'intensifie en désespoir.
 - [ ] Transfert : Réglages › Gameplay › Transférer → « Copier mon code » sur une machine, « Coller un
       code » sur l'autre → or/forge/succès identiques ; un code abîmé est refusé sans rien perdre.
+- [ ] NEXT : F10 → monde 3 → Reine Démoniaque 3D (ailes qui battent, repliées en garde) ; monde 4 →
+      Roi Golem 3D (pas lourds, fissures qui s'embrasent en désespoir).
