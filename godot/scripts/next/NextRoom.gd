@@ -18,6 +18,10 @@ var _collapse: Array = []         # MeshInstance3D par dalle
 var _pillars: Array = []          # [{node, mats, half}] (fondu quand ils masquent le héros)
 var _props := {}                  # key -> Node3D (caisses, coffres, butin, bombes)
 var _t := 0.0
+var _pedestal: Node3D = null
+var _altar: Node3D = null
+var _portal: Node3D = null
+var _pads: Array = []             # MeshInstance3D par dalle d'énigme
 
 # ------------------------------------------------------------------ matériaux
 func _mat(col: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
@@ -149,6 +153,122 @@ func build(lay: Dictionary, biome: Color) -> void:
 	for r in lay.collapse:
 		var g = _r3(r)
 		_collapse.append(_box_at(self, Vector3(g[1].x * 0.96, 0.06, g[1].z * 0.96), _mat(Color(0.22, 0.2, 0.17), 0.95), g[0] + Vector3(0, 0.03, 0)))
+	if lay.has("merchant"):
+		_build_merchant(Bridge.to_3d(lay.merchant))
+	if lay.has("casino"):
+		_build_casino(Bridge.to_3d(lay.casino))
+
+# ------------------------------------------------------------------ interactifs (fin de Phase 2)
+## MARCHAND : étal (comptoir, auvent rayé, lanterne, marchandises) + marchand encapuchonné derrière.
+func _build_merchant(p: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = p
+	add_child(n)
+	var wood := _mat(Color(0.45, 0.3, 0.17), 0.9)
+	var wood_dk := _mat(Color(0.3, 0.2, 0.12), 0.9)
+	_box_at(n, Vector3(2.6, 0.9, 0.7), wood, Vector3(0, 0.45, 0.5))                       # comptoir
+	_box_at(n, Vector3(2.7, 0.08, 0.8), wood_dk, Vector3(0, 0.92, 0.5))
+	for sx in [-1.25, 1.25]:                                                                # poteaux
+		_box_at(n, Vector3(0.12, 2.6, 0.12), wood_dk, Vector3(sx, 1.3, 0.85))
+		_box_at(n, Vector3(0.12, 2.6, 0.12), wood_dk, Vector3(sx, 1.3, -0.6))
+	for i in 6:                                                                             # auvent rayé
+		var col := Color(0.7, 0.18, 0.16) if i % 2 == 0 else Color(0.9, 0.82, 0.6)
+		_box_at(n, Vector3(0.46, 0.06, 1.7), _mat(col), Vector3(-1.15 + 0.46 * i, 2.6, 0.12), Vector3(0.25, 0, 0))
+	# Marchand : robe + capuche, deux yeux qui luisent, mains sur le comptoir.
+	var robe := _mat(Color(0.25, 0.22, 0.32), 0.85)
+	_mesh_at(n, _cyl(0.28, 0.45, 1.3), robe, Vector3(0, 0.65, -0.15))
+	_mesh_at(n, _sphere(0.3), robe, Vector3(0, 1.45, -0.15))
+	_mesh_at(n, _sphere(0.05), _glow(Color(1.0, 0.85, 0.4), 3.0), Vector3(-0.09, 1.45, 0.12))
+	_mesh_at(n, _sphere(0.05), _glow(Color(1.0, 0.85, 0.4), 3.0), Vector3(0.09, 1.45, 0.12))
+	# Marchandises : fioles colorées + sac d'or sur le comptoir.
+	for i in 4:
+		var c: Color = [Color(0.9, 0.2, 0.25), Color(0.3, 0.6, 1.0), Color(0.4, 0.95, 0.4), Color(0.8, 0.5, 1.0)][i]
+		_mesh_at(n, _cyl(0.06, 0.09, 0.22), _glow(c, 1.2), Vector3(-0.9 + 0.3 * i, 1.07, 0.55))
+	_mesh_at(n, _sphere(0.16), _mat(Color(0.6, 0.45, 0.25)), Vector3(0.85, 1.1, 0.5))
+	var lantern := _mesh_at(n, _sphere(0.12), _glow(Color(1.0, 0.75, 0.35), 3.5), Vector3(1.1, 2.25, 0.85))
+	lantern.set_meta("sway", 0.0)
+
+## CASINO : bandit manchot MAUDIT (caisse sombre, trois rouleaux lumineux, levier, crâne au fronton).
+func _build_casino(p: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = p
+	add_child(n)
+	var body := _mat(Color(0.2, 0.08, 0.12), 0.5, 0.3)
+	var gold := _mat(Color(0.9, 0.7, 0.3), 0.3, 0.8)
+	_box_at(n, Vector3(1.4, 2.0, 0.9), body, Vector3(0, 1.0, 0))
+	_box_at(n, Vector3(1.5, 0.12, 1.0), gold, Vector3(0, 2.05, 0))
+	_box_at(n, Vector3(1.1, 0.45, 0.05), _mat(Color(0.05, 0.03, 0.04)), Vector3(0, 1.3, 0.46))   # vitre
+	for i in 3:   # rouleaux (symboles qui défilent dans sync)
+		var r := _box_at(n, Vector3(0.3, 0.36, 0.04), _glow(Color(1.0, 0.85, 0.3), 1.6), Vector3(-0.36 + 0.36 * i, 1.3, 0.49))
+		r.set_meta("reel", i)
+	_mesh_at(n, _sphere(0.2), _mat(Color(0.85, 0.82, 0.72)), Vector3(0, 2.35, 0))                 # crâne
+	_mesh_at(n, _sphere(0.045), _glow(Color(1.0, 0.25, 0.2), 3.0), Vector3(-0.07, 2.37, 0.17))
+	_mesh_at(n, _sphere(0.045), _glow(Color(1.0, 0.25, 0.2), 3.0), Vector3(0.07, 2.37, 0.17))
+	_mesh_at(n, _cyl(0.04, 0.04, 0.8), gold, Vector3(0.82, 1.4, 0))                                 # levier
+	_mesh_at(n, _sphere(0.11), _glow(Color(0.9, 0.15, 0.2), 1.5), Vector3(0.82, 1.85, 0))
+
+## PIÉDESTAL : colonne de pierre + relique flottante (dorée ; grise si verrouillée par l'énigme ;
+## disparaît une fois prise).
+func _make_pedestal(c: Vector2) -> Node3D:
+	var n := Node3D.new()
+	n.position = Bridge.to_3d(c)
+	add_child(n)
+	var stone := _mat(_biome.lightened(0.15), 0.9)
+	_mesh_at(n, _cyl(0.45, 0.55, 0.2), stone, Vector3(0, 0.1, 0))
+	_mesh_at(n, _cyl(0.3, 0.35, 0.9), stone, Vector3(0, 0.65, 0))
+	_mesh_at(n, _cyl(0.45, 0.35, 0.15), stone, Vector3(0, 1.15, 0))
+	var relic := Node3D.new()
+	relic.name = "relic"
+	relic.position = Vector3(0, 1.65, 0)
+	n.add_child(relic)
+	var rm := _glow(Color(1.0, 0.8, 0.35), 2.2)
+	rm.metallic = 0.7
+	_mesh_at(relic, _cyl(0.0, 0.22, 0.32, 4), rm, Vector3(0, 0.16, 0))
+	_mesh_at(relic, _cyl(0.22, 0.0, 0.32, 4), rm, Vector3(0, -0.16, 0))
+	return n
+
+## AUTEL DÉMONIAQUE (pacte) : bloc de pierre rouge sombre, cornes, bougies, rune au sol qui pulse.
+func _make_altar(c: Vector2) -> Node3D:
+	var n := Node3D.new()
+	n.position = Bridge.to_3d(c)
+	add_child(n)
+	var stone := _mat(Color(0.35, 0.08, 0.1), 0.85)
+	var horn := _mat(Color(0.85, 0.8, 0.7), 0.6)
+	_box_at(n, Vector3(1.7, 0.9, 1.1), stone, Vector3(0, 0.45, 0))
+	_box_at(n, Vector3(1.9, 0.12, 1.3), _mat(Color(0.2, 0.05, 0.06)), Vector3(0, 0.96, 0))
+	for sx in [-1.0, 1.0]:
+		_mesh_at(n, _cyl(0.0, 0.12, 0.7, 8), horn, Vector3(0.75 * sx, 1.35, 0), Vector3(0, 0, -0.5 * sx))
+		_mesh_at(n, _cyl(0.0, 0.08, 0.4, 8), horn, Vector3(1.0 * sx, 1.75, 0), Vector3(0, 0, -1.3 * sx))
+	for i in 4:
+		var x := -0.6 + 0.4 * i
+		_mesh_at(n, _cyl(0.05, 0.05, 0.22), _mat(Color(0.9, 0.88, 0.8)), Vector3(x, 1.13, 0.35))
+		var fl := _mesh_at(n, _sphere(0.04), _glow(Color(1.0, 0.55, 0.2), 4.0), Vector3(x, 1.28, 0.35))
+		fl.name = "flame%d" % i
+	var tor := TorusMesh.new(); tor.inner_radius = 1.35; tor.outer_radius = 1.45; tor.rings = 32
+	var rune := _mesh_at(n, tor, _glow(Color(0.9, 0.15, 0.2), 1.6), Vector3(0, 0.02, 0))
+	rune.scale = Vector3(1, 0.05, 1)
+	rune.name = "rune"
+	return n
+
+## PORTAIL de sortie (après le boss) : anneau vertical vert lumineux, disque tourbillonnant au sol.
+func _make_portal(c: Vector2) -> Node3D:
+	var n := Node3D.new()
+	n.position = Bridge.to_3d(c)
+	add_child(n)
+	var tor := TorusMesh.new(); tor.inner_radius = 1.1; tor.outer_radius = 1.3; tor.rings = 40
+	var ring := _mesh_at(n, tor, _glow(Color(0.4, 1.0, 0.55), 2.5), Vector3(0, 1.4, 0), Vector3(PI / 2, 0, 0))
+	ring.name = "ring"
+	var veil := StandardMaterial3D.new()
+	veil.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	veil.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	veil.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	veil.cull_mode = BaseMaterial3D.CULL_DISABLED
+	veil.albedo_color = Color(0.5, 1.0, 0.7, 0.45)
+	var disc := _mesh_at(n, _cyl(1.1, 1.1, 0.02, 32), veil, Vector3(0, 1.4, 0), Vector3(PI / 2, 0, 0))
+	disc.name = "veil"
+	var floor := _mesh_at(n, _cyl(1.6, 1.6, 0.02, 32), _threshold_mat(), Vector3(0, 0.02, 0))
+	floor.name = "floor"
+	return n
 
 func _threshold_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -203,6 +323,7 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 			var ph: float = c.get_meta("bubble")
 			c.position.y = 0.05 + fposmod(_t * 0.5 + ph, 1.0) * 0.35
 			c.scale = Vector3.ONE * (1.0 - fposmod(_t * 0.5 + ph, 1.0))
+	_sync_interactives(pr, delta)
 	var seen := {}
 	for list_name in ["crates", "chests", "pickups", "bombs"]:
 		for it in pr[list_name]:
@@ -319,3 +440,58 @@ func _fade_occluders(hero: Vector3, delta: float) -> void:
 			var a := move_toward(mat.albedo_color.a, target, delta * 4.0)
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS if a < 0.999 else BaseMaterial3D.TRANSPARENCY_DISABLED
 			mat.albedo_color.a = a
+
+## Piédestal / autel / dalles d'énigme / portail : créés à la volée (ils peuvent apparaître en cours
+## de salle : portail après le boss, autel ou piédestal d'un événement), état suivi chaque image.
+func _sync_interactives(pr: Dictionary, delta: float) -> void:
+	if pr.has("pedestal"):
+		if _pedestal == null:
+			_pedestal = _make_pedestal(pr.pedestal.center)
+		var relic: Node3D = _pedestal.get_node("relic")
+		relic.visible = not pr.pedestal.used
+		relic.rotation.y += delta * 1.5
+		relic.position.y = 1.65 + sin(_t * 2.0) * 0.08
+		var locked: bool = pr.pedestal.locked
+		for c in relic.get_children():
+			var m: StandardMaterial3D = c.material_override
+			m.albedo_color = Color(0.5, 0.5, 0.55) if locked else Color(1.0, 0.8, 0.35)
+			m.emission_energy_multiplier = 0.2 if locked else 2.2
+	if pr.has("altar"):
+		if _altar == null:
+			_altar = _make_altar(pr.altar.center)
+		var used: bool = pr.altar.used
+		var rune: MeshInstance3D = _altar.get_node("rune")
+		rune.visible = not used
+		(rune.material_override as StandardMaterial3D).emission_energy_multiplier = 1.2 + 0.8 * sin(_t * 2.5)
+		for i in 4:
+			var f: MeshInstance3D = _altar.get_node("flame%d" % i)
+			f.visible = not used                       # pacte scellé : bougies éteintes
+			f.scale = Vector3.ONE * (1.0 + 0.25 * sin(_t * 9.0 + i))
+	# Dalles de l'énigme : couleur EXACTE de la simulation (éteinte / allumée), plus un relief lumineux.
+	for i in pr.pads.size():
+		if i >= _pads.size():
+			var g = _r3(pr.pads[i].rect)
+			_pads.append(_box_at(self, Vector3(g[1].x * 0.94, 0.08, g[1].z * 0.94), _glow(Color.BLACK, 0.0), g[0] + Vector3(0, 0.04, 0)))
+		var c: Color = pr.pads[i].color
+		var base: Color = pr.pads[i].base
+		var m: StandardMaterial3D = _pads[i].material_override
+		m.albedo_color = c
+		var lit := c.get_luminance() > base.darkened(0.3).get_luminance()
+		m.emission = base
+		m.emission_energy_multiplier = 2.0 if lit else 0.0
+		_pads[i].position.y = 0.04 if lit else 0.0
+	if pr.has("portal"):
+		if _portal == null:
+			_portal = _make_portal(pr.portal)
+		_portal.get_node("ring").rotation.y += delta * 0.8
+		var v: MeshInstance3D = _portal.get_node("veil")
+		(v.material_override as StandardMaterial3D).albedo_color.a = 0.35 + 0.15 * sin(_t * 3.0)
+		_portal.get_node("floor").scale = Vector3.ONE * (1.0 + 0.08 * sin(_t * 3.4))
+	# Animations d'ambiance des décors fixes (rouleaux du casino, lanterne du marchand).
+	for c in get_children():
+		for cc in c.get_children():
+			if cc.has_meta("reel"):
+				var k: int = cc.get_meta("reel")
+				(cc.material_override as StandardMaterial3D).emission_energy_multiplier = 1.0 + 0.8 * absf(sin(_t * 2.0 + k * 1.3))
+			elif cc.has_meta("sway"):
+				cc.position.x = 1.1 + sin(_t * 1.5) * 0.04

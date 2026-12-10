@@ -81,23 +81,17 @@ static func _ratio(v, m) -> float:
 	return clampf(float(v) / float(m), 0.0, 1.0)
 
 # ------------------------------------------------------------------ Phase 2 : décor de salle
-## Types de salle que le rendu 3D sait représenter ENTIÈREMENT. Les autres (boutique, trésor +
-## énigme, pacte démoniaque) gardent l'image OG : jamais de perte d'information.
-const ROOM_TYPES_3D := [0, 1, 2, 5, 6]   # NORMAL, START, BOSS, CHALLENGE, CURSED (WorldGenerator.RoomType)
+## Types de salle que le rendu 3D sait représenter ENTIÈREMENT (tous depuis la fin de la Phase 2 :
+## marchand, casino, piédestal + énigme, autel, portail sont modélisés). Le garde-fou reste : un
+## type de salle FUTUR non listé ici garde l'image OG -> jamais de perte d'information.
+const ROOM_TYPES_3D := [0, 1, 2, 3, 4, 5, 6, 7]   # tous les WorldGenerator.RoomType actuels
 
 ## La salle `room` peut-elle être rendue en 3D sans rien perdre ? (contenu entièrement connu)
 static func room_supported(room: Node) -> bool:
 	if room == null or not is_instance_valid(room):
 		return false
 	var rd: Dictionary = room.get("room_data") if room.get("room_data") != null else {}
-	if not (int(rd.get("type", 0)) in ROOM_TYPES_3D):
-		return false
-	# Interactifs pas encore modélisés -> OG (marchand, casino, portail, piédestal, autel, énigme).
-	if room.get("_has_merchant") or room.get("_has_casino") or room.get("_has_portal") or room.get("_pz_active"):
-		return false
-	if not (room.get("_pedestal") as Dictionary).is_empty() or not (room.get("_altar") as Dictionary).is_empty():
-		return false
-	return true
+	return int(rd.get("type", 0)) in ROOM_TYPES_3D
 
 ## Décor STATIQUE de la salle (lu une fois à l'activation) : murs, piliers, portes, pièges fixes.
 static func room_layout(room: Node) -> Dictionary:
@@ -127,6 +121,10 @@ static func room_layout(room: Node) -> Dictionary:
 		lay.mspikes.append(ms.rect)
 	for ct in room.get("_collapse"):
 		lay.collapse.append(ct.rect)
+	if room.get("_has_merchant"):
+		lay["merchant"] = (room.get("_merchant_rect") as Rect2).get_center()
+	if room.get("_has_casino"):
+		lay["casino"] = (room.get("_casino_rect") as Rect2).get_center()
 	return lay
 
 ## État DYNAMIQUE des décors (chaque image) : herses, murs secrets, pièges animés, butin, coffres.
@@ -161,6 +159,17 @@ static func room_props(room: Node) -> Dictionary:
 		if not is_instance_valid(b.node):
 			continue
 		pr.bombs.append({"key": "b_%d" % b.node.get_instance_id(), "pos": b.pos, "fuse": float(b.fuse)})
+	var ped: Dictionary = room.get("_pedestal")
+	if not ped.is_empty():
+		pr["pedestal"] = {"center": ped.center, "used": bool(ped.used), "locked": bool(ped.get("locked", false))}
+	var alt: Dictionary = room.get("_altar")
+	if not alt.is_empty():
+		pr["altar"] = {"center": alt.center, "used": bool(alt.used)}
+	pr["pads"] = []
+	for p in room.get("_pz_pads"):
+		pr.pads.append({"rect": p.rect, "color": p.node.color if is_instance_valid(p.node) else p.base.darkened(0.55), "base": p.base})
+	if room.get("_has_portal"):
+		pr["portal"] = room.get("_portal_center")
 	return pr
 
 static func _body_rect(b: Node) -> Rect2:

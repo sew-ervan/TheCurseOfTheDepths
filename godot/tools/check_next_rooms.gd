@@ -3,7 +3,7 @@ extends SceneTree
 ## - salle de départ / salle normale : la 3D s'active, décor construit (murs avec portes, herses) ;
 ## - changement de salle : décor reconstruit (nouvel identifiant), pas de fuite de l'ancien ;
 ## - contenu dynamique suivi : butin ajouté puis ramassé (retiré), coffre ouvert, herses levées ;
-## - salle non représentable (boutique) : repli OG (2D affichée, couche 3D inactive) ;
+## - interactifs : piédestal + énigme, autel, portail, boutique (marchand + casino) suivis en 3D ;
 ## - retour OG : tout libéré. La simulation n'est jamais modifiée par le rendu.
 var _fails := 0
 func _initialize() -> void:
@@ -70,7 +70,36 @@ func _initialize() -> void:
 	for i in 3:
 		await process_frame
 	_check("salle nettoyée : herses levées, seuils verts", not stage._room3d._gates[0].visible and stage._room3d._thresholds[0].visible)
-	# Boutique : contenu non représentable -> repli OG.
+	# Interactifs (fin de Phase 2) dans la salle courante : piédestal + énigme, autel, portail.
+	room._spawn_relic_pedestal()
+	if not room._pz_active:
+		room._build_puzzle()
+	room._spawn_devil_altar()
+	for i in 3:
+		await process_frame
+	var r3 = stage._room3d
+	_check("piédestal 3D : relique grisée tant que l'énigme est active", r3._pedestal != null and (r3._pedestal.get_node("relic").get_child(0).material_override as StandardMaterial3D).emission_energy_multiplier < 1.0)
+	_check("énigme : 3 dalles en 3D", r3._pads.size() == 3)
+	# La démonstration allume les dalles d'elle-même : on compare la 3D à la simulation, dalle par dalle.
+	var pad_ok := true
+	for f in 40:
+		await process_frame
+		for i in 3:
+			var lit_sim: bool = room._pz_pads[i].node.color == room._pz_pads[i].base
+			var lit_3d: bool = (r3._pads[i].material_override as StandardMaterial3D).emission_energy_multiplier > 1.0
+			if lit_sim != lit_3d and f > 0:
+				pad_ok = false
+	_check("énigme : chaque dalle allumée/éteinte comme en simulation (40 images)", pad_ok)
+	room._pedestal.used = true
+	room._altar.used = true
+	await process_frame
+	await process_frame
+	_check("relique prise : disparaît ; pacte scellé : bougies éteintes", not r3._pedestal.get_node("relic").visible and not r3._altar.get_node("flame0").visible)
+	room._spawn_exit_portal()
+	await process_frame
+	await process_frame
+	_check("portail de sortie apparu en 3D (la salle RESTE en 3D)", stage._active and r3._portal != null)
+	# Boutique : marchand + casino désormais modélisés -> reste en 3D.
 	var shop := {}
 	for r in w._world:
 		if int(r.type) == 3:
@@ -79,9 +108,9 @@ func _initialize() -> void:
 		w._load_room(Vector2i(shop.gx, shop.gy), gd.ROOM_SIZE * 0.5)
 		for i in 6:
 			await process_frame
-		_check("boutique : repli OG (3D inactive, 2D visible)", not stage._active and w.visible)
+		_check("boutique : rendue en 3D (marchand + casino), plus de repli OG", stage._active and not w.visible and stage._room3d != null and stage._room3d.get_child_count() > 10)
 	else:
-		print("  (pas de boutique dans ce monde : test de repli sauté)")
+		print("  (pas de boutique dans ce monde : test sauté)")
 	gd.render_mode = 0
 	for i in 3:
 		await process_frame
