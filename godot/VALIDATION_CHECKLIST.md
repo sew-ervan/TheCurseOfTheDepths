@@ -19,8 +19,15 @@ ses valeurs :
 | Arme | de base, fusil à pompe, laser, boomerang, perceur |
 | Difficulté | facile, normal, difficile |
 
-Ensuite, trois lancements possibles : **▶ Début du monde**, **▶ Devant le boss** (tu apparais à
-l'entrée de la salle du boss, les autres salles restent accessibles), **▶ Le Reflet** (au moins NG+1).
+Ensuite, quatre lancements possibles : **▶ Début du monde**, **▶ Devant le boss** (tu apparais à
+l'entrée de la salle du boss, les autres salles restent accessibles), **▶ Le Reflet** (au moins NG+1),
+**▶ Écran de fin « LA BOUCLE »** (aperçu direct de la fin du cycle-malédiction).
+
+## Correctifs de la passe bugs (à confirmer en jeu)
+- [ ] Passer du monde 1 au monde 3 avec le perk « relique » : le nombre de reliques n'augmente
+      que de ce que tu ramasses (plus de reliques gratuites à chaque monde).
+- [ ] Quitter en pleine run avec des reliques/bombes, relancer, « Reprendre » : elles sont toujours là.
+- [ ] Coop LAN (2 instances) : le client voit bien « GARDE » et « DÉSESPOIR » sur les boss finaux.
 
 **Tes sauvegardes ne sont pas touchées.** Pendant une run de test, rien n'est écrit : ni la méta
 (or, forge, succès, stats), ni la run reprenable, ni le classement. Au retour au menu principal,
@@ -77,8 +84,10 @@ Cycle **NG+2**, **▶ Début du monde**, monde 1.
 - [ ] L'ambiance vire au violet de plus en plus sombre au fil des salles (corruption).
 - [ ] Les créatures rattrapées sont dévorées au contact (popup + petit soin) et la salle se nettoie.
 - [ ] Le sous-texte de la bannière s'intensifie d'un monde à l'autre (essaie le monde 4 puis 7).
-- [ ] Monde 7 en NG+2, boss vaincu : écran « LA BOUCLE » puis entrée vers le Reflet.
-- [ ] Décision à prendre : la bannière « LA BOUCLE » suffit-elle, ou faut-il un écran de fin dédié ?
+- [ ] Monde 7 en NG+2, boss vaincu : écran de fin dédié « LA BOUCLE » (aperçu direct : F10 →
+      « ▶ Écran de fin »). Le texte se révèle à un rythme lisible (~17 s), un appui affiche tout,
+      « Affronter ton reflet » mène au Reflet, « Menu principal » ramène au menu. Le compteur de
+      créatures dévorées correspond à ta partie. Essaie aussi en anglais.
 
 ## #8 — Coop robustesse (2 instances)
 - [ ] Déconnexion d'un client en pleine salle : pas de softlock (levier auto, porte du voisin ouverte).

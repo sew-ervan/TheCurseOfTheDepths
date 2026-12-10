@@ -290,6 +290,12 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   **révélation escaladée** — le sous-texte enfle monde après monde (`curse_banner`) ; (d) **issue
   finale** — vaincre le dernier monde en cycle-malédiction affiche « LA BOUCLE » (pas de fin ; on
   entre affronter son reflet) + succès secret `curse_ending_seen`. Loc FR/EN. Test `test_curse`
-  (16 checks) FAILS 0. RESTE : validation EN JEU du ressenti (rythme de corruption, prédation), et
-  option d'une vraie fin de boucle (écran dédié) à décider.
+  (16 checks) FAILS 0. **Écran de fin DÉDIÉ** (décision user 2026-12) : `scripts/CurseEnding.gd` —
+  fondu vers le violet, portrait du héros + son REFLET corrompu en miroir, 6 lignes révélées une à
+  une (FR/EN, cohérentes avec le lore), pied de page « Cycle NG+N achevé · créatures dévorées »
+  (nouveau compteur méta `curse_devoured`), nappe de l'Abysse ; tout appui = tout afficher, puis
+  choix « Affronter ton reflet » / « Menu principal » (focus manette). Accessible via F10 (debug).
+  Test `test_curse_ending` (22 checks, via le vrai `_on_completed`, FR/EN, séquence auto + skip)
+  FAILS 0 ; capture rendue 720p vérifiée (tout tient à l'écran). RESTE : validation EN JEU du
+  ressenti (rythme de corruption, prédation, durée/lisibilité de l'écran de fin).
 - (Idée) Coop encore plus riche : énigmes cross-salle supplémentaires (base faite en #12).
