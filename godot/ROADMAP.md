@@ -70,7 +70,7 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
 - Mémoire : textures 2D lourdes (spritesheets HD, portraits) → à mesurer ; compression ETC2/ASTC
   activée pour l'import. Musiques OGG en streaming (OK).
 - Écrans : base 1280×720 « canvas_items/expand » → s'adapte aux 18:9-21:9 ; orientation paysage.
-  Zones sûres (encoches) : ⬜ à gérer (`DisplayServer.get_display_safe_area`).
+  Zones sûres (encoches) : ✅ gérées pour les commandes tactiles (`get_display_safe_area`) ; ⬜ HUD/menus.
 - Sauvegardes : `user://` = stockage privé de l'appli (aucune permission). Format ConfigFile
   identique au PC → transfert PC↔mobile possible (export/import manuel ⬜).
 - Réseau : ENet UDP fonctionne (permission INTERNET ajoutée) ; coop LAN Wi-Fi possible ; service
