@@ -1,10 +1,10 @@
 # The Curse of the Depths — Roadmap (Godot)
 
-Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-07)
+Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12)
 
 ## ✅ Fait
-Solo : 5 classes (Guerrier/Assassin/Mage/Berserker/Rôdeur), 7 mondes (rotation NG+),
-génération de donjon, 7 ennemis + 6/7 boss + dialogues (intros uniques + paliers NG+),
+Solo : 6 classes (Guerrier/Assassin/Mage/Berserker/Rôdeur/Paladin), 7 mondes (rotation NG+),
+génération de donjon, 8 types d'ennemis + 7 boss (+ Le Reflet en NG+) + dialogues (intros uniques + paliers NG+),
 butin (caisses/coffres/pièces/cœurs), marchand, forgeron (upgrades méta), **reliques passives**,
 armes (fusil/laser/boomerang) + objets actifs, réglages (audio/vidéo/remap/FR-EN),
 sauvegarde (run + méta), minimap, éclairage, **audio par contexte** (boss/monde/menu/victoire/défaite,
@@ -36,8 +36,10 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   silhouette (Berserker = cornes, Rôdeur = arc+flèche, Paladin = halo doré) + teinte.
   Sorcier = Orc (bâton-cristal + étincelles arcanes). Attribution ajoutée à CREDITS.txt.
   Statues du hub + forgeron + feu de camp = vraies textures. Classes rééquilibrées. FAIT.
-- (Optionnel) full anim states (idle/attack/hurt/death du pack) ; tilesets sol/mur,
-  icônes reliques/objets.
+- ✅ Anim states complets (idle/walk/attack/hurt/death) câblés depuis les packs (joueur, monstres,
+  boss 2-6 : `GameData` jeux d'anims, `Player`/`Enemy`/`Boss` choix d'état). Matériaux de biome
+  sol/mur = originaux procéduraux (`tools/gen_biome_mats.gd`).
+- (Optionnel) icônes dédiées reliques/objets.
 
 ## 💸 Bloqué par des fonds
 - Intégration Steam (lobbies online) — voir STEAM_INTEGRATION.md (GodotSteam + App ID).
@@ -207,8 +209,10 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
     risqué, laser = longue portée sûre, perceur = transperce, boomerang = rebonds). Dégâts de base par
     classe **inchangés** (médiane 78, équilibrés à ±31 %, cf. `sim_balance`). **Pas de nerf général**
     (éviter le double emploi avec la hausse de PV boss P2). Non-régression `test_projvisual` FAILS 0.
+  - *Fait (doc)* : `GAMEPLAY_REFERENCE.md` remis à jour depuis le code (classes, plafonds forge,
+    armes, reliques, objets, PV monstres/boss, garde/désespoir).
   - *Reste à faire* : confirmer **en jeu** le ressenti (shotgun encore satisfaisante ?), vérifier les
-    combinaisons arme+reliques (ex. multishot) et les objets actifs ; mettre à jour `GAMEPLAY_REFERENCE.md`.
+    combinaisons arme+reliques (ex. multishot cumulable) et les objets actifs.
     Les DPS ci-dessus sont une ESTIMATION point-blank (hors portée/étalement réels), pas un combat joué.
   - *Description* : réexaminer les dégâts de toutes les armes, réduire si nécessaire pour éviter des
     combats trop faciles, vérifier les écarts de puissance entre classes et équipements, éviter qu'une
@@ -271,5 +275,4 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   entre affronter son reflet) + succès secret `curse_ending_seen`. Loc FR/EN. Test `test_curse`
   (16 checks) FAILS 0. RESTE : validation EN JEU du ressenti (rythme de corruption, prédation), et
   option d'une vraie fin de boucle (écran dédié) à décider.
-- Coop approfondi : navigation multi-salles par joueur, énigmes cross-salle riches.
-- Accessibilité (taille texte, daltonisme…).
+- (Idée) Coop encore plus riche : énigmes cross-salle supplémentaires (base faite en #12).
