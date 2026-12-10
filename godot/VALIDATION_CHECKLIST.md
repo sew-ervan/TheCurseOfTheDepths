@@ -146,3 +146,8 @@ d'ajuster précisément).
 - [ ] NEXT : hub en 3D — statues de classe (choisir une classe : anneau doré + héros 3D change de
       tenue/arme), forgeron (le menu de forge s'ouvre par-dessus ; étincelles à chaque achat), feu de
       camp, porte du donjon (halo vert à l'approche) ; entrer au donjon enchaîne sur la salle 3D.
+- [ ] NEXT coop (donjon partagé, 2 postes) : chacun voit la 3D, sa caméra suit SON héros ; herses
+      fermées pendant le combat, levées après ; passage de porte en équipe ; explosions visibles.
+- [ ] Coop donjon partagé (OG ou NEXT) : l'équipe reste dans la salle de départ à l'apparition ;
+      entrer dans une salle sûre ne renvoie plus en arrière ; on peut ressortir par la porte d'entrée
+      après s'en être éloigné.

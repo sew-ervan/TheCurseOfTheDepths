@@ -82,6 +82,9 @@ Nouveauté majeure absente de la version d'origine :
 - Mécaniques d'équipe : **à-terre / réanimation / portage** d'un allié, **tir ami** optionnel.
 - **Robustesse** : anti-softlock à la déconnexion (leviers auto-tirés, réanimation annulée),
   message dédié si l'hôte quitte, menu pause qui ne fige pas la simulation partagée.
+- **Correctif « donjon partagé »** : l'équipe n'est plus projetée dans la salle voisine dès son
+  apparition (départ trop près de la porte sud) ni renvoyée en arrière en entrant dans une salle
+  sûre aux portes ouvertes : une porte ne s'active qu'après que tout le monde s'en est éloigné.
 
 ---
 

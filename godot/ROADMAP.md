@@ -81,8 +81,19 @@ sprite OG n'est remplacé ; aucune conversion massive.
   gerbe d'étincelles à chaque achat) ; feu de camp vivant ; porte du donjon face caméra (halo vert
   renforcé à proximité, fondu si elle masque le héros). Le HUD du hub et le menu de forge (2D) restent
   par-dessus. `tools/check_next_hub.gd` (10 vérifs) FAILS 0 ; captures 720p. RESTE (🟡) : jouer.
-- ⬜ Phase 4 : coop (le pont fonctionne déjà sur l'état interpolé
-  des clients — reste à lever la restriction solo et tester).
+- ✅ Phase 4 (code) : COOP « donjon partagé » en 3D — FAIT 2026-12-10 : hôte ET clients rendent leur
+  réplique locale (positions déjà interpolées par la synchro : le rendu ignore le réseau) via
+  `NextBridge.shared_layout/shared_props` (même contrat que les salles : murs ouverts devant les
+  portes, piliers seedés, herses = portes verrouillées) ; héros « local » marqué (caméra/fondu suivent
+  le sien) ; explosions rendues en 3D (`GameData.next_blasts`), l'onde de choc 2D en coordonnées écran
+  étant coupée sous NEXT (solo aussi) ; style des tirs de boss transmis par le spawner réseau (avant :
+  absent en coop, même chez l'hôte). Test RÉSEAU RÉEL 2 processus `tools/check_next_coop.gd` (client
+  10 + hôte 7 vérifs)
+  FAILS 0 sur plusieurs passes ; capture 720p client. **Bug coop corrigé au passage** (révélé par
+  ce test) : équipe projetée dans la salle voisine dès l'apparition / renvoyée en arrière en salle sûre
+  -> portes « armées » par porte (`SharedWorld._door_armed`, hystérésis 160 px) ; test_coop_net,
+  test_coop_drop (shared_client_leave), test_coopevents FAILS 0. RESTE (🟡) : jouer à 2 sur 2 postes ;
+  coop « énigmes » (salles juxtaposées) garde l'image OG.
 - ⬜ Mobile : NEXT désactivé par défaut sur Android (budget GPU) ; à réévaluer après mesures.
 
 ## 📱 Version mobile ANDROID

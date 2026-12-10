@@ -1383,8 +1383,23 @@ func spawn_dissolve(parent: Node, src: Sprite2D, tint: Color = Color(1.0, 0.55, 
 	tw.tween_method(func(v: float): mat.set_shader_parameter("threshold", v), 0.0, 1.0, 0.45)
 	tw.tween_callback(g.queue_free)
 
+## NEXT Mode : explosions récentes (position MONDE) rendues par la couche 3D, et drapeau « couche
+## 3D active ». L'onde de choc ci-dessous est calculée en coordonnées ÉCRAN 2D : sous NEXT elle
+## tomberait au mauvais endroit ; la 3D affiche l'explosion à sa place. Purement visuel.
+var next_active := false
+var next_blasts: Array = []
+
+func _note_blast(world_pos: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	next_blasts = next_blasts.filter(func(b): return now - int(b.t) < 1000)
+	if next_blasts.size() < 24:
+		next_blasts.append({"pos": world_pos, "t": now})
+
 ## Onde de choc à une position du MONDE (convertie en coordonnées écran). Brève distorsion.
 func spawn_shockwave(world_node: Node, world_pos: Vector2) -> void:
+	_note_blast(world_pos)
+	if next_active:
+		return
 	if not shaders_enabled or world_node == null:
 		return
 	var vp := world_node.get_viewport()

@@ -359,13 +359,17 @@ func net_boss_hazard(pos: Vector2, radius: float, delay: float, col: Color) -> v
 	GameData.spawn_hazard_telegraph(self, pos, radius, delay, col)
 
 ## Projectile d'ENNEMI (host-autoritaire). Appelé directement par l'IA (qui tourne sur l'hôte).
-func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, poison: bool) -> void:
+## `style` : étiquette PUREMENT visuelle du tir de boss (rendu NEXT ; -1 = aucune), transmise aux clients.
+func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, poison: bool, style: int = -1) -> void:
 	if not multiplayer.is_server():
 		return
-	$ProjectileSpawner.spawn({
+	var data := {
 		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
 		"spd": spd, "dmg": dmg, "b": 0, "o": 0, "fp": false, "poison": poison,
-	})
+	}
+	if style >= 0:
+		data["st"] = style
+	$ProjectileSpawner.spawn(data)
 
 ## Fait apparaître un ennemi (division de slime, invocation) répliqué aux clients.
 func spawn_enemy_at(type: int, pos: Vector2, home_room: int = -9999) -> void:
@@ -385,6 +389,8 @@ func _make_projectile(data: Dictionary) -> Node:
 	p.is_poison = data.get("poison", false)
 	p.arrow = data.get("arrow", false)
 	p.crit = data.get("crit", false)
+	if data.has("st"):
+		p.set_meta("boss_style", int(data.st))   # visuel NEXT uniquement (jamais lu par la simulation)
 	return p
 
 ## Hôte : résout la mêlée de TOUS les joueurs contre les ennemis (autoritaire).

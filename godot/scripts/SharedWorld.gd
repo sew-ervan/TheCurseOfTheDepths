@@ -32,6 +32,8 @@ var _room_populated := false          # contenu réellement spawné (évite un �
 var _room_reward := false             # cette salle offre une relique à sa complétion
 var _room_event := ""                 # événement de salle actif (récompense appliquée au nettoyage)
 var _doors_open := false
+var _door_armed := {}                 # dir -> true : porte franchissable seulement après s'en être éloigné (anti ping-pong)
+const DOOR_ARM_DIST := 160.0          # > rayon de déclenchement (130) : hystérésis nette
 var _depth := 0                       # nb de salles de combat nettoyées (échelle de difficulté)
 var _won := false
 var _ending := false
@@ -512,6 +514,7 @@ func net_setup_room(gx: int, gy: int) -> void:
 	_room_cleared = false
 	_room_populated = false
 	_doors_open = false
+	_door_armed = {}                  # chaque porte se ré-arme quand l'équipe s'en est éloignée
 	# Nettoie piliers + portes précédents.
 	for p in _pillars:
 		if is_instance_valid(p): p.queue_free()
@@ -741,6 +744,8 @@ func _make_projectile(data: Dictionary) -> Node:
 	p.is_poison = data.get("poison", false)
 	p.arrow = data.get("arrow", false)
 	p.crit = data.get("crit", false)
+	if data.has("st"):
+		p.set_meta("boss_style", int(data.st))   # visuel NEXT uniquement (jamais lu par la simulation)
 	return p
 
 func _make_boss(data: Dictionary) -> Node:
@@ -773,13 +778,17 @@ func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounce
 		"b": clampi(bounces, 0, 8), "o": owner_id, "fp": true, "poison": false, "arrow": arrow, "crit": crit,
 	})
 
-func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, poison: bool) -> void:
+## `style` : étiquette PUREMENT visuelle du tir de boss (rendu NEXT ; -1 = aucune), transmise aux clients.
+func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, poison: bool, style: int = -1) -> void:
 	if not multiplayer.is_server():
 		return
-	$ProjectileSpawner.spawn({
+	var data := {
 		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
 		"spd": spd, "dmg": dmg, "b": 0, "o": 0, "fp": false, "poison": poison,
-	})
+	}
+	if style >= 0:
+		data["st"] = style
+	$ProjectileSpawner.spawn(data)
 
 func spawn_enemy_at(type: int, pos: Vector2, home_room: int = -9999) -> void:
 	if not multiplayer.is_server():
@@ -920,8 +929,23 @@ func _physics_process(delta: float) -> void:
 			_depth += 1
 			_finish_room(true)
 		# Portes ouvertes : quand TOUS les joueurs debout sont à une même porte -> on y va ensemble.
+		# Armement : après une entrée (ou au départ), les joueurs apparaissent PRÈS d'une porte (entrée à
+		# ~90-110 px, départ à ~80 px de la porte sud) ; sans armement, une salle sûre aux portes déjà
+		# ouvertes renvoyait aussitôt toute l'équipe (ping-pong / salle de départ sautée). La porte ne
+		# s'arme qu'une fois TOUS les joueurs debout éloignés d'ELLE (les autres portes restent libres).
 		if _doors_open and up.size() > 0:
 			for dir in _doors:
+				if _door_armed.get(dir, false):
+					continue
+				var clear := true
+				for p in up:
+					if p.global_position.distance_to(_doors[dir].center) <= DOOR_ARM_DIST:
+						clear = false
+				_door_armed[dir] = clear
+		if _doors_open and up.size() > 0:
+			for dir in _doors:
+				if not _door_armed.get(dir, false):
+					continue                  # pas encore armée : l'équipe vient d'arriver à côté
 				var center: Vector2 = _doors[dir].center
 				var all_at := true
 				for p in up:
