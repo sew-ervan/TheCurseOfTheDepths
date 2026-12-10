@@ -252,6 +252,12 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
     jeu, pas en théorie) ; montée progressive cohérente avec la progression ; pas de combats
     interminables ; coop équilibrée ; sauvegardes/progression intactes.
 
+> **Outillage de validation en jeu** : `VALIDATION_CHECKLIST.md` (scénarios par tâche) +
+> **raccourcis de test F10** au menu principal (build debug seulement : classe / monde / cycle NG+
+> / équipement nu-moyen-max / arme / difficulté → début du monde, devant le boss, ou Le Reflet).
+> Run de test isolée : aucune sauvegarde écrite, état réel restauré au retour menu
+> (`tools/test_devjump.gd` FAILS 0, fichiers de sauvegarde identiques avant/après).
+
 > **Rappel validation (tâche #6 du cahier des charges)** : avant de déclarer l'une de ces tâches
 > terminée, faire des simulations de dégâts par classe, comparer les durées de combat avant/après,
 > tester les boss finaux avec un équipement représentatif, vérifier solo vs coop, vérifier les

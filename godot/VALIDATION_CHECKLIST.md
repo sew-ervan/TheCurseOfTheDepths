@@ -1,0 +1,90 @@
+# Checklist de validation EN JEU (tâches 🟡 de la ROADMAP)
+
+Ces tâches sont **implémentées et testées en headless**. Il reste à les **jouer** pour les clore.
+Les durées et TTK cités dans la ROADMAP sont des **estimations (sim)** : c'est ton ressenti en
+partie réelle qui tranche. Coche une case seulement si tu l'as vue en jeu.
+
+## Raccourcis de test (build debug uniquement)
+
+Lance le jeu **depuis l'éditeur Godot** (F5) ou un **export debug**. Au menu principal, appuie
+sur **F10**. Tu arrives sur l'écran « DEV — accès direct ». Clique sur une ligne pour faire défiler
+ses valeurs :
+
+| Réglage | Valeurs |
+|---------|---------|
+| Classe | les 6 classes |
+| Monde | 1 à 7 |
+| Cycle | 1re descente, NG+1, NG+2 (cycle-malédiction), NG+3 |
+| Équipement | **nu** · **moyen** (forge à moitié + 2 reliques) · **max** (forge au plafond + crit + 6 reliques) |
+| Arme | de base, fusil à pompe, laser, boomerang, perceur |
+| Difficulté | facile, normal, difficile |
+
+Ensuite, trois lancements possibles : **▶ Début du monde**, **▶ Devant le boss** (tu apparais à
+l'entrée de la salle du boss, les autres salles restent accessibles), **▶ Le Reflet** (au moins NG+1).
+
+**Tes sauvegardes ne sont pas touchées.** Pendant une run de test, rien n'est écrit : ni la méta
+(or, forge, succès, stats), ni la run reprenable, ni le classement. Au retour au menu principal,
+tout l'état réel est rechargé (y compris le monde/cycle de ta vraie partie). Ces raccourcis
+n'existent pas dans un export **release** (celui que tu distribuerais). Vérifié par
+`tools/test_devjump.gd` (fichiers de sauvegarde identiques octet pour octet avant/après).
+
+---
+
+## P1 — Salle bloquée (mondes 3+, nécromancien)
+Le nécromancien n'apparaît qu'à partir du **monde 3**.
+- [ ] Solo, monde 3, début du monde : nettoyer plusieurs salles avec nécromancien. Les portes
+      s'ouvrent à chaque fois, même quand il se téléporte près d'un mur ou invoque des sbires.
+- [ ] Même chose au monde 4 et au monde 6 (2-3 runs différentes = graines différentes).
+- [ ] Coop (si tu réactives le multijoueur) : idem, aucune salle ne reste verrouillée.
+- Attendu : aucun ennemi « hors écran » qui empêche la salle de se nettoyer.
+
+## P2 — Boss : résistance + garde + désespoir
+Lancer **▶ Devant le boss**, équipement **max**, puis **moyen**.
+- [ ] Monde 1-4, plusieurs classes : combats qui durent sans s'éterniser (cible sim : 8 à 19 s
+      en équipement max). Note le temps réel si possible.
+- [ ] Monde 6 (Le Créateur) et 7 (L'Ombre) : à partir de la phase 2, halo bleu + « GARDE »
+      bien lisible ; tu comprends qu'il faut frapper pendant les ouvertures.
+- [ ] Les ouvertures te semblent assez longues (2,4 s en phase 2, 1,7 s en phase 3).
+- [ ] Sous 15 % de PV : patterns nettement plus denses, garde coupée → final tendu mais juste.
+- [ ] Le boss final reste tuable en équipement **moyen** (pas de mur infranchissable).
+- [ ] Impossible de tuer un boss final « en quelques secondes » en équipement **max** (cible sim : 40 à 68 s).
+- [ ] Le Reflet (**▶ Le Reflet**) : même logique de garde ; combat long mais pas un sac à PV.
+
+## P3 — Plafonds de stats
+Équipement **max**, plusieurs classes.
+- [ ] L'Assassin (crit élevé) ne critique pas à chaque coup (plafond 75 %).
+- [ ] La vitesse reste contrôlable avec Bottes d'Hermès + forge max (plafond 360).
+- [ ] Au forgeron (vraie partie), une stat au maximum affiche « MAX » et refuse l'achat.
+- [ ] La progression reste exigeante : en équipement **nu**, le monde 5+ est difficile.
+
+## P4 — Armes
+**▶ Début du monde**, monde 3-5, change l'arme à chaque essai.
+- [ ] Le fusil à pompe reste satisfaisant au contact sans écraser les autres armes.
+- [ ] Laser, perceur et boomerang ont chacun un usage où ils sont le meilleur choix.
+- [ ] Œil Multiple (inclus dans l'équipement max) : tirs latéraux visibles sur chaque arme ;
+      un 2ᵉ exemplaire (coffre) élargit l'éventail.
+- [ ] Objets actifs (boutique) : Overdrive, Bouclier, Trousse et Clignotement ont un effet clair.
+
+## P5 — Résistance des monstres
+- [ ] Monde 1 : plus de one-shot, mais le nettoyage reste rapide.
+- [ ] Monde 5-7 : les hordes tiennent un peu plus longtemps sans devenir pénibles.
+- [ ] Élites (aura rouge) : nettement plus costauds, toujours abordables.
+- [ ] Coop : les PV multipliés par le nombre de joueurs restent équilibrés.
+
+## #11 — Twist « tu es la malédiction »
+Cycle **NG+2**, **▶ Début du monde**, monde 1.
+- [ ] Bannière de révélation à l'entrée ; les ennemis fuient et n'attaquent plus.
+- [ ] L'ambiance vire au violet de plus en plus sombre au fil des salles (corruption).
+- [ ] Les créatures rattrapées sont dévorées au contact (popup + petit soin) et la salle se nettoie.
+- [ ] Le sous-texte de la bannière s'intensifie d'un monde à l'autre (essaie le monde 4 puis 7).
+- [ ] Monde 7 en NG+2, boss vaincu : écran « LA BOUCLE » puis entrée vers le Reflet.
+- [ ] Décision à prendre : la bannière « LA BOUCLE » suffit-elle, ou faut-il un écran de fin dédié ?
+
+## #8 — Coop robustesse (2 instances)
+- [ ] Déconnexion d'un client en pleine salle : pas de softlock (levier auto, porte du voisin ouverte).
+- [ ] Départ de l'hôte : message « hôte parti » et retour propre au menu.
+
+---
+Quand un bloc est entièrement coché, passe la tâche en ✅ dans `ROADMAP.md` (ou signale-moi les
+écarts : chaque retour chiffré, comme « boss 6 tué en 25 s avec le Berserker max », me permet
+d'ajuster précisément).

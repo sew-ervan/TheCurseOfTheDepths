@@ -186,6 +186,7 @@ func _clear_ui() -> void:
 	_ui = null
 
 func _show_menu() -> void:
+	GameData.dev_end()                 # sortie d'une run de test DEV : méta réelle rechargée
 	_state = State.MENU
 	_nav_reset_root()                  # racine : l'historique de navigation repart de zéro
 	_clear_current()
@@ -239,6 +240,8 @@ func _show_menu() -> void:
 	# Version du jeu (coin bas-gauche, discret) : lue depuis project.godot pour rester synchronisée.
 	var ver := Label.new()
 	ver.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "0.0.0"))
+	if GameData.dev_tools_enabled():
+		ver.text += "   ·   F10 : raccourcis de test (build debug)"
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.offset_left = 16
 	ver.offset_top = -30
@@ -443,6 +446,60 @@ func _on_completed() -> void:
 		{"text": GameData.L("continue_next"), "cb": func(): _start_hub(GameData.difficulty)},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
 	], false, Color(0.1, 0.25, 0.1, 0.85), lines)
+
+# ------------------------------------------------------------------ raccourcis de test (DEV)
+## Accès direct pour la VALIDATION EN JEU (cf. VALIDATION_CHECKLIST.md). Build debug uniquement.
+## La run lancée est isolée des sauvegardes (GameData.dev_begin/dev_end) : rien n'est écrit.
+var _dev_cfg := {"class": 0, "world": 0, "tier": 0, "profile": 2, "weapon": 0, "diff": 1}
+const _DEV_PROFILES := ["nu (aucun bonus)", "moyen (mi-forge + 2 reliques)", "max (forge max + 6 reliques)"]
+const _DEV_WEAPONS := ["de base", "fusil à pompe", "laser", "boomerang", "perceur"]
+const _DEV_DIFFS := ["facile", "normal", "difficile"]
+
+func _dev_cycle(key: String, n: int) -> void:
+	_dev_cfg[key] = (int(_dev_cfg[key]) + 1) % n
+	_show_dev_jump()
+
+func _show_dev_jump() -> void:
+	if not GameData.dev_tools_enabled():
+		_show_menu()
+		return
+	_state = State.MENU
+	var c := _dev_cfg
+	var wi: int = int(c["world"])
+	var tier: int = int(c["tier"])
+	var tier_txt := "NG+%d%s" % [tier, "  (cycle-malédiction)" if tier >= 2 else ""] if tier > 0 else "1re descente"
+	var opts: Array = [
+		{"text": "Classe : %s" % GameData.class_display(int(c["class"])), "cb": func(): _dev_cycle("class", GameData.PlayerClass.size())},
+		{"text": "Monde : %d/7 — %s" % [wi + 1, GameData.biome_name(wi)], "cb": func(): _dev_cycle("world", GameData.WORLD_COUNT)},
+		{"text": "Cycle : %s" % tier_txt, "cb": func(): _dev_cycle("tier", 4)},
+		{"text": "Équipement : %s" % _DEV_PROFILES[int(c["profile"])], "cb": func(): _dev_cycle("profile", 3)},
+		{"text": "Arme : %s" % _DEV_WEAPONS[int(c["weapon"])], "cb": func(): _dev_cycle("weapon", 5)},
+		{"text": "Difficulté : %s" % _DEV_DIFFS[int(c["diff"])], "cb": func(): _dev_cycle("diff", 3)},
+		{"text": "▶ Début du monde", "cb": func(): _dev_launch(false, false)},
+		{"text": "▶ Devant le boss", "cb": func(): _dev_launch(true, false)},
+		{"text": "▶ Le Reflet (NG+)", "cb": func(): _dev_launch(false, true)},
+		{"text": GameData.L("back"), "cb": _nav_back},
+	]
+	_ui = _make_screen("DEV — accès direct", opts, false, Color(0.05, 0.07, 0.1, 0.96),
+		["Build debug uniquement · aucune sauvegarde n'est écrite pendant ce test"])
+
+func _dev_launch(to_boss: bool, reflet: bool) -> void:
+	if not GameData.dev_begin():
+		_show_menu()
+		return
+	var c := _dev_cfg
+	GameData.selected_class = c["class"]   # Variant -> enum (valeurs bornées par _dev_cycle)
+	GameData.difficulty = c["diff"]
+	# Le Reflet suit la fin d'une boucle : au moins NG+1 pour que son échelle (+3000/boucle) ait un sens.
+	var tier: int = maxi(int(c["tier"]), 1) if reflet else int(c["tier"])
+	GameData.loop_count = tier * GameData.WORLD_COUNT + (0 if reflet else int(c["world"]))
+	GameData.dev_apply_forge(int(c["profile"]))
+	if reflet:
+		_start_nightmare()
+	else:
+		_start_dungeon()
+	if _current and _current.has_method("dev_apply"):
+		_current.dev_apply(int(c["profile"]), int(c["weapon"]), to_boss)
 
 ## Démarre l'affrontement nocturne « Le Reflet » (arène unique, boss = le joueur corrompu).
 func _start_nightmare() -> void:
@@ -1097,6 +1154,12 @@ func _ach_row(id: String) -> Control:
 func _unhandled_input(event: InputEvent) -> void:
 	if _state == State.PLAYING and event.is_action_pressed("pause"):
 		_toggle_pause()
+		return
+	# Raccourcis de test (BUILD DEBUG uniquement) : F10 au menu principal.
+	if _state == State.MENU and GameData.dev_tools_enabled() and event is InputEventKey \
+			and event.pressed and not event.echo and event.keycode == KEY_F10:
+		_nav_goto(_show_dev_jump)
+		get_viewport().set_input_as_handled()
 		return
 	# Hors jeu : Échap / Annuler (clavier + bouton B manette via ui_cancel) = RETOUR dans les
 	# menus. Revient à l'écran précédent réel (pile), ferme donc d'abord une fenêtre ouverte.

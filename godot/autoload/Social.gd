@@ -113,7 +113,7 @@ func note_peer(code: String, name: String, score: int, loop: int, cls: int) -> v
 
 # ------------------------------------------------------------------ scores
 func record_score(score: int, loop: int, cls: int) -> void:
-	if score <= 0:
+	if score <= 0 or GameData.dev_run:   # run de test (raccourcis DEV) : jamais classée
 		return
 	scores.append({"name": player_name, "score": score, "loop": loop, "class": cls, "ts": int(Time.get_unix_time_from_system())})
 	scores.sort_custom(func(a, b): return int(a.get("score", 0)) > int(b.get("score", 0)))
