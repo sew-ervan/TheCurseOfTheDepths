@@ -137,6 +137,30 @@ const NEXT_STAGE_SCRIPT := preload("res://scripts/next/NextStage.gd")
 const TOUCH_SCRIPT := preload("res://scripts/mobile/TouchControls.gd")
 var _touch: CanvasLayer = null
 
+## Transfert de progression (PC <-> mobile) via le presse-papiers : fonctionne pareil sur bureau
+## et sur Android (aucune permission de fichier). Import = confirmation (remplace la progression).
+func _show_transfer() -> void:
+	_clear_ui()
+	var ret := _settings_return
+	_ui = _make_screen(GameData.L("transfer_title"), [
+		{"text": GameData.L("transfer_copy"), "cb": func():
+			DisplayServer.clipboard_set(GameData.export_progress_code())
+			_show_toast(GameData.L("transfer_copied"))},
+		{"text": GameData.L("transfer_paste"), "cb": _confirm_transfer_import},
+		{"text": GameData.L("back"), "cb": func(): _show_settings(ret)},
+	], false, Color(0.06, 0.05, 0.08, 0.96), [GameData.L("transfer_help")])
+
+func _confirm_transfer_import() -> void:
+	var code := DisplayServer.clipboard_get()
+	_clear_ui()
+	_ui = _make_screen(GameData.L("transfer_confirm"), [
+		{"text": GameData.L("yes"), "cb": func():
+			var err := GameData.import_progress_code(code)
+			_show_transfer()
+			_show_toast(GameData.L("transfer_ok") if err == "" else GameData.L(err))},
+		{"text": GameData.L("back"), "cb": _show_transfer},
+	], false, Color(0, 0, 0, 0.88))
+
 ## Éditeur de disposition tactile : masque les Réglages le temps de l'édition, puis y revient.
 func _open_touch_editor() -> void:
 	GameData.save_settings()
@@ -1962,6 +1986,7 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 			v.add_child(_opt_dropdown(GameData.L("opt_touch"),
 				[GameData.L("touch_auto"), GameData.L("touch_on"), GameData.L("touch_off")], GameData.touch_mode,
 				func(idx): GameData.touch_mode = idx; call_deferred("_show_settings")))
+			v.add_child(_menu_action(GameData.L("transfer_title"), _show_transfer))
 			if GameData.touch_controls_enabled():
 				v.add_child(_opt_toggle(GameData.L("opt_touch_left"), GameData.touch_left_handed,
 					func(): GameData.touch_left_handed = not GameData.touch_left_handed))

@@ -26,7 +26,7 @@ static func sample(world: Node) -> Dictionary:
 			continue
 		ents.append({
 			"key": "p_%s" % p.name, "kind": "player", "pos": p.global_position,
-			"hp": _ratio(p.get("health"), p.get("max_health")),
+			"hp": _ratio(p.get("health"), p.get("max_health")), "hpv": int(p.get("health")),
 			"cls": int(p.get("player_class")),
 			"attacking": bool(p.get("is_attacking")), "dashing": bool(p.get("is_dashing")),
 			"dead": bool(p.get("is_dead")), "local": p.is_multiplayer_authority(),
@@ -37,7 +37,7 @@ static func sample(world: Node) -> Dictionary:
 		var is_boss: bool = e.has_method("_set_guard")
 		var d := {
 			"key": "e_%d" % e.get_instance_id(), "kind": "boss" if is_boss else "enemy",
-			"pos": e.global_position, "hp": _ratio(e.get("health"), e.get("max_health")),
+			"pos": e.global_position, "hp": _ratio(e.get("health"), e.get("max_health")), "hpv": int(e.get("health")),
 			"type": int(e.get("enemy_type")) if e.get("enemy_type") != null else 0,
 		}
 		if is_boss:

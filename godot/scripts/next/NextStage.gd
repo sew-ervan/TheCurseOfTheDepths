@@ -12,8 +12,8 @@ const Bridge := preload("res://scripts/next/NextBridge.gd")
 const Actor := preload("res://scripts/next/NextActor.gd")
 const FLOOR_SHADER := preload("res://scripts/next/next_floor.gdshader")
 
-## Boss disposant d'un modèle 3D (indice de monde). Phase 0 : Roi Gobelin.
-const BOSS_MODELS := [0]
+## Boss disposant d'un modèle 3D (indice de monde) : 0 Roi Gobelin (Phase 0), 1 Roi Liche (Phase 1).
+const BOSS_MODELS := [0, 1]
 
 var main: Node = null
 var _active := false
@@ -239,7 +239,7 @@ func _sync(snap: Dictionary, delta: float) -> void:
 		_cam_focus = _cam_focus.lerp(focus, clampf(delta * 4.0, 0.0, 1.0))
 		var back := 6.5 + clampf(dist * 0.3, 0.0, 5.0)
 		_cam.position = _cam.position.lerp(_cam_focus + Vector3(0, back * 1.15, back), clampf(delta * 4.0, 0.0, 1.0))
-		_cam.look_at(_cam_focus + Vector3(0, 0.8, 0))
+		_cam.look_at(_cam_focus + Vector3(0, 0.8, -1.5))   # visée un peu au-delà : le haut de l'écran porte le HUD
 
 func _sync_hazards(list: Array) -> void:
 	var seen := {}

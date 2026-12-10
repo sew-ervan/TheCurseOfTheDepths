@@ -21,12 +21,15 @@ var _dome: MeshInstance3D
 var _mats: Array = []           # matériaux « chair » (flash de coup / teinte de désespoir)
 var _base_cols: Array = []
 var _eye_mat: StandardMaterial3D
+var _hover := false             # créature flottante (pas de jambes : lévitation)
+var _rune: MeshInstance3D = null
 
 var _t := 0.0
 var _prev_pos := Vector3.INF
 var _speed := 0.0
 var _yaw := 0.0
 var _last_hp := 1.0
+var _last_hpv := -1
 var _flash := 0.0
 var _atk := 0.0                 # 0..1 cycle d'attaque en cours
 var _guard_w := 0.0             # poids de la pose de garde (lissé)
@@ -42,7 +45,9 @@ static func create(snap_ent: Dictionary) -> Node3D:
 	a.key = snap_ent.key
 	match a.kind:
 		"boss":
-			a._build_goblin_king()
+			match int(snap_ent.get("world", 0)):
+				1: a._build_lich_king()
+				_: a._build_goblin_king()
 		"player":
 			a._build_hero(int(snap_ent.get("cls", 0)))
 		"enemy":
@@ -179,6 +184,69 @@ func _build_goblin_king() -> void:
 	_dome = _part(self, _sphere(1.7), dm, Vector3(0, 1.4, 0))
 	_dome.visible = false
 
+## LE ROI LICHE (boss du monde 2) — NEXT Phase 1. Silhouette FLOTTANTE opposée à celle du
+## Gobelin : grand, maigre, robe en lambeaux, crâne aux orbites glacées, couronne de fer noir à
+## gemmes bleues, bâton à orbe (porte les attaques), cercle runique lumineux au sol.
+func _build_lich_king() -> void:
+	_height = 3.0
+	_hover = true
+	var robe := _mat(Color(0.2, 0.14, 0.3), 0.85, 0.0, true)
+	var robe_dk := _mat(Color(0.12, 0.08, 0.18), 0.9, 0.0, true)
+	var bone := _mat(Color(0.86, 0.84, 0.74), 0.6, 0.0, true)
+	var iron := _mat(Color(0.2, 0.2, 0.24), 0.45, 0.6)
+	var wood := _mat(Color(0.3, 0.22, 0.18), 0.9)
+	var frost := _emissive(Color(0.45, 0.85, 1.0), 2.6)
+	_eye_mat = _emissive(Color(0.5, 0.9, 1.0), 3.0)
+	_body = _pivot(self, Vector3.ZERO)
+	# Robe : cône évasé + pans déchirés (prismes) en bas.
+	_part(_body, _cyl(0.32, 0.85, 1.9, 14), robe, Vector3(0, 1.15, 0))
+	for i in 7:
+		var ang := TAU * float(i) / 7.0
+		_part(_body, _prism(Vector3(0.32, 0.45, 0.06)), robe_dk,
+			Vector3(sin(ang) * 0.8, 0.12, cos(ang) * 0.8), Vector3(PI, ang, 0))
+	var torso := _pivot(_body, Vector3(0, 2.1, 0))
+	_part(torso, _cyl(0.42, 0.34, 0.6, 12), robe_dk, Vector3.ZERO)
+	for ry in [0.08, -0.06, -0.2]:   # côtes visibles sous le col ouvert
+		_part(torso, _box(Vector3(0.36, 0.035, 0.05)), bone, Vector3(0, ry, 0.36))
+	_part(torso, _prism(Vector3(0.28, 0.5, 0.2)), iron, Vector3(-0.48, 0.3, 0), Vector3(0, 0, 0.5))   # épaulières
+	_part(torso, _prism(Vector3(0.28, 0.5, 0.2)), iron, Vector3(0.48, 0.3, 0), Vector3(0, 0, -0.5))
+	_head = _pivot(torso, Vector3(0, 0.55, 0.04))
+	_part(_head, _sphere(0.27), bone, Vector3.ZERO, Vector3.ZERO, Vector3(0.95, 1.05, 1.0))
+	_part(_head, _box(Vector3(0.3, 0.12, 0.2)), bone, Vector3(0, -0.24, 0.07))   # mâchoire
+	_part(_head, _sphere(0.065), _eye_mat, Vector3(-0.1, 0.03, 0.22))
+	_part(_head, _sphere(0.065), _eye_mat, Vector3(0.1, 0.03, 0.22))
+	_part(_head, _cyl(0.32, 0.3, 0.2, 14), robe_dk, Vector3(0, 0.05, -0.08), Vector3(-0.3, 0, 0))   # capuche
+	var crown := _pivot(_head, Vector3(0, 0.26, 0))
+	_part(crown, _cyl(0.26, 0.28, 0.08, 14), iron, Vector3.ZERO)
+	var gem := _emissive(Color(0.3, 0.55, 1.0), 2.0)
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		_part(crown, _prism(Vector3(0.07, 0.3 if i % 2 == 0 else 0.18, 0.05)), iron,
+			Vector3(sin(a) * 0.25, 0.16, cos(a) * 0.25), Vector3(0, a, 0))
+		if i % 2 == 0:
+			_part(crown, _sphere(0.035), gem, Vector3(sin(a) * 0.29, 0.02, cos(a) * 0.29))
+	# Bras squelettiques dans des manches ; bâton à orbe à droite.
+	_arm_l = _pivot(torso, Vector3(-0.5, 0.15, 0))
+	_part(_arm_l, _cyl(0.1, 0.18, 0.7, 10), robe, Vector3(0, -0.32, 0))
+	_part(_arm_l, _sphere(0.08), bone, Vector3(0, -0.72, 0))
+	_arm_r = _pivot(torso, Vector3(0.5, 0.15, 0))
+	_part(_arm_r, _cyl(0.1, 0.18, 0.7, 10), robe, Vector3(0, -0.32, 0))
+	_part(_arm_r, _sphere(0.08), bone, Vector3(0, -0.72, 0))
+	_weapon = _pivot(_arm_r, Vector3(0, -0.72, 0.08))
+	_part(_weapon, _cyl(0.035, 0.045, 2.2), wood, Vector3(0, 0.35, 0))
+	_part(_weapon, _cyl(0.0, 0.12, 0.25), iron, Vector3(0, 1.5, 0), Vector3(PI, 0, 0))
+	_part(_weapon, _sphere(0.15), frost, Vector3(0, 1.62, 0))
+	# Cercle runique au sol (tourne lentement ; s'intensifie en désespoir).
+	var tor := TorusMesh.new(); tor.inner_radius = 1.15; tor.outer_radius = 1.25; tor.rings = 32
+	_rune = _part(self, tor, _emissive(Color(0.35, 0.75, 1.0), 1.4), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	var dm := StandardMaterial3D.new()
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.albedo_color = Color(0.5, 0.8, 1.0, 0.0)
+	dm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_dome = _part(self, _sphere(1.8), dm, Vector3(0, 1.6, 0))
+	_dome.visible = false
+
 ## Héros : silhouette commune, tenue/arme selon la classe (couleurs reprises des icônes de classe).
 func _build_hero(cls: int) -> void:
 	_height = 1.5
@@ -283,6 +351,10 @@ func apply(e: Dictionary, delta: float) -> void:
 	if hp < _last_hp - 0.001:
 		_flash = 0.12
 	_last_hp = hp
+	var hpv: int = int(e.get("hpv", -1))
+	if _last_hpv >= 0 and hpv >= 0 and hpv < _last_hpv:
+		_damage_popup(_last_hpv - hpv)
+	_last_hpv = hpv
 	_flash = maxf(0.0, _flash - delta)
 	var desperate: bool = e.get("desperate", false)
 	_desp_w = move_toward(_desp_w, 1.0 if desperate else 0.0, delta * 2.0)
@@ -325,9 +397,15 @@ func _animate_rig(_delta: float) -> void:
 		_legs[i].rotation.x = swing * (1.0 if i == 0 else -1.0)
 	var breathe := sin(_t * 2.2) * 0.025
 	_body.position.y = absf(sin(cyc)) * 0.08 * walk + breathe * _height * 0.3
-	# Œil volant : flottement.
-	if kind == "enemy" and _legs.is_empty():
-		_body.position.y = sin(_t * 3.0) * 0.12
+	# Œil volant / liche : flottement.
+	if (kind == "enemy" and _legs.is_empty()) or _hover:
+		_body.position.y = sin(_t * (3.0 if kind == "enemy" else 1.6)) * (0.12 if kind == "enemy" else 0.18) + (0.25 if _hover else 0.0)
+		if _hover:
+			_body.rotation.z = sin(_t * 1.1) * 0.04 * (1.0 + _desp_w)
+	if _rune:
+		_rune.rotation.y += _delta * (0.6 + 1.8 * _desp_w)
+		var rm: StandardMaterial3D = _rune.material_override
+		rm.emission_energy_multiplier = 1.4 + 2.5 * _desp_w + 1.5 * (1.0 if _atk > 0.0 else 0.0)
 	if _head:
 		_head.rotation.y = sin(_t * 0.9) * 0.15 * (1.0 - walk)
 		_head.rotation.x = -0.25 * _intro_w      # intro : tête relevée (rugissement)
@@ -356,6 +434,29 @@ func _animate_rig(_delta: float) -> void:
 		if _intro_w > 0.0:
 			_arm_l.rotation.z = lerpf(_arm_l.rotation.z, 1.2, _intro_w)
 			_arm_r.rotation.z = lerpf(_arm_r.rotation.z, -1.2, _intro_w)
+
+## Chiffre de dégâts 3D (équivalent du popup OG, masqué avec la 2D) : toujours face caméra,
+## contour sombre, monte et s'efface. Rouge = le héros est touché ; or = gros coup sur un ennemi.
+func _damage_popup(amount: int) -> void:
+	if not GameData.damage_numbers or amount <= 0 or get_parent() == null:
+		return
+	var l := Label3D.new()
+	l.text = str(amount)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.fixed_size = true
+	l.pixel_size = 0.0022
+	l.font_size = 40 if amount < 50 else 54
+	l.outline_size = 10
+	l.outline_modulate = Color(0.05, 0.03, 0.05, 0.9)
+	l.modulate = Color(1.0, 0.35, 0.3) if kind == "player" else (Color(1.0, 0.85, 0.35) if amount >= 50 else Color(1, 1, 1))
+	var start := position + Vector3(randf_range(-0.3, 0.3), _height + 0.3, 0.0)
+	l.position = start
+	get_parent().add_child(l)
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "position", start + Vector3(0, 1.1, 0), 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.25)
+	tw.chain().tween_callback(l.queue_free)
 
 ## Disparition (mort / sortie de la simulation) : l'acteur s'affaisse et s'efface, puis se libère.
 func vanish() -> void:

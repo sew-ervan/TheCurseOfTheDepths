@@ -124,3 +124,7 @@ d'ajuster précisément).
 - [ ] Éditeur de disposition : déplacer, agrandir, opacité, réinitialiser ; conservé après relance.
 - [ ] Commandes masquées dans les menus et la pause ; aucune attaque « fantôme » en touchant un bouton.
 - [ ] (Appareil Android) mise en arrière-plan → pause + run reprenable ; bouton Retour = pause.
+- [ ] NEXT : chiffres de dégâts 3D lisibles (et masqués si l'option « chiffres de dégâts » est coupée).
+- [ ] NEXT : F10 → monde 2 → boss : le Roi Liche 3D flotte, son cercle runique s'intensifie en désespoir.
+- [ ] Transfert : Réglages › Gameplay › Transférer → « Copier mon code » sur une machine, « Coller un
+      code » sur l'autre → or/forge/succès identiques ; un code abîmé est refusé sans rien perdre.
