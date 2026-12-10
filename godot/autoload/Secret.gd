@@ -215,6 +215,8 @@ func unlock_lab() -> void:
 
 # ------------------------------------------------------------------ persistance
 func save_secret() -> void:
+	if GameData.sandbox:
+		return   # script outil headless : état du labo réel jamais réécrit
 	var c := ConfigFile.new()
 	c.set_value("lab", "unlocked", unlocked)
 	for id in values:

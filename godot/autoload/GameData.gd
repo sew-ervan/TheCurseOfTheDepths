@@ -36,10 +36,14 @@ func relic_name(id: String) -> String:
 	return RELIC_NAMES.get(id, {}).get(lang, id)
 ## Relique aléatoire. Si `owned` est fourni, on évite de retirer une relique à effet binaire
 ## déjà possédée (ramassage mort) ; repli sur le pool complet si elles sont toutes possédées.
-func random_relic(owned: Array = []) -> String:
+## `capped` : reliques dont la stat est déjà au PLAFOND P3 chez ce joueur (vitesse 360, crit 75 %) —
+## leur effet serait nul, on les écarte aussi (cf. Player.capped_relics()).
+func random_relic(owned: Array = [], capped: Array = []) -> String:
 	var pool: Array = []
 	for r in RELICS:
 		if r in RELIC_UNIQUE and r in owned:
+			continue
+		if r in capped:
 			continue
 		pool.append(r)
 	if pool.is_empty():
@@ -316,6 +320,16 @@ var pending_run: Dictionary = {}
 var carried_loadout: Dictionary = {}
 func clear_loadout() -> void:
 	carried_loadout = {}
+
+## NOUVELLE run (équivalent de Game::restart() du jeu C++ d'origine : m_loopCount = 0).
+## Le portage avait perdu ce reset : après une mort / « Jouer » / « Recommencer », on repartait au
+## monde déjà atteint — mais seulement si l'appli n'avait pas été relancée (loop_count non
+## sauvegardé = 0 au lancement). Comportement désormais constant : une nouvelle run = monde 1.
+## (La progression NG+ d'une run se fait par les victoires de monde, inchangée.)
+func start_new_run() -> void:
+	loop_count = 0
+	nightmare_mode = false
+	clear_loadout()
 
 ## Stuff à restaurer depuis une sauvegarde de run (reprise). Données DURCIES (fichier modifiable) :
 ## seules les reliques connues sont gardées, nombre borné, bombes bornées. Vide si la sauvegarde
@@ -1545,6 +1559,8 @@ func do_hit_stop(strength := 0.06, duration := 0.05) -> void:
 
 # ------------------------------------------------------------------ sauvegarde
 func save_settings() -> void:
+	if sandbox:
+		return   # script outil headless : les réglages réels ne sont jamais réécrits
 	var c := ConfigFile.new()
 	c.set_value("audio", "master", master_volume)
 	c.set_value("audio", "music", music_volume)
@@ -1628,7 +1644,7 @@ func load_settings() -> void:
 		apply_deadzone()
 
 func save_meta() -> void:
-	if dev_run:
+	if dev_run or sandbox:
 		return   # raccourcis de test : la méta réelle n'est JAMAIS réécrite (cf. dev_begin)
 	var c := ConfigFile.new()
 	c.set_value("meta", "gold", meta_gold)
@@ -2095,7 +2111,7 @@ func is_curse_cycle() -> bool:
 
 # --- #11 (approfondi) : corruption des salles + prédation + issue finale ---
 ## Corruption accumulée pendant le cycle-malédiction (salles traversées + créatures dévorées).
-## Réinitialisée à chaque run (reset_run_stats). Monte de 0 à CURSE_TAINT_FULL.
+## Réinitialisée à chaque MONDE (reset_run_stats à l'entrée du donjon), conservée à la reprise. 0 → CURSE_TAINT_FULL.
 var curse_taint := 0
 const CURSE_TAINT_FULL := 60.0
 
@@ -2106,7 +2122,9 @@ func curse_corruption() -> float:
 ## N'incrémente la corruption QUE dans le cycle-malédiction (sans effet ailleurs).
 func add_curse_taint(n: int = 1) -> void:
 	if is_curse_cycle():
-		curse_taint += n
+		# Plafonnée à FULL : au-delà, aucun effet (curse_corruption() est bornée) -> compteur borné,
+		# donc valeur sauvegardée/restaurée toujours dans [0, FULL].
+		curse_taint = mini(curse_taint + n, int(CURSE_TAINT_FULL))
 
 ## Teinte d'ambiance d'une salle corrompue : plus la corruption monte, plus c'est sombre et violacé.
 func curse_ambient(base: Color) -> Color:
@@ -2624,6 +2642,7 @@ const STRINGS := {
 	"back": {"fr": "Retour", "en": "Back"},
 	"yes": {"fr": "Oui", "en": "Yes"},
 	"confirm_leave": {"fr": "Quitter la partie ?\nLa progression de cette run sera perdue.", "en": "Leave the run?\nThis run's progress will be lost."},
+	"confirm_restart": {"fr": "Recommencer depuis le monde 1 ?\nLe stuff et la progression de cette run seront perdus.", "en": "Restart from world 1?\nThis run's gear and progress will be lost."},
 	"pause_hint": {"fr": "%s : Reprendre", "en": "%s: Resume"},
 	"music": {"fr": "Musique", "en": "Music"},
 	"sfx": {"fr": "Effets (SFX)", "en": "Effects (SFX)"},
@@ -3329,7 +3348,7 @@ func upgrade_label(key: String) -> String:
 
 # ------------------------------------------------------------------ sauvegarde de RUN
 func save_run(d: Dictionary) -> void:
-	if dev_run:
+	if dev_run or sandbox:
 		return   # raccourcis de test : ne remplace pas la run réelle reprenable
 	var c := ConfigFile.new()
 	for k in d:
@@ -3349,7 +3368,7 @@ func has_run() -> bool:
 	return FileAccess.file_exists(RUN_PATH)
 
 func clear_run() -> void:
-	if dev_run:
+	if dev_run or sandbox:
 		return   # raccourcis de test : n'efface pas la run réelle reprenable
 	var da := DirAccess.open("user://")
 	if da and da.file_exists("run.cfg"):
@@ -3362,6 +3381,12 @@ func clear_run() -> void:
 ## en mémoire est rechargée depuis le disque à la sortie (dev_end) → aucune pollution possible
 ## (or, succès, forge, stats) même si le profil d'équipement a modifié la forge en mémoire.
 var dev_run := false
+## BAC À SABLE DISQUE des scripts outils headless (`--script tools/...`, build debug uniquement ;
+## un binaire release ignore `--script`). Bloque TOUTE écriture de sauvegarde (méta, run, réglages,
+## classement, secret, amis, Discord). Contrairement à dev_run, il n'est JAMAIS levé par dev_end() :
+## un test qui instancie Main (dont _ready -> _show_menu -> dev_end) ne peut plus écrire dans les
+## vraies sauvegardes. Un test qui DOIT écrire (aller-retour disque) le lève explicitement.
+var sandbox: bool = OS.is_debug_build() and OS.get_cmdline_args().has("--script")
 var _dev_saved: Dictionary = {}
 
 func dev_tools_enabled() -> bool:

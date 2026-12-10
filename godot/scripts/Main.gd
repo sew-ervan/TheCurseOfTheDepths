@@ -298,7 +298,7 @@ func _show_difficulty() -> void:
 	GameData.launch_step("Clic JOUER reçu -> écran de difficulté")
 	GameData.daily_mode = false        # partie normale (pas la run quotidienne)
 	GameData.daily_mods = []           # purge des modificateurs imposés du défi
-	GameData.clear_loadout()           # nouvelle partie : on repart sans stuff hérité
+	GameData.start_new_run()           # nouvelle partie : monde 1, sans stuff hérité
 	GameData.roll_run_omen()           # présage éventuel pour cette run (variété)
 	_state = State.DIFFICULTY
 	_ui = _make_screen(GameData.L("difficulty"), [
@@ -353,7 +353,10 @@ func _start_dungeon() -> void:
 	GameData.launch_step("Donjon SOLO opérationnel (gameplay actif)")
 
 func _resume_run() -> void:
-	var d := GameData.load_run()
+	_resume_from(GameData.load_run())
+
+## Applique une sauvegarde de run (séparé de la lecture disque : testable sans toucher run.cfg).
+func _resume_from(d: Dictionary) -> void:
 	if d.is_empty():
 		_show_menu()
 		return
@@ -371,6 +374,9 @@ func _resume_run() -> void:
 	_clear_current()
 	get_tree().paused = false
 	GameData.reset_run_stats()
+	# #11 : la corruption est propre au MONDE en cours (remise à 0 à chaque nouveau monde, comme
+	# les stats) mais ne doit pas s'effacer en quittant/reprenant ce même monde. Bornée.
+	GameData.curse_taint = clampi(int(d.get("curse_taint", 0)), 0, int(GameData.CURSE_TAINT_FULL))
 	_current = WORLD_SCENE.instantiate()
 	add_child(_current)
 	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (reprise de run)
@@ -397,9 +403,17 @@ func _on_died() -> void:
 		return
 	get_tree().paused = true
 	_ui = _make_screen(GameData.L("you_died"), [
-		{"text": GameData.L("return_camp"), "cb": func(): _start_hub(GameData.difficulty)},
+		{"text": GameData.L("return_camp"), "cb": func(): _begin_new_run_at_camp()},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
 	], false, Color(0.4, 0.05, 0.05, 0.85), _run_stat_lines())
+
+## Nouvelle run (mort -> campement, ou « Recommencer la run ») : monde 1, sans stuff, nouveau
+## présage, même difficulté. (Le reset se fait ICI et non à la mort : l'écran de mort et le
+## score s'appuient encore sur le monde atteint.)
+func _begin_new_run_at_camp() -> void:
+	GameData.start_new_run()
+	GameData.roll_run_omen()
+	_start_hub(GameData.difficulty)
 
 func _on_completed() -> void:
 	_state = State.VICTORY
@@ -679,6 +693,9 @@ func _begin_daily(c: Dictionary) -> void:
 		mm.append(String(m))
 	GameData.daily_mods = mm
 	GameData.reset_daily_objective()   # suivi de l'objectif remis à zéro pour ce défi
+	# Même défi pour TOUS : monde 1, sans stuff hérité (avant : démarrait au monde déjà atteint
+	# en mémoire -> même graine mais donjon/échelle différents selon le joueur).
+	GameData.start_new_run()
 	_start_dungeon()     # directement dans le donjon avec la config imposée (graine du défi)
 
 ## Ligne « libellé : valeur » centrée (briefing quotidien).
@@ -1223,7 +1240,7 @@ func _open_pause_menu() -> void:
 	]
 	# Recommencer la run (solo uniquement : repart au campement de la même difficulté).
 	if not coop and not GameData.daily_mode:
-		opts.append({"text": GameData.L("restart_run"), "cb": func(): _clear_ui(); get_tree().paused = false; _start_hub(GameData.difficulty)})
+		opts.append({"text": GameData.L("restart_run"), "cb": _confirm_restart_run})
 	# Retour au menu principal AVEC CONFIRMATION (coop : quitte la session).
 	if coop:
 		opts.append({"text": GameData.L("main_menu"), "cb": _end_coop})
@@ -1249,6 +1266,14 @@ func _open_pause_menu() -> void:
 	_ui.add_child(hint)
 
 ## Confirmation avant de quitter la run vers le menu principal (action importante).
+## « Recommencer la run » repart désormais VRAIMENT de zéro (monde 1, sans stuff, comme le jeu
+## d'origine) : action destructrice -> confirmation, sur le modèle de « quitter vers le menu ».
+func _confirm_restart_run() -> void:
+	_ui = _make_screen(GameData.L("confirm_restart"), [
+		{"text": GameData.L("yes"), "cb": func(): _clear_ui(); get_tree().paused = false; _begin_new_run_at_camp()},
+		{"text": GameData.L("back"), "cb": _open_pause_menu},
+	], false, Color(0, 0, 0, 0.82))
+
 func _confirm_leave_menu() -> void:
 	_ui = _make_screen(GameData.L("confirm_leave"), [
 		{"text": GameData.L("yes"), "cb": func(): get_tree().paused = false; _show_menu()},

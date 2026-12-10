@@ -95,6 +95,13 @@ Cycle **NG+2**, **▶ Début du monde**, monde 1.
 - [ ] Déconnexion d'un client en pleine salle : pas de softlock (levier auto, porte du voisin ouverte).
 - [ ] Départ de l'hôte : message « hôte parti » et retour propre au menu.
 
+## Cohérence de run (2026-12-10)
+- [ ] Mourir au monde 3 → « Retour au campement » → la descente repart bien du **monde 1**, sans stuff.
+- [ ] Pause → « Recommencer la run » : une confirmation s'affiche ; « Retour » ne perd rien ;
+      « Oui » repart du monde 1.
+- [ ] Cycle-malédiction : quitter vers le menu puis « Reprendre » → la salle reste aussi violette.
+- [ ] Vitesse ou crit au plafond : ces reliques ne tombent plus (coffres, boss, autel).
+
 ---
 Quand un bloc est entièrement coché, passe la tâche en ✅ dans `ROADMAP.md` (ou signale-moi les
 écarts : chaque retour chiffré, comme « boss 6 tué en 25 s avec le Berserker max », me permet

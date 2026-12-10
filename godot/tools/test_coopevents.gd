@@ -36,6 +36,11 @@ func _initialize() -> void:
 	var player = load("res://scenes/Player.tscn").instantiate()
 	get_root().add_child(player)
 	await process_frame
+	# Neutralise les multiplicateurs légitimes d'or : le joueur reçoit des reliques de départ
+	# ALÉATOIRES selon la forge réelle (dont « Bourse du Gredin » +50 %) et un présage éventuel
+	# -> le test échouait ~1 fois sur 3. On mesure ici le crédit réseau brut.
+	player.relics.clear()
+	get_root().get_node("GameData").run_omen = {}
 	var g0: int = player.gold
 	player.net_add_gold(30)
 	_check("net_add_gold crédite l'or (+30)", player.gold == g0 + 30)

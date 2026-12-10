@@ -157,6 +157,8 @@ func _deliver(cb: Callable, result: int, code: int, bytes: PackedByteArray) -> v
 
 # ------------------------------------------------------------------ persistance
 func _save() -> void:
+	if GameData.sandbox:
+		return   # script outil headless : config amis réelle jamais réécrite
 	var c := ConfigFile.new()
 	c.set_value("friends", "server_url", server_url)
 	c.set_value("friends", "token", token)

@@ -234,10 +234,10 @@ func _apply_unlocks() -> void:
 	var continuing: bool = not _coop and not GameData.carried_loadout.is_empty()
 	if not continuing:
 		if GameData.is_unlocked("relic"):
-			grant_relic(GameData.random_relic(relics))
+			grant_relic(GameData.random_relic(relics, capped_relics()))
 		# Méta locale = propre à chaque joueur, comme les autres déblocages ; lue sur le client propriétaire.
 		for _i in GameData.forge_extra_relics:
-			grant_relic(GameData.random_relic(relics))
+			grant_relic(GameData.random_relic(relics, capped_relics()))
 	# « Amulette de renaissance » : une auto-résurrection par run (solo).
 	_revive_ready = GameData.is_unlocked("revive")
 	# Stuff conservé du monde précédent (même run, solo) : reliques, arme, objet, bombes, or.
@@ -829,6 +829,16 @@ func set_weapon_type(t: int) -> void:
 func set_active_item(t: int) -> void:
 	active_item = t
 	_active_cd = 0.0
+
+## Reliques dont l'effet serait NUL pour ce joueur car la stat est déjà au plafond P3
+## (vitesse MAX_PLAYER_SPEED, critique MAX_CRIT_PCT) : écartées du tirage (ramassage « mort »).
+func capped_relics() -> Array:
+	var out: Array = []
+	if speed >= GameData.MAX_PLAYER_SPEED:
+		out.append("speed")
+	if crit_chance >= GameData.MAX_CRIT_PCT:
+		out.append("crit")
+	return out
 
 ## Reçoit une relique passive : effet appliqué immédiatement (les stats se cumulent).
 ## `restore` = ré-application d'une relique DÉJÀ obtenue (stuff conservé entre mondes, reprise de

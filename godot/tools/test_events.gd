@@ -30,19 +30,30 @@ func _initialize() -> void:
 	if not elig_ok: fails += 1
 
 	# 3) Application : chaque événement s'applique dans une Room sans erreur.
+	# VRAI joueur (et non un Node2D nu) : l'ancien faux joueur n'avait pas l'interface utilisée par
+	# Room (is_invincible, is_attacking…) -> 24 SCRIPT ERROR masquées à chaque exécution.
+	# Écritures disque bloquées (dev_run) : le joueur réel peut toucher la méta (stats).
+	gd.dev_run = true
+	await process_frame
 	for ev in gd.ROOM_EVENTS.keys():
 		var room = load("res://scenes/Room.tscn").instantiate()
-		var p := Node2D.new()
-		p.global_position = Vector2(960, 540)
+		var p = load("res://scenes/Player.tscn").instantiate()
 		get_root().add_child(p)
+		p.global_position = Vector2(960, 540)
 		var data := {"gx": 1, "gy": 0, "type": ROOM_NORMAL, "name": "T",
 			"cleared": false, "visited": false, "event": ev,
 			"north": false, "south": false, "east": false, "west": false}
 		room.setup(data, p)
 		get_root().add_child(room)              # _ready -> _spawn_contents + _apply_room_event
+		p.projectile_parent = room.get_node("Projectiles")
+		for _i in 3:                            # quelques frames : la salle tourne vraiment (_physics_process)
+			await physics_frame
 		print("[Applique %s] OK (%d enfants)" % [ev, room.get_child_count()])
 		room.queue_free()
 		p.queue_free()
+		await process_frame
+	gd.dev_run = false
+	gd.load_meta()
 
 	print("---------------------------------------------")
 	print("FAILS: %d" % fails)

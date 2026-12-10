@@ -40,6 +40,8 @@ func _load() -> void:
 	helper_path = String(c.get_value("discord", "helper_path", ""))
 
 func _save() -> void:
+	if GameData.sandbox:
+		return   # script outil headless : réglage Discord réel jamais réécrit
 	var c := ConfigFile.new()
 	c.set_value("discord", "enabled", enabled)
 	c.set_value("discord", "client_id", client_id)
