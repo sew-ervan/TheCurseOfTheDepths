@@ -55,6 +55,10 @@ func _common(w, stage) -> void:
 	_check("2 héros rendus en 3D (%d), un seul « local » (%d)" % [ps.size(), locals], ps.size() >= 2 and locals == 1)
 	await _sleep(2.5)                         # l'équipe apparaît à ~80 px de la porte sud
 	_check("salle de départ NON sautée (porte pas armée à l'apparition)", w._grid == Vector2i.ZERO)
+	# PB6 : portes visibles en 3D quand LES DEUX postes sont en NEXT (le décor était construit avant
+	# que net_setup_room ne crée les portes -> salle de départ sans porte, jamais reconstruite).
+	_check("portes 3D = portes du monde coop (%d herses / %d portes)" % [stage._room3d._gates.size(), w._doors.size()], \
+		w._doors.size() > 0 and stage._room3d._gates.size() == w._doors.size() and stage._room3d._thresholds.size() == w._doors.size())
 	await _wait(func(): return bool(w._doors_open), 6.0)
 	await process_frame                       # la couche 3D se synchronise à l'image suivante
 	await process_frame

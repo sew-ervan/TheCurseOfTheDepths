@@ -830,21 +830,13 @@ func explosion_hit(pos: Vector2, radius: float, dmg: int) -> void:
 			continue
 		if p.global_position.distance_to(pos) < radius:
 			_to_owner(p, "net_hit", [dmg, (p.global_position - pos).normalized() * 300.0])
-	net_explosion_fx.rpc(pos)
+	net_explosion_fx.rpc(pos, radius)
 
 @rpc("authority", "reliable", "call_local")
-func net_explosion_fx(pos: Vector2) -> void:
-	var flash := Sprite2D.new()
-	flash.texture = GameData.light_texture()
-	flash.modulate = Color(1.0, 0.55, 0.2, 0.9)
-	flash.scale = Vector2(5.0, 5.0)
-	flash.global_position = pos
-	flash.z_index = 40
-	add_child(flash)
-	var tw := flash.create_tween()
-	tw.tween_property(flash, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(flash.queue_free)
-	GameData.spawn_shockwave(self, pos)   # distorsion d'onde de choc (tous les postes)
+func net_explosion_fx(pos: Vector2, radius: float = 120.0) -> void:
+	# (PB4) même animation que le solo (éclair, anneau au rayon des dégâts, éclats, brûlure) sur
+	# CHAQUE poste : l'hôte décide de la détonation, l'RPC la rejoue partout au même endroit.
+	preload("res://scripts/fx/BombFx.gd").explode(self, pos, radius, "volatile")
 
 # ------------------------------------------------------------------ boucle hôte
 func _physics_process(delta: float) -> void:

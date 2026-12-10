@@ -82,7 +82,12 @@ func _process(delta: float) -> void:
 		room_ok = true
 		room = cur
 		var g: Vector2i = cur.get("_grid")
-		key = hash([cur.get_instance_id(), g.x, g.y])
+		# (PB6) la clé inclut les PORTES : le décor 3D pouvait être construit AVANT que net_setup_room
+		# (RPC) ne crée les portes de la salle -> même case, même clé -> jamais reconstruit : salle de
+		# départ sans aucune porte en 3D (visible seulement pour un poste resté en 2D).
+		var dk: Array = (cur.get("_doors") as Dictionary).keys()
+		dk.sort()
+		key = hash([cur.get_instance_id(), g.x, g.y, dk])
 	elif puzzle_ok:
 		# Coop « énigmes » : chaque poste rend la salle où se trouve SON héros (comme sa caméra 2D).
 		snap = Bridge.sample(cur)
@@ -390,13 +395,32 @@ func _sync_blasts() -> void:
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			m.albedo_color = Color(1.0, 0.55, 0.2, 0.9)
+			var kc: Dictionary = preload("res://scripts/fx/BombFx.gd").colors(str(b.get("kind", "")))
+			var fc: Color = kc.fire if str(b.get("kind", "")) != "" else Color(1.0, 0.55, 0.2)
+			m.albedo_color = Color(fc.r, fc.g, fc.b, 0.9)
+			# (PB4) anneau de choc AU SOL qui s'étend jusqu'au rayon des dégâts
+			var rg := MeshInstance3D.new()
+			var tor := TorusMesh.new(); tor.inner_radius = 0.9; tor.outer_radius = 1.0; tor.rings = 48; tor.ring_segments = 6
+			rg.mesh = tor
+			var rmat := m.duplicate() as StandardMaterial3D
+			rg.material_override = rmat
+			rg.name = "ring"
+			mi.add_child(rg)
 			mi.material_override = m
 			mi.position = Bridge.to_3d(b.pos, 0.6)
 			_root3d.add_child(mi)
 			_blasts[k] = mi
 		var f := clampf(age / 0.45, 0.0, 1.0)
-		mi.scale = Vector3.ONE * lerpf(0.4, 2.4, sqrt(f))
+		# rayon réel (px -> m) quand il est connu (bombes, explosifs) ; ancienne taille sinon
+		var rr: float = float(b.get("radius", 0.0)) / Bridge.PX_PER_M
+		var full: float = rr if rr > 0.0 else 2.4
+		mi.scale = Vector3.ONE * (lerpf(0.2, 0.55, sqrt(f)) * full if rr > 0.0 else lerpf(0.4, 2.4, sqrt(f)))
+		var rg3: MeshInstance3D = mi.get_node("ring")
+		# l'anneau (enfant) : rayon monde = full * ease ; compense l'échelle de la boule
+		var ring_r: float = full * (1.0 - pow(1.0 - f, 3.0))
+		rg3.scale = Vector3(ring_r, 0.15 * full, ring_r) / maxf(0.01, mi.scale.x)
+		rg3.position.y = -0.55 / maxf(0.01, mi.scale.x)
+		(rg3.material_override as StandardMaterial3D).albedo_color.a = 0.9 * (1.0 - f)
 		(mi.material_override as StandardMaterial3D).albedo_color.a = 0.9 * (1.0 - f)
 	for k in _blasts.keys():
 		if not seen.has(k):

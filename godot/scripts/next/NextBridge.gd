@@ -163,7 +163,8 @@ static func room_props(room: Node) -> Dictionary:
 	for b in room.get("_bombs_active"):
 		if not is_instance_valid(b.node):
 			continue
-		pr.bombs.append({"key": "b_%d" % b.node.get_instance_id(), "pos": b.pos, "fuse": float(b.fuse)})
+		pr.bombs.append({"key": "b_%d" % b.node.get_instance_id(), "pos": b.pos, "fuse": float(b.fuse),
+			"radius": float(room.get("BOMB_RADIUS")) if room.get("BOMB_RADIUS") != null else 240.0})
 	var ped: Dictionary = room.get("_pedestal")
 	if not ped.is_empty():
 		pr["pedestal"] = {"center": ped.center, "used": bool(ped.used), "locked": bool(ped.get("locked", false))}
