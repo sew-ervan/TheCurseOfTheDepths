@@ -258,6 +258,9 @@ func _fire(d: Vector2, spd: float) -> void:
 		return
 	var proj := PROJECTILE_SCENE.instantiate()
 	proj.setup(global_position, d, spd, damage, false)
+	# Étiquette PUREMENT visuelle (lue par le rendu NEXT pour le projectile propre au boss ; la
+	# simulation ne la lit jamais) : 0-6 = monde du boss, 7 = Le Reflet.
+	proj.set_meta("boss_style", 7 if reflection else world_idx)
 	if projectile_parent:
 		projectile_parent.add_child(proj)
 	else:

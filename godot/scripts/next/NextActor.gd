@@ -26,6 +26,8 @@ var _rune: MeshInstance3D = null
 var _wings: Array = []          # pivots d'ailes (battement)
 var _orbits: Array = []         # pivots en rotation continue (orbes d'Aetherax, auréole du Créateur)
 var _final := false             # Créateur : seconde forme déjà appliquée
+var _spin: Node3D = null         # projectile : pivot de rotation propre
+var _spin_axis := Vector3.ZERO  # vitesse angulaire (rad/s) par axe
 var _heavy := false             # démarche lourde (golem)
 var _crack_mat: StandardMaterial3D = null   # fissures lumineuses (s'embrasent en désespoir)
 
@@ -66,7 +68,7 @@ static func create(snap_ent: Dictionary) -> Node3D:
 		"enemy":
 			a._build_minion(int(snap_ent.get("type", 0)))
 		"proj":
-			a._build_projectile(bool(snap_ent.get("friendly", false)), bool(snap_ent.get("poison", false)))
+			a._build_projectile(snap_ent)
 	return a
 
 func _mat(col: Color, rough := 0.8, metal := 0.0, flesh := false) -> StandardMaterial3D:
@@ -625,12 +627,83 @@ func _build_minion(t: int) -> void:
 			_part(_head, _sphere(0.035), _eye_mat, Vector3(-0.06, 0.02, 0.15))
 			_part(_head, _sphere(0.035), _eye_mat, Vector3(0.06, 0.02, 0.15))
 
-func _build_projectile(friendly: bool, poison: bool) -> void:
+## Projectiles : héros (orbe arcane / flèche / critique doré), ennemis (éclair rouge / poison),
+## et un projectile PROPRE à chaque boss (étiquette visuelle « boss_style » posée par Boss._fire).
+## Le pivot _spin porte la rotation propre (pierre qui roule, éclat qui vrille…).
+func _build_projectile(e: Dictionary) -> void:
 	_height = 0.0
-	var col := Color(0.55, 0.85, 1.0) if friendly else Color(1.0, 0.45, 0.2)
-	if poison:
-		col = Color(0.4, 1.0, 0.35)
-	_part(self, _sphere(0.13), _emissive(col, 3.0), Vector3(0, 0.8, 0))
+	_spin = _pivot(self, Vector3(0, 0.8, 0))
+	var friendly: bool = e.get("friendly", false)
+	if friendly:
+		if e.get("arrow", false):
+			_part(_spin, _cyl(0.025, 0.025, 0.7), _mat(Color(0.5, 0.36, 0.22)), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+			_part(_spin, _cyl(0.0, 0.06, 0.16), _mat(Color(0.75, 0.75, 0.8), 0.4, 0.7), Vector3(0, 0, 0.42), Vector3(PI / 2, 0, 0))
+			_part(_spin, _prism(Vector3(0.12, 0.14, 0.02)), _mat(Color(0.85, 0.85, 0.82)), Vector3(0, 0, -0.32), Vector3(-PI / 2, 0, 0))
+			_spin_axis = Vector3.ZERO
+		else:
+			var col := Color(1.0, 0.72, 0.28) if e.get("crit", false) else (Color(0.55, 1.0, 0.5) if e.get("poison", false) else Color(0.6, 0.78, 1.0))
+			_part(_spin, _sphere(0.13), _emissive(col, 3.0), Vector3.ZERO)
+			_part(_spin, _sphere(0.2), _halo_mat(col), Vector3.ZERO)
+		return
+	match int(e.get("style", -1)):
+		0:   # Roi Gobelin : os / caillou qui tournoie
+			_part(_spin, _box(Vector3(0.26, 0.12, 0.12)), _mat(Color(0.85, 0.8, 0.66), 0.7), Vector3.ZERO)
+			_part(_spin, _sphere(0.08), _mat(Color(0.85, 0.8, 0.66), 0.7), Vector3(0.14, 0, 0))
+			_part(_spin, _sphere(0.08), _mat(Color(0.85, 0.8, 0.66), 0.7), Vector3(-0.14, 0, 0))
+			_spin_axis = Vector3(0, 1, 0.4) * 9.0
+		1:   # Roi Liche : éclat de glace effilé
+			_part(_spin, _cyl(0.0, 0.09, 0.5), _emissive(Color(0.5, 0.9, 1.0), 2.2), Vector3(0, 0, 0.1), Vector3(PI / 2, 0, 0))
+			_part(_spin, _halo_mat_sphere(0.18, Color(0.5, 0.85, 1.0)), null, Vector3.ZERO)
+			_spin_axis = Vector3(0, 0, 1) * 6.0
+		2:   # Reine Démoniaque : boule de feu (cœur blanc, flamme orange)
+			_part(_spin, _sphere(0.09), _emissive(Color(1.0, 0.95, 0.7), 4.0), Vector3.ZERO)
+			_part(_spin, _sphere(0.17), _halo_mat(Color(1.0, 0.45, 0.1)), Vector3.ZERO)
+			_part(_spin, _cyl(0.0, 0.13, 0.35), _halo_mat(Color(1.0, 0.3, 0.05)), Vector3(0, 0, -0.2), Vector3(-PI / 2, 0, 0))
+			_spin_axis = Vector3(0, 0, 1) * 4.0
+		3:   # Roi Golem : bloc de roche aux fissures de lave
+			_part(_spin, _box(Vector3(0.26, 0.22, 0.24)), _mat(Color(0.42, 0.4, 0.37), 0.95), Vector3.ZERO, Vector3(0.3, 0.5, 0.2))
+			_part(_spin, _box(Vector3(0.28, 0.03, 0.03)), _emissive(Color(1.0, 0.5, 0.12), 2.0), Vector3(0, 0.02, 0.12), Vector3(0, 0, 0.6))
+			_spin_axis = Vector3(1, 0, 0) * 7.0
+		4:   # Aetherax : étoile violette cerclée (la boucle)
+			_part(_spin, _sphere(0.1), _emissive(Color(0.85, 0.75, 1.0), 3.5), Vector3.ZERO)
+			var t := TorusMesh.new(); t.inner_radius = 0.17; t.outer_radius = 0.2; t.rings = 20
+			_part(_spin, t, _emissive(Color(0.55, 0.4, 1.0), 2.0), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+			_spin_axis = Vector3(0, 0, 1) * 5.0
+		5:   # Le Créateur : lance de lumière dorée
+			_part(_spin, _capsule(0.05, 0.55), _emissive(Color(1.0, 0.88, 0.45), 3.0), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+			_part(_spin, _halo_mat_sphere(0.16, Color(1.0, 0.85, 0.4)), null, Vector3(0, 0, 0.15))
+			_spin_axis = Vector3.ZERO
+		6:   # L'Ombre Primordiale : orbe de nuit au liseré violet
+			_part(_spin, _sphere(0.13), _mat(Color(0.04, 0.02, 0.06), 1.0), Vector3.ZERO)
+			_part(_spin, _sphere(0.19), _halo_mat(Color(0.6, 0.2, 1.0)), Vector3.ZERO)
+			_spin_axis = Vector3.ZERO
+		7:   # Le Reflet : ton propre tir, corrompu
+			_part(_spin, _sphere(0.12), _emissive(Color(0.75, 0.3, 1.0), 3.0), Vector3.ZERO)
+			_part(_spin, _sphere(0.19), _halo_mat(Color(0.35, 0.05, 0.5)), Vector3.ZERO)
+			_spin_axis = Vector3.ZERO
+		_:   # ennemis ordinaires : éclair rouge / poison vert
+			var col := Color(0.55, 1.0, 0.45) if e.get("poison", false) else Color(1.0, 0.42, 0.34)
+			_part(_spin, _sphere(0.12), _emissive(col, 3.0), Vector3.ZERO)
+			_part(_spin, _sphere(0.18), _halo_mat(col), Vector3.ZERO)
+			_spin_axis = Vector3.ZERO
+	# Tirs hostiles un peu plus gros qu'en 2D : en 3D vue de 3/4 ils doivent rester lisibles pour l'esquive.
+	_spin.scale = Vector3.ONE * 1.3
+
+## Halo additif translucide (lueur autour d'un projectile, sans lumière dynamique : coût nul mobile).
+func _halo_mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(col.r, col.g, col.b, 0.45)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+## Sphère-halo prête à poser (mesh + matériau intégré) : _part(_spin, _halo_mat_sphere(...), null, …).
+func _halo_mat_sphere(r: float, col: Color) -> SphereMesh:
+	var s := _sphere(r)
+	s.material = _halo_mat(col)
+	return s
 
 # ------------------------------------------------------------------ animation
 func apply(e: Dictionary, delta: float) -> void:
@@ -647,6 +720,8 @@ func apply(e: Dictionary, delta: float) -> void:
 	if kind == "proj":
 		var d: Vector2 = e.get("dir", Vector2.RIGHT)
 		rotation.y = atan2(d.x, d.y)
+		if _spin and _spin_axis != Vector3.ZERO:
+			_spin.rotation += _spin_axis * delta
 		return
 	if Vector2(vel.x, vel.z).length() > 0.4:
 		_yaw = lerp_angle(_yaw, atan2(vel.x, vel.z), clampf(delta * 10.0, 0.0, 1.0))

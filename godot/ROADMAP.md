@@ -48,8 +48,11 @@ sprite OG n'est remplacé ; aucune conversion massive.
   720p** (scène lisible). **NON joué en jeu.**
 **Phases suivantes :**
 - 🔨 Phase 0 (fin) : FAIT 2026-12-10 : chiffres de dégâts 3D (Label3D face caméra, réglage « chiffres de
-  dégâts » respecté). RESTE : jouer le duel complet en NEXT ; projectiles boss
-  spécifiques en 3D. *Terminé quand* : combat complet jouable sans perte d'information vs OG.
+  dégâts » respecté) ; **projectiles propres à chaque boss** (os, éclat de glace, boule de feu, roche
+  de lave, étoile cerclée, lance de lumière, orbe de nuit, tir corrompu du Reflet ; flèches et
+  critiques du héros ; ×1.3 pour l'esquive ; étiquette purement visuelle `boss_style`). RESTE (🟡) :
+  jouer le duel complet en NEXT.
+  *Terminé quand* : combat complet jouable sans perte d'information vs OG.
 - ✅ Phase 1 (modèles) : FAIT 2026-12-10, TOUS les boss : **Roi Liche** (monde 2 : liche flottante, robe en lambeaux, crâne aux
   orbites glacées, couronne de fer, bâton à orbe, cercle runique ; capture 720p vérifiée), **Reine
   Démoniaque** (monde 3 : ailes membraneuses battantes, cornes, trident enflammé, queue) et **Roi Golem**
