@@ -109,3 +109,18 @@ Cycle **NG+2**, **▶ Début du monde**, monde 1.
 Quand un bloc est entièrement coché, passe la tâche en ✅ dans `ROADMAP.md` (ou signale-moi les
 écarts : chaque retour chiffré, comme « boss 6 tué en 25 s avec le Berserker max », me permet
 d'ajuster précisément).
+
+## NEXT Mode 3D — Phase 0 (2026-12-10)
+- [ ] Réglages › Vidéo › Rendu = NEXT, puis F10 → monde 1 → « devant le boss » : l'arène 3D apparaît,
+      le HUD reste lisible ; repasser en OG en pause → retour 2D immédiat.
+- [ ] Duel complet contre le Roi Gobelin en NEXT : déplacements fidèles, frappe de massue visible,
+      zones de danger au sol lisibles, projectiles visibles, victoire normale.
+- [ ] Hors salle du boss (et pour les autres boss) : rendu OG strictement inchangé.
+
+## Mobile / tactile (2026-12-10) — sur PC : Réglages › Gameplay › Commandes tactiles = Activées
+- [ ] Joystick flottant (moitié gauche) : déplacement fluide, analogique.
+- [ ] Pad d'attaque : tap = frappe vers l'ennemi le plus proche ; glisser = viser.
+- [ ] Esquive / objet / bombe / interaction / pause / carte : chacun déclenche la bonne action.
+- [ ] Éditeur de disposition : déplacer, agrandir, opacité, réinitialiser ; conservé après relance.
+- [ ] Commandes masquées dans les menus et la pause ; aucune attaque « fantôme » en touchant un bouton.
+- [ ] (Appareil Android) mise en arrière-plan → pause + run reprenable ; bouton Retour = pause.

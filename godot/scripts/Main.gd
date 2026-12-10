@@ -121,7 +121,56 @@ func _ready() -> void:
 	GameData.lore_discovered.connect(func(id):
 		GameData.play_sfx("collect", 2.0)
 		_show_toast(GameData.L("lore_found") % GameData.lore_title(id)))
+	# Commandes tactiles (mobile) : toujours créées, elles ne s'affichent qu'en jeu ET si le tactile
+	# est actif (auto sur mobile, réglable) -> aucun effet sur la version PC.
+	_touch = TOUCH_SCRIPT.new()
+	_touch.main = self
+	add_child(_touch)
+	# NEXT Mode (rendu 3D, Option A) : couche indépendante, inerte tant que le réglage est sur OG.
+	var next_stage = NEXT_STAGE_SCRIPT.new()
+	next_stage.main = self
+	add_child(next_stage)
 	_show_menu()
+
+const NEXT_STAGE_SCRIPT := preload("res://scripts/next/NextStage.gd")
+
+const TOUCH_SCRIPT := preload("res://scripts/mobile/TouchControls.gd")
+var _touch: CanvasLayer = null
+
+## Éditeur de disposition tactile : masque les Réglages le temps de l'édition, puis y revient.
+func _open_touch_editor() -> void:
+	GameData.save_settings()
+	_clear_ui()
+	_touch.open_editor()
+	await _touch.editor_closed
+	_show_settings(_settings_return)
+
+## Cycle de vie MOBILE : Android peut tuer l'appli en arrière-plan sans prévenir. En quittant le
+## premier plan : pause (solo) + sauvegarde de la run et des réglages. Le geste/bouton « Retour »
+## d'Android agit comme Échap (pause / écran précédent) au lieu de fermer brutalement le jeu.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if not GameData.is_mobile():
+				return
+			if _state == State.PLAYING and not NetManager.active:
+				if not (_ui and is_instance_valid(_ui)):
+					_toggle_pause()
+				if _current and is_instance_valid(_current) and _current.has_method("_save_run"):
+					_current._save_run()
+			GameData.save_settings()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if _state == State.PLAYING:
+				_toggle_pause()
+			else:
+				# Ailleurs : exactement comme Échap/« B » -> chaque écran garde SA logique de retour.
+				var ev := InputEventAction.new()
+				ev.action = "ui_cancel"
+				ev.pressed = true
+				Input.parse_input_event(ev)
+				var up := InputEventAction.new()
+				up.action = "ui_cancel"
+				Input.parse_input_event(up)
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
 ## Notification de déblocage : panneau doré qui descend (slide-in), tient, puis remonte.
@@ -1909,6 +1958,14 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(val): GameData.rumble_intensity = val; GameData.rumble(0.4, 0.6, 0.2), "%", 0.0, 150.0))
 			v.add_child(_menu_action(GameData.L("controls"), _show_controls))
 			v.add_child(_menu_action(GameData.L("tuto_show"), func(): _show_tutorial(func(): _show_settings())))
+			# Commandes TACTILES (mobile ; « Activées » permet aussi une tablette/écran tactile PC).
+			v.add_child(_opt_dropdown(GameData.L("opt_touch"),
+				[GameData.L("touch_auto"), GameData.L("touch_on"), GameData.L("touch_off")], GameData.touch_mode,
+				func(idx): GameData.touch_mode = idx; call_deferred("_show_settings")))
+			if GameData.touch_controls_enabled():
+				v.add_child(_opt_toggle(GameData.L("opt_touch_left"), GameData.touch_left_handed,
+					func(): GameData.touch_left_handed = not GameData.touch_left_handed))
+				v.add_child(_menu_action(GameData.L("touch_layout"), _open_touch_editor))
 		3:   # ---------------- INTERFACE ----------------
 			# Taille de l'interface / lisibilité.
 			v.add_child(_opt_dropdown(GameData.L("opt_ui_scale"), ["85 %", "100 %", "120 %", "140 %"],
@@ -1930,15 +1987,17 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 			v.add_child(_slider_row(GameData.L("opt_brightness"), GameData.brightness,
 				func(val): GameData.brightness = val; GameData.apply_live_video(), "%", 70.0, 130.0))
 		_:   # ---------------- VIDÉO ----------------
-			v.add_child(_opt_dropdown(GameData.L("opt_window_mode"),
-				[GameData.L("win_windowed"), GameData.L("win_borderless"), GameData.L("win_fullscreen")],
-				GameData.window_mode,
-				func(idx): GameData.window_mode = idx; GameData.apply_display_mode()))
-			var res_items: Array = []
-			for r in GameData.RESOLUTIONS:
-				res_items.append("%d × %d" % [r.x, r.y])
-			v.add_child(_opt_dropdown(GameData.L("opt_resolution"), res_items, GameData.resolution_idx,
-				func(idx): GameData.resolution_idx = idx; GameData.apply_display_mode()))
+			# Fenêtre / résolution : notions de BUREAU (sur mobile l'écran est natif et plein écran).
+			if not GameData.is_mobile():
+				v.add_child(_opt_dropdown(GameData.L("opt_window_mode"),
+					[GameData.L("win_windowed"), GameData.L("win_borderless"), GameData.L("win_fullscreen")],
+					GameData.window_mode,
+					func(idx): GameData.window_mode = idx; GameData.apply_display_mode()))
+				var res_items: Array = []
+				for r in GameData.RESOLUTIONS:
+					res_items.append("%d × %d" % [r.x, r.y])
+				v.add_child(_opt_dropdown(GameData.L("opt_resolution"), res_items, GameData.resolution_idx,
+					func(idx): GameData.resolution_idx = idx; GameData.apply_display_mode()))
 			v.add_child(_opt_toggle(GameData.L("opt_vsync"), GameData.vsync,
 				func(): GameData.vsync = not GameData.vsync; GameData.apply_vsync()))
 			v.add_child(_opt_dropdown(GameData.L("opt_fps"),
@@ -1956,6 +2015,10 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(): GameData.dynamic_lights = not GameData.dynamic_lights; GameData.apply_live_video()))
 			v.add_child(_opt_toggle(GameData.L("opt_hdchars"), GameData.hd_characters,
 				func(): GameData.hd_characters = not GameData.hd_characters))
+			# OG (2D d'origine) / NEXT (rendu 3D, prototype Phase 0 : salle du boss, solo).
+			v.add_child(_opt_dropdown(GameData.L("opt_render_mode"),
+				[GameData.L("render_og"), GameData.L("render_next")], GameData.render_mode,
+				func(idx): GameData.render_mode = idx))
 
 	# Accès au Laboratoire (options secrètes) — visible seulement une fois découvert.
 	if Secret.unlocked:

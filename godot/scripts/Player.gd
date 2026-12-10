@@ -500,7 +500,17 @@ func _physics_process(delta: float) -> void:
 		_pad_mode = true
 	# Cible de visée : stick droit > (manette sans visée) direction de déplacement > souris.
 	var target: Vector2
-	if pad_aiming:
+	# Commandes TACTILES (mobile) : le pad d'attaque fournit une direction (glisser) ou rien (tap =
+	# visée auto sur l'ennemi le plus proche). Prioritaire : il n'y a ni souris ni stick sur mobile.
+	var touch_aim: bool = is_multiplayer_authority() and GameData.touch_aim_active
+	if touch_aim:
+		var ta: Vector2 = GameData.touch_aim
+		if ta.length() < 0.2:
+			var near := _nearest_enemy_pos(520.0)
+			ta = (near - global_position) if near != Vector2.INF else _last_move_dir
+		target = global_position + ta.normalized() * 200.0
+		target = _aim_assist(target)
+	elif pad_aiming:
 		target = global_position + aim_stick.normalized() * 200.0
 	elif _pad_mode:
 		target = global_position + _last_move_dir * 200.0
@@ -509,10 +519,18 @@ func _physics_process(delta: float) -> void:
 	# Assistance de visée (manette) : biais vers l'ennemi le plus proche dans l'axe visé.
 	if _pad_mode:
 		target = _aim_assist(target)
-	if Input.is_action_pressed("attack"):
+	var want_attack: bool = Input.is_action_pressed("attack")
+	var want_shoot: bool = Input.is_action_pressed("shoot")
+	# Tactile actif : attaque/tir viennent UNIQUEMENT des pads. Android émule un clic souris à chaque
+	# toucher (nécessaire aux menus) et « attack » est lié au clic gauche -> sans ce filtre, appuyer
+	# sur « esquive » attaquerait aussi en direction du bouton.
+	if GameData.touch_live:
+		want_attack = GameData.touch_attack
+		want_shoot = GameData.touch_shoot
+	if want_attack:
 		attack(target)
 	# Tir : gâchette/bouton, OU au stick droit pour les classes à distance (twin-stick).
-	if Input.is_action_pressed("shoot") or (pad_aiming and has_ranged):
+	if want_shoot or (pad_aiming and has_ranged):
 		shoot(target)
 	if Input.is_action_just_pressed("active_item"):
 		use_active_item()
@@ -877,6 +895,20 @@ func _aim_assist(target: Vector2) -> Vector2:
 	if best:
 		return target.lerp(best.global_position, 0.55)
 	return target
+
+## Position de l'ennemi vivant le plus proche dans `max_d` (Vector2.INF si aucun) : visée auto
+## du « tap » tactile (sur mobile, viser précisément au doigt pendant un combat est peu fiable).
+func _nearest_enemy_pos(max_d: float) -> Vector2:
+	var best := Vector2.INF
+	var best_d := max_d
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e):
+			continue
+		var d: float = global_position.distance_to(e.global_position)
+		if d < best_d:
+			best_d = d
+			best = e.global_position
+	return best
 
 ## Objet actif prêt à l'emploi (pour l'indicateur HUD).
 func active_item_ready() -> bool:
