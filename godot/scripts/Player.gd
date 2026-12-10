@@ -227,19 +227,24 @@ func apply_dynamic_light() -> void:
 func _apply_unlocks() -> void:
 	if GameData.is_unlocked("bombs"):
 		bombs += 2
-	if GameData.is_unlocked("relic"):
-		grant_relic(GameData.random_relic(relics))
-	# Recette du forgeron « Pacte de reliques renforcé » : reliques de départ en plus (méta locale
-	# = propre à chaque joueur, comme les autres déblocages ; lu sur le client propriétaire).
-	for _i in GameData.forge_extra_relics:
-		grant_relic(GameData.random_relic(relics))
+	# Reliques de DÉPART (perk « relic » + recette « Pacte de reliques renforcé ») : données UNE
+	# fois, au début de la descente. Le joueur est recréé à chaque monde : sans cette garde, elles
+	# étaient redonnées à chaque monde EN PLUS du stuff conservé (qui les contient déjà) -> jusqu'à
+	# +3 reliques gratuites par monde (~21 au monde 7), contraire aux plafonds P3.
+	var continuing: bool = not _coop and not GameData.carried_loadout.is_empty()
+	if not continuing:
+		if GameData.is_unlocked("relic"):
+			grant_relic(GameData.random_relic(relics))
+		# Méta locale = propre à chaque joueur, comme les autres déblocages ; lue sur le client propriétaire.
+		for _i in GameData.forge_extra_relics:
+			grant_relic(GameData.random_relic(relics))
 	# « Amulette de renaissance » : une auto-résurrection par run (solo).
 	_revive_ready = GameData.is_unlocked("revive")
 	# Stuff conservé du monde précédent (même run, solo) : reliques, arme, objet, bombes, or.
 	if not _coop and not GameData.carried_loadout.is_empty():
 		var l := GameData.carried_loadout
 		for r in l.get("relics", []):
-			grant_relic(r)
+			grant_relic(r, true)   # déjà obtenue : effet rejoué, pas recomptée
 		if int(l.get("weapon", 0)) != 0:
 			set_weapon_type(int(l.get("weapon", 0)))
 		if int(l.get("item", 0)) != 0:
@@ -826,10 +831,13 @@ func set_active_item(t: int) -> void:
 	_active_cd = 0.0
 
 ## Reçoit une relique passive : effet appliqué immédiatement (les stats se cumulent).
-func grant_relic(id: String) -> void:
+## `restore` = ré-application d'une relique DÉJÀ obtenue (stuff conservé entre mondes, reprise de
+## run) : effet rejoué, mais ni comptée à nouveau pour le succès « collection », ni SFX.
+func grant_relic(id: String, restore := false) -> void:
 	relics.append(id)
-	GameData.meta_add("relics_collected")    # succès collection
-	GameData.play_sfx("sfx_powerup", -3.0)   # SFX d'obtention de relique (généré)
+	if not restore:
+		GameData.meta_add("relics_collected")    # succès collection
+		GameData.play_sfx("sfx_powerup", -3.0)   # SFX d'obtention de relique (généré)
 	match id:
 		"speed": speed = minf(speed + 40.0, GameData.MAX_PLAYER_SPEED)   # P3 : borné (jouabilité)
 		"health": max_health += 40; health += 40; health_changed.emit(health, max_health)

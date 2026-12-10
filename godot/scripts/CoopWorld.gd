@@ -303,6 +303,8 @@ func _make_enemy(data: Dictionary) -> Node:
 	e.elite = data.get("el", false)
 	e.name = "e%d" % data.id
 	e.position = Vector2(data.x, data.y)
+	if data.has("h"):                            # salle propriétaire héritée (invocations, P1)
+		e.home_room = clampi(int(data.h), 0, 15)
 	e.died.connect(func(_p): _on_enemy_died())   # stats + passif Paladin (parité solo/coop)
 	return e
 
@@ -366,11 +368,14 @@ func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, po
 	})
 
 ## Fait apparaître un ennemi (division de slime, invocation) répliqué aux clients.
-func spawn_enemy_at(type: int, pos: Vector2) -> void:
+func spawn_enemy_at(type: int, pos: Vector2, home_room: int = -9999) -> void:
 	if not multiplayer.is_server():
 		return
 	_enemy_uid += 1
-	$EnemySpawner.spawn({"t": type, "id": 100000 + _enemy_uid, "x": pos.x, "y": pos.y})
+	var d := {"t": type, "id": 100000 + _enemy_uid, "x": pos.x, "y": pos.y}
+	if home_room != -9999:
+		d["h"] = home_room
+	$EnemySpawner.spawn(d)
 
 func _make_projectile(data: Dictionary) -> Node:
 	var p := PROJECTILE_SCENE.instantiate()

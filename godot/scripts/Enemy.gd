@@ -601,7 +601,10 @@ func _spawn_sibling(type: int, pos: Vector2) -> void:
 	if _coop:
 		var cw := get_tree().get_first_node_in_group("coop_world")
 		if cw:
-			cw.spawn_enemy_at(type, pos)
+			# Transmet la salle PROPRIÉTAIRE (P1) : en coop « énigmes », les salles sont côte à côte ;
+			# une invocation décalée sous le mur gauche (x < origine) aurait sinon été déduite de
+			# son x et rattachée à la salle VOISINE (confinée chez l'autre joueur).
+			cw.spawn_enemy_at(type, pos, home_room)
 		return
 	var e := ENEMY_SCENE.instantiate()
 	e.enemy_type = type

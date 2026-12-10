@@ -362,6 +362,10 @@ func _resume_run() -> void:
 	GameData.selected_class = d.get("class", 0)
 	GameData.run_seed = d.get("seed", 0)
 	GameData.pending_run = d
+	# Reliques/bombes de la run : restaurées via le canal « stuff conservé » (le joueur les
+	# ré-applique sans recompter ni redonner les reliques de départ). Sauvegarde ancienne
+	# (sans ces clés) -> comportement inchangé.
+	GameData.carried_loadout = GameData.loadout_from_run(d)
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()

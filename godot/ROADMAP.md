@@ -104,6 +104,17 @@ génération de donjon, projectiles ennemis/boss synchronisés). Steam = câblé
   prochaine mise à jour » (`_show_multiplayer_soon`) au lieu d'ouvrir Héberger/Rejoindre. Tout le
   code coop reste en place (rebrancher `_show_multiplayer` pour réactiver).
 - [~] **Régler tous les bugs** — passe de revue principale faite ; poursuivre au fil du playtest.
+  **Passe 2026-12 (code récent P1/P2/P5/#11/reliques)** — 5 bugs trouvés et corrigés à la cause :
+  (1) reliques de départ (perk « relique » + recette forge) **redonnées à chaque monde** en plus du
+  stuff conservé → jusqu'à ~+3 reliques gratuites/monde (contraire à P3) ; (2) le re-don du stuff
+  conservé **recomptait le succès « collection »** ; (3) **« Reprendre » perdait reliques et bombes**
+  (non sauvegardées) → ajoutées à la sauvegarde de run, rétrocompatible et durcie (ids filtrés,
+  bornes) ; (4) **coop** : invocations rattachées à la salle VOISINE (P1 incomplet : `home_room`
+  non transmis au spawner réseau) ; (5) **coop** : télégraphe de garde/désespoir (P2) **invisible
+  chez les clients** → rejoué par RPC. Test `tools/test_bugpass.gd` (20 checks) FAILS 0 — et
+  4 FAIL sur l'ancien code (régression bien couverte). Non-régression 14 tests FAILS 0.
+  RESTE : les correctifs coop (4)(5) sont testés en headless (fonctions appelées directement),
+  pas encore en partie LAN réelle à 2 instances.
 - [x] **Revue reliques (polish)** : les reliques à effet binaire (multishot/lifesteal/regen/greed)
   donnaient un ramassage MORT en doublon. `multishot` rendu **cumulable** (+2 projectiles/exemplaire) ;
   `random_relic(owned)` évite de re-donner une relique binaire déjà possédée (lifesteal/regen/greed),
