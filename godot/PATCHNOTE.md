@@ -113,7 +113,10 @@ Nouveauté majeure absente de la version d'origine :
   menus.
 - **Téléphone (Android)** : interface (menus, HUD, dialogues) tenue hors de l'encoche et de la barre
   gestuelle, boutons de menu à taille de doigt (48 dp), listes longues défilantes, 30 i/s dans les
-  menus et en pause pour économiser la batterie.
+  menus et en pause pour économiser la batterie ; on fait défiler forge, inventaire et réglages en
+  glissant le doigt (même en partant d'un bouton).
+- **HUD** : les lignes (salle, PV, objectif, objet) ne se chevauchent plus avec un texte agrandi ou un
+  défi du jour affiché ; le compteur FPS passe en bas à gauche.
 
 ---
 

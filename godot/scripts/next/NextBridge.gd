@@ -229,7 +229,7 @@ static func hub_props(hub: Node) -> Dictionary:
 const _DIR_NAMES := ["north", "south", "east", "west"]   # SharedWorld.DIR_N/S/E/W
 
 ## Le nœud courant est-il le monde coop « donjon partagé » (salle unique reconstruite à chaque porte) ?
-## (Le mode coop « énigmes » — salles juxtaposées — garde l'image OG.)
+## (Le mode coop « énigmes » — salles juxtaposées — a son propre rendu : voir is_puzzle.)
 static func is_shared(n: Node) -> bool:
 	return n != null and is_instance_valid(n) and n.is_in_group("coop_world") \
 		and n.get("_doors_open") != null and n.get("_grid") != null and n.get("_pillars") != null
@@ -280,3 +280,64 @@ static func shared_layout(sw: Node) -> Dictionary:
 static func shared_props(sw: Node) -> Dictionary:
 	return {"gates_closed": not bool(sw.get("_doors_open")), "gates": [], "secrets": [],
 		"mspikes_on": false, "collapse": [], "crates": [], "chests": [], "pickups": [], "bombs": [], "pads": []}
+
+# ------------------------------------------------------------------ coop « énigmes » (CoopWorld)
+## Le nœud courant est-il le monde coop « énigmes » ? (une salle par joueur, juxtaposées en x,
+## + la salle de boss commune à l'indice n ; leviers / herses / clés / zones d'arrivée)
+static func is_puzzle(n: Node) -> bool:
+	return n != null and is_instance_valid(n) and n.is_in_group("coop_world") \
+		and n.get("_levers") != null and n.get("_goals") != null and n.get("_n") != null
+
+## Salle (indice) où se trouve le héros LOCAL : c'est celle que ce poste affiche (comme la caméra
+## 2D qui le suit). 0 tant qu'il n'est pas encore apparu.
+static func puzzle_room(cw: Node) -> int:
+	var n: int = int(cw.get("_n"))
+	for p in cw.get_tree().get_nodes_in_group("players"):
+		if is_instance_valid(p) and p.is_multiplayer_authority():
+			return clampi(GameData.room_index_at(p.global_position.x), 0, n)
+	return 0
+
+## Rectangle (px, coordonnées MONDE) de la salle i.
+static func puzzle_rect(i: int) -> Rect2:
+	return Rect2(GameData.room_origin(i), GameData.ROOM_SIZE)
+
+## Décor STATIQUE de la salle i, au format room_layout (coordonnées monde) + éléments d'énigme.
+## Salle de boss (i == n) : salle nue.
+static func puzzle_layout(cw: Node, i: int) -> Dictionary:
+	var r := puzzle_rect(i)
+	var o := r.position
+	var s := r.size
+	var t := 40.0
+	var lay := {"id": hash([cw.get_instance_id(), i]), "walls": [
+			Rect2(o, Vector2(s.x, t)), Rect2(o + Vector2(0, s.y - t), Vector2(s.x, t)),
+			Rect2(o, Vector2(t, s.y)), Rect2(o + Vector2(s.x - t, 0), Vector2(t, s.y))],
+		"pillars": [], "doors": {}, "spikes": [], "poison": [], "turrets": [], "mspikes": [], "collapse": []}
+	var n: int = int(cw.get("_n"))
+	if i < 0 or i >= n:
+		return lay
+	var pz := {"levers": [], "gates": [], "goal": cw.get("_goals")[i], "deps": []}
+	for lv in cw.get("_levers")[i]:
+		pz.levers.append(lv.center)
+	for k in (cw.get("_gates")[i] as Array).size():
+		var gv = cw.get("_gates")[i][k].visual
+		pz.gates.append(Rect2(gv.position, gv.size))
+		pz.deps.append(int(cw.call("_dep_room", i, k)))
+	var kn = cw.get("_keys")[i].node
+	pz["key"] = kn.position if is_instance_valid(kn) else o + s * 0.5
+	lay["puzzle"] = pz
+	return lay
+
+## État DYNAMIQUE (chaque image) : leviers tirés, herses ouvertes, clé ramassée.
+static func puzzle_props(cw: Node, i: int) -> Dictionary:
+	var pr := {"gates_closed": false, "gates": [], "secrets": [], "mspikes_on": false, "collapse": [],
+		"crates": [], "chests": [], "pickups": [], "bombs": [], "pads": []}
+	var n: int = int(cw.get("_n"))
+	if i < 0 or i >= n:
+		return pr
+	var pz := {"pulled": [], "open": [], "key": bool(cw.get("_keys")[i].collected)}
+	for lv in cw.get("_levers")[i]:
+		pz.pulled.append(bool(lv.pulled))
+	for g in cw.get("_gates")[i]:
+		pz.open.append(bool(g.open))
+	pr["puzzle"] = pz
+	return pr

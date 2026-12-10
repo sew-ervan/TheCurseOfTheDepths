@@ -215,21 +215,20 @@ func _wall(pos: Vector2, size: Vector2) -> void:
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.layer = 5           # couche HUD (comme World/SharedWorld) : au-dessus du rendu 3D NEXT, zone sûre mobile
 	add_child(layer)
+	var col := GameData.hud_column(layer)    # lignes empilées (aucun chevauchement)
 	var lbl := Label.new()
-	lbl.position = Vector2(20, 14)
 	lbl.add_theme_font_size_override("font_size", 20)
 	lbl.text = GameData.L("coop_lever_hint")
-	layer.add_child(lbl)
+	col.add_child(lbl)
 	_room_name_label = Label.new()
-	_room_name_label.position = Vector2(20, 46)
 	_room_name_label.add_theme_font_size_override("font_size", 24)
 	_room_name_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.7))
-	layer.add_child(_room_name_label)
+	col.add_child(_room_name_label)
 	_key_label = Label.new()
-	_key_label.position = Vector2(20, 78)
 	_key_label.add_theme_font_size_override("font_size", 22)
-	layer.add_child(_key_label)
+	col.add_child(_key_label)
 	_update_key_label()
 	_win_label = Label.new()
 	_win_label.anchor_left = 0.2; _win_label.anchor_right = 0.8

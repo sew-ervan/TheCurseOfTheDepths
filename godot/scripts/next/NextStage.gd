@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## SCÈNE 3D du NEXT Mode (Option A) : couche de RENDU indépendante posée sur la simulation 2D.
-## - Ne s'active que si : réglage Rendu = NEXT, partie SOLO, et (salle dont TOUT le contenu est
+## - Ne s'active que si : réglage Rendu = NEXT, et (hub, coop donjon partagé, coop énigmes, ou) (salle dont TOUT le contenu est
 ##   représentable en 3D — Phase 2, cf. NextBridge.room_supported — ou boss DONT LE MODÈLE 3D
 ##   EXISTE). Sinon : rien n'est créé, l'image OG reste affichée telle quelle.
 ## - Activée : la 2D du monde est masquée (la SIMULATION continue de tourner, intacte : collisions,
@@ -36,6 +36,8 @@ var _skip_walls := false       # les vrais murs (avec portes) viennent du décor
 var _hub_mode := false         # Phase 3 : le hub (campement) est rendu en 3D
 var _hub3d: Node3D = null
 var _shared_mode := false      # Phase 4 : coop « donjon partagé » (SharedWorld)
+var _puzzle_mode := false      # coop « énigmes » (CoopWorld) : salle du héros local
+var _puzzle_idx := 0
 var _blasts := {}              # explosions récentes (GameData.next_blasts) -> MeshInstance3D
 
 func _ready() -> void:
@@ -66,6 +68,8 @@ func _process(delta: float) -> void:
 	# Phase 4 : coop « donjon partagé » (hôte ET clients : chaque poste rend SA réplique locale,
 	# positions déjà interpolées par la synchro réseau -> le rendu n'a rien à savoir du réseau).
 	var shared_ok := next_on and not hub_ok and Bridge.is_shared(cur)
+	var puzzle_ok := next_on and not hub_ok and not shared_ok and Bridge.is_puzzle(cur)
+	var pidx := Bridge.puzzle_room(cur) if puzzle_ok else 0
 	if hub_ok:
 		# Phase 3 : le hub entier (statues, forge, feu de camp, porte) est représentable.
 		snap = Bridge.sample(cur)
@@ -79,6 +83,14 @@ func _process(delta: float) -> void:
 		room = cur
 		var g: Vector2i = cur.get("_grid")
 		key = hash([cur.get_instance_id(), g.x, g.y])
+	elif puzzle_ok:
+		# Coop « énigmes » : chaque poste rend la salle où se trouve SON héros (comme sa caméra 2D).
+		snap = Bridge.sample(cur)
+		snap.room = Bridge.puzzle_rect(pidx)
+		want = true
+		room_ok = true
+		room = cur
+		key = hash([cur.get_instance_id(), pidx])
 	elif next_on and w != null and not NetManager.active:
 		snap = Bridge.sample(w)
 		room = w.get("_room")
@@ -96,13 +108,15 @@ func _process(delta: float) -> void:
 	if want and not _active:
 		_hub_mode = hub_ok
 		_shared_mode = shared_ok
-		_activate(cur if (hub_ok or shared_ok) else w, snap)
+		_puzzle_mode = puzzle_ok
+		_puzzle_idx = pidx
+		_activate(cur if (hub_ok or shared_ok or puzzle_ok) else w, snap)
 		_room_node = room
 		_room_id = key
 		if room_ok:
 			_room3d = RoomRender.new()
 			_root3d.add_child(_room3d)
-			var lay: Dictionary = Bridge.shared_layout(room) if shared_ok else Bridge.room_layout(room)
+			var lay: Dictionary = Bridge.shared_layout(room) if shared_ok else (Bridge.puzzle_layout(room, pidx) if puzzle_ok else Bridge.room_layout(room))
 			_room3d.build(lay, _biome_color(int(snap.world)))
 		elif hub_ok:
 			_hub3d = HubRender.new()
@@ -112,7 +126,7 @@ func _process(delta: float) -> void:
 		_deactivate()
 	if _active:
 		if _room3d and is_instance_valid(_room_node):
-			var pr: Dictionary = Bridge.shared_props(_room_node) if _shared_mode else Bridge.room_props(_room_node)
+			var pr: Dictionary = Bridge.shared_props(_room_node) if _shared_mode else (Bridge.puzzle_props(_room_node, _puzzle_idx) if _puzzle_mode else Bridge.room_props(_room_node))
 			_room3d.sync(pr, delta, _hero_pos())
 		elif _hub3d and is_instance_valid(_room_node):
 			var hp := Bridge.hub_props(_room_node)
@@ -168,6 +182,7 @@ func _deactivate() -> void:
 	_hub3d = null
 	_hub_mode = false
 	_shared_mode = false
+	_puzzle_mode = false
 	_blasts.clear()
 	GameData.next_active = false
 	_room_node = null

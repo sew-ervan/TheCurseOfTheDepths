@@ -22,6 +22,10 @@ var _pedestal: Node3D = null
 var _altar: Node3D = null
 var _portal: Node3D = null
 var _pads: Array = []             # MeshInstance3D par dalle d'énigme
+var _pz_levers: Array = []        # coop « énigmes » : Node3D par levier (enfants "arm", "lamp")
+var _pz_gates: Array = []         # Node3D par herse interne (s'enfonce dans le sol à l'ouverture)
+var _pz_key: Node3D = null
+var _pz_goal: MeshInstance3D = null
 
 # ------------------------------------------------------------------ matériaux
 func _mat(col: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
@@ -155,6 +159,8 @@ func build(lay: Dictionary, biome: Color) -> void:
 		_collapse.append(_box_at(self, Vector3(g[1].x * 0.96, 0.06, g[1].z * 0.96), _mat(Color(0.22, 0.2, 0.17), 0.95), g[0] + Vector3(0, 0.03, 0)))
 	if lay.has("merchant"):
 		_build_merchant(Bridge.to_3d(lay.merchant))
+	if lay.has("puzzle"):
+		_build_puzzle(lay.puzzle)
 	if lay.has("casino"):
 		_build_casino(Bridge.to_3d(lay.casino))
 
@@ -324,6 +330,8 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 			c.position.y = 0.05 + fposmod(_t * 0.5 + ph, 1.0) * 0.35
 			c.scale = Vector3.ONE * (1.0 - fposmod(_t * 0.5 + ph, 1.0))
 	_sync_interactives(pr, delta)
+	if pr.has("puzzle"):
+		_sync_puzzle(pr.puzzle, delta)
 	var seen := {}
 	for list_name in ["crates", "chests", "pickups", "bombs"]:
 		for it in pr[list_name]:
@@ -495,3 +503,92 @@ func _sync_interactives(pr: Dictionary, delta: float) -> void:
 				(cc.material_override as StandardMaterial3D).emission_energy_multiplier = 1.0 + 0.8 * absf(sin(_t * 2.0 + k * 1.3))
 			elif cc.has_meta("sway"):
 				cc.position.x = 1.1 + sin(_t * 1.5) * 0.04
+
+# ------------------------------------------------------------------ coop « énigmes »
+## Leviers (socle + bras qui bascule + lampe rouge/verte), herses internes pleine largeur (barreaux
+## de fer, s'enfoncent dans le sol quand elles s'ouvrent), clé d'équipe dorée flottante, zone
+## d'arrivée lumineuse. Les herses portent le NUMÉRO de la salle dont le levier les ouvre.
+func _build_puzzle(pz: Dictionary) -> void:
+	var wood := _mat(Color(0.4, 0.28, 0.16), 0.9)
+	var iron := _mat(Color(0.3, 0.3, 0.33), 0.45, 0.8)
+	for c in pz.levers:
+		var n := Node3D.new()
+		n.position = Bridge.to_3d(c)
+		add_child(n)
+		_box_at(n, Vector3(0.7, 0.35, 0.5), _mat(_biome.darkened(0.2), 0.95), Vector3(0, 0.175, 0))
+		var arm := Node3D.new()
+		arm.name = "arm"
+		arm.position = Vector3(0, 0.35, 0)
+		arm.rotation.z = 0.6                       # levier relevé (non tiré)
+		n.add_child(arm)
+		_mesh_at(arm, _cyl(0.05, 0.05, 0.9), wood, Vector3(0, 0.45, 0))
+		_mesh_at(arm, _sphere(0.11), iron, Vector3(0, 0.92, 0))
+		var lamp := _mesh_at(n, _sphere(0.1), _glow(Color(0.95, 0.25, 0.2), 2.5), Vector3(0.3, 0.45, 0.2))
+		lamp.name = "lamp"
+		_pz_levers.append(n)
+	for gi in pz.gates.size():
+		var g = _r3(pz.gates[gi])
+		var gate := Node3D.new()
+		gate.position = g[0]
+		add_child(gate)
+		var span: float = g[1].z
+		var nb := int(span / 0.34)
+		for i in nb + 1:
+			var z := -span * 0.5 + span * float(i) / float(maxi(nb, 1))
+			_mesh_at(gate, _cyl(0.05, 0.05, WALL_H), iron, Vector3(0, WALL_H * 0.5, z))
+		for y in [0.5, WALL_H - 0.3]:
+			_box_at(gate, Vector3(0.12, 0.12, span), iron, Vector3(0, y, 0))
+		# Plaque rouge au sol (verrou) et numéro de la salle qui détient le levier.
+		var lock := _box_at(gate, Vector3(0.5, 0.04, span), _glow(Color(0.85, 0.2, 0.2), 1.2), Vector3(0, 0.02, 0))
+		lock.name = "lock"
+		var lb := Label3D.new()
+		lb.name = "dep"
+		lb.text = "%d" % (int(pz.deps[gi]) + 1)
+		lb.font_size = 96
+		lb.outline_size = 18
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.modulate = Color(1.0, 0.85, 0.5)
+		lb.position = Vector3(0, WALL_H + 0.45, -span * 0.5 + 0.8)   # bout NORD : visible en vue 3/4
+		gate.add_child(lb)
+		_pz_gates.append(gate)
+	var goal = _r3(pz.goal)
+	var gm := _glow(Color(0.3, 0.85, 0.35), 1.2)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.albedo_color.a = 0.5
+	_pz_goal = _box_at(self, Vector3(goal[1].x, 0.03, goal[1].z), gm, goal[0] + Vector3(0, 0.02, 0))
+	_pz_key = Node3D.new()
+	_pz_key.position = Bridge.to_3d(pz.key, 0.9)
+	add_child(_pz_key)
+	var gold := _glow(Color(1.0, 0.8, 0.3), 1.8)
+	gold.metallic = 0.8
+	var tor := TorusMesh.new(); tor.inner_radius = 0.12; tor.outer_radius = 0.2
+	_mesh_at(_pz_key, tor, gold, Vector3(0, 0.25, 0), Vector3(PI / 2, 0, 0))
+	_box_at(_pz_key, Vector3(0.07, 0.5, 0.07), gold, Vector3(0, -0.15, 0))
+	_box_at(_pz_key, Vector3(0.16, 0.06, 0.07), gold, Vector3(0.08, -0.32, 0))
+	var kl := OmniLight3D.new()
+	kl.light_color = Color(1.0, 0.8, 0.35)
+	kl.light_energy = 1.2
+	kl.omni_range = 2.5
+	_pz_key.add_child(kl)
+
+func _sync_puzzle(pz: Dictionary, delta: float) -> void:
+	var k := clampf(delta * 8.0, 0.0, 1.0)
+	for i in mini(_pz_levers.size(), pz.pulled.size()):
+		var on: bool = pz.pulled[i]
+		var arm: Node3D = _pz_levers[i].get_node("arm")
+		arm.rotation.z = lerpf(arm.rotation.z, -0.6 if on else 0.6, k)
+		var lm: StandardMaterial3D = (_pz_levers[i].get_node("lamp") as MeshInstance3D).material_override
+		lm.albedo_color = Color(0.3, 0.95, 0.4) if on else Color(0.95, 0.25, 0.2)
+		lm.emission = lm.albedo_color
+	for i in mini(_pz_gates.size(), pz.open.size()):
+		var open: bool = pz.open[i]
+		var gate: Node3D = _pz_gates[i]
+		var target := -WALL_H - 0.1 if open else 0.0      # s'enfonce dans le sol
+		gate.position.y = move_toward(gate.position.y, target, delta * 3.0)
+		gate.visible = gate.position.y > -WALL_H
+	if _pz_key:
+		_pz_key.visible = not bool(pz.key)
+		_pz_key.rotation.y += delta * 1.6
+		_pz_key.position.y = 0.9 + sin(_t * 2.2) * 0.1
+	if _pz_goal:
+		(_pz_goal.material_override as StandardMaterial3D).albedo_color.a = 0.4 + 0.15 * sin(_t * 3.0)
