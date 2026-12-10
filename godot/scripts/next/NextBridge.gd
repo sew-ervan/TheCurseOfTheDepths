@@ -10,6 +10,9 @@ extends RefCounted
 
 const PX_PER_M := 64.0
 
+static func to_2d(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z) * PX_PER_M
+
 static func to_3d(p: Vector2, h: float = 0.0) -> Vector3:
 	return Vector3(p.x / PX_PER_M, h, p.y / PX_PER_M)
 
@@ -187,3 +190,35 @@ static func boss_present(snap: Dictionary) -> bool:
 		if e.kind == "boss":
 			return true
 	return false
+
+# ------------------------------------------------------------------ hub (NEXT Phase 3)
+## Le nœud courant est-il le HUB (campement) ? (scène Hub : signal enter_dungeon)
+static func is_hub(n: Node) -> bool:
+	return n != null and is_instance_valid(n) and n.has_signal("enter_dungeon") and n.get("_statues") != null
+
+## Décor STATIQUE du hub : statues de classe, forgeron, feu de camp, porte du donjon (px).
+static func hub_layout(hub: Node) -> Dictionary:
+	var lay := {"statues": [], "fire": GameData.ROOM_SIZE * 0.5}
+	for st in hub.get("_statues"):
+		# Le socle 2D est sous la figurine : centre de pied = haut du rect + 148 px.
+		var r: Rect2 = st.rect
+		lay.statues.append({"cls": int(st["class"]), "pos": Vector2(r.get_center().x, r.position.y + 148.0)})
+	lay["smith"] = (hub.get("_blacksmith_rect") as Rect2).get_center() - Vector2(5, 5)
+	lay["door"] = (hub.get("_door_rect") as Rect2).get_center()
+	return lay
+
+## État DYNAMIQUE du hub : classe choisie, statue/porte proches, forge ouverte, signature de la
+## progression de forge (change à chaque achat -> gerbe d'étincelles).
+static func hub_props(hub: Node) -> Dictionary:
+	var pr := {"selected": GameData.selected_class, "near_class": -1, "near_door": false,
+		"forge_open": bool(hub.get("_forge_open")),
+		"forge_sig": hash([GameData.forge_tier, GameData.weapon_mastery, GameData.weapon_rune,
+			GameData.forge_extra_relics, GameData.meta_shards])}
+	var pl = hub.get("_player")
+	if pl != null and is_instance_valid(pl):
+		var p: Vector2 = pl.global_position
+		for st in hub.get("_statues"):
+			if (st.rect as Rect2).has_point(p):
+				pr.near_class = int(st["class"])
+		pr.near_door = (hub.get("_door_rect") as Rect2).has_point(p)
+	return pr

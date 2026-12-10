@@ -13,6 +13,7 @@ const Bridge := preload("res://scripts/next/NextBridge.gd")
 const Actor := preload("res://scripts/next/NextActor.gd")
 const FLOOR_SHADER := preload("res://scripts/next/next_floor.gdshader")
 const RoomRender := preload("res://scripts/next/NextRoom.gd")
+const HubRender := preload("res://scripts/next/NextHub.gd")
 
 ## Boss disposant d'un modèle 3D (indice de monde) : 0 Roi Gobelin (Phase 0), 1 Roi Liche (Phase 1).
 const BOSS_MODELS := [0, 1, 2, 3, 4, 5, 6]   # + Le Reflet (drapeau « reflection », tout monde)
@@ -32,6 +33,8 @@ var _room3d: Node3D = null     # décor de salle (Phase 2) ; null en arène de b
 var _room_id := 0              # salle rendue (reconstruction au changement de salle)
 var _room_node: Node = null
 var _skip_walls := false       # les vrais murs (avec portes) viennent du décor de salle
+var _hub_mode := false         # Phase 3 : le hub (campement) est rendu en 3D
+var _hub3d: Node3D = null
 
 func _ready() -> void:
 	layer = -1                 # sous le HUD et les menus ; la 2D du monde est masquée pendant l'activité
@@ -54,7 +57,14 @@ func _process(delta: float) -> void:
 	var snap := {}
 	var room: Node = null
 	var room_ok := false
-	if GameData.render_mode == GameData.RenderMode.NEXT and w != null and not NetManager.active:
+	var hub: Node = main.get("_current") if main != null and is_instance_valid(main) else null
+	var hub_ok := GameData.render_mode == GameData.RenderMode.NEXT and not NetManager.active and Bridge.is_hub(hub)
+	if hub_ok:
+		# Phase 3 : le hub entier (statues, forge, feu de camp, porte) est représentable.
+		snap = Bridge.sample(hub)
+		want = true
+		room = hub
+	elif GameData.render_mode == GameData.RenderMode.NEXT and w != null and not NetManager.active:
 		snap = Bridge.sample(w)
 		room = w.get("_room")
 		# Phase 2 : toute salle dont le contenu est ENTIÈREMENT représentable en 3D.
@@ -68,18 +78,27 @@ func _process(delta: float) -> void:
 		_deactivate()
 	_skip_walls = room_ok
 	if want and not _active:
-		_activate(w, snap)
+		_hub_mode = hub_ok
+		_activate(hub if hub_ok else w, snap)
 		_room_node = room
 		_room_id = room.get_instance_id() if room != null else 0
 		if room_ok:
 			_room3d = RoomRender.new()
 			_root3d.add_child(_room3d)
 			_room3d.build(Bridge.room_layout(room), _biome_color(int(snap.world)))
+		elif hub_ok:
+			_hub3d = HubRender.new()
+			_root3d.add_child(_hub3d)
+			_hub3d.build_hub(Bridge.hub_layout(hub))
 	elif not want and _active:
 		_deactivate()
 	if _active:
 		if _room3d and is_instance_valid(_room_node):
 			_room3d.sync(Bridge.room_props(_room_node), delta, _hero_pos())
+		elif _hub3d and is_instance_valid(_room_node):
+			var hp := Bridge.hub_props(_room_node)
+			hp["hero"] = _hero_pos()            # fondu de la porte si elle masque le héros
+			_hub3d.sync_hub(hp, delta)
 		_sync(snap, delta)
 
 func _activate(w: Node, snap: Dictionary) -> void:
@@ -89,7 +108,8 @@ func _activate(w: Node, snap: Dictionary) -> void:
 	# Couches 2D d'AMBIANCE du monde (brume, post-traitement : layer < 5) masquées aussi ; le HUD et
 	# les dialogues (layer >= 5) restent par-dessus la 3D.
 	_hidden_layers.clear()
-	for c in w.get_children():
+	# (Hub : son unique CanvasLayer EST le HUD — indications, panneau de classe — jamais masqué.)
+	for c in ([] if _hub_mode else w.get_children()):
 		if c is CanvasLayer and c.layer < 5 and c.visible:
 			c.visible = false
 			_hidden_layers.append(c)
@@ -125,6 +145,8 @@ func _deactivate() -> void:
 	_actors.clear()
 	_hazards.clear()
 	_room3d = null
+	_hub3d = null
+	_hub_mode = false
 	_room_node = null
 	_room_id = 0
 
@@ -134,6 +156,8 @@ func _exit_tree() -> void:
 
 # ------------------------------------------------------------------ arène
 func _biome_color(w: int) -> Color:
+	if _hub_mode:
+		return Color(0.36, 0.33, 0.4)   # pierre du campement (ni biome ni donjon)
 	var cols := [Color(0.42, 0.4, 0.36), Color(0.36, 0.38, 0.44), Color(0.46, 0.26, 0.22),
 		Color(0.4, 0.38, 0.3), Color(0.34, 0.36, 0.5), Color(0.5, 0.46, 0.38), Color(0.24, 0.2, 0.3)]
 	return cols[clampi(w, 0, cols.size() - 1)]
@@ -236,8 +260,13 @@ func _sync(snap: Dictionary, delta: float) -> void:
 	for e in snap.entities:
 		seen[e.key] = true
 		var a = _actors.get(e.key)
+		# Classe changée (statue du hub) : le héros est reconstruit avec la nouvelle tenue/arme.
+		if a != null and is_instance_valid(a) and e.kind == "player" and int(a.get_meta("cls", -1)) != int(e.get("cls", 0)):
+			a.queue_free()
+			a = null
 		if a == null or not is_instance_valid(a):
 			a = Actor.create(e)
+			a.set_meta("cls", int(e.get("cls", 0)))
 			_root3d.add_child(a)
 			_actors[e.key] = a
 		a.apply(e, delta)
