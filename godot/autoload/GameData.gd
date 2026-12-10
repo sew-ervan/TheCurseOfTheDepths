@@ -1609,6 +1609,8 @@ func load_settings() -> void:
 		apply_deadzone()
 
 func save_meta() -> void:
+	if dev_run:
+		return   # raccourcis de test : la méta réelle n'est JAMAIS réécrite (cf. dev_begin)
 	var c := ConfigFile.new()
 	c.set_value("meta", "gold", meta_gold)
 	c.set_value("meta", "max_loop", max_loop)
@@ -3296,6 +3298,8 @@ func upgrade_label(key: String) -> String:
 
 # ------------------------------------------------------------------ sauvegarde de RUN
 func save_run(d: Dictionary) -> void:
+	if dev_run:
+		return   # raccourcis de test : ne remplace pas la run réelle reprenable
 	var c := ConfigFile.new()
 	for k in d:
 		c.set_value("run", k, d[k])
@@ -3314,9 +3318,81 @@ func has_run() -> bool:
 	return FileAccess.file_exists(RUN_PATH)
 
 func clear_run() -> void:
+	if dev_run:
+		return   # raccourcis de test : n'efface pas la run réelle reprenable
 	var da := DirAccess.open("user://")
 	if da and da.file_exists("run.cfg"):
 		da.remove("run.cfg")
+
+# ------------------------------------------------------------------ raccourcis de test (DEV)
+## Raccourcis de validation en jeu (accès direct monde / boss / NG+ / Reflet) — BUILD DEBUG
+## UNIQUEMENT (éditeur ou export debug) ; absents d'un export release. Une run « dev » est
+## ISOLÉE des sauvegardes : méta, run reprenable et classement ne sont jamais écrits, et la méta
+## en mémoire est rechargée depuis le disque à la sortie (dev_end) → aucune pollution possible
+## (or, succès, forge, stats) même si le profil d'équipement a modifié la forge en mémoire.
+var dev_run := false
+var _dev_saved: Dictionary = {}
+
+func dev_tools_enabled() -> bool:
+	return OS.is_debug_build()
+
+## Active l'isolation. Garantit d'abord qu'une méta existe sur disque (sinon dev_end ne
+## pourrait rien recharger et la pollution en mémoire survivrait).
+func dev_begin() -> bool:
+	if not dev_tools_enabled():
+		return false
+	if not dev_run and not FileAccess.file_exists(META_PATH):
+		save_meta()
+	if not dev_run:
+		# État de run RÉEL (en mémoire) : loop_count n'est jamais remis à zéro entre deux runs,
+		# il doit donc être restauré tel quel à la sortie (sinon la vraie partie suivante
+		# démarrerait au monde/cycle du test).
+		_dev_saved = {
+			"loop": loop_count, "diff": difficulty, "class": selected_class, "seed": run_seed,
+			"omen": run_omen.duplicate(), "omen_given": omen_relic_given,
+		}
+	run_omen = {}
+	omen_relic_given = true
+	dev_run = true
+	daily_mode = false
+	nightmare_mode = false
+	clear_loadout()
+	return true
+
+## Quitte l'isolation : recharge la méta RÉELLE (annule forge max / succès / or du test).
+func dev_end() -> void:
+	if not dev_run:
+		return
+	dev_run = false
+	clear_loadout()
+	nightmare_mode = false
+	if not _dev_saved.is_empty():
+		loop_count = int(_dev_saved["loop"])
+		difficulty = _dev_saved["diff"]
+		selected_class = _dev_saved["class"]
+		run_seed = int(_dev_saved["seed"])
+		run_omen = _dev_saved["omen"]
+		omen_relic_given = bool(_dev_saved["omen_given"])
+		_dev_saved = {}
+	load_meta()
+
+## Profils d'équipement de test : 0 = nu, 1 = moyen (mi-forge), 2 = max (forge au plafond).
+## Ne touche que la forge EN MÉMOIRE (dev_run doit être actif ; restaurée par dev_end).
+func dev_apply_forge(profile: int) -> void:
+	if not dev_run:
+		return
+	for k in meta_upgrades:
+		var mx := int(UPGRADE_DEFS[k].get("max", 0))
+		meta_upgrades[k] = 0 if profile <= 0 else (mx if profile >= 2 else int(mx / 2))
+	if profile >= 2:
+		unlocks["crit"] = true
+
+## Reliques données au départ selon le profil (représentatif d'une run avancée).
+func dev_profile_relics(profile: int) -> Array:
+	match profile:
+		1: return ["damage", "health"]
+		2: return ["damage", "damage", "health", "crit", "multishot", "armor"]
+	return []
 
 ## Fin de run (mort ou victoire) : cumule l'or récolté dans la méta et sauvegarde.
 func add_run_result(run_gold: int, loop: int) -> void:

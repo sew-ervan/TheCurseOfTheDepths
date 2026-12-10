@@ -553,6 +553,31 @@ func _update_objective() -> void:
 func get_run_gold() -> int:
 	return _player.gold if (_player and is_instance_valid(_player)) else 0
 
+## Raccourcis de test (DEV, build debug + GameData.dev_run seulement) : équipe le joueur selon
+## le profil et, si demandé, le place directement à l'entrée de la salle du boss (les autres
+## salles restent intactes : on peut revenir en arrière). Renvoie false si refusé/impossible.
+func dev_apply(profile: int, weapon: int, to_boss: bool) -> bool:
+	if not GameData.dev_run or _player == null or not is_instance_valid(_player):
+		return false
+	for id in GameData.dev_profile_relics(profile):
+		_player.grant_relic(id)
+	if weapon > 0:
+		_player.set_weapon_type(weapon)
+	_player.health = _player.max_health
+	_on_health_changed(_player.health, _player.max_health)
+	if not to_boss or GameData.nightmare_mode:
+		return true
+	for r in _world:
+		if r.get("type", -1) == WorldGenerator.RoomType.BOSS:
+			var s := GameData.ROOM_SIZE
+			_load_room(Vector2i(r.gx, r.gy), Vector2(s.x * 0.5, s.y - 220))
+			return true
+	return false
+
+## Grille de la salle courante + type (diagnostic des raccourcis DEV / tests headless).
+func dev_current_room_type() -> int:
+	return int(_find_room(_grid).get("type", -1))
+
 ## Capture le stuff du joueur pour le conserver au monde suivant (même run).
 func capture_loadout() -> void:
 	if _player == null or not is_instance_valid(_player):
