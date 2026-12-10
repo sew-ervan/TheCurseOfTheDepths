@@ -314,14 +314,30 @@ func _set_guard(on: bool) -> void:
 	_guarding = on
 	if on:
 		_guard_t = GUARD_ON
+	else:
+		_guard_t = GUARD_OFF_P3 if phase >= 3 else GUARD_OFF_P2
+	_guard_fx(on)
+	# Coop : la garde n'est SIMULÉE que chez l'hôte (autorité du boss). Sans cette réplication,
+	# les clients ne voyaient ni halo ni « GARDE » : le télégraphe — cœur de la mécanique — leur
+	# était invisible (ils frappaient la garde à l'aveugle).
+	if _coop and is_multiplayer_authority():
+		_net_guard_fx.rpc(on)
+
+## Partie VISUELLE/SONORE de la garde (locale ; rejouée chez les clients via _net_guard_fx).
+func _guard_fx(on: bool) -> void:
+	if on:
 		_ensure_guard_aura()
 		if _guard_aura: _guard_aura.visible = true
 		GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -80),
 			"GARDE" if not _is_en() else "GUARD", Color(0.45, 0.72, 1.0), 34)
 		GameData.play_sfx("sfx_shield", -6.0)
-	else:
-		_guard_t = GUARD_OFF_P3 if phase >= 3 else GUARD_OFF_P2
-		if _guard_aura: _guard_aura.visible = false
+	elif _guard_aura:
+		_guard_aura.visible = false
+
+@rpc("authority", "reliable", "call_remote")
+func _net_guard_fx(on: bool) -> void:
+	_guarding = on               # état miroir (affichage seulement ; les dégâts restent chez l'hôte)
+	_guard_fx(on)
 
 ## Halo de garde (nœud indépendant : non écrasé par le pilote d'animation).
 func _ensure_guard_aura() -> void:
@@ -341,6 +357,18 @@ func _ensure_guard_aura() -> void:
 func _trigger_desperation() -> void:
 	_desperate = true
 	_set_guard(false)
+	_desperation_fx()
+	if _coop and is_multiplayer_authority():
+		_net_desperation_fx.rpc()   # clients : teinte + bannière DÉSESPOIR (sinon invisibles)
+
+@rpc("authority", "reliable", "call_remote")
+func _net_desperation_fx() -> void:
+	_desperate = true
+	_guarding = false
+	_guard_fx(false)
+	_desperation_fx()
+
+func _desperation_fx() -> void:
 	_base_tint = Color(1.0, 0.25, 0.2)
 	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -80),
 		"DÉSESPOIR" if not _is_en() else "DESPERATE", Color(1.0, 0.3, 0.2), 42)

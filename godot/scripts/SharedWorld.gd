@@ -728,6 +728,8 @@ func _make_enemy(data: Dictionary) -> Node:
 	e.affix = data.get("afx", 0)
 	e.name = "e%d" % data.id
 	e.position = Vector2(data.x, data.y)
+	if data.has("h"):                            # salle propriétaire héritée (invocations, P1)
+		e.home_room = clampi(int(data.h), 0, 15)
 	e.died.connect(func(_p): _on_enemy_died())   # combo d'équipe + stats (résolu côté hôte)
 	return e
 
@@ -779,11 +781,14 @@ func spawn_enemy_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, po
 		"spd": spd, "dmg": dmg, "b": 0, "o": 0, "fp": false, "poison": poison,
 	})
 
-func spawn_enemy_at(type: int, pos: Vector2) -> void:
+func spawn_enemy_at(type: int, pos: Vector2, home_room: int = -9999) -> void:
 	if not multiplayer.is_server():
 		return
 	_enemy_uid += 1
-	$EnemySpawner.spawn({"t": type, "id": 100000 + _enemy_uid, "x": pos.x, "y": pos.y})
+	var d := {"t": type, "id": 100000 + _enemy_uid, "x": pos.x, "y": pos.y}
+	if home_room != -9999:
+		d["h"] = home_room   # salle propriétaire de l'invocateur (cf. Enemy._spawn_sibling)
+	$EnemySpawner.spawn(d)
 
 ## Zone dangereuse TÉLÉGRAPHIÉE d'un boss (mécanique signature). L'hôte diffuse le visuel à
 ## tous les postes puis, après le délai, applique les dégâts aux joueurs dans le rayon

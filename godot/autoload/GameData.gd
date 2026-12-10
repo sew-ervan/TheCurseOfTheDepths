@@ -317,6 +317,25 @@ var carried_loadout: Dictionary = {}
 func clear_loadout() -> void:
 	carried_loadout = {}
 
+## Stuff à restaurer depuis une sauvegarde de run (reprise). Données DURCIES (fichier modifiable) :
+## seules les reliques connues sont gardées, nombre borné, bombes bornées. Vide si la sauvegarde
+## est antérieure à l'ajout des reliques (aucun changement de comportement dans ce cas).
+func loadout_from_run(d: Dictionary) -> Dictionary:
+	var raw = d.get("player_relics", null)
+	if not (raw is Array):
+		return {}
+	var rel: Array = []
+	for r in raw:
+		if r is String and r in RELICS and rel.size() < 64:
+			rel.append(r)
+	return {
+		"relics": rel,
+		"bombs": clampi(int(d.get("player_bombs", 0)), 0, 99),
+		"weapon": clampi(int(d.get("player_weapon", 0)), 0, WEAPON_IDS.size() - 1),
+		"item": clampi(int(d.get("player_item", 0)), 0, 4),   # Player.ActiveItem : NONE..BLINK
+		"gold": maxi(0, int(d.get("player_gold", 0))),
+	}
+
 # --- Statistiques de la descente courante (écran de fin de run) ---
 var run_stats: Dictionary = {}
 func reset_run_stats() -> void:

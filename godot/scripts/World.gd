@@ -240,6 +240,8 @@ func _save_run() -> void:
 		"cleared": cleared, "visited": visited,
 		"player_hp": _player.health, "player_gold": _player.gold, "player_keys": _player.keys,
 		"player_weapon": _player.weapon_type, "player_item": _player.active_item,
+		# Stuff de run (avant : perdu à la reprise — reliques et bombes non sauvegardées).
+		"player_relics": _player.relics.duplicate(), "player_bombs": _player.bombs,
 	})
 
 func _build_hud() -> void:
