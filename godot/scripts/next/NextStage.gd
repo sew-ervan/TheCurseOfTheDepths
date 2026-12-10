@@ -13,7 +13,7 @@ const Actor := preload("res://scripts/next/NextActor.gd")
 const FLOOR_SHADER := preload("res://scripts/next/next_floor.gdshader")
 
 ## Boss disposant d'un modèle 3D (indice de monde) : 0 Roi Gobelin (Phase 0), 1 Roi Liche (Phase 1).
-const BOSS_MODELS := [0, 1, 2, 3, 4, 5]
+const BOSS_MODELS := [0, 1, 2, 3, 4, 5, 6]   # + Le Reflet (drapeau « reflection », tout monde)
 
 var main: Node = null
 var _active := false
@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 	if GameData.render_mode == GameData.RenderMode.NEXT and w != null and not NetManager.active:
 		snap = Bridge.sample(w)
 		for e in snap.entities:
-			if e.kind == "boss" and boss_has_model(int(e.get("world", -1))):
+			if e.kind == "boss" and (boss_has_model(int(e.get("world", -1))) or bool(e.get("reflection", false))):
 				want = true
 	if want and not _active:
 		_activate(w, snap)
@@ -205,6 +205,7 @@ func _sync(snap: Dictionary, delta: float) -> void:
 	var seen := {}
 	var player_pos := Vector3.INF
 	var boss_pos := Vector3.INF
+	var boss_h := 3.0           # hauteur visuelle du boss (forme finale ×1.6, Reflet…)
 	for e in snap.entities:
 		seen[e.key] = true
 		var a = _actors.get(e.key)
@@ -217,6 +218,7 @@ func _sync(snap: Dictionary, delta: float) -> void:
 			player_pos = a.position
 		elif e.kind == "boss":
 			boss_pos = a.position
+			boss_h = float(a.get("_height")) * a.scale.y if a != null else 3.0
 	for k in _actors.keys():
 		if not seen.has(k):
 			var a = _actors[k]
@@ -237,7 +239,8 @@ func _sync(snap: Dictionary, delta: float) -> void:
 			focus = player_pos.lerp(boss_pos, 0.5)
 			dist = player_pos.distance_to(boss_pos)
 		_cam_focus = _cam_focus.lerp(focus, clampf(delta * 4.0, 0.0, 1.0))
-		var back := 6.5 + clampf(dist * 0.3, 0.0, 5.0)
+		# Recul selon la distance ET la taille du boss : une forme géante reste entière à l'écran.
+		var back := 6.5 + clampf(dist * 0.3, 0.0, 5.0) + clampf((boss_h - 3.4) * 1.3, 0.0, 6.0)
 		_cam.position = _cam.position.lerp(_cam_focus + Vector3(0, back * 1.15, back), clampf(delta * 4.0, 0.0, 1.0))
 		_cam.look_at(_cam_focus + Vector3(0, 0.8, -0.8))   # visée un peu au-delà : le haut de l'écran porte le HUD
 

@@ -25,6 +25,7 @@ var _hover := false             # créature flottante (pas de jambes : lévitati
 var _rune: MeshInstance3D = null
 var _wings: Array = []          # pivots d'ailes (battement)
 var _orbits: Array = []         # pivots en rotation continue (orbes d'Aetherax, auréole du Créateur)
+var _final := false             # Créateur : seconde forme déjà appliquée
 var _heavy := false             # démarche lourde (golem)
 var _crack_mat: StandardMaterial3D = null   # fissures lumineuses (s'embrasent en désespoir)
 
@@ -49,12 +50,16 @@ static func create(snap_ent: Dictionary) -> Node3D:
 	a.key = snap_ent.key
 	match a.kind:
 		"boss":
+			if bool(snap_ent.get("reflection", false)):
+				a._build_reflection(int(snap_ent.get("rcls", 0)))
+				return a
 			match int(snap_ent.get("world", 0)):
 				1: a._build_lich_king()
 				2: a._build_demon_queen()
 				3: a._build_golem_king()
 				4: a._build_aetherax()
 				5: a._build_creator()
+				6: a._build_shadow()
 				_: a._build_goblin_king()
 		"player":
 			a._build_hero(int(snap_ent.get("cls", 0)))
@@ -450,6 +455,87 @@ func _build_creator() -> void:
 	_rune = _part(self, _torus_flat(1.2, 1.3), _emissive(Color(1.0, 0.8, 0.35), 1.2), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
 	_dome = _make_dome(Color(1.0, 0.9, 0.5), 2.1, 1.8)
 
+## L'OMBRE PRIMORDIALE (boss du monde 7) — NEXT Phase 1. Le récit en fait l'OMBRE du Créateur
+## (le sprite 2D est dérivé du sien : silhouette sombre + liseré violet + veines) : même stature,
+## mais matière de nuit, lueurs violettes, et des lambeaux d'ombre qui tournent autour.
+func _build_shadow() -> void:
+	_build_creator()
+	_recolor(func(m: StandardMaterial3D):
+		var glow := m.emission_enabled and m.emission_energy_multiplier >= 1.0
+		m.metallic = 0.0
+		m.roughness = 0.9
+		m.emission_enabled = true
+		if glow:      # auréole, rayons, paume, veine -> lueurs violettes
+			m.albedo_color = Color(0.35, 0.12, 0.55)
+			m.emission = Color(0.65, 0.25, 1.0)
+		else:         # corps -> nuit, veines internes à peine visibles
+			m.albedo_color = Color(0.07, 0.05, 0.11)
+			m.emission = Color(0.22, 0.06, 0.38)
+			m.emission_energy_multiplier = 0.35)
+	var wisp := _mat(Color(0.05, 0.03, 0.08, 0.75), 1.0)
+	wisp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var ring := _pivot(self, Vector3(0, 1.4, 0))
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		_part(ring, _sphere(0.22 + 0.06 * float(i % 3)), wisp,
+			Vector3(sin(a) * 1.4, 0.35 * sin(a * 2.0), cos(a) * 1.4), Vector3.ZERO, Vector3(1.6, 0.7, 1.0))
+	_orbits.append(ring)
+	scale = Vector3.ONE * 1.15
+
+## LE REFLET (boss du monde nocturne, tout monde) — NEXT Phase 1. C'est TOI, corrompu : le modèle
+## du héros de ta classe, agrandi à taille de boss, teinté de violet sombre, yeux/arme luisants,
+## cercle de corruption au sol. (Même principe que le 2D : sprite de ta classe + teinte.)
+func _build_reflection(cls: int) -> void:
+	_build_hero(cls)
+	_recolor(func(m: StandardMaterial3D):
+		# Énergie d'émission = 1.0 PAR DÉFAUT même émission coupée : seule une pièce réellement
+		# lumineuse (yeux, orbe, lame) garde une lueur forte.
+		var glow := m.emission_enabled and m.emission_energy_multiplier >= 1.0
+		m.albedo_color = m.albedo_color.lerp(Color(0.2, 0.08, 0.3), 0.65)
+		m.emission_enabled = true
+		if glow:
+			m.emission = Color(0.75, 0.3, 1.0)
+		else:
+			m.emission = Color(0.3, 0.08, 0.45)
+			m.emission_energy_multiplier = 0.4)
+	_rune = _part(self, _torus_flat(0.62, 0.68), _emissive(Color(0.7, 0.25, 1.0), 1.4),
+		Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	scale = Vector3.ONE * 1.8
+	if _dome == null:
+		_dome = _make_dome(Color(0.7, 0.3, 1.0), 0.9, 0.8)
+
+## Applique `fn` UNE fois à chaque matériau du modèle (matériaux partagés dédoublonnés).
+func _recolor(fn: Callable) -> void:
+	var seen := {}
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is MeshInstance3D and n.material_override is StandardMaterial3D and not seen.has(n.material_override):
+			seen[n.material_override] = true
+			fn.call(n.material_override)
+	# Les matériaux « chair » sont repeints chaque image depuis _base_cols (flash / désespoir) :
+	# la nouvelle teinte doit devenir leur base, sinon elle serait effacée à l'image suivante.
+	for i in _mats.size():
+		_base_cols[i] = _mats[i].albedo_color
+
+## Créateur, SECONDE FORME (« Forme Finale ») : la simulation le relève à pleins PV, ×1.6 et teinté
+## magenta ; le modèle 3D se transforme en place (pas de reconstruction, pas de saut visuel).
+func _become_final() -> void:
+	_final = true
+	_recolor(func(m: StandardMaterial3D):
+		var glow := m.emission_enabled and m.emission_energy_multiplier >= 1.0
+		m.albedo_color = m.albedo_color * Color(1.0, 0.6, 1.0)
+		m.emission_enabled = true
+		if glow:      # auréole, rayons, paume : virent au magenta
+			m.emission = Color(1.0, 0.35, 0.9)
+		else:         # corps : or rosé, lueur discrète
+			m.emission = m.emission.lerp(Color(0.6, 0.15, 0.5), 0.6)
+			m.emission_energy_multiplier = minf(m.emission_energy_multiplier, 0.5))
+	var tw := create_tween()
+	tw.tween_property(self, "scale", scale * 1.6, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flash = 0.3
+
 ## Anneau plat au sol (cercle runique).
 func _torus_flat(r_in: float, r_out: float) -> TorusMesh:
 	var t := TorusMesh.new(); t.inner_radius = r_in; t.outer_radius = r_out; t.rings = 40
@@ -575,6 +661,8 @@ func apply(e: Dictionary, delta: float) -> void:
 		_damage_popup(_last_hpv - hpv)
 	_last_hpv = hpv
 	_flash = maxf(0.0, _flash - delta)
+	if not _final and bool(e.get("final", false)):
+		_become_final()
 	var desperate: bool = e.get("desperate", false)
 	_desp_w = move_toward(_desp_w, 1.0 if desperate else 0.0, delta * 2.0)
 	for i in _mats.size():
@@ -688,7 +776,7 @@ func _damage_popup(amount: int) -> void:
 	l.outline_size = 10
 	l.outline_modulate = Color(0.05, 0.03, 0.05, 0.9)
 	l.modulate = Color(1.0, 0.35, 0.3) if kind == "player" else (Color(1.0, 0.85, 0.35) if amount >= 50 else Color(1, 1, 1))
-	var start := position + Vector3(randf_range(-0.3, 0.3), _height + 0.3, 0.0)
+	var start := position + Vector3(randf_range(-0.3, 0.3), _height * scale.y + 0.3, 0.0)
 	l.position = start
 	get_parent().add_child(l)
 	var tw := l.create_tween().set_parallel(true)
@@ -702,5 +790,5 @@ func vanish() -> void:
 		return
 	alive = false
 	var tw := create_tween()
-	tw.tween_property(self, "scale", Vector3(1.0, 0.05, 1.0) if kind != "proj" else Vector3.ZERO, 0.35 if kind != "proj" else 0.08)
+	tw.tween_property(self, "scale", scale * Vector3(1.0, 0.05, 1.0) if kind != "proj" else Vector3.ZERO, 0.35 if kind != "proj" else 0.08)
 	tw.tween_callback(queue_free)
