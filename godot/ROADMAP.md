@@ -93,7 +93,13 @@ sprite OG n'est remplacé ; aucune conversion massive.
   ce test) : équipe projetée dans la salle voisine dès l'apparition / renvoyée en arrière en salle sûre
   -> portes « armées » par porte (`SharedWorld._door_armed`, hystérésis 160 px) ; test_coop_net,
   test_coop_drop (shared_client_leave), test_coopevents FAILS 0. RESTE (🟡) : jouer à 2 sur 2 postes ;
-  coop « énigmes » (salles juxtaposées) garde l'image OG.
+  coop « énigmes » : voir ligne suivante.
+- ✅ Coop « énigmes » (CoopWorld) en 3D (code) — FAIT 2026-12-10 : chaque poste rend la salle de SON
+  héros (`NextBridge.puzzle_layout/puzzle_props`) : leviers (bras qui bascule, lampe rouge/verte),
+  herses internes (s'enfoncent dans le sol à l'ouverture, numéro de la salle qui détient le levier),
+  clé d'équipe, zone d'arrivée ; téléportation au boss -> salle de boss reconstruite, boss 3D. HUD coop
+  passé en couche 5 (restait sous la 3D). `tools/check_next_puzzle.gd` (2 processus) hôte 11 + client
+  11 FAILS 0, capture 720p. RESTE (🟡) : jouer à 2 sur 2 postes.
 - ⬜ Mobile : NEXT désactivé par défaut sur Android (budget GPU) ; à réévaluer après mesures.
 
 ## 📱 Version mobile ANDROID
@@ -128,8 +134,11 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
    ⬜ Reste : tester sur appareil, réglage fin des positions par défaut.
 4. 🔨 Interface — fait : profil mobile au 1er lancement (texte 120 %, shaders/particules/lumières
    réduits, 60 i/s), options Fenêtre/Résolution masquées ; boutons de menu ≥ 48 dp (DPI réel),
-   listes longues défilantes au doigt, 30 i/s hors action (menus/pause). ⬜ Reste : essai sur
-   appareil, forge/inventaire au toucher (glisser), HUD compact.
+   listes longues défilantes au doigt, 30 i/s hors action (menus/pause) ; GLISSER au doigt dans toute
+   liste (forge, inventaire, réglages) même en partant d'un bouton (pas d'appui parasite) ; HUD en
+   colonne (aucun chevauchement à 120 % ni avec un objectif sur 2 lignes), FPS en bas-gauche. ⬜ Reste :
+   essai sur
+   appareil.
 5. ⬜ Performances : profilage sur appareil (draw calls, overdraw des lumières 2D, particules),
    paliers de qualité auto selon le GPU, limite d'énergie (30 i/s en menu).
 6. 🔨 Sauvegardes/multijoueur — fait : pause + sauvegarde de la run à la mise en arrière-plan,

@@ -447,7 +447,11 @@ func _update_fps_counter() -> void:
 		_fps_layer.layer = 90
 		add_child(_fps_layer)
 		_fps_label = Label.new()
-		_fps_label.position = Vector2(12, 8)
+		# Coin BAS-gauche : le haut-gauche porte le HUD de jeu (monde, PV, objectif) -> plus de chevauchement.
+		_fps_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_fps_label.offset_left = 12; _fps_label.offset_top = -34
+		_fps_label.offset_right = 160; _fps_label.offset_bottom = -8
+		_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_fps_label.add_theme_font_size_override("font_size", 18)
 		_fps_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
 		_fps_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -611,6 +615,17 @@ var _mobile_ui_on := false
 const TOUCH_TARGET_DP := 48.0
 const MENU_FPS := 30
 
+## Colonne du HUD (haut-gauche) : les lignes (salle, PV, objectif, objet…) s'EMPILENT selon leur
+## hauteur réelle -> aucun chevauchement quelle que soit la taille du texte (option 120 %, profil
+## mobile) ou une ligne qui passe sur 2 lignes (défi quotidien ajouté à l'objectif).
+func hud_column(layer: CanvasLayer) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.position = Vector2(20, 14)
+	col.add_theme_constant_override("separation", 0)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(col)
+	return col
+
 func mobile_ui_active() -> bool:
 	return _mobile_ui_on
 
@@ -626,6 +641,10 @@ func setup_mobile_ui() -> void:
 	tick.timeout.connect(_update_power_save)
 	add_child(tick)
 	tick.start()
+	var ts := _TouchScroller.new()
+	ts.gd = self
+	ts.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(ts)
 	for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		_fit_layer(n)
 	for n in get_tree().root.find_children("*", "BaseButton", true, false):
@@ -2891,6 +2910,85 @@ func _input(event: InputEvent) -> void:
 		using_gamepad = true
 	elif event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion:
 		using_gamepad = false
+
+# ------------------------------------------------------------------ mobile : listes au doigt
+## GLISSER AU DOIGT dans toute liste défilante (forge, inventaire, réglages, menus longs), y compris
+## en partant d'un BOUTON : au-delà d'un petit seuil, le geste devient un défilement et le bouton
+## touché ne se déclenche PAS au lâcher (un tap simple, lui, reste un appui normal).
+## Travaille sur les événements souris (le toucher est émulé en souris par le moteur) avant l'UI.
+const TOUCH_DRAG_MM := 2.5
+## Reçoit les entrées MÊME EN PAUSE (inventaire, forge, réglages de pause) — l'autoload, lui, est figé.
+class _TouchScroller extends Node:
+	var gd: Node
+	func _input(event: InputEvent) -> void:
+		gd._touch_scroll(event)
+var _drag_sc: ScrollContainer = null
+var _drag_from := Vector2.ZERO
+var _drag_scroll0 := 0
+var _drag_on := false
+var _drag_btn: BaseButton = null
+
+func _touch_scroll(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_drag_on = false
+			_drag_from = event.position
+			_drag_sc = _scroll_at(event.position)
+			if _drag_sc:
+				_drag_scroll0 = _drag_sc.scroll_vertical
+		else:
+			if _drag_on:
+				var b := _drag_btn
+				if b != null and is_instance_valid(b):
+					(func(): if is_instance_valid(b): b.disabled = false).call_deferred()
+			_drag_sc = null
+			_drag_btn = null
+			_drag_on = false
+	elif event is InputEventMouseMotion and _drag_sc != null:
+		if not is_instance_valid(_drag_sc) or not _drag_sc.is_visible_in_tree() \
+				or not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_drag_sc = null
+			return
+		var dy: float = event.position.y - _drag_from.y
+		var k := _drag_sc.get_global_transform_with_canvas().get_scale().y
+		if not _drag_on:
+			if absf(dy) < TOUCH_DRAG_MM * touch_target_px() / 7.6:   # ≈ 2,5 mm physiques
+				return
+			_drag_on = true
+			# Le bouton sous le doigt est neutralisé le temps du geste : pas d'appui au lâcher.
+			_drag_btn = _button_at(_drag_sc, _drag_from)
+			if _drag_btn != null and not _drag_btn.disabled:
+				_drag_btn.disabled = true
+			else:
+				_drag_btn = null
+			_drag_from = event.position
+			_drag_scroll0 = _drag_sc.scroll_vertical
+			dy = 0.0
+		_drag_sc.scroll_vertical = int(_drag_scroll0 - dy / maxf(k, 0.01))
+		get_viewport().set_input_as_handled()
+
+## Liste défilante (réellement défilable) sous le point écran `p`, la plus haute à l'affichage.
+func _scroll_at(p: Vector2) -> ScrollContainer:
+	var best: ScrollContainer = null
+	var best_layer := -999999
+	for sc in get_tree().root.find_children("*", "ScrollContainer", true, false):
+		if not sc.is_visible_in_tree() or sc.get_v_scroll_bar().max_value <= sc.size.y + 1.0:
+			continue
+		var r: Rect2 = sc.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, sc.size)
+		if not r.has_point(p):
+			continue
+		var cl = sc.get_canvas_layer_node()
+		var lay: int = cl.layer if cl else 0
+		if lay >= best_layer:
+			best_layer = lay
+			best = sc
+	return best
+
+func _button_at(sc: ScrollContainer, p: Vector2) -> BaseButton:
+	for b in sc.find_children("*", "BaseButton", true, false):
+		if b.is_visible_in_tree() and (b.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, b.size)).has_point(p):
+			return b
+	return null
 
 ## Étiquette de touche pour un prompt, adaptée au périphérique actif (ex. « E » ou « X »).
 func prompt_key(action: String) -> String:

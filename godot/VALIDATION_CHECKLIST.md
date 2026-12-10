@@ -152,6 +152,13 @@ d'ajuster précisément).
       camp, porte du donjon (halo vert à l'approche) ; entrer au donjon enchaîne sur la salle 3D.
 - [ ] NEXT coop (donjon partagé, 2 postes) : chacun voit la 3D, sa caméra suit SON héros ; herses
       fermées pendant le combat, levées après ; passage de porte en équipe ; explosions visibles.
+- [ ] NEXT coop « énigmes » (2 postes) : chacun voit SA salle en 3D ; tirer un levier -> le bras bascule
+      (lampe verte) et la herse du voisin s'enfonce dans le sol ; le chiffre au-dessus d'une herse = salle
+      du levier qui l'ouvre ; clé ramassée disparaît ; tous en zone verte -> salle de boss en 3D.
+- [ ] HUD : texte à 120 % (Réglages) + défi quotidien actif -> lignes du HUD sans chevauchement ;
+      compteur FPS en bas à gauche.
+- [ ] (Appareil Android) forge / inventaire / réglages : glisser au doigt fait défiler, même en partant
+      d'un bouton, sans déclencher ce bouton ; un tap simple reste un appui.
 - [ ] Coop donjon partagé (OG ou NEXT) : l'équipe reste dans la salle de départ à l'apparition ;
       entrer dans une salle sûre ne renvoie plus en arrière ; on peut ressortir par la porte d'entrée
       après s'en être éloigné.

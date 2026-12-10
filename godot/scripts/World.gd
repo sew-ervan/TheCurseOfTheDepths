@@ -257,14 +257,13 @@ func _build_hud() -> void:
 	vig.stretch_mode = TextureRect.STRETCH_SCALE
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(vig)
+	var col := GameData.hud_column(layer)    # lignes empilées (aucun chevauchement)
 	_room_label = Label.new()
-	_room_label.position = Vector2(20, 14)
 	_room_label.add_theme_font_size_override("font_size", GameData.fs(26))
-	layer.add_child(_room_label)
+	col.add_child(_room_label)
 	_hp_label = Label.new()
-	_hp_label.position = Vector2(20, 50)
 	_hp_label.add_theme_font_size_override("font_size", GameData.fs(22))
-	layer.add_child(_hp_label)
+	col.add_child(_hp_label)
 	# Compteur de combo de kills (centre-haut, apparaît à partir de x3).
 	_combo_label = Label.new()
 	_combo_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -278,15 +277,13 @@ func _build_hud() -> void:
 	layer.add_child(_combo_label)
 	# Panneau d'objectif (sous les PV).
 	_obj_label = Label.new()
-	_obj_label.position = Vector2(20, 82)
 	_obj_label.add_theme_font_size_override("font_size", GameData.fs(20))
 	_obj_label.add_theme_color_override("font_color", Color(1, 0.9, 0.55))
-	layer.add_child(_obj_label)
+	col.add_child(_obj_label)
 	# Indicateur d'objet actif équipé (touche R) + état (prêt / recharge).
 	_item_label = Label.new()
-	_item_label.position = Vector2(20, 112)
 	_item_label.add_theme_font_size_override("font_size", GameData.fs(20))
-	layer.add_child(_item_label)
+	col.add_child(_item_label)
 	# Bandeau d'intro de boss (bas de l'écran, disparaît tout seul).
 	_intro_label = Label.new()
 	_intro_label.anchor_left = 0.08; _intro_label.anchor_right = 0.92

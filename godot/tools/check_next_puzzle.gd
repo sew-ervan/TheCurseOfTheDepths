@@ -1,0 +1,158 @@
+extends SceneTree
+## NEXT — coop « énigmes » (CoopWorld) en 3D : test RÉSEAU RÉEL à 2 processus (localhost) :
+##   ... --script tools/check_next_puzzle.gd -- host     et     ... -- client
+## Chaque poste vérifie SA couche 3D :
+##  - activation sur le monde « énigmes », 2D masquée, salle 3D = la salle de SON héros
+##    (hôte : salle 0, client : salle 1) ;
+##  - éléments d'énigme construits : 2 leviers, 2 herses, clé, zone d'arrivée ;
+##  - levier tiré (salle 1, RPC hôte) -> bras basculé + lampe verte chez le client ;
+##    herse correspondante de la salle 0 enfoncée dans le sol chez l'hôte ;
+##  - clé ramassée (RPC) -> clé 3D masquée ;
+##  - début du boss (RPC) -> chaque héros téléporté -> salle de boss reconstruite, boss rendu en 3D.
+## Écritures disque bloquées (GameData.dev_run) ; chaque processus est borné dans le temps.
+var _fails := 0
+var _role := ""
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	_role = args[0] if args.size() > 0 else "host"
+	await process_frame
+	var gd = get_root().get_node("GameData")
+	var nm = get_root().get_node("NetManager")
+	gd.dev_run = true
+	gd.loop_count = 0
+	gd.shaders_enabled = false
+	gd.high_particles = false
+	var main = load("res://scenes/Main.tscn").instantiate()
+	get_root().add_child(main)
+	await process_frame
+	var stage = null
+	for c in main.get_children():
+		if c.get_script() != null and str(c.get_script().resource_path).ends_with("NextStage.gd"):
+			stage = c
+	gd.render_mode = 1
+	if _role == "host":
+		await _run_host(nm, stage)
+	else:
+		await _run_client(nm, stage)
+	gd.render_mode = 0
+	nm.leave()
+	print("[%s] FAILS: %d" % [_role, _fails])
+	quit(1 if _fails > 0 else 0)
+
+func _common(w, stage, my_room: int) -> void:
+	await _wait(func(): return stage._active and stage._room3d != null and stage._puzzle_mode, 10.0)
+	_check("couche 3D active sur le monde « énigmes »", stage._active and stage._puzzle_mode and stage._room3d != null)
+	_check("2D du monde masquée", not w.visible)
+	var hud_ok := false
+	for c in w.get_children():
+		if c is CanvasLayer and c.layer >= 5 and c.visible:
+			hud_ok = true
+	_check("HUD coop (indications, clés) visible par-dessus la 3D", hud_ok)
+	await _wait(func(): return stage._puzzle_idx == my_room and stage._room3d != null and stage._room3d._pz_levers.size() == 2, 6.0)
+	_check("salle rendue = salle de MON héros (%d attendu, %d)" % [my_room, stage._puzzle_idx], stage._puzzle_idx == my_room)
+	var r = stage._room3d
+	_check("énigme construite : 2 leviers, 2 herses, clé, arrivée",
+		r._pz_levers.size() == 2 and r._pz_gates.size() == 2 and r._pz_key != null and r._pz_goal != null)
+	await _wait(func(): return _players(stage).size() >= 2, 8.0)
+	var locals := 0
+	for a in _players(stage):
+		if bool(a.get_meta("local", false)):
+			locals += 1
+	_check("2 héros rendus, un seul « local » (%d)" % locals, _players(stage).size() >= 2 and locals == 1)
+
+func _boss_phase(w, stage) -> void:
+	await _wait(func(): return stage._active and stage._puzzle_idx == w._n, 8.0)
+	_check("début du boss -> salle de boss reconstruite (%d)" % stage._puzzle_idx, stage._active and stage._puzzle_idx == w._n)
+	var has_boss := func():
+		for k in stage._actors:
+			var a = stage._actors[k]
+			if is_instance_valid(a) and a.kind == "boss":
+				return true
+		return false
+	await _wait(has_boss, 10.0)
+	_check("boss rendu en 3D dans la salle de boss", has_boss.call())
+
+# ------------------------------------------------------------------ hôte
+func _run_host(nm, stage) -> void:
+	_check("hôte : serveur ouvert", nm.host_game() == "")
+	if not await _wait(func(): return nm.peers.size() >= 2, 20.0):
+		_check("hôte : client connecté", false)
+		return
+	nm.set_coop_mode(1)                        # répliqué aux clients (comme le bouton du lobby)
+	await _sleep(0.5)
+	nm.start_game()
+	var w = await _wait_node(func(): return get_first_node_in_group("coop_world"), 10.0)
+	if w == null:
+		_check("hôte : monde « énigmes » lancé", false)
+		return
+	await _sleep(1.5)
+	for e in get_nodes_in_group("enemies"):
+		e.queue_free()                         # test de rendu : pas de combat pendant l'énigme
+	await _common(w, stage, 0)
+	await _sleep(1.0)
+	w.request_pull_lever(1, 0)                 # levier 0 de la salle 1 -> ouvre la herse 0 de la salle 0
+	await _wait(func(): return stage._room3d._pz_gates[0].position.y < -1.5, 4.0)
+	_check("herse ouverte -> enfoncée dans le sol en 3D (y=%.2f)" % stage._room3d._pz_gates[0].position.y,
+		stage._room3d._pz_gates[0].position.y < -1.5 and stage._room3d._pz_gates[1].position.y > -0.01)
+	w.net_collect_key.rpc(0)
+	await process_frame
+	await process_frame
+	_check("clé ramassée -> clé 3D masquée", not stage._room3d._pz_key.visible)
+	await _sleep(1.5)
+	w.net_boss_begin.rpc()
+	await _boss_phase(w, stage)
+	await _sleep(4.0)                          # le client constate puis quitte
+
+# ------------------------------------------------------------------ client
+func _run_client(nm, stage) -> void:
+	await _sleep(2.0)
+	_check("client : connexion lancée", nm.join_game("127.0.0.1") == "")
+	var w = await _wait_node(func(): return get_first_node_in_group("coop_world"), 20.0)
+	if w == null:
+		_check("client : monde « énigmes » reçu", false)
+		return
+	await _common(w, stage, 1)
+	var lever_on := func():
+		var lv: Node3D = stage._room3d._pz_levers[0]
+		var lamp: StandardMaterial3D = (lv.get_node("lamp") as MeshInstance3D).material_override
+		return lv.get_node("arm").rotation.z < -0.4 and lamp.albedo_color.g > 0.8
+	await _wait(lever_on, 10.0)
+	_check("client : levier tiré (RPC) -> bras basculé + lampe verte", lever_on.call())
+	_check("client : l'autre levier reste relevé", stage._room3d._pz_levers[1].get_node("arm").rotation.z > 0.4)
+	await _boss_phase(w, stage)
+# ------------------------------------------------------------------ utilitaires
+func _players(stage) -> Array:
+	var out := []
+	for k in stage._actors:
+		var a = stage._actors[k]
+		if is_instance_valid(a) and a.kind == "player" and not a.is_queued_for_deletion():
+			out.append(a)
+	return out
+
+func _sleep(s: float) -> void:
+	await create_timer(s, true).timeout
+
+func _wait(cond: Callable, timeout_s: float) -> bool:
+	var t := 0.0
+	while t < timeout_s:
+		if cond.call():
+			return true
+		await create_timer(0.1, true).timeout
+		t += 0.1
+	return bool(cond.call())
+
+func _wait_node(getter: Callable, timeout_s: float):
+	var t := 0.0
+	while t < timeout_s:
+		var n = getter.call()
+		if n != null and is_instance_valid(n):
+			return n
+		await create_timer(0.1, true).timeout
+		t += 0.1
+	return null
+
+func _check(label: String, ok: bool) -> void:
+	print(("  [%s] OK   " if ok else "  [%s] FAIL ") % _role + label)
+	if not ok:
+		_fails += 1
