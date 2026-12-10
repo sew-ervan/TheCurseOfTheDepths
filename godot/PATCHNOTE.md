@@ -141,6 +141,26 @@ Nouveauté majeure absente de la version d'origine :
 
 ---
 
+## 🛠️ Mise à jour « Interface & correctifs » (décembre 2026)
+
+- **Nouvelle interface de jeu** : barre de vie « 750 / 1 000 PV » animée (la perte s'efface en
+  traînée, pulsation quand la vie est basse), médaillon de classe, ressources en icônes, effets
+  actifs avec leur durée ; emplacements d'action (objet, bombe, esquive) avec recharge visible ;
+  **barre de boss** avec repères de phase, phases en chiffres romains et alerte de rage ; en
+  coopératif, **carte de chaque équipier** (vie, à terre, déconnecté, latence). Même interface en
+  2D et en 3D, en solo et en coop ; elle ne masque ni les personnages, ni les portes, ni les zones
+  d'attaque.
+- **Bombes** entièrement animées : rebond, mèche, cercle d'avertissement à la portée exacte,
+  explosion avec onde, éclats, fumée et brûlure au sol ; synchronisées en coop.
+- **Mode coop « Énigmes »** repensé : leviers, herses et sceaux illustrés ; chaque levier et la
+  herse qu'il ouvre partagent une couleur et une rune, avec le nom du joueur concerné ; objectif
+  qui guide pas à pas ; alerte quand un équipier t'ouvre la voie.
+- Correctifs : dialogues de boss qui se chevauchaient, mur secret inachevé, portail de fin de
+  monde qui disparaissait, boutique (fermeture → pause, manette comprise), marchand traversable,
+  portes invisibles en coop 3D, monde vide au lancement, chiffres de dégâts géants en 3D.
+
+---
+
 ## 🙏 Crédits
 
 - **Conception, code et game design** : Ervan34

@@ -1,6 +1,6 @@
 # The Curse of the Depths — Roadmap (Godot)
 
-Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12-10, audit général)
+Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12-10 : lot PB1-PB9, HUD, Android)
 
 ## 📊 État réel (audit 2026-12-10, vérifié dans le code)
 Légende : ✅ terminé (implémenté + vérifié automatiquement) · 🟡 implémenté, **validation EN JEU
@@ -24,6 +24,25 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 | Steam (succès, classements) | ⛔ | — | compte Steamworks + App ID | — |
 | Publication itch.io | ⛔ | — | identifiants butler (user) | — |
 | Mise en vente | ⛔ | — | confirmation des licences tierces (user) | — |
+
+## 🐞 Lot « bugs + HUD + donjon + Android » (2026-12-10) — PB1 à PB9
+Tous **implémentés et vérifiés par tests** ; 🟡 = reste à valider EN JEU (voir `VALIDATION_CHECKLIST.md`).
+
+| # | Sujet | État | Commit | Vérifié par |
+|---|---|---|---|---|
+| PB1 | Dialogues de boss superposés / portrait hors écran | 🟡 | `288dcdb` | captures 720p |
+| PB2 | Mur secret (ébauche) → pierre fissurée + poussière | 🟡 | `288dcdb` | captures |
+| PB3 | Portail de fin de monde persistant (retour dans la salle du boss) | 🟡 | `7681db5` | `check_portal` 9/9 |
+| PB4 | Bombes : pose, mèche, avertissement au rayon exact, explosion par type, coop/NEXT | 🟡 | `673742c` | `check_bombs` 7/7 + captures |
+| PB5 | Marchand : fermer → pause (manette) ; PNJ solide | 🟡 | `7681db5` | `check_merchant` (vraies touches Échap/Start/B) |
+| PB6 | Portes invisibles en coop NEXT (2 postes en 3D) | 🟡 | `ded26aa` | `check_next_coop` hôte+client |
+| PB7 | Mode coop « Énigmes » refondu (props dessinés, paires couleur+rune+nom, objectif dynamique) | 🟡 | `05ff9f0` | `check_puzzle_mode`, `check_next_puzzle` |
+| PB8 | HUD refondu (PV « x / y », actions + recharges, boss à phases, équipiers + latence) OG/NEXT | 🟡 | `f49376c` | `check_hud`, `check_next_coop`, `check_mobile_ui` |
+| PB9 | Monde vide intermittent (cause réelle) + poignée de main coop | 🟡 | `11cbee8` | tests de lancement |
+
+Notes : en coop « donjon partagé », la mort du boss termine la session (victoire) → pas de portail
+(choix de conception existant, PB3 = solo). Le mode « séparé » demandé = coop « Énigmes (salles
+croisées) » ; jouable aussi hôte seul.
 
 ## 🧊 OG / NEXT (2D d'origine / rendu 3D) — Option A
 **Principe (inchangé)** : OG reste le jeu complet et le DÉFAUT. NEXT = couche de rendu 3D
@@ -123,8 +142,10 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
 1. ✅ Audit de compatibilité (ci-dessus).
 2. 🔨 Préparation projet/export — fait : preset « Android » (arm64, immersif, INTERNET/vibreur,
    paquet `io.ervan34.curseofthedepths`), réglages mobiles du projet (paysage, retour Android géré,
-   rendu mobile + repli GL, ETC2/ASTC). ⛔ Reste : installer JDK 17 + Android SDK + templates
-   Android 4.7 (côté user) puis premier export.
+   rendu mobile + repli GL, ETC2/ASTC). Outillage (2026-12-10) : JDK 17 (Temurin 17.0.20) ✅,
+   templates Android 4.7 ✅ (SHA-512 officiel vérifié), cmdline-tools ✅ (`C:\Users\<toi>\Android\Sdk`),
+   keystore de DÉBOGAGE ✅ ; ⛔ licence du SDK à accepter par le user -> platform-tools +
+   build-tools 35.0.1, puis premier export APK.
 3. 🔨 Commandes tactiles — fait (`scripts/mobile/TouchControls.gd`) : joystick FLOTTANT analogique,
    pad d'attaque (tap = visée auto, glisser = visée), pad de tir si arme à distance, esquive/objet
    (recharge affichée)/bombe (compteur)/interaction, pause/carte/inventaire, tailles en MILLIMÈTRES
@@ -144,7 +165,9 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
    bouton Retour = Échap ; **transfert de progression PC↔mobile** (Réglages › Gameplay : code copié
    / collé via le presse-papiers, contrôle d'intégrité, ancienne progression gardée en `meta.cfg.bak`,
    relecture bornée ; `tools/check_transfer.gd` FAILS 0). ⬜ Reste : test coop Wi-Fi.
-7. ⬜ Exports APK/AAB (signature release : keystore à créer côté user).
+7. 🔨 Export APK debug (arm64) + distribution Wi-Fi LOCAL : `packaging/serve_apk_lan.ps1` (écoute IP LAN
+   seule, liste blanche .apk, testé) + `packaging/android_firewall_rule.ps1` (TCP 8765, profil Privé,
+   sous-réseau local). ⬜ AAB / signature release : keystore release à créer côté user.
 8. ⬜ Tests sur appareils (au moins : 1 milieu de gamme 2020, 1 récent, 1 tablette).
 9. ⬜ Publication Google Play (compte développeur, fiche, classification, politique de
    confidentialité) — ⛔ décision/compte user.
