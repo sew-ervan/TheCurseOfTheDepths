@@ -245,7 +245,11 @@ func _apply_run(d: Dictionary) -> void:
 	_player.health = d.get("player_hp", _player.health)
 	_player.gold = d.get("player_gold", 0)
 	_player.keys = d.get("player_keys", 0)
-	var w: int = d.get("player_weapon", 0)
+	var lo: Dictionary = GameData.loadout_from_run(d)     # valeurs bornées (sauvegarde modifiée à la main)
+	for x in lo.get("weapons", []):
+		_player.set_weapon_type(int(x))
+	_player.equip_weapon(0)
+	var w: int = int(lo.get("weapon", clampi(int(d.get("player_weapon", 0)), 0, GameData.WEAPON_IDS.size() - 1)))
 	if w != 0:
 		_player.set_weapon_type(w)
 	_player.set_active_item(d.get("player_item", 0))
@@ -266,7 +270,7 @@ func _save_run() -> void:
 		"grid_x": _grid.x, "grid_y": _grid.y,
 		"cleared": cleared, "visited": visited,
 		"player_hp": _player.health, "player_gold": _player.gold, "player_keys": _player.keys,
-		"player_weapon": _player.weapon_type, "player_item": _player.active_item,
+		"player_weapon": _player.weapon_type, "player_weapons": _player.weapons.duplicate(), "player_item": _player.active_item,
 		# Stuff de run (avant : perdu à la reprise — reliques et bombes non sauvegardées).
 		"player_relics": _player.relics.duplicate(), "player_bombs": _player.bombs,
 		"curse_taint": GameData.curse_taint,   # #11 : corruption du monde en cours (sinon remise à 0 à la reprise)
@@ -684,6 +688,7 @@ func capture_loadout() -> void:
 	GameData.carried_loadout = {
 		"relics": _player.relics.duplicate(),
 		"weapon": _player.weapon_type,
+		"weapons": _player.weapons.duplicate(),
 		"item": _player.active_item,
 		"bombs": _player.bombs,
 		"gold": _player.gold,
@@ -1228,9 +1233,16 @@ func _open_chest(info: Dictionary = {}) -> void:
 		_player.grant_relic(relic)
 		_relic_popup(relic)
 	elif r < 70:
-		var w: int = [Player.Weapon.SHOTGUN, Player.Weapon.LASER, Player.Weapon.BOOMERANG, Player.Weapon.PIERCER][randi() % 4]
-		_player.set_weapon_type(w)
-		_toast(GameData.L("chest_weapon") + "(" + GameData.weapon_name(w) + ")")
+		# Une arme PAS ENCORE possédée ; si on les a toutes, une relique à la place.
+		var pool := [Player.Weapon.SHOTGUN, Player.Weapon.LASER, Player.Weapon.BOOMERANG, Player.Weapon.PIERCER].filter(func(x): return not x in _player.weapons)
+		if pool.is_empty():
+			var rel := GameData.random_relic(_player.relics, _player.capped_relics())
+			_player.grant_relic(rel)
+			_relic_popup(rel)
+		else:
+			var w: int = pool[randi() % pool.size()]
+			_player.set_weapon_type(w)
+			_toast(GameData.L("chest_weapon") + "(" + GameData.weapon_name(w) + ")  —  " + GameData.L("weapon_hint") % GameData.prompt_key("weapon_next"))
 	elif r < 90:
 		var it: int = [Player.ActiveItem.MEDKIT, Player.ActiveItem.SHIELD, Player.ActiveItem.OVERDRIVE, Player.ActiveItem.BLINK][randi() % 4]
 		_player.set_active_item(it)
@@ -1247,13 +1259,13 @@ func _open_shop() -> void:
 	var items := [
 		{"label": GameData.L("shop_full_heal"), "cost": 30, "tip": GameData.L("shop_full_heal"), "cb": func(): _player.heal(9999)},
 		{"label": GameData.L("shop_maxhp"), "cost": 55, "tip": GameData.L("shop_maxhp"), "cb": func(): _player.max_health += 30; _player.heal(30)},
-		{"label": GameData.L("shop_weapon") + GameData.L("wpn_shotgun"), "cost": 60, "tip": GameData.weapon_desc(Player.Weapon.SHOTGUN), "cb": func(): _player.set_weapon_type(Player.Weapon.SHOTGUN)},
-		{"label": GameData.L("shop_weapon") + GameData.L("wpn_laser"), "cost": 60, "tip": GameData.weapon_desc(Player.Weapon.LASER), "cb": func(): _player.set_weapon_type(Player.Weapon.LASER)},
-		{"label": GameData.L("shop_weapon") + GameData.L("wpn_boomerang"), "cost": 55, "tip": GameData.weapon_desc(Player.Weapon.BOOMERANG), "cb": func(): _player.set_weapon_type(Player.Weapon.BOOMERANG)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_shotgun"), "cost": 60, "wpn": Player.Weapon.SHOTGUN, "tip": GameData.weapon_desc(Player.Weapon.SHOTGUN), "cb": func(): _player.set_weapon_type(Player.Weapon.SHOTGUN)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_laser"), "cost": 60, "wpn": Player.Weapon.LASER, "tip": GameData.weapon_desc(Player.Weapon.LASER), "cb": func(): _player.set_weapon_type(Player.Weapon.LASER)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_boomerang"), "cost": 55, "wpn": Player.Weapon.BOOMERANG, "tip": GameData.weapon_desc(Player.Weapon.BOOMERANG), "cb": func(): _player.set_weapon_type(Player.Weapon.BOOMERANG)},
 		{"label": GameData.L("shop_item") + GameData.L("item_medkit"), "cost": 40, "tip": GameData.item_desc(Player.ActiveItem.MEDKIT), "cb": func(): _player.set_active_item(Player.ActiveItem.MEDKIT)},
 		{"label": GameData.L("shop_item") + GameData.L("item_shield"), "cost": 45, "tip": GameData.item_desc(Player.ActiveItem.SHIELD), "cb": func(): _player.set_active_item(Player.ActiveItem.SHIELD)},
 		{"label": GameData.L("shop_item") + GameData.L("item_overdrive"), "cost": 65, "tip": GameData.item_desc(Player.ActiveItem.OVERDRIVE), "cb": func(): _player.set_active_item(Player.ActiveItem.OVERDRIVE)},
-		{"label": GameData.L("shop_weapon") + GameData.L("wpn_piercer"), "cost": 70, "tip": GameData.weapon_desc(Player.Weapon.PIERCER), "cb": func(): _player.set_weapon_type(Player.Weapon.PIERCER)},
+		{"label": GameData.L("shop_weapon") + GameData.L("wpn_piercer"), "cost": 70, "wpn": Player.Weapon.PIERCER, "tip": GameData.weapon_desc(Player.Weapon.PIERCER), "cb": func(): _player.set_weapon_type(Player.Weapon.PIERCER)},
 		{"label": GameData.L("shop_item") + GameData.L("item_blink"), "cost": 50, "tip": GameData.item_desc(Player.ActiveItem.BLINK), "cb": func(): _player.set_active_item(Player.ActiveItem.BLINK)},
 		{"label": GameData.L("shop_bombs"), "cost": 25, "tip": GameData.L("shop_bombs"), "cb": func(): _player.bombs += 3},
 	]
@@ -1270,6 +1282,8 @@ func _open_shop() -> void:
 	for it in items:
 		var b := Button.new()
 		b.text = "%s  (%d %s)" % [it.label, it.cost, GameData.L("gold")]
+		if int(it.get("wpn", 0)) in _player.weapons:
+			b.text = "%s  (%s)" % [it.label, GameData.L("weapon_owned")]
 		b.tooltip_text = it.get("tip", "")
 		b.custom_minimum_size = Vector2(0, GameData.fs(48))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1279,9 +1293,14 @@ func _open_shop() -> void:
 		b.focus_exited.connect(func(): b.modulate = Color.WHITE)
 		b.mouse_entered.connect(b.grab_focus)
 		b.pressed.connect(func():
-			if _player.gold >= it.cost:
+			if int(it.get("wpn", 0)) in _player.weapons:
+				_player.equip_weapon(int(it.wpn))          # déjà possédée : équipée, jamais repayée
+				_toast(it.label)
+			elif _player.gold >= it.cost:
 				_player.add_gold(-it.cost)
 				it.cb.call()
+				if it.has("wpn"):
+					b.text = "%s  (%s)" % [it.label, GameData.L("weapon_owned")]
 				title.text = "%s  —  %s : %d" % [GameData.L("merchant"), GameData.L("gold"), _player.gold]
 				_toast(GameData.L("bought") + it.label)
 			else:

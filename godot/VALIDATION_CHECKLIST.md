@@ -201,3 +201,10 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] NEXT : caisse cassée -> échardes ; bombe près d'un pilier -> il tremble et s'effrite ; tir contre un
       pilier -> éclats ; marcher dans une flaque -> rides ; mer de lave / lac autour des mondes 2, 3 et 4.
 - [ ] NEXT : Qualité 3D Basse / Moyenne / Haute -> modèles simples en Basse, sculptés sinon ; fluidité.
+- [ ] NEXT : frapper sans arrêt avec chaque classe -> un geste par coup, trois coups différents qui s'enchaînent, rythme
+      agréable (ni trop lent ni saccadé) ; un ennemi meurt en autant de temps qu'avant.
+- [ ] Trouver deux armes dans une run : C / molette / 1 à 5 / inventaire changent d'arme ; l'arme se voit en main
+      gauche et son tir est différent ; quitter puis reprendre la partie -> toutes les armes sont encore là.
+- [ ] Marchand : une arme déjà possédée est marquée « possédée » et ne coûte rien.
+- [ ] NEXT : chaque monde a ses murs sculptés ; les piliers restent visibles ; rien ne bloque là où rien ne se voit.
+- [ ] Version Linux : le jeu se lance, plein écran, son, manette.

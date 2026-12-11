@@ -33,6 +33,7 @@ static func ground(w: int, wall := false) -> ShaderMaterial:
 	m.set_shader_parameter("col_glow", d.glow)
 	m.set_shader_parameter("glow", d.g)
 	m.set_shader_parameter("cheap", Kit.quality() <= 0)
+	m.set_shader_parameter("carved", wall and Kit.quality() > 0)
 	m.set_shader_parameter("wet", 0.0 if wall else float([0.34, 0.0, 0.0, 0.42, 0.0, 0.0, 0.0, 0.3][clampi(w, 0, 7)]))   # grottes, ruines, camp
 	var far := PackedVector4Array()
 	for i in 6:
@@ -146,11 +147,11 @@ class Deco:
 	var root: Node3D
 	func part(mesh: Mesh, m: Material, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
+		var sc: Array = Kit.deco(mesh, m, hash(pos))       # gabarit sculpté, sinon forme simple
+		mi.mesh = mesh if sc.is_empty() else sc[0]
 		mi.material_override = m
 		mi.position = pos
-		mi.rotation = rot
-		mi.scale = scl
+		mi.basis = Basis.from_euler(rot) * Basis.from_scale(scl) * (Basis.IDENTITY if sc.is_empty() else sc[1] as Basis)
 		# Niveau de détail du décor : les menus éléments (cailloux, touffes, éclats) ne portent pas
 		# d'ombre et s'effacent au loin ; plus près encore en qualité basse.
 		var sz := mesh.get_aabb().size * scl
@@ -185,7 +186,7 @@ class Deco:
 		var mi := cone(r, v.length(), m, (p0 + p1) * 0.5, Vector3.ZERO, 6, r * 0.6)
 		var y := v.normalized()
 		var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
-		mi.basis = Basis(x, y, x.cross(y))
+		mi.basis = Basis(x, y, x.cross(y)) * mi.basis
 
 ## Décor complet d'une salle : architecture murale, éléments au sol, horizon.
 ## `r` : rectangle de la salle en mètres (x, z) ; `gaps` : milieux des portes [{side, at}].
@@ -435,8 +436,8 @@ static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
 	var deco := Node3D.new()
 	pn.add_child(deco)
 	k.root = deco
-	var m := stone(w, 1.0)
-	var m2 := stone(w, 0.6)
+	var m := stone(w, 1.7 if w in [4, 6] else 1.15)      # biomes sombres : obstacles lisibles
+	var m2 := stone(w, 1.1 if w in [4, 6] else 0.7)
 	var sx := size.x
 	var sz := size.z
 	k.box(Vector3(sx, 0.35, sz), m2, Vector3(0, 0.175, 0))

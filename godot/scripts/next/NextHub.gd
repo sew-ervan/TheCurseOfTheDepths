@@ -34,9 +34,9 @@ func build_hub(lay: Dictionary) -> void:
 # ------------------------------------------------------------------ statues de classe
 func _build_statue(st: Dictionary) -> void:
 	var p: Vector3 = Bridge.to_3d(st.pos)
-	var stone := _mat(Color(0.3, 0.29, 0.34), 0.9)
+	var stone := _mat(Color(0.5, 0.48, 0.55), 0.9, 0.0, "stone")
 	_box_at(self, Vector3(1.6, 0.4, 1.0), stone, p + Vector3(0, 0.2, 0.2))
-	_box_at(self, Vector3(1.75, 0.08, 1.15), _mat(Color(0.22, 0.21, 0.26)), p + Vector3(0, 0.42, 0.2))
+	_box_at(self, Vector3(1.75, 0.08, 1.15), _mat(Color(0.38, 0.36, 0.43), 0.9, 0.0, "stone"), p + Vector3(0, 0.42, 0.2))
 	# Le héros de la classe, au repos, posé sur le socle (même modèle qu'en jeu).
 	var a = ActorScript.create({"kind": "player", "key": "statue_%d" % st.cls, "cls": st.cls})
 	a.position = p + Vector3(0, 0.46, 0.2)
@@ -67,8 +67,8 @@ func _build_statue(st: Dictionary) -> void:
 # ------------------------------------------------------------------ forge
 func _build_forge(p: Vector3) -> void:
 	_smith_pos = p
-	var stone := _mat(Color(0.28, 0.25, 0.27), 0.95)
-	var iron := _mat(Color(0.22, 0.22, 0.25), 0.4, 0.7)
+	var stone := _mat(Color(0.46, 0.42, 0.45), 0.95, 0.0, "stone")
+	var iron := _mat(Color(0.22, 0.22, 0.25), 0.4, 0.7, "metal")
 	# Foyer (âtre de pierre + braises) derrière le forgeron.
 	var hearth := p + Vector3(-2.1, 0, 0)
 	_box_at(self, Vector3(1.1, 1.0, 2.2), stone, hearth + Vector3(0, 0.5, 0))
@@ -82,7 +82,7 @@ func _build_forge(p: Vector3) -> void:
 	add_child(_forge_light)
 	# Enclume (à droite du forgeron, comme en 2D).
 	var anvil := p + Vector3(0.65, 0, 0.55)
-	_box_at(self, Vector3(0.45, 0.5, 0.35), _mat(Color(0.35, 0.25, 0.15)), anvil + Vector3(0, 0.25, 0))  # billot
+	_box_at(self, Vector3(0.45, 0.5, 0.35), _mat(Color(0.35, 0.25, 0.15), 0.9, 0.0, "wood"), anvil + Vector3(0, 0.25, 0))  # billot
 	_box_at(self, Vector3(0.28, 0.2, 0.22), iron, anvil + Vector3(0, 0.6, 0))
 	_box_at(self, Vector3(0.8, 0.16, 0.3), iron, anvil + Vector3(0, 0.78, 0))
 	_mesh_at(self, _cyl(0.0, 0.1, 0.35, 8), iron, anvil + Vector3(0.55, 0.78, 0), Vector3(0, 0, PI / 2))  # bigorne
@@ -92,7 +92,7 @@ func _build_forge(p: Vector3) -> void:
 	sm.rotation.y = PI * 0.5
 	add_child(sm)
 	var skin := _mat(Color(0.8, 0.6, 0.48))
-	var cloth := _mat(Color(0.45, 0.28, 0.2))
+	var cloth := _mat(Color(0.45, 0.28, 0.2), 0.9, 0.0, "cloth")
 	var leather := _mat(Color(0.3, 0.2, 0.13))
 	for sx in [-0.16, 0.16]:
 		_mesh_at(sm, _cyl(0.11, 0.12, 0.6), _mat(Color(0.2, 0.18, 0.16)), Vector3(sx, 0.3, 0))
@@ -134,13 +134,13 @@ func _build_forge(p: Vector3) -> void:
 
 # ------------------------------------------------------------------ feu de camp + porte
 func _build_campfire(p: Vector3) -> void:
-	var wood := _mat(Color(0.35, 0.22, 0.12))
+	var wood := _mat(Color(0.35, 0.22, 0.12), 0.9, 0.0, "wood")
 	for i in 4:
 		var a := i * PI * 0.5 + 0.4
 		_mesh_at(self, _cyl(0.07, 0.08, 1.0, 8), wood, p + Vector3(cos(a) * 0.2, 0.12, sin(a) * 0.2), Vector3(PI / 2, a, 0))
 	for i in 8:   # cercle de pierres
 		var a := i * TAU / 8.0
-		_mesh_at(self, _sphere(0.13), _mat(Color(0.35, 0.33, 0.36)), p + Vector3(cos(a) * 0.65, 0.08, sin(a) * 0.65))
+		_mesh_at(self, _sphere(0.13), _mat(Color(0.35, 0.33, 0.36), 0.9, 0.0, "stone"), p + Vector3(cos(a) * 0.65, 0.08, sin(a) * 0.65))
 	for i in 3:
 		var f := _mesh_at(self, _cyl(0.0, 0.2 - i * 0.04, 0.6 - i * 0.1, 8), _glow([Color(1.0, 0.45, 0.1), Color(1.0, 0.65, 0.2), Color(1.0, 0.9, 0.5)][i], 3.5), p + Vector3(0, 0.4 + i * 0.05, 0))
 		f.set_meta("ph", i * 1.7)
@@ -155,9 +155,9 @@ func _build_campfire(p: Vector3) -> void:
 func _build_door(p: Vector3) -> void:
 	# Porte du donjon : arche de pierre + porte à deux battants bardés de fer, FACE À LA CAMÉRA
 	# (comme le sprite OG). Elle s'estompe si elle masque le héros (même règle que les piliers).
-	var stone := _mat(Color(0.3, 0.28, 0.32), 0.95)
-	var wood := _mat(Color(0.38, 0.22, 0.12), 0.9)
-	var iron := _mat(Color(0.2, 0.2, 0.22), 0.4, 0.6)
+	var stone := _mat(Color(0.48, 0.45, 0.5), 0.95, 0.0, "stone")
+	var wood := _mat(Color(0.38, 0.22, 0.12), 0.9, 0.0, "wood")
+	var iron := _mat(Color(0.2, 0.2, 0.22), 0.4, 0.6, "metal")
 	var n := Node3D.new()
 	n.position = p
 	add_child(n)

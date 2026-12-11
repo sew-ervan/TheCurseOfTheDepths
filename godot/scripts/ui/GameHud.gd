@@ -151,8 +151,11 @@ static func player_state(pl: Node) -> Dictionary:
 		"shield_t": float(pl.get("_shield_t")), "overdrive_t": float(pl.get("_overdrive_t")),
 		"shadow": bool(pl.get("_shadow_ready")), "downed": bool(pl.get("is_downed")),
 		"curse": gd.curse_corruption() if gd else 0.0,
+		"weapon": int(pl.get("weapon_type")) if pl.get("weapon_type") != null else 0,
+		"weapons": pl.weapon_list() if pl.has_method("weapon_list") else [0],
 	}
 	if gd:
+		d["key_weapon"] = gd.prompt_key("weapon_next")
 		d["item_name"] = gd.item_name(d.item) if d.item != 0 else ""
 		d["key_item"] = gd.prompt_key("active_item")
 		d["key_bomb"] = gd.prompt_key("bomb")
@@ -458,6 +461,8 @@ func _active_effects() -> Array:
 func _draw_actions() -> void:
 	var s := k()
 	var slots := []
+	if (p.get("weapons", []) as Array).size() > 1:      # plusieurs armes : arme tenue + rappel des autres
+		slots.append({"kind": "weapon", "key": str(p.get("key_weapon", ""))})
 	slots.append({"kind": "item", "icon": int(p.get("item", 0)), "cd": float(p.get("item_cd", 0.0)), "max": float(p.get("item_cd_max", 1.0)),
 		"key": str(p.get("key_item", "")), "empty": int(p.get("item", 0)) == 0})
 	slots.append({"kind": "bomb", "count": int(p.get("bombs", 0)), "key": str(p.get("key_bomb", "")), "empty": int(p.get("bombs", 0)) <= 0})
@@ -483,6 +488,17 @@ func _draw_actions() -> void:
 		var c := r.get_center()
 		var a := 1.0 if not bool(sl.get("empty", false)) else 0.3
 		match str(sl.kind):
+			"weapon":
+				_weapon_icon(int(p.get("weapon", 0)), c, 18 * s)
+				var wl: Array = p.get("weapons", [])
+				var ws := 24.0 * s
+				var wx := c.x - wl.size() * (ws + 4 * s) * 0.5 + 2 * s
+				for w in wl:
+					var wr := Rect2(Vector2(wx, r.position.y - ws - 14 * s), Vector2(ws, ws))
+					var on: bool = int(w) == int(p.get("weapon", 0))
+					_frame(wr, Color(_bg().r, _bg().g, _bg().b, 0.78), C_GOLD if on else C_FRAME_DIM, 1.5 * s)
+					_weapon_icon(int(w), wr.get_center(), 8 * s, 1.0 if on else 0.55)
+					wx += ws + 4 * s
 			"item":
 				if int(sl.icon) != 0:
 					_item_icon(int(sl.icon), c, 17 * s, a)
@@ -675,6 +691,33 @@ func _item_icon(item: int, c: Vector2, r: float, a := 1.0) -> void:
 			draw_circle(c, r * 0.18, Color(0.9, 0.8, 1.0, a))
 		_:
 			draw_circle(c, r * 0.6, Color(0.8, 0.8, 0.8, a))
+
+## Icône d'arme (0 = arme de classe : icône de la classe).
+func _weapon_icon(w: int, c: Vector2, r: float, a := 1.0) -> void:
+	var wood := Color(0.62, 0.42, 0.24, a)
+	var steel := Color(0.8, 0.82, 0.88, a)
+	match w:
+		1:   # tromblon
+			draw_line(c + Vector2(-r, r * 0.55), c + Vector2(-r * 0.3, r * 0.1), wood, r * 0.5)
+			draw_line(c + Vector2(-r * 0.4, r * 0.15), c + Vector2(r * 0.6, -r * 0.4), steel, r * 0.32)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.45, -r * 0.55), c + Vector2(r * 0.65, -r * 0.2), c + Vector2(r * 1.1, -r * 0.25), c + Vector2(r * 0.7, -r * 0.95)]), Color(0.9, 0.7, 0.3, a))
+		2:   # sceptre laser
+			draw_line(c + Vector2(-r * 0.9, r * 0.9), c + Vector2(r * 0.3, -r * 0.3), Color(0.35, 0.33, 0.42, a), r * 0.24)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.15, -r * 0.55), c + Vector2(r * 1.0, -r), c + Vector2(r * 0.55, -r * 0.15)]), Color(1.0, 0.25, 0.35, a))
+			draw_circle(c + Vector2(r * 0.55, -r * 0.55), r * 0.5, Color(1.0, 0.3, 0.4, 0.25 * a))
+		3:   # boomerang
+			draw_polyline(PackedVector2Array([c + Vector2(-r, r * 0.7), c + Vector2(-r * 0.1, -r * 0.7), c + Vector2(r, r * 0.4)]), wood, r * 0.42)
+			for e in [Vector2(-r, r * 0.7), Vector2(r, r * 0.4)]:
+				draw_circle(c + e, r * 0.24, steel)
+		4:   # perceur
+			draw_line(c + Vector2(-r, r), c + Vector2(r * 0.3, -r * 0.3), wood, r * 0.2)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.05, -r * 0.4), c + Vector2(r, -r), c + Vector2(r * 0.4, -r * 0.05)]), Color(0.35, 1.0, 0.8, a))
+		_:
+			var ct := _class_tex(int(p.get("class", 0)))
+			if ct:
+				draw_texture_rect(ct, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, a))
+			else:
+				draw_line(c + Vector2(-r, r), c + Vector2(r, -r), steel, r * 0.25)
 
 func _dash_icon(c: Vector2, r: float, a := 1.0) -> void:
 	var col := Color(0.55, 0.9, 1.0, a)

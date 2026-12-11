@@ -7,14 +7,22 @@ const Kit := preload("res://scripts/next/NextKit.gd")
 static func build(a, cls: int, weapon := 0) -> void:
 	a._height = 1.55
 	match cls:
-		1: _assassin(a)
+		1: _assassin(a, weapon)
 		2: _mage(a)
 		3: _berserker(a)
-		4: _ranger(a)
-		5: _paladin(a)
-		_: _warrior(a)
+		4: _ranger(a, weapon)
+		5: _paladin(a, weapon)
+		_: _warrior(a, weapon)
 	if weapon > 0:
 		_found_weapon(a, weapon)
+
+## Main gauche libre : avec une arme trouvée, le bouclier / l'arc / la seconde dague passent dans le dos.
+static func _off(a, r: Dictionary, weapon: int, pos: Vector3, back_rot := Vector3.ZERO, back_pos := Vector3.ZERO) -> Node3D:
+	if weapon <= 0:
+		return a._pivot(r.hand_l, pos)
+	var p: Node3D = a._pivot(r.torso, Vector3(0, 0.25, -0.36) + back_pos)
+	p.rotation = back_rot
+	return p
 
 static func _face(a, skin: Material, beard: Material = null) -> void:
 	a._part(a._head, a._sphere(0.19), skin, Vector3.ZERO, Vector3.ZERO, Vector3(0.95, 1.05, 1.0))
@@ -32,7 +40,7 @@ static func _blade(a, p: Node3D, steel: Material, grip: Material, guard: Materia
 	a._part(p, a._prism(Vector3(width, width * 1.6, 0.03)), steel, Vector3(0, 0, 0.1 + length + width * 0.75), Vector3(PI / 2, 0, 0))
 
 ## GUERRIER : harnois bleu acier, heaume à cimier rouge, écu et épée longue.
-static func _warrior(a) -> void:
+static func _warrior(a, weapon := 0) -> void:
 	a._style = "sword"
 	var steel: Material = a._mat(Color(0.62, 0.68, 0.8), 0.35, 0.65, true, "metal")
 	var blue: Material = a._mat(Color(0.16, 0.3, 0.66), 0.8, 0.0, true, "cloth")
@@ -56,13 +64,13 @@ static func _warrior(a) -> void:
 		a._part(a._head, a._box(Vector3(0.06, 0.2 - 0.02 * absf(i - 1), 0.1)), red, Vector3(0, 0.38 - 0.035 * i * i * 0.3, 0.14 - 0.1 * i), Vector3(-0.3 + 0.2 * i, 0, 0))
 	Kit.cape(a, r.back, a._mat(Color(0.12, 0.22, 0.5), 0.9, 0.0, false, "cloth"), 0.5, 0.75)
 	_blade(a, r.hand_r, a._mat(Color(0.86, 0.9, 1.0), 0.2, 0.7, false, "metal"), dark, gold, 0.85, 0.085)
-	var sh: Node3D = a._pivot(r.hand_l, Vector3(-0.08, 0.06, 0.1))
+	var sh: Node3D = _off(a, r, weapon, Vector3(-0.08, 0.06, 0.1), Vector3(0, PI, 0))
 	a._part(sh, a._cyl(0.34, 0.34, 0.06, 20), blue, Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3(1, 1, 1.15))
 	a._part(sh, a._torus_flat(0.31, 0.37), steel, Vector3(0, 0, 0.02), Vector3(PI / 2, 0, 0), Vector3(1, 1, 1.15))
 	a._part(sh, a._sphere(0.1), gold, Vector3(0, 0, 0.05), Vector3.ZERO, Vector3(1, 1, 0.6))
 
 ## ASSASSIN : silhouette basse et fine, capuche, masque, longue écharpe violette, deux dagues.
-static func _assassin(a) -> void:
+static func _assassin(a, weapon := 0) -> void:
 	a._style = "dagger"
 	var night: Material = a._mat(Color(0.2, 0.18, 0.28), 0.9, 0.0, true, "cloth")
 	var dark: Material = a._mat(Color(0.11, 0.1, 0.15), 0.9, 0.0, true, "cloth")
@@ -84,7 +92,7 @@ static func _assassin(a) -> void:
 	for k in [-1.0, 1.0]:
 		a._part(r.torso, a._box(Vector3(0.5, 0.06, 0.03)), dark, Vector3(0, 0.28, 0.19), Vector3(0, 0, 0.6 * k))
 		a._part(r.torso, a._box(Vector3(0.07, 0.16, 0.05)), steel, Vector3(0.13 * k, 0.05, 0.16), Vector3(0, 0, 0.3 * k))
-	for h in [r.hand_l, r.hand_r]:
+	for h in [r.hand_r, _off(a, r, weapon, Vector3.ZERO, Vector3(1.9, 0.5, 0), Vector3(-0.1, -0.2, 0.06))]:
 		_blade(a, h, steel, dark, violet, 0.42, 0.065)
 
 ## MAGE : robe ample à étoiles, grand chapeau pointu plié, barbe blanche, bâton à orbe.
@@ -164,7 +172,7 @@ static func _berserker(a) -> void:
 	a._part(ax, a._cyl(0.0, 0.07, 0.22, 8), iron, Vector3(0, 0, 1.06), Vector3(PI / 2, 0, 0))
 
 ## RÔDEUR : cape à capuche verte, carquois, arc long.
-static func _ranger(a) -> void:
+static func _ranger(a, weapon := 0) -> void:
 	a._style = "bow"
 	var green: Material = a._mat(Color(0.2, 0.46, 0.22), 0.9, 0.0, true, "cloth")
 	var green2 := a._mat(Color(0.12, 0.3, 0.15), 0.95, 0.0, false, "cloth") as StandardMaterial3D
@@ -188,15 +196,16 @@ static func _ranger(a) -> void:
 		var o := Vector3(sin(i * 1.3) * 0.05, 0.33 + 0.03 * (i % 2), cos(i * 1.3) * 0.05)
 		a._part(q, a._cyl(0.012, 0.012, 0.2, 5), dark, o)
 		a._part(q, a._prism(Vector3(0.07, 0.1, 0.02)), feather, o + Vector3(0, 0.1, 0), Vector3(0, i * 1.1, 0))
-	var bow: Node3D = a._pivot(r.hand_l, Vector3(0, 0, 0.04))
-	bow.rotation.x = 1.2
+	var bow: Node3D = _off(a, r, weapon, Vector3(0, 0, 0.04), Vector3(0, PI, 0.7), Vector3(0, 0, -0.1))
+	if weapon <= 0:
+		bow.rotation.x = 1.2
 	var pts := [Vector3(0, -0.62, -0.2), Vector3(0, -0.36, 0.02), Vector3(0, 0, 0.1), Vector3(0, 0.36, 0.02), Vector3(0, 0.62, -0.2)]
 	for i in 4:
 		a._part(bow, a._capsule(0.032, pts[i].distance_to(pts[i + 1]) + 0.05), leather, (pts[i] + pts[i + 1]) * 0.5, Vector3(atan2(pts[i + 1].z - pts[i].z, pts[i + 1].y - pts[i].y), 0, 0))
 	a._part(bow, a._cyl(0.008, 0.008, 1.24, 4), a._mat(Color(0.9, 0.9, 0.85)), Vector3(0, 0, -0.2))
 
 ## PALADIN : plates blanches et or, heaume ailé, auréole, pavois au soleil, marteau de lumière.
-static func _paladin(a) -> void:
+static func _paladin(a, weapon := 0) -> void:
 	a._style = "hammer"
 	var white: Material = a._mat(Color(0.88, 0.86, 0.8), 0.4, 0.45, true, "metal")
 	var gold: Material = a._mat(Color(1.0, 0.78, 0.3), 0.3, 0.6, false, "metal")
@@ -231,7 +240,7 @@ static func _paladin(a) -> void:
 	for k in [-1.0, 1.0]:
 		a._part(r.hand_r, a._box(Vector3(0.05, 0.3, 0.3)), gold, Vector3(0.24 * k, 0, 0.75))
 	a._part(r.hand_r, a._box(Vector3(0.2, 0.28, 0.1)), light, Vector3(0, 0, 0.75))
-	var sh: Node3D = a._pivot(r.hand_l, Vector3(-0.1, 0.06, 0.1))
+	var sh: Node3D = _off(a, r, weapon, Vector3(-0.1, 0.06, 0.1), Vector3(0, PI, 0))
 	a._part(sh, a._box(Vector3(0.5, 0.75, 0.06)), white, Vector3.ZERO)
 	a._part(sh, a._prism(Vector3(0.5, 0.22, 0.06)), white, Vector3(0, -0.48, 0), Vector3(0, 0, PI))
 	a._part(sh, a._cyl(0.14, 0.14, 0.05, 18), gold, Vector3(0, 0.05, 0.04), Vector3(PI / 2, 0, 0))
@@ -239,25 +248,63 @@ static func _paladin(a) -> void:
 		var an := TAU * i / 8.0
 		a._part(sh, a._box(Vector3(0.035, 0.12, 0.03)), gold, Vector3(sin(an) * 0.21, 0.05 + cos(an) * 0.21, 0.04), Vector3(0, 0, -an))
 
-## ÉQUIPEMENT : arme trouvée, portée en bandoulière dans le dos (1 tromblon, 2 sceptre laser,
-## 3 boomerang, 4 perforant) — l'arme de classe reste en main pour la mêlée.
+## ARME TROUVÉE, tenue en main gauche (1 tromblon, 2 sceptre laser, 3 boomerang, 4 perceur) ; elle
+## pointe vers +Z. L'arme de classe reste dans la main droite pour la mêlée.
 static func _found_weapon(a, w: int) -> void:
-	var n: Node3D = a._pivot(a._torso, Vector3(0, 0.36, -0.32))
-	n.rotation.z = 0.8
-	var wood: Material = a._mat(Color(0.4, 0.25, 0.14), 0.9, 0.0, false, "wood")
-	var iron: Material = a._mat(Color(0.5, 0.52, 0.56), 0.35, 0.7, false, "metal")
+	if a._hand_l == null:
+		return
+	var n: Node3D = a._pivot(a._hand_l, Vector3.ZERO)
+	if w == 3:
+		n.scale = Vector3.ONE * 0.65
+	a._offhand = n
+	a._wpn = w
+	var fwd := Vector3(PI / 2, 0, 0)          # cylindre couché vers l'avant
+	var wood: Material = a._mat(Color(0.4, 0.24, 0.13), 0.8, 0.0, false, "wood")
+	var iron: Material = a._mat(Color(0.48, 0.5, 0.55), 0.35, 0.7, false, "metal")
+	var brass: Material = a._mat(Color(0.86, 0.62, 0.26), 0.35, 0.65, false, "metal")
+	var dark: Material = a._mat(Color(0.2, 0.18, 0.24), 0.5, 0.4, false, "metal")
 	match w:
-		1:
-			a._part(n, a._cyl(0.05, 0.06, 0.6, 10), iron, Vector3(0, 0.2, 0))
-			a._part(n, a._cyl(0.13, 0.05, 0.16, 12), iron, Vector3(0, 0.55, 0))
-			a._part(n, a._box(Vector3(0.1, 0.34, 0.1)), wood, Vector3(0, -0.26, 0))
-		2:
-			a._part(n, a._cyl(0.03, 0.04, 0.9, 8), iron, Vector3.ZERO)
-			a._part(n, a._prism(Vector3(0.16, 0.36, 0.16)), a._emissive(Color(1.0, 0.25, 0.35), 2.6), Vector3(0, 0.6, 0))
-		3:
+		1:   # TROMBLON : crosse galbée, canon cerclé de laiton, gueule évasée encore rouge
+			a._part(n, a._box(Vector3(0.09, 0.2, 0.13)), wood, Vector3(0, -0.13, -0.3), Vector3(0.5, 0, 0))
+			a._part(n, a._box(Vector3(0.08, 0.1, 0.3)), wood, Vector3(0, -0.02, -0.12), Vector3(0.25, 0, 0))
+			a._part(n, a._box(Vector3(0.09, 0.07, 0.36)), wood, Vector3(0, 0.0, 0.14))
+			a._part(n, a._cyl(0.055, 0.065, 0.62, 12), iron, Vector3(0, 0.06, 0.28), fwd)
+			a._part(n, a._cyl(0.17, 0.06, 0.24, 16), brass, Vector3(0, 0.06, 0.66), fwd)
+			for z in [0.06, 0.3, 0.5]:
+				a._part(n, a._cyl(0.075, 0.075, 0.035, 12), brass, Vector3(0, 0.06, z), fwd)
+			a._part(n, a._box(Vector3(0.03, 0.11, 0.05)), dark, Vector3(0.03, 0.14, -0.04), Vector3(-0.5, 0, 0))
+			a._part(n, a._cyl(0.14, 0.06, 0.02, 14), a._emissive(Color(1.0, 0.4, 0.1), 1.8), Vector3(0, 0.06, 0.765), fwd)
+		2:   # SCEPTRE LASER : hampe sombre, griffes dorées autour d'un cristal rouge, anneaux flottants
+			a._part(n, a._cyl(0.032, 0.04, 0.85, 8), dark, Vector3(0, 0, 0.12), fwd)
+			a._part(n, a._sphere(0.06), brass, Vector3(0, 0, -0.32))
+			for z in [0.0, 0.42]:
+				a._part(n, a._cyl(0.05, 0.05, 0.05, 10), brass, Vector3(0, 0, z), fwd)
+			for k in 4:
+				var an := TAU * k / 4.0
+				var d := Vector3(sin(an), cos(an), 0)
+				Kit.bone_between(a, n, d * 0.04 + Vector3(0, 0, 0.5), d * 0.13 + Vector3(0, 0, 0.62), 0.028, brass)
+				Kit.bone_between(a, n, d * 0.13 + Vector3(0, 0, 0.62), d * 0.06 + Vector3(0, 0, 0.82), 0.024, brass)
+			var gem: Material = a._emissive(Color(1.0, 0.2, 0.32), 2.8)
+			a._part(n, a._cyl(0.0, 0.085, 0.2, 6), gem, Vector3(0, 0, 0.78), fwd)
+			a._part(n, a._cyl(0.085, 0.0, 0.13, 6), gem, Vector3(0, 0, 0.615), fwd)
+			a._part(n, a._torus_flat(0.17, 0.195), a._emissive(Color(1.0, 0.35, 0.45), 1.6), Vector3(0, 0, 0.68), fwd)
+		3:   # BOOMERANG : deux pales de bois galbées, tranchant d'acier, rune au coude
 			for k in [-1.0, 1.0]:
-				a._part(n, a._box(Vector3(0.12, 0.5, 0.05)), wood, Vector3(0.14 * k, 0.1, 0), Vector3(0, 0, 0.6 * k))
-				a._part(n, a._box(Vector3(0.13, 0.1, 0.06)), iron, Vector3(0.29 * k, -0.1, 0), Vector3(0, 0, 0.6 * k))
-		_:
-			a._part(n, a._cyl(0.025, 0.03, 1.0, 8), wood, Vector3.ZERO)
-			a._part(n, a._cyl(0.0, 0.08, 0.34, 4), a._emissive(Color(0.4, 1.0, 0.8), 1.6), Vector3(0, 0.62, 0))
+				a._part(n, a._box(Vector3(0.15, 0.05, 0.34)), wood, Vector3(0.13 * k, 0, 0.22), Vector3(0, 0.6 * k, 0))
+				a._part(n, a._box(Vector3(0.11, 0.045, 0.26)), wood, Vector3(0.32 * k, 0, 0.42), Vector3(0, 0.9 * k, 0))
+				a._part(n, a._prism(Vector3(0.12, 0.2, 0.05)), iron, Vector3(0.48 * k, 0, 0.53), Vector3(PI / 2, 1.05 * k, 0))
+				a._part(n, a._box(Vector3(0.025, 0.06, 0.42)), iron, Vector3(0.17 * k, 0, 0.35), Vector3(0, 0.75 * k, 0))
+			a._part(n, a._cyl(0.06, 0.06, 0.07, 10), brass, Vector3(0, 0, 0.1))
+			a._part(n, a._sphere(0.035), a._emissive(Color(1.0, 0.8, 0.4), 2.0), Vector3(0, 0.04, 0.1))
+		_:   # PERCEUR : harpon de guerre, pointe torsadée d'énergie, ailerons
+			a._part(n, a._cyl(0.03, 0.036, 1.1, 8), wood, Vector3(0, 0, 0.1), fwd)
+			a._part(n, a._cyl(0.05, 0.05, 0.22, 10), dark, Vector3(0, 0, 0.0), fwd)
+			a._part(n, a._cyl(0.06, 0.045, 0.16, 10), iron, Vector3(0, 0, 0.64), fwd)
+			for k in 3:
+				var an := TAU * k / 3.0
+				var d := Vector3(sin(an), cos(an), 0)
+				Kit.bone_between(a, n, d * 0.05 + Vector3(0, 0, 0.66), d * 0.15 + Vector3(0, 0, 0.54), 0.026, iron)
+				a._part(n, a._box(Vector3(0.015, 0.12, 0.2)), iron, d * 0.06 + Vector3(0, 0, -0.42), Vector3(0, 0, -an))
+			var tip: Material = a._emissive(Color(0.35, 1.0, 0.8), 2.2)
+			a._part(n, a._cyl(0.0, 0.075, 0.42, 4), tip, Vector3(0, 0, 0.92), fwd)
+			a._part(n, a._torus_flat(0.075, 0.095), tip, Vector3(0, 0, 0.74), fwd)

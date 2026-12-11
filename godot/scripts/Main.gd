@@ -2298,7 +2298,7 @@ func _menu_action(label: String, cb: Callable) -> Control:
 # ------------------------------------------------------------------ remap touches
 const ACTION_LABEL := {
 	"move_up": "up", "move_down": "down", "move_left": "left", "move_right": "right",
-	"dash": "dash_lbl", "interact": "interact_lbl", "active_item": "item_lbl",
+	"dash": "dash_lbl", "interact": "interact_lbl", "active_item": "item_lbl", "weapon_next": "weapon_next",
 }
 var _rebinding := ""            # action en cours de remap CLAVIER
 var _rebinding_joy := ""        # action en cours de remap MANETTE

@@ -22,6 +22,7 @@ const DEFAULTS := {
 	"dash": Vector2(0.72, 0.86),
 	"item": Vector2(0.82, 0.50),
 	"bomb": Vector2(0.94, 0.52),
+	"weapon": Vector2(0.94, 0.34),
 	"interact": Vector2(0.58, 0.86),
 	"pause": Vector2(0.96, 0.08),
 	"map": Vector2(0.89, 0.08),
@@ -29,10 +30,10 @@ const DEFAULTS := {
 }
 # Diamètre de chaque commande en millimètres physiques (≥ 9 mm = cible tactile confortable).
 const SIZE_MM := {
-	"stick": 24.0, "attack": 17.0, "shoot": 12.5, "dash": 11.0, "item": 11.0, "bomb": 10.0,
+	"stick": 24.0, "attack": 17.0, "shoot": 12.5, "dash": 11.0, "item": 11.0, "bomb": 10.0, "weapon": 10.0,
 	"interact": 11.0, "pause": 8.5, "map": 8.5, "inv": 8.5,
 }
-const ACTION := {"dash": "dash", "item": "active_item", "bomb": "bomb", "interact": "interact",
+const ACTION := {"dash": "dash", "item": "active_item", "bomb": "bomb", "weapon": "weapon_next", "interact": "interact",
 	"pause": "pause", "map": "map", "inv": "inventory"}
 const STICK_ZONE_X := 0.45      # moitié gauche (hors bandeau du haut) = zone du joystick flottant
 const STICK_DEAD := 0.18
@@ -139,6 +140,8 @@ func _shown(id: String) -> bool:
 			return p != null and int(p.get("active_item")) != 0
 		"bomb":
 			return p != null and int(p.get("bombs")) > 0
+		"weapon":
+			return p != null and not (p.get("weapons") as Array).is_empty()
 		"map":
 			return main != null and int(main.get("_state")) == 3
 	return true
@@ -352,6 +355,10 @@ func _draw_icon(id: String, c: Vector2, s: float, col: Color) -> void:
 		"bomb":         # bombe + mèche
 			_canvas.draw_circle(c + Vector2(-s * 0.1, s * 0.15), s * 0.6, col)
 			_canvas.draw_line(c + Vector2(s * 0.3, -s * 0.3), c + Vector2(s * 0.7, -s * 0.75), col, 2.5)
+		"weapon":       # deux lames croisées
+			for k in [-1.0, 1.0]:
+				_canvas.draw_line(c + Vector2(-s * k, s), c + Vector2(s * 0.8 * k, -s * 0.9), col, 3.0)
+				_canvas.draw_line(c + Vector2(-s * 0.85 * k, s * 0.35), c + Vector2(-s * 0.3 * k, s * 0.8), col, 3.0)
 		"interact":     # main ouverte stylisée : cercle + point
 			_canvas.draw_arc(c, s * 0.7, 0.0, TAU, 24, col, 3.0)
 			_canvas.draw_circle(c, s * 0.25, col)

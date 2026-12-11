@@ -14,6 +14,7 @@ const Actor := preload("res://scripts/next/NextActor.gd")
 const RoomRender := preload("res://scripts/next/NextRoom.gd")
 const HubRender := preload("res://scripts/next/NextHub.gd")
 const Biome := preload("res://scripts/next/NextBiome.gd")
+const Kit := preload("res://scripts/next/NextKit.gd")
 const Fx := preload("res://scripts/next/NextFx.gd")
 const SpatialHud := preload("res://scripts/next/NextHud.gd")
 var _hud3d: Control = null
@@ -275,7 +276,10 @@ func _build_arena(room: Rect2, w: int) -> void:
 		var off := Vector3(0, h * 0.5, (-size_m.y * 0.5 - 0.3) if side == 0 else (size_m.y * 0.5 + 0.3)) if horiz \
 			else Vector3((-size_m.x * 0.5 - 0.3) if side == 2 else (size_m.x * 0.5 + 0.3), h * 0.5, 0)
 		wm.position = center + off
-		_root3d.add_child(wm)
+		if Kit.wall(_root3d, bw, bm.size, wm.position, wall_mat, ["north", "south", "west", "east"][side]):
+			wm.free()
+		else:
+			_root3d.add_child(wm)
 	for cx in [-1, 1]:
 		for cz in [-1, 1]:
 			var p := center + Vector3(cx * (size_m.x * 0.5 - 0.8), 0, cz * (size_m.y * 0.5 - 0.8))
@@ -284,6 +288,10 @@ func _build_arena(room: Rect2, w: int) -> void:
 			pil.mesh = cm
 			pil.material_override = wall_mat
 			pil.position = p + Vector3(0, 1.3, 0)
+			var sc: Array = Kit.deco(cm, Biome.stone(bw), cx + cz)
+			if not sc.is_empty():
+				pil.mesh = sc[0]
+				pil.basis = sc[1]
 			_root3d.add_child(pil)
 			var fire := OmniLight3D.new()
 			fire.light_color = fire_col

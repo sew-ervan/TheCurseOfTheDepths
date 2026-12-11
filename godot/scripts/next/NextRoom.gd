@@ -9,6 +9,7 @@ extends Node3D
 const Bridge := preload("res://scripts/next/NextBridge.gd")
 const Biome := preload("res://scripts/next/NextBiome.gd")
 const Fx := preload("res://scripts/next/NextFx.gd")
+const Kit := preload("res://scripts/next/NextKit.gd")
 const WALL_H := 2.2
 var built := false                # décor entièrement construit (cf. filet de sécurité de NextStage)
 var _bounds := Rect2()           # emprise de la salle (m)
@@ -34,7 +35,10 @@ var _pz_key: Node3D = null
 var _pz_goal: MeshInstance3D = null
 
 # ------------------------------------------------------------------ matériaux
-func _mat(col: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
+## `kind` (pierre, bois, métal, étoffe) : matière texturée, et forme sculptée correspondante.
+func _mat(col: Color, rough := 0.85, metal := 0.0, kind := "") -> StandardMaterial3D:
+	if kind != "":
+		return Kit.mat(col, kind, rough, metal, 0.9)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
@@ -51,21 +55,25 @@ func _glow(col: Color, energy := 2.0) -> StandardMaterial3D:
 func _box_at(parent: Node3D, size: Vector3, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new(); bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation = rot
+	_carve(mi, bm, mat, pos, rot)
 	parent.add_child(mi)
 	return mi
 
 func _mesh_at(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	_carve(mi, mesh, mat, pos, rot)
+	parent.add_child(mi)
+	return mi
+
+## Pose la forme, ou son gabarit sculpté (NextKit.deco) quand il existe.
+func _carve(mi: MeshInstance3D, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3) -> void:
+	var sc: Array = Kit.deco(mesh, mat, hash(pos))
+	mi.mesh = mesh if sc.is_empty() else sc[0]
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation = rot
-	parent.add_child(mi)
-	return mi
+	if not sc.is_empty():
+		mi.basis = Basis.from_euler(rot) * (sc[1] as Basis)
 
 func _cyl(top: float, bottom: float, h: float, seg := 12) -> CylinderMesh:
 	var c := CylinderMesh.new(); c.top_radius = top; c.bottom_radius = bottom; c.height = h; c.radial_segments = seg
@@ -103,7 +111,12 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 		var g = _r3(r)
 		# Mur SUD (côté caméra 3/4) : muret bas, sinon il cacherait le héros près du bord.
 		var h: float = 0.55 if r.position.y >= s_line else WALL_H
-		_box_at(self, Vector3(g[1].x, h, g[1].z), wall_mat, g[0] + Vector3(0, h * 0.5, 0))
+		var rc: Vector2 = r.get_center() - rr.get_center()
+		var side := ("north" if rc.y < 0.0 else "south") if r.size.x >= r.size.y else ("west" if rc.x < 0.0 else "east")
+		if not Kit.wall(self, w, Vector3(g[1].x, h, g[1].z), g[0] + Vector3(0, h * 0.5, 0), wall_mat, side):
+			_box_at(self, Vector3(g[1].x, h, g[1].z), wall_mat, g[0] + Vector3(0, h * 0.5, 0))
+		elif w in [0, 2, 4, 6]:
+			continue            # roche brute : crête irrégulière, pas de chaperon
 		_box_at(self, Vector3(g[1].x + 0.06, 0.12, g[1].z + 0.06), cap_mat, g[0] + Vector3(0, h + 0.06, 0))   # chaperon
 	# Piliers : blocs de pierre (taille de collision exacte), base et chapiteau plus larges.
 	for r in lay.pillars:
@@ -171,7 +184,7 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 	# Tourelles : socle de pierre + œil rouge (source des tirs ennemis de la salle).
 	for tp in lay.turrets:
 		var base := Bridge.to_3d(tp)
-		_mesh_at(self, _cyl(0.32, 0.42, 0.7), _mat(Color(0.28, 0.3, 0.34), 0.8, 0.2), base + Vector3(0, 0.35, 0))
+		_mesh_at(self, _cyl(0.32, 0.42, 0.7), _mat(Color(0.28, 0.3, 0.34), 0.8, 0.2, "stone"), base + Vector3(0, 0.35, 0))
 		_mesh_at(self, _sphere(0.2), _glow(Color(0.95, 0.3, 0.2), 2.5), base + Vector3(0, 0.82, 0))
 	# Pics rétractables : sortent quand dangereux (rouge), rentrent sinon.
 	for r in lay.mspikes:
@@ -236,8 +249,8 @@ func _build_merchant(p: Vector3) -> void:
 	var n := Node3D.new()
 	n.position = p
 	add_child(n)
-	var wood := _mat(Color(0.45, 0.3, 0.17), 0.9)
-	var wood_dk := _mat(Color(0.3, 0.2, 0.12), 0.9)
+	var wood := _mat(Color(0.45, 0.3, 0.17), 0.9, 0.0, "wood")
+	var wood_dk := _mat(Color(0.3, 0.2, 0.12), 0.9, 0.0, "wood")
 	_box_at(n, Vector3(2.6, 0.9, 0.7), wood, Vector3(0, 0.45, 0.5))                       # comptoir
 	_box_at(n, Vector3(2.7, 0.08, 0.8), wood_dk, Vector3(0, 0.92, 0.5))
 	for sx in [-1.25, 1.25]:                                                                # poteaux
@@ -245,9 +258,9 @@ func _build_merchant(p: Vector3) -> void:
 		_box_at(n, Vector3(0.12, 2.6, 0.12), wood_dk, Vector3(sx, 1.3, -0.6))
 	for i in 6:                                                                             # auvent rayé
 		var col := Color(0.7, 0.18, 0.16) if i % 2 == 0 else Color(0.9, 0.82, 0.6)
-		_box_at(n, Vector3(0.46, 0.06, 1.7), _mat(col), Vector3(-1.15 + 0.46 * i, 2.6, 0.12), Vector3(0.25, 0, 0))
+		_box_at(n, Vector3(0.46, 0.06, 1.7), _mat(col, 0.9, 0.0, "cloth"), Vector3(-1.15 + 0.46 * i, 2.6, 0.12), Vector3(0.25, 0, 0))
 	# Marchand : robe + capuche, deux yeux qui luisent, mains sur le comptoir.
-	var robe := _mat(Color(0.25, 0.22, 0.32), 0.85)
+	var robe := _mat(Color(0.25, 0.22, 0.32), 0.85, 0.0, "cloth")
 	_mesh_at(n, _cyl(0.28, 0.45, 1.3), robe, Vector3(0, 0.65, -0.15))
 	_mesh_at(n, _sphere(0.3), robe, Vector3(0, 1.45, -0.15))
 	_mesh_at(n, _sphere(0.05), _glow(Color(1.0, 0.85, 0.4), 3.0), Vector3(-0.09, 1.45, 0.12))
@@ -265,7 +278,7 @@ func _build_casino(p: Vector3) -> void:
 	var n := Node3D.new()
 	n.position = p
 	add_child(n)
-	var body := _mat(Color(0.2, 0.08, 0.12), 0.5, 0.3)
+	var body := _mat(Color(0.2, 0.08, 0.12), 0.5, 0.3, "metal")
 	var gold := _mat(Color(0.9, 0.7, 0.3), 0.3, 0.8)
 	_box_at(n, Vector3(1.4, 2.0, 0.9), body, Vector3(0, 1.0, 0))
 	_box_at(n, Vector3(1.5, 0.12, 1.0), gold, Vector3(0, 2.05, 0))
@@ -285,7 +298,7 @@ func _make_pedestal(c: Vector2) -> Node3D:
 	var n := Node3D.new()
 	n.position = Bridge.to_3d(c)
 	add_child(n)
-	var stone := _mat(_biome.lightened(0.15), 0.9)
+	var stone := _mat(_biome.lightened(0.15), 0.9, 0.0, "stone")
 	_mesh_at(n, _cyl(0.45, 0.55, 0.2), stone, Vector3(0, 0.1, 0))
 	_mesh_at(n, _cyl(0.3, 0.35, 0.9), stone, Vector3(0, 0.65, 0))
 	_mesh_at(n, _cyl(0.45, 0.35, 0.15), stone, Vector3(0, 1.15, 0))
@@ -304,10 +317,10 @@ func _make_altar(c: Vector2) -> Node3D:
 	var n := Node3D.new()
 	n.position = Bridge.to_3d(c)
 	add_child(n)
-	var stone := _mat(Color(0.35, 0.08, 0.1), 0.85)
+	var stone := _mat(Color(0.35, 0.08, 0.1), 0.85, 0.0, "stone")
 	var horn := _mat(Color(0.85, 0.8, 0.7), 0.6)
 	_box_at(n, Vector3(1.7, 0.9, 1.1), stone, Vector3(0, 0.45, 0))
-	_box_at(n, Vector3(1.9, 0.12, 1.3), _mat(Color(0.2, 0.05, 0.06)), Vector3(0, 0.96, 0))
+	_box_at(n, Vector3(1.9, 0.12, 1.3), _mat(Color(0.2, 0.05, 0.06), 0.85, 0.0, "stone"), Vector3(0, 0.96, 0))
 	for sx in [-1.0, 1.0]:
 		_mesh_at(n, _cyl(0.0, 0.12, 0.7, 8), horn, Vector3(0.75 * sx, 1.35, 0), Vector3(0, 0, -0.5 * sx))
 		_mesh_at(n, _cyl(0.0, 0.08, 0.4, 8), horn, Vector3(1.0 * sx, 1.75, 0), Vector3(0, 0, -1.3 * sx))
@@ -504,8 +517,8 @@ func _make_secret(r: Rect2) -> Node3D:
 	_box_at(n, Vector3(g[1].x, 1.7, g[1].z), stone, Vector3(0, 0.85, 0))
 	var crack := _mat(Color(0.1, 0.08, 0.07))
 	for i in 3:   # fissures visibles (indice : cassable à la bombe)
-		_box_at(n, Vector3(0.05, 0.6, g[1].z + 0.02), crack, Vector3(-0.4 + 0.4 * i, 0.9, 0), Vector3(0, 0, -0.5 + 0.5 * i))
-		_box_at(n, Vector3(g[1].x + 0.02, 0.5, 0.05), crack, Vector3(0, 0.7 + 0.25 * i, -0.3 + 0.3 * i), Vector3(0.4 * i - 0.4, 0, 0))
+		_box_at(n, Vector3(0.05, 0.6, g[1].z + 0.1), crack, Vector3(-0.4 + 0.4 * i, 0.9, 0), Vector3(0, 0, -0.5 + 0.5 * i))
+		_box_at(n, Vector3(g[1].x + 0.1, 0.5, 0.05), crack, Vector3(0, 0.7 + 0.25 * i, -0.3 + 0.3 * i), Vector3(0.4 * i - 0.4, 0, 0))
 	n.position = g[0]
 	_pillars.append({"node": n, "mats": [stone, crack], "half": g[1] * 0.5})   # fondu comme un pilier
 	add_child(n)
@@ -513,16 +526,16 @@ func _make_secret(r: Rect2) -> Node3D:
 
 func _make_prop(kind: String, it: Dictionary) -> Node3D:
 	var n := Node3D.new()
-	var wood := _mat(Color(0.5, 0.33, 0.18), 0.9)
-	var iron := _mat(Color(0.32, 0.32, 0.36), 0.45, 0.7)
+	var wood := _mat(Color(0.5, 0.33, 0.18), 0.9, 0.0, "wood")
+	var iron := _mat(Color(0.32, 0.32, 0.36), 0.45, 0.7, "metal")
 	var gold := _mat(Color(0.95, 0.75, 0.3), 0.3, 0.8)
 	match kind:
 		"crates":
 			n.rotation.y = randf() * 0.6
 			_box_at(n, Vector3(0.8, 0.8, 0.8), wood, Vector3(0, 0.4, 0))
-			var band := iron if it.get("iron", false) else _mat(Color(0.35, 0.22, 0.12), 0.9)
-			_box_at(n, Vector3(0.84, 0.1, 0.84), band, Vector3(0, 0.15, 0))
-			_box_at(n, Vector3(0.84, 0.1, 0.84), band, Vector3(0, 0.65, 0))
+			var band := iron if it.get("iron", false) else _mat(Color(0.35, 0.22, 0.12), 0.9, 0.0, "wood")
+			_box_at(n, Vector3(0.88, 0.11, 0.88), band, Vector3(0, 0.15, 0))
+			_box_at(n, Vector3(0.88, 0.11, 0.88), band, Vector3(0, 0.65, 0))
 		"chests":
 			var trim := gold if it.get("rare", false) else iron
 			_box_at(n, Vector3(1.1, 0.55, 0.7), wood, Vector3(0, 0.28, 0))
@@ -709,7 +722,7 @@ func _build_puzzle(pz: Dictionary) -> void:
 		var n := Node3D.new()
 		n.position = Bridge.to_3d(c)
 		add_child(n)
-		_box_at(n, Vector3(0.7, 0.35, 0.5), _mat(_biome.darkened(0.2), 0.95), Vector3(0, 0.175, 0))
+		_box_at(n, Vector3(0.7, 0.35, 0.5), _mat(_biome.darkened(0.2), 0.95, 0.0, "stone"), Vector3(0, 0.175, 0))
 		var arm := Node3D.new()
 		arm.name = "arm"
 		arm.position = Vector3(0, 0.35, 0)
