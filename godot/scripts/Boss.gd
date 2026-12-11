@@ -182,6 +182,8 @@ func _physics_process(delta: float) -> void:
 	if _coop and not is_multiplayer_authority():
 		global_position = global_position.lerp(_net_pos, 0.2)
 		_sprite.position.y = sin(_idle_t * 2.2) * 6.0
+		_shift_t = maxf(0.0, _shift_t - delta)      # (client) états visuels reçus de l'hôte
+		_expose_t = maxf(0.0, _expose_t - delta)
 		if _hurt_flash > 0.0:
 			_hurt_flash -= delta
 			_sprite.modulate = Color(1, 0.4, 0.4) if _hurt_flash > 0.0 else _base_tint
@@ -292,6 +294,33 @@ func _fire(d: Vector2, spd: float) -> void:
 	else:
 		get_parent().add_child(proj)
 
+## GESTE en cours — purement VISUEL (rendu NEXT ; la simulation ne le lit jamais) : nom de l'attaque,
+## compteur (chaque incrément = nouveau geste) et direction. L'hôte l'annonce aux clients coop.
+var act := ""
+var act_n := 0
+var act_dir := Vector2.ZERO
+var _act_frame := -1
+
+func _act(name: String, force := false) -> void:
+	var f := Engine.get_physics_frames()
+	if f == _act_frame and not force:
+		return                          # une salve composée (anneau + éventail) = un seul geste
+	_act_frame = f
+	act = name
+	act_n += 1
+	act_dir = _aim_dir()
+	if _coop and is_multiplayer_authority():
+		_net_act.rpc(name, act_dir)
+
+@rpc("authority", "reliable", "call_remote")
+func _net_act(name: String, dir: Vector2) -> void:
+	act = name
+	act_n += 1
+	act_dir = dir
+	if name == "shift":
+		_shift_t = SHIFT_DUR
+		_expose_t = 0.0
+
 func _aim_dir() -> Vector2:
 	if target == null or not is_instance_valid(target):
 		return Vector2.RIGHT
@@ -299,11 +328,13 @@ func _aim_dir() -> Vector2:
 
 # --- Briques de patterns ---
 func _p_ring(count: int, spd: float, offset := 0.0) -> void:
+	_act("ring")
 	for i in count:
 		var ang := TAU * i / count + offset
 		_fire(Vector2(cos(ang), sin(ang)), spd)
 
 func _p_spread(count: int, spread: float, spd: float) -> void:
+	_act("spread")
 	var base := _aim_dir().angle()
 	for i in count:
 		var t := 0.0 if count == 1 else (float(i) / (count - 1) - 0.5)
@@ -320,6 +351,7 @@ func _minion_room() -> int:
 func _p_summon() -> void:
 	if _minion_room() < 2:
 		return
+	_act("summon")
 	_spawn_sibling(Enemy.Type.CHASER, global_position + Vector2(100, 0))
 	_spawn_sibling(Enemy.Type.CHASER, global_position + Vector2(-100, 0))
 
@@ -440,6 +472,7 @@ func _reflection_patterns() -> void:
 	# Charge en phase 3 (il fond sur toi comme tu fondrais sur lui).
 	if _lunge_t <= 0.0 and phase == 3 and _special_t > 2.5 and randf() < 0.03:
 		_lunge_t = 0.6
+		_act("charge", true)
 
 func _run_patterns() -> void:
 	if reflection:
@@ -501,6 +534,7 @@ func _run_patterns() -> void:
 	if _lunge_t <= 0.0 and phase == 2 and (world_idx == 3 or world_idx == 6):
 		if _special_t > 3.5 and randf() < 0.02:
 			_lunge_t = 0.6
+			_act("charge", true)
 
 # ------------------------------------------------------------------ mécanique SIGNATURE
 ## Couleur de zone propre au boss (identité visuelle de la mécanique).
@@ -569,6 +603,8 @@ func _boss_signature(delta: float) -> void:
 					and p.global_position.distance_to(global_position) < GameData.ROOM_SIZE.x:
 				_hazard(p.global_position, 130.0, 1.1, hdmg)
 	_open_window()
+	if world_idx != 5 or reflection:
+		_act("sig", true)
 	if reflection:
 		_sig_reflection(hdmg)
 		return
@@ -629,6 +665,7 @@ func _sig_aetherax(hdmg: int) -> void:
 ## 5 — Le Créateur : « écho des anciens » — rejoue en rotation la mécanique d'un boss créé par lui.
 func _sig_createur(hdmg: int) -> void:
 	_echo_i = (_echo_i + 1) % 4
+	_act("sig%d" % _echo_i, true)        # rejoue le geste du boss qu'il imite
 	match _echo_i:
 		0: _sig_gobelin(hdmg)
 		1: _sig_liche(hdmg)
@@ -665,10 +702,12 @@ func _execute_boss_action(action: Dictionary) -> void:
 		"charge":
 			if _lunge_t <= 0.0:
 				_lunge_t = 0.6
+				_act("charge", true)
 		"dash":
 			# repositionnement court vers une nouvelle position près du joueur
 			if _lunge_t <= 0.0:
 				_lunge_t = 0.35
+				_act("dash", true)
 		"summon":
 			_p_summon()
 		_:
@@ -1019,6 +1058,7 @@ func _begin_shift() -> void:
 	if health <= 0:
 		return
 	_shift_t = SHIFT_DUR
+	_act("shift", true)
 	_expose_t = 0.0
 	_expose_fx(false)
 	_lunge_t = 0.0
@@ -1046,4 +1086,5 @@ func _expose_fx(on: bool) -> void:
 var _exposed_fx := false
 @rpc("authority", "unreliable", "call_remote")
 func _net_expose() -> void:
+	_expose_t = EXPOSE_DUR
 	_expose_fx(true)

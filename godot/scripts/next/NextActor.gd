@@ -367,8 +367,21 @@ func apply(e: Dictionary, delta: float) -> void:
 		_mats[i].albedo_color = c
 	if _eye_mat:
 		_eye_mat.emission_energy_multiplier = 2.5 + _desp_w * 4.0 + (3.0 if _atk > 0.0 else 0.0)
+	# Boss : l'attaque annoncée par la simulation joue SON geste (NextBossMoves).
+	if kind == "boss" and e.has("act_n"):
+		var n: int = e.act_n
+		if _act_n >= 0 and n != _act_n:
+			_play_act(e)
+		_act_n = n
+		if _act_t > 0.0:
+			_act_t += delta / float(_move.dur)
+			if not _act_hit and _act_t >= float(_move.hit):
+				_act_hit = true
+				_act_impact(str(_move.fx))
+			if _act_t >= 1.0:
+				_act_t = 0.0
 	# Attaque : armement -> frappe -> retour.
-	if bool(e.get("attacking", false)) and _atk <= 0.0:
+	if not (kind == "boss" and e.has("act_n")) and bool(e.get("attacking", false)) and _atk <= 0.0:
 		strike(Vector2.ZERO)
 	if _atk > 0.0:
 		_atk += delta * (1.9 if kind == "boss" else (4.6 if _style == "dagger" else 3.4))
@@ -379,7 +392,7 @@ func apply(e: Dictionary, delta: float) -> void:
 			_atk = 0.0
 	_guard_w = move_toward(_guard_w, 1.0 if e.get("guard", false) else 0.0, delta * 5.0)
 	_intro_w = move_toward(_intro_w, 1.0 if (e.get("intro", false) or _roar > 0.0) else 0.0, delta * 4.0)
-	_stun_w = move_toward(_stun_w, 1.0 if exposed else 0.0, delta * 4.0)
+	_stun_w = move_toward(_stun_w, 1.0 if exposed and _act_t <= 0.0 else 0.0, delta * 4.0)
 	_animate_rig(delta, bool(e.get("dashing", false)))
 	if _dome:
 		_dome.visible = _guard_w > 0.01
@@ -397,6 +410,8 @@ var _fall_w := 0.0
 
 ## Déclenche l'animation d'attaque ; `dir` (px) oriente le personnage (visée, tir détecté…).
 func strike(dir: Vector2) -> void:
+	if kind == "boss" and _act_t > 0.0:
+		return                      # un geste de boss est déjà en cours
 	if dir != Vector2.ZERO:
 		_aim = dir
 		_aim_t = 0.35
@@ -426,6 +441,7 @@ func _impact() -> void:
 			if _style in ["axe", "hammer"]:
 				Fx.ring(p, position + fwd * 1.1, col, 0.9, 0.3)
 		"slam":
+			Fx.shock(position + fwd * 1.4, 0.5)
 			Fx.ring(p, position + fwd * 1.4, _aura_col, 2.4, 0.5)
 			Fx.burst(p, position + fwd * 1.4 + Vector3(0, 0.2, 0), Color(0.5, 0.45, 0.4), 16, 4.5, 0.6, 0.12)
 		"claw", "spear":
@@ -445,6 +461,7 @@ func _set_phase(ph: int) -> void:
 			_aura.emitting = false
 		return
 	_roar = 1.2
+	Fx.shock(position, 0.8)
 	if get_parent():
 		Fx.ring(get_parent(), position, _aura_col, 5.0, 0.8)
 		Fx.ring(get_parent(), position, Color(1, 1, 1), 3.0, 0.5)
@@ -514,7 +531,7 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		_wings[i].rotation.y = side * (0.35 + sin(fl) * amp - 0.9 * _guard_w)
 		_wings[i].rotation.z = rest + side * 0.14 * sin(fl)
 	for o in _orbits:
-		var spd := delta * (0.9 + 2.2 * _desp_w + 0.5 * (_phase - 1) + (1.5 if _atk > 0.0 else 0.0))
+		var spd := delta * (0.9 + 2.2 * _desp_w + 0.5 * (_phase - 1) + (1.5 if _atk > 0.0 else 0.0) + (float(_move.get("orbit", 0.0)) * sin(_act_t * PI) if _act_t > 0.0 else 0.0))
 		if o.has_meta("spin_z"):
 			o.rotation.z += spd * 0.5
 		else:
@@ -526,6 +543,8 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		(_rune.material_override as StandardMaterial3D).emission_energy_multiplier = 1.4 + 2.5 * _desp_w + (1.5 if _atk > 0.0 else 0.0)
 	if _atk > 0.0:
 		_attack_pose(_atk)
+	if _act_t > 0.0:
+		_act_pose()
 	if _cast > 0.0 and _arm_l and _arm_r:
 		var c := sin(_cast / 0.5 * PI)
 		_arm_l.rotation = _arm_l.rotation.lerp(Vector3(-2.6, 0, -0.4), c)
@@ -705,3 +724,105 @@ func _death_boss(p: Node) -> void:
 		Fx.flash(p, mid, _aura_col, 10.0, 0.7))
 	tw.tween_property(self, "scale", Vector3(scale.x * 1.15, 0.02, scale.z * 1.15), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(queue_free)
+
+# ------------------------------------------------------------------ gestes de boss
+const Moves := preload("res://scripts/next/NextBossMoves.gd")
+var _act_n := -1
+var _act_t := 0.0
+var _act_hit := false
+var _move := {}
+
+func _play_act(e: Dictionary) -> void:
+	var what := str(e.get("act", ""))
+	if what == "" or what == "shift":          # changement de phase : rugissement (_set_phase)
+		_act_t = 0.0
+		return
+	var w := 7 if bool(e.get("reflection", false)) else int(e.get("world", 0))
+	var m := Moves.get_move(w, what)
+	var dir: Vector2 = e.get("act_dir", Vector2.ZERO)
+	if m.has("style"):
+		strike(dir)
+		return
+	_move = m
+	_act_t = 0.001
+	_act_hit = false
+	_atk = 0.0
+	if dir != Vector2.ZERO and what in ["spread", "charge", "dash"]:
+		_aim = dir
+		_aim_t = float(m.dur) * 0.6
+
+## Pose interpolée à l'instant courant : chaque canal va de sa valeur-clé précédente à la suivante ;
+## un canal absent d'une pose revient à l'animation de fond (marche, respiration).
+func _act_pose() -> void:
+	var t0 := 0.0
+	var t1 := 1.0
+	var k0 := {}
+	var k1 := {}
+	for q in _move["keys"]:
+		if float(q[0]) <= _act_t:
+			t0 = float(q[0])
+			k0 = q[1]
+		else:
+			t1 = float(q[0])
+			k1 = q[1]
+			break
+	var f := smoothstep(0.0, 1.0, (_act_t - t0) / maxf(0.001, t1 - t0))
+	for pair in [["L", _arm_l], ["R", _arm_r]]:
+		var arm: Node3D = pair[1]
+		if arm != null:
+			var s := _chan(pair[0], k0, k1, f, Vector3.ZERO)
+			arm.rotation = arm.rotation.lerp(s[0], s[1])
+	for i in mini(2, _elbows.size()):
+		var el: Node3D = _elbows[i]
+		var s := _chan("l" if i == 0 else "r", k0, k1, f, 0.0)
+		el.rotation.x = lerpf(el.rotation.x, float(s[0]), float(s[1]))
+	for pair in [["T", _torso], ["H", _head], ["B", _body]]:
+		var nd: Node3D = pair[1]
+		if nd != null:
+			var s := _chan(pair[0], k0, k1, f, Vector3.ZERO)
+			nd.rotation += (s[0] as Vector3) * float(s[1])
+	var pv := _chan("P", k0, k1, f, Vector3.ZERO)
+	_body.position += (pv[0] as Vector3) * float(pv[1]) * maxf(1.0, _height * 0.3)
+	var wv := _chan("W", k0, k1, f, 0.0)
+	for i in _wings.size():
+		_wings[i].rotation.y += (-1.0 if i < _wings.size() / 2.0 else 1.0) * -0.7 * float(wv[0]) * float(wv[1])
+	if _move.has("spin"):
+		_body.rotation.y += TAU * float(_move.spin) * smoothstep(0.1, 0.9, _act_t)
+
+## [valeur, poids] d'un canal entre deux poses-clés.
+func _chan(k: String, k0: Dictionary, k1: Dictionary, f: float, zero) -> Array:
+	if k0.has(k) and k1.has(k):
+		return [lerp(k0[k], k1[k], f), 1.0]
+	if k0.has(k):
+		return [k0[k], 1.0 - f]
+	if k1.has(k):
+		return [k1[k], f]
+	return [zero, 0.0]
+
+func _act_impact(fx: String) -> void:
+	var p := get_parent()
+	if p == null:
+		return
+	var fwd := Vector3(sin(_yaw), 0, cos(_yaw))
+	var h := _height * scale.y
+	match fx:
+		"slam", "quake":
+			var big := fx == "quake"
+			var at := position + fwd * (0.4 if big else 1.4)
+			Fx.ring(p, at, _aura_col, 4.2 if big else 2.6, 0.6)
+			Fx.burst(p, at + Vector3(0, 0.2, 0), Color(0.5, 0.45, 0.4), 26 if big else 16, 6.0, 0.8, 0.14)
+			Fx.shock(at, 1.0 if big else 0.6)
+		"dust":
+			Fx.burst(p, position + Vector3(0, 0.2, 0), Color(0.5, 0.46, 0.42), 14, 3.5, 0.7, 0.14)
+			Fx.shock(position, 0.25)
+		"wave":
+			Fx.ring(p, position, _aura_col, 3.4, 0.5)
+			Fx.burst(p, position + Vector3(0, h * 0.5, 0), _aura_col, 18, 5.0, 0.5, 0.08)
+		"roar":
+			Fx.ring(p, position, _aura_col, 3.0, 0.5)
+			Fx.ring(p, position, Color(1, 1, 1), 4.5, 0.7)
+			Fx.shock(position, 0.3)
+		"swing":
+			Fx.slash(p, position + Vector3(0, h * 0.45, 0) + fwd * 0.6, _yaw, _aura_col, 2.4, _act_n % 2 == 0)
+		_:
+			Fx.burst(p, position + Vector3(0, h * 0.6, 0) + fwd * 0.6, _aura_col, 16, 4.0, 0.5, 0.08)

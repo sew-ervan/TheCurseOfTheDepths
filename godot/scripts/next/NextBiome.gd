@@ -33,6 +33,11 @@ static func ground(w: int, wall := false) -> ShaderMaterial:
 	m.set_shader_parameter("col_glow", d.glow)
 	m.set_shader_parameter("glow", d.g)
 	m.set_shader_parameter("cheap", Kit.quality() <= 0)
+	m.set_shader_parameter("wet", 0.0 if wall else float([0.34, 0.0, 0.0, 0.42, 0.0, 0.0, 0.0, 0.3][clampi(w, 0, 7)]))   # grottes, ruines, camp
+	var far := PackedVector4Array()
+	for i in 6:
+		far.append(Vector4(0, 0, 9, 0))
+	m.set_shader_parameter("waves", far)
 	return m
 
 ## Matériaux partagés au sein d'une salle (indispensable à la fusion des maillages du décor).
@@ -146,6 +151,14 @@ class Deco:
 		mi.position = pos
 		mi.rotation = rot
 		mi.scale = scl
+		# Niveau de détail du décor : les menus éléments (cailloux, touffes, éclats) ne portent pas
+		# d'ombre et s'effacent au loin ; plus près encore en qualité basse.
+		var sz := mesh.get_aabb().size * scl
+		var big := maxf(sz.x, maxf(sz.y, sz.z))
+		if big < 0.45:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = [13.0, 20.0, 28.0][clampi(Kit.quality(), 0, 2)]
+			mi.visibility_range_end_margin = 2.0
 		root.add_child(mi)
 		return mi
 	func box(s: Vector3, m: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
@@ -223,6 +236,18 @@ static func _blocks_gap(gaps: Array, p: Vector3) -> bool:
 			return true
 	return false
 
+const LIQUID := preload("res://scripts/next/next_liquid.gdshader")
+
+## Autour de la salle : lac gelé, mer de lave, marais des ruines (surface animée).
+static func _liquid(w: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = LIQUID
+	m.set_shader_parameter("deep", [Color.BLACK, Color(0.05, 0.12, 0.2), Color(0.22, 0.03, 0.01), Color(0.03, 0.1, 0.07)][w])
+	m.set_shader_parameter("crest", [Color.BLACK, Color(0.4, 0.65, 0.8), Color(1.0, 0.45, 0.08), Color(0.2, 0.4, 0.25)][w])
+	m.set_shader_parameter("glow", 1.6 if w == 2 else 0.0)
+	m.set_shader_parameter("speed", 0.15 if w == 1 else (0.5 if w == 2 else 1.0))
+	return m
+
 ## Au-delà des murs : le monde continue (sol en contrebas, reliefs, ciel du biome).
 static func _horizon(k: Deco, w: int, r: Rect2, rng: RandomNumberGenerator) -> void:
 	var d := data(w)
@@ -232,7 +257,7 @@ static func _horizon(k: Deco, w: int, r: Rect2, rng: RandomNumberGenerator) -> v
 	if w != 4 and w != 6:     # abysse et néant : on flotte dans le vide
 		var pm := PlaneMesh.new()
 		pm.size = r.size + Vector2(60, 60)
-		k.part(pm, ground(w, true), c + Vector3(0, -2.5, 0))
+		k.part(pm, _liquid(w) if w in [1, 2, 3] else ground(w, true), c + Vector3(0, -2.5, 0))
 	for i in 34:
 		var a := rng.randf() * TAU
 		var dir := Vector3(cos(a), 0, sin(a))

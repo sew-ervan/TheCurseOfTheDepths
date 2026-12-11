@@ -54,7 +54,13 @@ static func sample(world: Node) -> Dictionary:
 			d["shift"] = float(e.get("_shift_t")) > 0.0
 			d["exposed"] = float(e.get("_expose_t")) > 0.0
 			d["world"] = int(e.get("world_idx"))
-			d["phase"] = int(e.get("phase"))
+			# `phase` n'est calculée que chez l'hôte : en coop, les clients la déduisent des PV (comme le HUD).
+			var hr: float = d.hp
+			d["phase"] = int(e.get("phase")) if e.is_multiplayer_authority() or bool(e.get("reflection")) \
+				else maxi(int(e.get("phase")), 1 + int(hr < 2.0 / 3.0) + int(hr < 1.0 / 3.0))
+			d["act"] = str(e.get("act"))
+			d["act_n"] = int(e.get("act_n"))
+			d["act_dir"] = e.get("act_dir")
 			d["guard"] = bool(e.get("_guarding"))
 			d["desperate"] = bool(e.get("_desperate"))
 			d["intro"] = bool(e.get("_in_intro"))
