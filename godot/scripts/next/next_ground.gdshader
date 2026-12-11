@@ -10,6 +10,9 @@ uniform float glow = 0.0;
 uniform float relief = 0.05;
 uniform float scale = 1.0;
 uniform bool cheap = false;
+// Ondes de choc et pas : xy = position (x, z), z = âge (s), w = force.
+uniform vec4 waves[6];
+uniform float wet = 0.0;         // part de flaques (sol seulement)
 
 varying vec3 wp;
 varying vec3 wn;
@@ -20,8 +23,11 @@ void vertex() {
 }
 
 vec2 hash2(vec2 p) {
-	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-	return fract(sin(p) * 43758.5453);
+	// Hachage sans sinus : la version « sin × 43758 » donnait des valeurs différentes d'une case à
+	// l'autre selon l'optimisation du compilateur (coupures droites dans les dalles et les flaques).
+	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
 }
 float noise(vec2 p) {
 	vec2 i = floor(p);
@@ -134,6 +140,24 @@ void fragment() {
 		col = mix(col_b.rgb, col_a.rgb, w * 0.9 + 0.2 * c.y) * mix(0.5, 1.0, joint);
 		vein = (1.0 - smoothstep(0.0, 0.022, abs(w - 0.5))) * (0.5 + 0.5 * sin(TIME * 0.9 + w * 18.0));
 		rough = 0.6;
+	}
+	// Ondes : anneau qui s'étend — il ride les flaques et embrase les veines.
+	float ring = 0.0;
+	if (!wall) {
+		for (int i = 0; i < 6; i++) {
+			float r = distance(wp.xz, waves[i].xy);
+			float front = waves[i].z * (3.0 + 4.0 * waves[i].w);
+			float band = exp(-abs(r - front) * 2.6) * max(0.0, 1.0 - waves[i].z / 1.6);
+			ring += band * min(1.0, waves[i].w * 1.4) * (0.65 + 0.35 * sin((r - front) * 14.0));
+		}
+		if (wet > 0.0) {    // flaques : sombres, lisses, vivantes
+			float mask = smoothstep(1.0 - wet, 1.0 - wet + 0.05, noise(wp.xz * 0.38 + 5.0) * 0.8 + noise(wp.xz * 1.3) * 0.2);
+			float rip = sin(wp.x * 7.0 + TIME * 1.7) * sin(wp.z * 6.0 - TIME * 1.3) * 0.05 + ring * 0.9;
+			col = mix(col, col * vec3(0.32, 0.42, 0.45) + vec3(0.01, 0.03, 0.035) + ring * 0.25, mask);
+			rough = mix(rough, 0.07, mask);
+			h = mix(h, rip, mask);
+		}
+		vein = vein * (1.0 + 3.0 * ring) + ring * step(0.001, glow) * 0.12;
 	}
 	if (!cheap) {       // relief : pente de la hauteur, projetée dans l'espace de la vue
 		vec3 dx = dFdx(VERTEX);

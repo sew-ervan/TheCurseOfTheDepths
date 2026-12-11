@@ -195,3 +195,9 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Bombe posée en NEXT : cercle, explosion, secousse ; un mur fissuré cède.
 - [ ] Qualité 3D Basse : fluide, HUD toujours net.
 - [ ] Mode OG : strictement comme avant (hors équilibrage et effets de salle).
+- [ ] NEXT, combat de CHAQUE boss : le tir visé, l'anneau, la ruée, l'invocation et l'attaque signature ont chacun
+      leur geste ; le coup au sol de la signature tombe en même temps que la détonation des zones.
+- [ ] NEXT coop (2 postes) : l'invité voit les mêmes gestes de boss, la phase 2/3 et l'ouverture du boss.
+- [ ] NEXT : caisse cassée -> échardes ; bombe près d'un pilier -> il tremble et s'effrite ; tir contre un
+      pilier -> éclats ; marcher dans une flaque -> rides ; mer de lave / lac autour des mondes 2, 3 et 4.
+- [ ] NEXT : Qualité 3D Basse / Moyenne / Haute -> modèles simples en Basse, sculptés sinon ; fluidité.

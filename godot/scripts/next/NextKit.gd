@@ -77,6 +77,8 @@ static func mat(col: Color, kind := "skin", rough := 0.8, metal := 0.0, tile := 
 	m.albedo_color = col
 	m.albedo_texture = grain(kind)
 	m.uv1_triplanar = true
+	m.vertex_color_use_as_albedo = true     # peinture par sommet des modèles sculptés (blanc sinon)
+	m.set_meta("grain", kind)
 	m.uv1_scale = Vector3.ONE * tile
 	m.roughness = rough
 	m.metallic = metal
@@ -188,7 +190,76 @@ static func skull(a, parent: Node3D, r: float, bone: Material, eye: Material, po
 
 ## Fusionne, par pivot et par matériau, les pièces fixes d'un modèle : un personnage passe d'une
 ## cinquantaine de maillages à une douzaine (appels de dessin, ombres et contours d'autant réduits).
+## Les groupes connus de la bibliothèque sculptée (assets/next/sculpt.res) prennent leur version
+## sculptée, peinte et à niveaux de détail ; en qualité basse, les formes simples suffisent.
+static var dump_to = null          # outil de sculpture : liste à remplir
+static var _lib: Dictionary = {}
+static var _lib_ok := false
+
+static func _sculpted() -> Dictionary:
+	if not _lib_ok:
+		_lib_ok = true
+		if ResourceLoader.exists("res://assets/next/sculpt.res"):
+			var r = load("res://assets/next/sculpt.res")
+			if r != null:
+				_lib = r.meshes
+	return _lib
+
+## Description d'une pièce de base : type + cotes.
+static func _shape(m: Mesh) -> Array:
+	if m is SphereMesh:
+		return ["sphere", m.radius, 0.0, 0.0]
+	if m is CapsuleMesh:
+		return ["capsule", m.radius, m.height, 0.0]
+	if m is CylinderMesh:
+		return ["cyl", m.top_radius, m.bottom_radius, m.height]
+	if m is BoxMesh:
+		return ["box", m.size.x, m.size.y, m.size.z]
+	if m is PrismMesh:
+		return ["prism", m.size.x, m.size.y, m.size.z]
+	if m is TorusMesh:
+		return ["torus", m.inner_radius, m.outer_radius, 0.0]
+	return ["raw", float(m.get_aabb().size.x), float(m.get_aabb().size.y), float(m.get_aabb().position.x)]
+
+static func _signature(list: Array, m: Material, voxel: float) -> String:
+	var s := "%s|%.3f" % [m.get_meta("grain"), voxel]
+	for c in list:
+		var t: Transform3D = c.transform
+		s += "|%s" % [_shape(c.mesh)]
+		for v in [t.basis.x, t.basis.y, t.basis.z, t.origin]:
+			s += "%d,%d,%d;" % [roundi(v.x * 1000.0), roundi(v.y * 1000.0), roundi(v.z * 1000.0)]
+	return s.md5_text()
+
+static func _dump(sig: String, list: Array, m: Material, voxel: float, pivot: String) -> void:
+	var parts := []
+	for c in list:
+		var sh := _shape(c.mesh)
+		var t: Transform3D = c.transform
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.append_from(c.mesh, 0, t)
+		st.index()
+		var arr := st.commit_to_arrays()
+		var P := []
+		var N := []
+		for v in arr[Mesh.ARRAY_VERTEX]:
+			P.append_array([v.x, v.y, v.z])
+		for v in arr[Mesh.ARRAY_NORMAL]:
+			N.append_array([v.x, v.y, v.z])
+		var b := []
+		for v in [t.basis.x, t.basis.y, t.basis.z, t.origin]:
+			b.append_array([v.x, v.y, v.z])
+		parts.append({"t": sh[0], "a": sh[1], "c": sh[2], "d": sh[3], "b": b, "P": P, "N": N, "I": Array(arr[Mesh.ARRAY_INDEX])})
+	dump_to.append({"sig": sig, "kind": m.get_meta("grain"), "v": voxel, "pivot": pivot, "parts": parts})
+
 static func bake(a) -> void:
+	var voxel := 0.0
+	var lib := {}
+	if a.get("kind") in ["boss", "player", "enemy"]:
+		voxel = clampf(float(a._height) / 60.0, 0.012, 0.045)
+		if dump_to == null and quality() > 0:
+			lib = _sculpted()
+	var pid := 0
 	var stack: Array = [a]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -202,6 +273,26 @@ static func bake(a) -> void:
 			groups.get_or_add(c.material_override, []).append(c)
 		if groups.is_empty():
 			continue
+		pid += 1
+		if voxel > 0.0 and (dump_to != null or not lib.is_empty()):
+			for m in groups.keys():
+				if not m.has_meta("grain"):
+					continue
+				var sig := _signature(groups[m], m, voxel)
+				if dump_to != null:
+					_dump(sig, groups[m], m, voxel, "%d_%d" % [a.get_instance_id(), pid])
+				elif lib.has(sig):
+					for c in groups[m]:
+						stack.erase(c)
+						n.remove_child(c)
+						c.free()
+					groups.erase(m)
+					var sm := MeshInstance3D.new()
+					sm.mesh = lib[sig]
+					sm.material_override = m
+					n.add_child(sm)
+			if groups.is_empty():
+				continue
 		var am := ArrayMesh.new()
 		for m in groups:
 			var st := SurfaceTool.new()

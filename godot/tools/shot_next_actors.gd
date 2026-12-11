@@ -1,6 +1,6 @@
 extends SceneTree
 ## Planche-contact des modèles NEXT (non headless) :
-##   Godot --path . --resolution 1280x720 --script tools/shot_next_actors.gd -- <sortie.png> heroes|foes|bosses [attaque 0..1]
+##   Godot --path . --resolution 1280x720 --script tools/shot_next_actors.gd -- <sortie.png> heroes|foes|bosses [instant 0..1 | geste instant]
 func _initialize() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
@@ -55,10 +55,21 @@ func _initialize() -> void:
 	cam.current = true
 	for f in 40:
 		for q in list:
-			if args.size() > 2 and f > 25:
+			if args.size() > 3 and f > 25:             # geste de boss : <attaque> <instant>
+				q[1]["act"] = args[2]
+				q[1]["act_n"] = 1
+				q[0]._act_n = 1
+				if f == 26:
+					q[0]._play_act(q[1])
+				if q[0]._move.has("keys"):
+					q[0]._act_t = float(args[3])
+					q[0]._act_hit = true
+			elif args.size() == 3 and f > 25:
 				q[0]._atk = float(args[2])
 				q[0]._struck = true
 			q[0].apply(q[1], 0.016)
 		await process_frame
-	get_root().get_texture().get_image().save_png(out)
+	var im := get_root().get_texture().get_image()
+	im.resize(1280, 720, Image.INTERPOLATE_LANCZOS)
+	im.save_png(out)
 	quit()

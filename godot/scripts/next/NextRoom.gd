@@ -11,6 +11,7 @@ const Biome := preload("res://scripts/next/NextBiome.gd")
 const Fx := preload("res://scripts/next/NextFx.gd")
 const WALL_H := 2.2
 var built := false                # décor entièrement construit (cf. filet de sécurité de NextStage)
+var _bounds := Rect2()           # emprise de la salle (m)
 var _w := 0                       # biome (monde ; 7 = campement)
 var _signs: Array = []            # chevrons flottants au-dessus des portes ouvertes
 
@@ -95,6 +96,7 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 	for dir in lay.doors:
 		var c: Vector2 = (lay.doors[dir] as Rect2).get_center() / Bridge.PX_PER_M
 		gaps.append({"side": dir, "at": c.x if dir in ["north", "south"] else c.y, "pos": c})
+	_bounds = s_m
 	Biome.decorate(self, w, s_m, gaps, hash([w, int(rr.position.x), lay.pillars.size(), gaps.size()]))
 	var s_line := GameData.ROOM_SIZE.y - 60.0
 	for r in lay.walls:
@@ -391,6 +393,8 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 	for i in pr.secrets.size():
 		if i >= _secrets.size():
 			_secrets.append(_make_secret(pr.secrets[i].rect))
+		if _secrets[i].visible and pr.secrets[i].broken and _t > 0.5:      # mur secret qui cède
+			Fx.debris(self, _secrets[i].position + Vector3(0, 0.8, 0), Biome.data(_w).a, 26, 6.0, 0.34, Vector3(0.6, 0.6, 0.3))
 		_secrets[i].visible = not pr.secrets[i].broken
 	for ms in _mspikes:
 		var on: bool = pr.mspikes_on
@@ -429,8 +433,69 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 	for k in _props.keys():
 		if not seen.has(k):
 			if is_instance_valid(_props[k]):
+				_prop_gone(str(k), _props[k])
 				_props[k].queue_free()
 			_props.erase(k)
+	# Objets secoués par un choc : petit bond amorti.
+	for k in _jolt.keys():
+		var n = _props.get(k)
+		_jolt[k] -= delta
+		if n == null or not is_instance_valid(n) or _jolt[k] <= 0.0:
+			if n != null and is_instance_valid(n):
+				n.position.y = 0.0
+				n.rotation.z = 0.0
+			_jolt.erase(k)
+			continue
+		var j: float = _jolt[k] / 0.4
+		n.position.y = sin((1.0 - j) * PI) * 0.35 * float(n.get_meta("jolt_f", 0.5))
+		n.rotation.z = sin(j * 18.0) * 0.12 * j
+	for p in _pillars:
+		var sh: float = p.get("shake", 0.0)
+		if sh > 0.0:
+			p["shake"] = maxf(0.0, sh - delta)
+			(p.node as Node3D).rotation.z = sin(_t * 55.0) * 0.02 * float(p["shake"]) / 0.4
+
+var _jolt := {}                 # clé d'objet -> temps de secousse restant
+
+## Un objet du décor vient de disparaître : caisse brisée (échardes), butin ramassé (éclat).
+func _prop_gone(key: String, n: Node3D) -> void:
+	match key.left(2):
+		"c_":
+			Fx.debris(self, n.position + Vector3(0, 0.4, 0), Color(0.45, 0.3, 0.17), 16, 5.0, 0.24)
+			Fx.burst(self, n.position + Vector3(0, 0.4, 0), Color(0.22, 0.18, 0.14), 8, 2.0, 0.6, 0.2)
+		"p_":
+			Fx.burst(self, n.position + Vector3(0, 0.6, 0), Color(1.0, 0.9, 0.5), 8, 2.5, 0.4, 0.05)
+
+## Le décor encaisse un choc : caisses et coffres sautent, piliers tremblent et s'effritent, des
+## gravats tombent du mur le plus proche.
+func shock(pos: Vector3, force: float) -> void:
+	var reach := 3.0 + 5.0 * force
+	for k in _props:
+		var n = _props[k]
+		if is_instance_valid(n) and str(k).left(2) in ["c_", "k_"] and n.position.distance_to(pos) < reach:
+			_jolt[k] = 0.4
+			n.set_meta("jolt_f", force)
+	var dust: Color = (Biome.data(_w).a as Color).darkened(0.1)
+	var budget := 4
+	for p in _pillars:
+		var n: Node3D = p.node
+		if budget > 0 and n.visible and Vector2(n.position.x - pos.x, n.position.z - pos.z).length() < reach:
+			p["shake"] = 0.4
+			budget -= 1
+			Fx.debris(self, n.position + Vector3(0, 2.0, 0), dust, int(4 + 8 * force), 1.5, 0.16, Vector3(p.half.x, 0.2, p.half.z), true)
+	if force >= 0.5 and _bounds.size != Vector2.ZERO:      # chute de pierres le long du mur du fond
+		var x := clampf(pos.x, _bounds.position.x + 1.0, _bounds.end.x - 1.0)
+		Fx.debris(self, Vector3(x, 2.4, _bounds.position.y + 0.7), dust, int(16 * force), 1.0, 0.18, Vector3(2.0, 0.1, 0.2), true)
+		Fx.burst(self, Vector3(x, 1.6, _bounds.position.y + 0.7), Color(0.2, 0.19, 0.18), 10, 1.2, 0.9, 0.22)
+
+## Impact d'un projectile : éclats si un pilier est tout près.
+func chip(pos: Vector3) -> void:
+	for p in _pillars:
+		var d: Vector3 = ((p.node as Node3D).position - pos).abs()
+		if (p.node as Node3D).visible and d.x < p.half.x + 0.45 and d.z < p.half.z + 0.45:
+			Fx.debris(self, pos + Vector3(0, 0.8, 0), Biome.data(_w).a, 6, 3.0, 0.11, Vector3.ONE * 0.05)
+			p["shake"] = 0.15
+			return
 
 func _make_secret(r: Rect2) -> Node3D:
 	var n := Node3D.new()
@@ -453,7 +518,8 @@ func _make_prop(kind: String, it: Dictionary) -> Node3D:
 	var gold := _mat(Color(0.95, 0.75, 0.3), 0.3, 0.8)
 	match kind:
 		"crates":
-			_box_at(n, Vector3(0.8, 0.8, 0.8), wood, Vector3(0, 0.4, 0), Vector3(0, randf() * 0.6, 0))
+			n.rotation.y = randf() * 0.6
+			_box_at(n, Vector3(0.8, 0.8, 0.8), wood, Vector3(0, 0.4, 0))
 			var band := iron if it.get("iron", false) else _mat(Color(0.35, 0.22, 0.12), 0.9)
 			_box_at(n, Vector3(0.84, 0.1, 0.84), band, Vector3(0, 0.15, 0))
 			_box_at(n, Vector3(0.84, 0.1, 0.84), band, Vector3(0, 0.65, 0))

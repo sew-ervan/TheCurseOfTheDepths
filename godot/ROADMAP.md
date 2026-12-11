@@ -43,10 +43,10 @@ Aucun point ci-dessous n'a été validé par une partie jouée.
 | NEXT — caméra (cadrage du duel, bornée à la salle, secousses) | 🟡 | confort en combat |
 | NEXT — HUD propre (orbe, barre, barres de vie 3D, flèches hors champ) | 🟡 | lisibilité en combat |
 | NEXT — qualité basse / moyenne / haute, repli 2D si la 3D échoue | 🟡 | essai sur un PC modeste et sur téléphone |
-| NEXT — modèles : formes assemblées par le code, sans sculpture ni texture peinte | 🔨 | de vrais modèles sculptés (CC0) élèveraient encore le rendu |
-| NEXT — animations propres à chaque attaque de boss | 🔨 | aujourd'hui une famille de gestes par boss, pas un geste par attaque |
-| NEXT — réaction du décor aux coups, pluie de débris, eau | ⬜ | |
-| NEXT — niveaux de détail (LOD) par distance | ⬜ | peu utile : salles petites, 60 i/s mesurées ici en 720p |
+| NEXT — modèles sculptés et peints (héros, monstres, boss) | 🟡 | sculptés par un outil maison (`tools/next_sculpt/`, œuvre originale) : formes fondues, plis, éclats de roche, creux ombrés. Style stylisé : pas le niveau d'un sculpteur professionnel |
+| NEXT — un geste propre à chaque attaque de boss | 🟡 | `scripts/next/NextBossMoves.gd` ; annoncé aux clients coop (vérifié à 2 processus) ; lisibilité à juger en combat |
+| NEXT — réaction du décor, débris, flaques, lave, eau | 🟡 | caisses brisées, piliers qui s'effritent, gravats du mur, sol brûlé, flaques ridées (grottes, ruines, camp) |
+| NEXT — niveaux de détail par distance | 🟡 | modèles simplifiés automatiquement, petit décor masqué au loin selon la Qualité 3D |
 
 Outils de contrôle visuel : `tools/shot_next_actors.gd` (planche des modèles), `tools/shot_next_rooms.gd`
 (salle / boss / départ / campement de chaque monde).

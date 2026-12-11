@@ -182,6 +182,7 @@ func _activate(w: Node, snap: Dictionary) -> void:
 	_vp.own_world_3d = true
 	var q := GameData.next_quality
 	_vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
+	_vp.mesh_lod_threshold = [5.0, 2.0, 1.0][clampi(q, 0, 2)]      # niveaux de détail des modèles sculptés
 	if q <= 0:
 		_vp.scaling_3d_scale = 0.75        # basse : moins de pixels 3D, le HUD reste net
 	_vp.positional_shadow_atlas_size = 0 if q <= 0 else 2048
@@ -252,7 +253,10 @@ func _build_arena(room: Rect2, w: int) -> void:
 	var pm := PlaneMesh.new()
 	pm.size = size_m
 	floor_mi.mesh = pm
-	floor_mi.material_override = Biome.ground(bw)
+	_floor_mat = Biome.ground(bw)
+	floor_mi.material_override = _floor_mat
+	_waves.clear()
+	Fx.shocks.clear()
 	floor_mi.position = center
 	_root3d.add_child(floor_mi)
 	# Murs + piliers + braseros (lumière chaude vacillante = repères de bord d'arène).
@@ -346,10 +350,13 @@ func _sync(snap: Dictionary, delta: float) -> void:
 		if not seen.has(k):
 			var a = _actors[k]
 			if is_instance_valid(a):
+				if a.kind == "proj" and _room3d != null:
+					_room3d.chip(a.position)
 				a.vanish()
 			_actors.erase(k)
 	_sync_hazards(snap.hazards)
 	_sync_blasts()
+	_sync_shocks(player_pos, delta)
 	# Torches vacillantes.
 	for n in _root3d.get_children():
 		if n is OmniLight3D and n.has_meta("flicker"):
@@ -449,9 +456,42 @@ func _sync_hazards(list: Array) -> void:
 					var rad: float = n.get_meta("r")
 					Fx.ring(_root3d, n.position, n.get_meta("col"), rad, 0.35)
 					Fx.burst(_root3d, n.position + Vector3(0, 0.15, 0), n.get_meta("col"), 14, 5.0, 0.5, 0.1)
-					shake(0.35)
+					Fx.shock(n.position, 0.55)
+					Fx.scorch(_root3d, n.position, rad * 0.8)
 				n.queue_free()
 			_hazards.erase(k)
+
+var _floor_mat: ShaderMaterial = null
+var _waves: Array = []          # ondes visibles dans le sol (flaques, veines) : [pos, âge, force]
+var _step_t := 0.0
+var _step_pos := Vector3.INF
+
+## Le DÉCOR réagit : secousse, poussière et gravats, caisses qui sautent (NextRoom.shock), ondes dans
+## le sol (rides des flaques, embrasement des veines) ; chaque pas du héros ride aussi l'eau.
+func _sync_shocks(hero: Vector3, delta: float) -> void:
+	for s in Fx.shocks:
+		shake(0.65 * float(s.force))
+		if _room3d != null and _room3d.built:
+			_room3d.shock(s.pos, float(s.force))
+		_waves.append([s.pos, 0.0, float(s.force)])
+	Fx.shocks.clear()
+	_step_t -= delta
+	if hero != Vector3.INF and _step_t <= 0.0:
+		_step_t = 0.28
+		if _step_pos != Vector3.INF and _step_pos.distance_to(hero) > 0.4:
+			_waves.append([hero, 0.0, 0.12])
+		_step_pos = hero
+	var live: Array = []
+	for w in _waves:
+		w[1] += delta
+		if w[1] < 1.6:
+			live.append(w)
+	_waves = live.slice(maxi(0, live.size() - 6))
+	if _floor_mat != null:
+		var v := PackedVector4Array()
+		for i in 6:
+			v.append(Vector4(_waves[i][0].x, _waves[i][0].z, _waves[i][1], _waves[i][2]) if i < _waves.size() else Vector4(0, 0, 9.0, 0))
+		_floor_mat.set_shader_parameter("waves", v)
 
 func shake(amount: float) -> void:
 	_shake = minf(1.0, _shake + amount)
@@ -494,7 +534,8 @@ func _sync_blasts() -> void:
 			Fx.burst(_root3d, mi.position, fc, 22, 7.0, 0.7, 0.13)
 			Fx.burst(_root3d, mi.position, Color(0.2, 0.18, 0.18), 10, 2.4, 1.1, 0.3)
 			Fx.flash(_root3d, mi.position + Vector3(0, 0.8, 0), fc, 8.0, 0.4)
-			shake(0.6)
+			Fx.shock(mi.position, 0.9)
+			Fx.scorch(_root3d, mi.position, 1.8)
 		var f := clampf(age / 0.45, 0.0, 1.0)
 		# rayon réel (px -> m) quand il est connu (bombes, explosifs) ; ancienne taille sinon
 		var rr: float = float(b.get("radius", 0.0)) / Bridge.PX_PER_M

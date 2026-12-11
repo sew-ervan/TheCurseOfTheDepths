@@ -60,6 +60,7 @@ func _run_host(_gd, nm) -> void:
 	b.phase = 2
 	b._set_guard(true)                       # -> RPC _net_guard_fx(true)
 	await _sleep(2.5)                        # cycle hôte : la garde retombe seule (1,4 s) -> RPC
+	b._act("sig3", true)                     # -> RPC _net_act (geste affiché par le NEXT)
 	b._trigger_desperation()                 # -> RPC _net_desperation_fx()
 	await _sleep(0.8)
 	w.spawn_enemy_at(0, Vector2(-30.0, 300.0), 3)   # invocation « sous le mur » rattachée à la salle 3
@@ -84,6 +85,7 @@ func _run_client(_gd, nm) -> void:
 	var saw_off_after := false
 	var saw_desp := false
 	var saw_home := false
+	var saw_act := false
 	var deadline := Time.get_ticks_msec() + 20000
 	while Time.get_ticks_msec() < deadline and not (saw_on and saw_off_after and saw_desp and saw_home):
 		await process_frame
@@ -94,6 +96,8 @@ func _run_client(_gd, nm) -> void:
 			saw_on = true
 		elif saw_on and not b._guarding and not aura_on and not b._desperate:
 			saw_off_after = true
+		if b.act == "sig3" and b.act_n > 0:
+			saw_act = true
 		if b._desperate and b._base_tint == Color(1.0, 0.25, 0.2):
 			saw_desp = true
 		for e in get_nodes_in_group("enemies"):
@@ -101,6 +105,7 @@ func _run_client(_gd, nm) -> void:
 				saw_home = true
 	_check("client : GARDE visible (halo + état) reçue de l'hôte", saw_on)
 	_check("client : fin de garde reçue (cycle piloté par l'hôte)", saw_off_after)
+	_check("client : geste d'attaque du boss reçu", saw_act)
 	_check("client : DÉSESPOIR reçu (état + teinte)", saw_desp)
 	_check("client : invocation rattachée à la salle 3 (home_room transmis)", saw_home)
 

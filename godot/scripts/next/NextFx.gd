@@ -6,6 +6,80 @@ extends RefCounted
 const MAX_LIVE := 48
 static var _box_mesh: Mesh = null
 
+## Chocs du combat (explosions, zones qui détonent, coups au sol) : consommés chaque image par
+## NextStage, qui fait réagir le décor (poussière, gravats, caisses, flaques, lueurs, caméra).
+static var shocks: Array = []
+
+static func shock(pos: Vector3, force: float) -> void:
+	if shocks.size() < 8:
+		shocks.append({"pos": pos, "force": force})
+
+## Gravats / échardes SOLIDES (éclairés) qui retombent.
+static func debris(parent: Node, pos: Vector3, col: Color, n: int, speed: float, size: float, box := Vector3(0.3, 0.1, 0.3), down := false) -> void:
+	if not _room_left(parent):
+		return
+	var p := CPUParticles3D.new()
+	p.add_to_group("next_fx")
+	p.mesh = _cube()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.95
+	p.material_override = m
+	p.amount = maxi(3, int(n * GameData.particle_scale()))
+	p.lifetime = 1.1
+	p.one_shot = true
+	p.explosiveness = 0.6 if down else 0.97
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = box
+	p.direction = Vector3.DOWN if down else Vector3.UP
+	p.spread = 25.0 if down else 60.0
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -12.0, 0)
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	p.angular_velocity_min = -300.0
+	p.angular_velocity_max = 300.0
+	p.particle_flag_rotate_y = true
+	p.scale_amount_min = size * 0.5
+	p.scale_amount_max = size
+	var c := Curve.new()
+	c.add_point(Vector2(0, 1))
+	c.add_point(Vector2(0.75, 0.9))
+	c.add_point(Vector2(1, 0))
+	p.scale_amount_curve = c
+	p.position = pos
+	parent.add_child(p)
+	p.emitting = true
+	var tw := p.create_tween()
+	tw.tween_interval(1.9)
+	tw.tween_callback(p.queue_free)
+
+## Trace de brûlure au sol, qui s'efface.
+static func scorch(parent: Node, pos: Vector3, radius: float) -> void:
+	if not _room_left(parent):
+		return
+	var mi := MeshInstance3D.new()
+	mi.add_to_group("next_scorch")
+	if parent.get_tree().get_node_count_in_group("next_scorch") >= 16:
+		mi.free()
+		return
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE * radius * 2.0
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = GameData.light_texture()
+	m.albedo_color = Color(0.02, 0.015, 0.01, 0.75)
+	mi.material_override = m
+	mi.position = Vector3(pos.x, 0.015, pos.z)
+	parent.add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(m, "albedo_color:a", 0.0, 3.0)
+	tw.tween_callback(mi.queue_free)
+
 static func _room_left(parent: Node) -> bool:
 	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
 		return false
