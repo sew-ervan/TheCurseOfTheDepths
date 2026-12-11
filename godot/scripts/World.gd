@@ -310,7 +310,7 @@ func _build_hud() -> void:
 	# Compteur de combo de kills (centre-haut, apparaît à partir de x3).
 	_combo_label = Label.new()
 	_combo_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_combo_label.offset_top = 104                  # sous la barre de boss (PB8)
+	_combo_label.offset_top = 126                  # sous la barre de boss (PB8)
 	_combo_label.offset_left = -200
 	_combo_label.offset_right = 200
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

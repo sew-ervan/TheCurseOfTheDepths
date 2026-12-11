@@ -70,16 +70,13 @@ Outils de contrôle visuel : `tools/shot_next_actors.gd` (planche des modèles),
 | Salle de boss éloignée | 🟡 | 1 200 cartes : jamais à moins de 3 salles du départ |
 | Inventaire défilant par catégories | 🟡 | grille, fiche, équiper / ranger ; testé de 640×480 à 2560×1080 |
 | NEXT — foulée, pas chassés, élan, posture de combat, esquive, surgissement et mort des monstres | 🟡 | `NextActor.gd` |
-| NEXT — impacts selon la nature du coup, arrêt sur image, traînes, lueurs | 🟡 | `NextFx.impact` ; nature devinée à l'écran (projectile ou héros proche), donc approximative à plusieurs en coop |
+| NEXT — impacts selon la nature du coup, arrêt sur image, traînes, lueurs | 🟡 | `NextFx.impact` ; déduite à l'écran du tir ou du héros en train de frapper |
 | NEXT — caméra : groupe, transformation et mort du boss, poussée des coups | 🟡 | suit le réglage « secousses » |
 | NEXT — petite faune par monde, halo du héros | 🟡 | absent en Qualité 3D Basse |
 
-Reste connu :
-- ⬜ Les pièces ajoutées aux boss transformés sont des formes simples, non sculptées.
-- ⬜ Les effets sonores du bouclier et des armes NG+ réutilisent ceux du jeu.
-- ⬜ L'encart d'effet de salle recouvre la fin de l'objectif quand celui-ci est long.
-- ⬜ `test_passives` : un échec, antérieur à cette intervention.
-- ⬜ APK Android à refaire (l'actuel date d'avant ces changements).
+Complété ensuite : pièces des boss transformés sculptées (les parties lumineuses restent des formes simples,
+volontairement), neuf sons originaux (`tools/sfxgen`), encart d'effet de salle sous l'objectif, impacts coop attribués
+au joueur qui frappe, `test_passives` aligné sur la valeur actuelle de la Frappe de l'ombre, APK refait.
 
 Contrôles : `tools/check_combat.gd`, `check_boss_forms.gd`, `check_next_anim.gd`, `check_cursor.gd` (avec fenêtre) ;
 planches : `shot_next_actors.gd -- <image> ng|boucliers|garde|formes2|formes3`.

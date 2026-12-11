@@ -1173,7 +1173,7 @@ func _apply_form(n: int) -> void:
 		if p.has_method("shake"):
 			p.shake(16.0)
 	GameData.rumble(0.8, 1.0, 0.8)
-	GameData.play_sfx("sfx_rage", -2.0)
+	GameData.play_sfx("sfx_transform", -1.0)
 
 func _form_burst() -> void:
 	if not is_instance_valid(self) or _dead or get_parent() == null:

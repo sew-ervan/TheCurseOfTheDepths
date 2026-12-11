@@ -159,6 +159,11 @@ Nouveauté majeure absente de la version d'origine :
   monde qui disparaissait, boutique (fermeture → pause, manette comprise), marchand traversable,
   portes invisibles en coop 3D, monde vide au lancement, chiffres de dégâts géants en 3D.
 
+- Combat : attaque dirigée au clavier, bouclier (garde, parade parfaite), curseur caché en jeu.
+- Boss : plusieurs formes à partir du monde 4, salle de boss toujours éloignée du départ.
+- NG+ : cinq armes propres aux boucles, plafonds d'amélioration 10, 20, 30…
+- Inventaire défilant par catégories ; retour de menu unique ; 3D plus vive (impacts, esquive, caméra) ; nouveaux sons.
+
 ---
 
 ## 🙏 Crédits

@@ -840,6 +840,16 @@ const SFX := {
 	"sfx_crit": preload("res://assets/sounds/sfx_crit.wav"),
 	"sfx_hit_boss": preload("res://assets/sounds/sfx_hit_boss.wav"),
 	"sfx_kill": preload("res://assets/sounds/sfx_kill.wav"),
+	# Bouclier, armes NG+ et transformation de boss (tools/sfxgen, sons en couches).
+	"sfx_block": preload("res://assets/sounds/sfx_block.wav"),
+	"sfx_parry": preload("res://assets/sounds/sfx_parry.wav"),
+	"sfx_guard_break": preload("res://assets/sounds/sfx_guard_break.wav"),
+	"sfx_reaper": preload("res://assets/sounds/sfx_reaper.wav"),
+	"sfx_quake": preload("res://assets/sounds/sfx_quake.wav"),
+	"sfx_void": preload("res://assets/sounds/sfx_void.wav"),
+	"sfx_star": preload("res://assets/sounds/sfx_star.wav"),
+	"sfx_curse": preload("res://assets/sounds/sfx_curse.wav"),
+	"sfx_transform": preload("res://assets/sounds/sfx_transform.wav"),
 }
 var _sfx_players: Array = []
 var _sfx_idx := 0
@@ -867,7 +877,8 @@ func play_sfx(name: String, volume_db: float = 0.0) -> void:
 ## Sons fréquents qui gagnent une micro-variation de hauteur (anti-répétition).
 const VARIED_SFX := ["hit", "attack", "collect", "sfx_dash", "coin",
 	"sfx_melee_heavy", "sfx_slash_light", "sfx_arrow", "sfx_magic",
-	"sfx_impact_light", "sfx_impact_heavy", "sfx_crit", "sfx_kill"]
+	"sfx_impact_light", "sfx_impact_heavy", "sfx_crit", "sfx_kill",
+	"sfx_block", "sfx_reaper", "sfx_quake", "sfx_void", "sfx_star", "sfx_curse"]
 
 ## Petit son d'UI (navigation/validation des menus), plus discret.
 ## Volume d'interface réglable séparément des SFX (50 = défaut).

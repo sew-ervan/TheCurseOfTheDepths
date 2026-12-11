@@ -363,6 +363,8 @@ func _sync(snap: Dictionary, delta: float) -> void:
 				_blame(e, snap)
 		if e.kind == "player":
 			e["threat"] = _nearest_foe(e.pos, snap)
+		if e.kind == "proj":
+			a.set_meta("e", e)
 		a.apply(e, delta)
 		if e.kind == "player" and e.get("local", false):
 			player_pos = a.position
@@ -497,19 +499,29 @@ func _nearest_foe(pos: Vector2, snap: Dictionary) -> float:
 ## Nature (tranchant, feu, vide…) et sens du coup reçu par `e` : projectile ami tout proche, sinon
 ## le héros le plus proche. Purement visuel.
 func _blame(e: Dictionary, snap: Dictionary) -> void:
-	var bd := 90.0
-	for q in snap.entities:
-		if q.kind == "proj" and q.friendly and Vector2(q.pos).distance_to(e.pos) < bd:
+	# Les tirs sont cherchés parmi les modèles AFFICHÉS : celui qui vient de toucher a déjà quitté la
+	# simulation à cette image, mais son modèle (et sa dernière position) est encore là.
+	var bd := 110.0 if e.kind != "boss" else 170.0
+	for k in _actors:
+		var pa = _actors[k]
+		if not is_instance_valid(pa) or not pa.has_meta("e"):
+			continue
+		var q: Dictionary = pa.get_meta("e")
+		if q.friendly and Vector2(q.pos).distance_to(e.pos) < bd:
 			bd = Vector2(q.pos).distance_to(e.pos)
 			var d: Vector2 = q.dir
 			e["hit_dir"] = Vector3(d.x, 0, d.y).normalized()
 			e["nature"] = {1: "fire", 2: "fire", 3: "slash", 4: "pierce", 7: "void", 8: "star", 9: "curse"}.get(int(q.wpn), "pierce" if q.arrow else "arcane")
 	if e.has("nature"):
 		return
-	bd = 420.0
+	# Mêlée : celui qui est EN TRAIN de frapper vers cette cible l'emporte sur un équipier plus proche.
+	bd = 1000.0
 	for q in snap.entities:
 		if q.kind == "player":
 			var dd: float = Vector2(q.pos).distance_to(e.pos)
+			var swings: bool = q.attacking and Vector2(q.aim).dot(Vector2(e.pos) - Vector2(q.pos)) > 0.0
+			if not swings:
+				dd += 420.0
 			if dd < bd:
 				bd = dd
 				var d: Vector2 = (Vector2(e.pos) - Vector2(q.pos)).normalized()
@@ -518,7 +530,7 @@ func _blame(e: Dictionary, snap: Dictionary) -> void:
 				var st := "sword"
 				if a != null and is_instance_valid(a):
 					st = str(a._style)
-					if a._move.has("shot"):
+					if a._move.has("shot") and not swings:
 						st = {1: "fire", 2: "fire", 4: "pierce", 7: "void", 8: "star"}.get(int(q.weapon), st)
 				e["nature"] = {"dagger": "pierce", "hammer": "holy", "bow": "pierce", "staff": "arcane", "reaper": "soul", "quake": "blunt", "cursed": "curse",
 					"fire": "fire", "pierce": "pierce", "void": "void", "star": "star"}.get(st, "slash")

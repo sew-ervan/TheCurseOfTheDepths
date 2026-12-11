@@ -291,6 +291,7 @@ static func bake(a) -> void:
 					var sm := MeshInstance3D.new()
 					sm.mesh = lib[sig]
 					sm.material_override = m
+					sm.set_meta("keep", true)      # déjà cuit : une seconde passe (forme de boss) n'y touche pas
 					n.add_child(sm)
 			if groups.is_empty():
 				continue

@@ -240,7 +240,7 @@ func _build_hud() -> void:
 	# Compteur de combo d'ÉQUIPE (kills enchaînés par tous les joueurs), centre-haut.
 	_combo_label = Label.new()
 	_combo_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_combo_label.offset_top = 104; _combo_label.offset_left = -220; _combo_label.offset_right = 220   # sous la barre de boss (PB8)
+	_combo_label.offset_top = 126; _combo_label.offset_left = -220; _combo_label.offset_right = 220   # sous la barre de boss (PB8)
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_combo_label.add_theme_constant_override("outline_size", 6)
 	_combo_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))

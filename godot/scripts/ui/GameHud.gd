@@ -800,7 +800,9 @@ func _draw_room_fx() -> void:
 	var fs2 := int(13 * s)
 	var w := maxf(_font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x) + 58 * s
 	var geo := boss_bar_rect()
-	var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, geo.position.y - 22 * s), Vector2(w, 44 * s))
+	# NEXT : l'objectif court en haut à gauche et peut dépasser le centre -> l'encart passe dessous.
+	var top: float = 74.0 * s if _next_layout() else geo.position.y - 22 * s
+	var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, top), Vector2(w, 44 * s))
 	_frame(r, _bg(), Color(col.r, col.g, col.b, 0.85), 2.0)
 	# icône : flèche montante (bonus) / descendante (malus) — lisible sans la couleur
 	var c := r.position + Vector2(24 * s, 22 * s)
