@@ -32,6 +32,8 @@ static func sample(world: Node) -> Dictionary:
 			"hp": _ratio(p.get("health"), p.get("max_health")), "hpv": int(p.get("health")),
 			"cls": int(p.get("player_class")),
 			"attacking": bool(p.get("is_attacking")), "dashing": bool(p.get("is_dashing")),
+			"downed": bool(p.get("is_downed")), "item_cd": float(p.get("_active_cd")), "weapon": int(p.get("weapon_type")),
+			"aim": p.get("_attack_dir") if bool(p.get("is_attacking")) else Vector2.ZERO,
 			"dead": bool(p.get("is_dead")), "local": p.is_multiplayer_authority(),
 		})
 	for e in tree.get_nodes_in_group("enemies"):
@@ -42,8 +44,13 @@ static func sample(world: Node) -> Dictionary:
 			"key": "e_%d" % e.get_instance_id(), "kind": "boss" if is_boss else "enemy",
 			"pos": e.global_position, "hp": _ratio(e.get("health"), e.get("max_health")), "hpv": int(e.get("health")),
 			"type": int(e.get("enemy_type")) if e.get("enemy_type") != null else 0,
+			"elite": bool(e.get("elite")),
 		}
+		if not is_boss:
+			d["attacking"] = float(e.get("_attack_anim_t")) > 0.0 or float(e.get("_lunge_t")) > 0.0
 		if is_boss:
+			d["shift"] = float(e.get("_shift_t")) > 0.0
+			d["exposed"] = float(e.get("_expose_t")) > 0.0
 			d["world"] = int(e.get("world_idx"))
 			d["phase"] = int(e.get("phase"))
 			d["guard"] = bool(e.get("_guarding"))

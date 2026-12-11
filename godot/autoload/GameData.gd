@@ -192,6 +192,8 @@ const TEXT_SCALES := [0.85, 1.0, 1.2, 1.4]
 # (ailleurs le rendu OG s'affiche). Clé absente = OG -> anciennes sauvegardes de réglages inchangées.
 enum RenderMode { OG, NEXT }
 var render_mode: int = RenderMode.OG
+## Qualité du rendu 3D NEXT : 0 basse (mobile), 1 moyenne, 2 haute.
+var next_quality: int = 2
 
 # --- MOBILE (Android) : contrôles tactiles + profil adapté ---
 # touch_mode : 0 auto (tactile seulement sur appareil mobile), 1 forcé (tablette PC / essai), 2 désactivé.
@@ -1840,6 +1842,7 @@ func save_settings() -> void:
 	c.set_value("controls", "deadzone", stick_deadzone)
 	c.set_value("controls", "icon_family", gamepad_icon_override)
 	c.set_value("video", "render_mode", render_mode)
+	c.set_value("video", "next_quality", next_quality)
 	c.set_value("touch", "mode", touch_mode)
 	c.set_value("touch", "opacity", touch_opacity)
 	c.set_value("touch", "scale", touch_scale)
@@ -1896,6 +1899,7 @@ func load_settings() -> void:
 		gamepad_icon_override = iff if iff in ["auto", "xbox", "ps", "nintendo"] else "auto"
 		apply_deadzone()
 		render_mode = clampi(int(c.get_value("video", "render_mode", RenderMode.OG)), 0, 1)
+		next_quality = clampi(int(c.get_value("video", "next_quality", 0 if is_mobile() else 2)), 0, 2)
 		touch_mode = clampi(int(c.get_value("touch", "mode", 0)), 0, 2)
 		touch_opacity = clampf(float(c.get_value("touch", "opacity", 0.55)), 0.2, 0.9)
 		touch_scale = clampf(float(c.get_value("touch", "scale", 1.0)), 0.75, 1.5)

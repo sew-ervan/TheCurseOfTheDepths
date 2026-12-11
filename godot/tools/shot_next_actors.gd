@@ -1,0 +1,64 @@
+extends SceneTree
+## Planche-contact des modèles NEXT (non headless) :
+##   Godot --path . --resolution 1280x720 --script tools/shot_next_actors.gd -- <sortie.png> heroes|foes|bosses [attaque 0..1]
+func _initialize() -> void:
+	await process_frame
+	var args := OS.get_cmdline_user_args()
+	var out: String = args[0]
+	var mode: String = args[1]
+	var gd = get_root().get_node("GameData")
+	gd.dev_run = true
+	for c in get_root().get_children():
+		if c is CanvasLayer:
+			c.visible = false
+	var root := Node3D.new()
+	get_root().add_child(root)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.16, 0.16, 0.19)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.52, 0.6)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	root.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.9, 0.5, 0)
+	sun.shadow_enabled = true
+	root.add_child(sun)
+	var fl := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(60, 60)
+	fl.mesh = pm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.3, 0.3, 0.32)
+	fl.material_override = fm
+	root.add_child(fl)
+	var A = load("res://scripts/next/NextActor.gd")
+	var n := 7 if mode == "bosses" else (8 if mode == "foes" else 6)
+	var gap := 4.6 if mode == "bosses" else 2.0
+	var cols := 4 if mode != "heroes" else 3
+	var list := []
+	for i in n:
+		var e := {"kind": {"bosses": "boss", "foes": "enemy", "heroes": "player"}[mode], "key": str(i), "world": i, "type": i, "cls": i,
+			"hp": 1.0, "hpv": 100, "pos": Vector2((i % cols - (cols - 1) / 2.0) * gap, (i / cols) * gap * 1.05) * 64.0, "look": Vector2(0.25, 1)}
+		var a = A.create(e)
+		root.add_child(a)
+		list.append([a, e])
+	var cam := Camera3D.new()
+	cam.fov = 40
+	root.add_child(cam)
+	cam.position = Vector3(0, gap * 1.9, gap * 3.4) if mode != "heroes" else Vector3(0, 4.2, 6.6)
+	cam.look_at(Vector3(0, gap * 0.22, gap * 0.45))
+	cam.current = true
+	for f in 40:
+		for q in list:
+			if args.size() > 2 and f > 25:
+				q[0]._atk = float(args[2])
+				q[0]._struck = true
+			q[0].apply(q[1], 0.016)
+		await process_frame
+	get_root().get_texture().get_image().save_png(out)
+	quit()

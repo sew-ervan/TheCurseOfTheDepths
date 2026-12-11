@@ -304,15 +304,22 @@ func _sync(snap: Dictionary, delta: float) -> void:
 		seen[e.key] = true
 		var a = _actors.get(e.key)
 		# Classe changée (statue du hub) : le héros est reconstruit avec la nouvelle tenue/arme.
-		if a != null and is_instance_valid(a) and e.kind == "player" and int(a.get_meta("cls", -1)) != int(e.get("cls", 0)):
+		if a != null and is_instance_valid(a) and e.kind == "player" and int(a.get_meta("cls", -1)) != int(e.get("cls", 0)) * 10 + int(e.get("weapon", 0)):
 			a.queue_free()
 			a = null
 		if a == null or not is_instance_valid(a):
 			a = Actor.create(e)
-			a.set_meta("cls", int(e.get("cls", 0)))
+			a.set_meta("cls", int(e.get("cls", 0)) * 10 + int(e.get("weapon", 0)))
 			a.set_meta("local", bool(e.get("local", false)))
 			_root3d.add_child(a)
 			_actors[e.key] = a
+			if e.kind == "proj":
+				_shooter_strikes(e, snap)
+		if e.kind == "player" and e.get("aim", Vector2.ZERO) != Vector2.ZERO:
+			a._aim = e.aim
+			a._aim_t = 0.15
+		elif e.kind == "enemy" or e.kind == "boss":
+			e["look"] = _nearest_hero(e.pos, snap) - Vector2(e.pos)
 		a.apply(e, delta)
 		if e.kind == "player" and e.get("local", false):
 			player_pos = a.position
@@ -438,3 +445,29 @@ func _hero_pos() -> Vector3:
 				return a.position
 			any = a.position
 	return any
+
+## Un projectile vient d'apparaître : le personnage le plus proche de son départ joue son tir (aucune
+## donnée réseau nécessaire -> identique chez l'hôte et les clients).
+func _shooter_strikes(pr: Dictionary, snap: Dictionary) -> void:
+	var best = null
+	var bd := 150.0
+	for e in snap.entities:
+		var ok: bool = e.kind == "player" if pr.friendly else (e.kind == "enemy" or e.kind == "boss")
+		if ok and _actors.has(e.key):
+			var d: float = Vector2(e.pos).distance_to(pr.pos)
+			if d < bd:
+				bd = d
+				best = _actors[e.key]
+	if best != null and is_instance_valid(best):
+		best.strike(pr.get("dir", Vector2.ZERO))
+
+func _nearest_hero(pos: Vector2, snap: Dictionary) -> Vector2:
+	var best := pos
+	var bd := INF
+	for e in snap.entities:
+		if e.kind == "player" and not bool(e.get("dead", false)):
+			var d: float = pos.distance_to(e.pos)
+			if d < bd:
+				bd = d
+				best = e.pos
+	return best
