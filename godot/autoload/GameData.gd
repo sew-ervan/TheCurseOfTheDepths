@@ -3077,6 +3077,7 @@ func prompt_key(action: String) -> String:
 const STRINGS := {
 	"play": {"fr": "Jouer", "en": "Play"},
 	"new_game": {"fr": "Nouvelle partie", "en": "New game"},
+	"net_failed": {"fr": "Connexion impossible", "en": "Connection failed"},
 	"cat_progress": {"fr": "Progression", "en": "Progress"},
 	"cat_options": {"fr": "Options", "en": "Options"},
 	"settings": {"fr": "Réglages", "en": "Settings"},
@@ -3547,6 +3548,7 @@ func room_prefix(i: int) -> String:
 ## Retour : { layer, body, title, close, scroll }.
 func build_menu_panel(parent: Node, title_text: String, est_rows: int = 8, panel_w: float = 620.0) -> Dictionary:
 	var layer := CanvasLayer.new()
+	layer.set_meta("menu_screen", true)
 	layer.layer = 20
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	var back := ColorRect.new()
