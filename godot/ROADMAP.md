@@ -20,7 +20,7 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 | #11 twist + écran de fin | 🟡 | moyenne | jouer un cycle NG+2 | ressenti validé |
 | Builds Win/Linux | ✅ | — | — | rebuild `c4c4885` vérifié |
 | **NEXT Mode 3D** | 🔨 Phase 0 | moyenne | voir section OG/NEXT | Phase 0 jouée et validée |
-| **Android** | 🔨 phases 1-3 | moyenne | voir section Android | APK lancé sur appareil réel |
+| **Android** | 🟡 APK debug produit | moyenne | installer et jouer sur téléphone | run jouée sur appareil réel |
 | Steam (succès, classements) | ⛔ | — | compte Steamworks + App ID | — |
 | Publication itch.io | ⛔ | — | identifiants butler (user) | — |
 | Mise en vente | ⛔ | — | confirmation des licences tierces (user) | — |
@@ -122,7 +122,7 @@ sprite OG n'est remplacé ; aucune conversion massive.
 - ⬜ Mobile : NEXT désactivé par défaut sur Android (budget GPU) ; à réévaluer après mesures.
 
 ## 📱 Version mobile ANDROID
-**Objectif réaliste** : Android 8+ (API 26), arm64, appareils ~2019+ (Vulkan ; repli OpenGL ES 3
+**Objectif réaliste** : Android 8+ (API 26 visé ; l'APK accepte dès API 24), arm64, appareils ~2019+ (Vulkan ; repli OpenGL ES 3
 activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibilité universelle.
 **Étude de compatibilité (faite)** :
 - Architecture : 100 % GDScript, aucune GDExtension/plugin natif → portable tel quel.
@@ -144,8 +144,8 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
    paquet `io.ervan34.curseofthedepths`), réglages mobiles du projet (paysage, retour Android géré,
    rendu mobile + repli GL, ETC2/ASTC). Outillage (2026-12-10) : JDK 17 (Temurin 17.0.20) ✅,
    templates Android 4.7 ✅ (SHA-512 officiel vérifié), cmdline-tools ✅ (`C:\Users\<toi>\Android\Sdk`),
-   keystore de DÉBOGAGE ✅ ; ⛔ licence du SDK à accepter par le user -> platform-tools +
-   build-tools 35.0.1, puis premier export APK.
+   keystore de DÉBOGAGE ✅, platform-tools 37.0.3 + build-tools 35.0.1 ✅ (2026-12-11).
+   Premier APK debug exporté et signé (v2/v3), arm64, 85 Mo ; 🟡 à installer sur un appareil réel.
 3. 🔨 Commandes tactiles — fait (`scripts/mobile/TouchControls.gd`) : joystick FLOTTANT analogique,
    pad d'attaque (tap = visée auto, glisser = visée), pad de tir si arme à distance, esquive/objet
    (recharge affichée)/bombe (compteur)/interaction, pause/carte/inventaire, tailles en MILLIMÈTRES
@@ -165,7 +165,7 @@ activé). Cible 60 i/s sur milieu de gamme en OG ; pas de promesse de compatibil
    bouton Retour = Échap ; **transfert de progression PC↔mobile** (Réglages › Gameplay : code copié
    / collé via le presse-papiers, contrôle d'intégrité, ancienne progression gardée en `meta.cfg.bak`,
    relecture bornée ; `tools/check_transfer.gd` FAILS 0). ⬜ Reste : test coop Wi-Fi.
-7. 🔨 Export APK debug (arm64) + distribution Wi-Fi LOCAL : `packaging/serve_apk_lan.ps1` (écoute IP LAN
+7. 🟡 Export APK debug (arm64, fait 2026-12-11) + distribution Wi-Fi LOCAL : `packaging/serve_apk_lan.ps1` (écoute IP LAN
    seule, liste blanche .apk, testé) + `packaging/android_firewall_rule.ps1` (TCP 8765, profil Privé,
    sous-réseau local). ⬜ AAB / signature release : keystore release à créer côté user.
 8. ⬜ Tests sur appareils (au moins : 1 milieu de gamme 2020, 1 récent, 1 tablette).
