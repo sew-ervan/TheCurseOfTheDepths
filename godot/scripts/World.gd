@@ -83,6 +83,24 @@ func _ready() -> void:
 		_enter_nightmare()
 	elif GameData.is_curse_cycle():
 		_show_curse_intro()
+	ready_ok = _world_load_problem() == ""   # DERNIÈRE ligne : si _ready s'interrompt, Main le voit
+
+## Vrai seulement quand _ready est allé AU BOUT et que le monde est jouable (contrôlé par Main : un
+## chargement interrompu par une erreur ne laisse plus le joueur dans une carte vide).
+var ready_ok := false
+var _watch_t := 1.0
+## Garde-fou PERMANENT : si la salle disparaît en cours de partie (changement de salle raté, nœud
+## libéré), on la recharge aussitôt au lieu de laisser le joueur dans le vide.
+func _watch_world(delta: float) -> void:
+	_watch_t -= delta
+	if _watch_t > 0.0 or not ready_ok:
+		return
+	_watch_t = 1.0
+	var why := _world_load_problem()
+	if why != "":
+		GameData.launch_step("Salle perdue en cours de partie -> rechargement", why)
+		push_warning("World : %s -> rechargement de la salle %s" % [why, str(_grid)])
+		_load_room(_grid if not _find_room(_grid).is_empty() else Vector2i.ZERO, GameData.ROOM_SIZE * 0.5)
 
 # ------------------------------------------------------------------ « Le Reflet » (monde nocturne)
 ## Carte du monde nocturne : une unique arène de boss (Le Reflet), pas de donjon à explorer.
@@ -104,6 +122,8 @@ func _enter_nightmare() -> void:
 	_show_reflet_dialogue()
 
 func _on_reflet_phase(phase: int) -> void:
+	if _bdlg_closed:
+		return
 	_toast(GameData.reflet_taunt(phase))
 
 var _dlg_layer: CanvasLayer
@@ -495,9 +515,11 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 	if data.is_empty():
 		return
 	_grid = grid
+	_bdlg_cancel(false)            # on quitte la salle : aucune réplique ne suit le joueur
 	data["visited"] = true
 	_room_no_dmg = true            # nouvelle salle : suivi « sans dégât » réarmé
 	_apply_room_ambient(data)
+	GameData.rfx.begin(GameData.rfx.of_room(data))   # AVANT l'apparition des ennemis (ils le lisent)
 	if _room and is_instance_valid(_room):
 		_room.queue_free()
 	_room = ROOM_SCENE.instantiate()
@@ -561,6 +583,10 @@ func _ensure_world_loaded() -> void:
 func _world_load_problem() -> String:
 	if _world.is_empty():
 		return "carte non générée (0 salle)"
+	if not GameData.nightmare_mode:
+		var bad := _gen.problem(_world)
+		if bad != "":
+			return bad
 	if _find_room(Vector2i.ZERO).is_empty():
 		return "salle de départ (0,0) absente de la carte"
 	if _room == null or not is_instance_valid(_room) or not _room.is_inside_tree():
@@ -577,6 +603,7 @@ func _fade_in() -> void:
 		return
 	_fade.color = Color(0, 0, 0, 1)
 	var tw := _fade.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)   # une pause à cet instant laissait l'écran NOIR
 	tw.tween_property(_fade, "color:a", 0.0, 0.25)
 
 ## Objectif dynamique : explorer -> trouver l'antre -> vaincre le Gardien.
@@ -885,6 +912,9 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("map") and not _shop_open:
 		_toggle_map()
 		return
+	_watch_world(_delta)
+	if _player != null and is_instance_valid(_player) and GameData.rfx.tick(_delta, _player):
+		_fx_hazard()
 	if _shop_open or _room == null or not is_instance_valid(_room):
 		return
 	_refresh_hud()
@@ -904,6 +934,10 @@ func _process(_delta: float) -> void:
 				completed.emit()      # boss vaincu : descendre au monde suivant
 			"boss_start":                   # défier le Gardien : réveille le boss + intro
 				if _room.activate_boss():
+					_bdlg_cancel(false)          # nouveau combat : la file repart propre et ouverte
+					var _bk = _room.get_active_boss()
+					if _bk != null and not _bk.died.is_connected(_on_boss_killed):
+						_bk.died.connect(_on_boss_killed)
 					_player.shake(13.0)
 					GameData.rumble(0.5, 0.9, 0.5)
 					GameData.play_sfx("hit")
@@ -1043,7 +1077,10 @@ func _build_boss_dialog() -> void:
 ## `raw` : texte déjà entre guillemets ; `first` : prioritaire (intro, passe devant la file).
 var _bdlg_queue: Array = []
 var _bdlg_busy := false
+var _bdlg_closed := false        # boss mort : plus aucune réplique (ré-ouvert au prochain défi)
 func _boss_say(bname: String, text: String, raw := false, first := false) -> void:
+	if _bdlg_closed:
+		return
 	var line := [bname, text if raw else "« %s »" % text]
 	if first:
 		_bdlg_queue.push_front(line)
@@ -1053,8 +1090,36 @@ func _boss_say(bname: String, text: String, raw := false, first := false) -> voi
 		_bdlg_queue.remove_at(1)
 	_bdlg_pump()
 
+## ANNULATION FIABLE des dialogues (mort du boss, sortie de salle) : réplique en cours coupée net, file
+## vidée, bannière et portrait masqués, dialogue plein écran fermé, pause/focus rendus. Les minuteries
+## encore en vol retombent sur _bdlg_closed / file vide : aucune réplique ne peut plus sortir.
+func _bdlg_cancel(close := true) -> void:
+	_bdlg_closed = close
+	_bdlg_queue.clear()
+	if _bdlg_tw != null and _bdlg_tw.is_valid():
+		_bdlg_tw.kill()
+	_bdlg_tw = null
+	_bdlg_busy = false
+	if _bdlg != null and is_instance_valid(_bdlg):
+		_bdlg_panel.modulate.a = 0.0
+		_bdlg.visible = false
+		_bdlg_portrait.texture = null
+	if _dlg_layer != null and is_instance_valid(_dlg_layer):     # dialogue ouvert (Le Reflet)
+		_dlg_lines = []
+		_dlg_layer.queue_free()
+		_dlg_layer = null
+		get_tree().paused = false
+	if _dlg_letterbox != null:
+		GameData.hide_letterbox(_dlg_letterbox)
+		_dlg_letterbox = null
+
+func _on_boss_killed(_pos: Vector2 = Vector2.ZERO) -> void:
+	_bdlg_cancel(true)
+	if _toast_label != null and is_instance_valid(_toast_label):
+		_toast_label.visible = false        # provocation du Reflet affichée en bandeau
+
 func _bdlg_pump() -> void:
-	if _bdlg_busy or _bdlg_queue.is_empty():
+	if _bdlg_closed or _bdlg_busy or _bdlg_queue.is_empty():
 		return
 	# Pendant la cinématique d'éveil (carte portrait + nom en bas à gauche, ~2,6 s), on patiente :
 	# les deux cartes occupaient le même bas d'écran.
@@ -1240,3 +1305,15 @@ func _open_shop() -> void:
 		_refresh_hud())
 	if first_btn:
 		first_btn.grab_focus()
+
+## Effet de salle « Braises » : zone télégraphiée sous le joueur (même lecture que celles des boss).
+func _fx_hazard() -> void:
+	if _room == null or not is_instance_valid(_room):
+		return
+	var pos: Vector2 = _player.global_position
+	var dmg := 8 + 3 * GameData.current_world()
+	GameData.spawn_hazard_telegraph(_room, pos, 105.0, 1.1, Color(1.0, 0.45, 0.15))
+	get_tree().create_timer(1.1).timeout.connect(func() -> void:
+		if _player != null and is_instance_valid(_player) and not _player.is_invincible() \
+				and GameData.rfx.active() and _player.global_position.distance_to(pos) <= 105.0:
+			_player.take_damage(dmg, Vector2.ZERO))

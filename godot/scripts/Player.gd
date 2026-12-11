@@ -78,6 +78,11 @@ var swing_dmg := 0
 var swing_crit := false
 var _rage_announced := false  # Berserker : grondement de Rage joué une fois au passage à bas PV
 
+var _class_damage := 0.0     # dégâts de BASE de la classe (avant forge / reliques / présage)
+## Dégâts réellement utilisés au combat : bonus cumulés à rendement décroissant (GameData.soft_damage).
+func eff_damage() -> float:
+	return GameData.soft_damage(_class_damage, damage) * GameData.rfx.mul("dmg")
+
 ## Multiplicateur de dégâts du passif de classe (Berserker « Rage » : +50 % à bas PV).
 func class_atk_mult() -> float:
 	if player_class == GameData.PlayerClass.BERSERKER and max_health > 0:
@@ -198,7 +203,7 @@ func _update_familiar(delta: float) -> void:
 	if nearest:
 		_familiar_cd = 1.2
 		var kb: Vector2 = (nearest.global_position - _familiar.global_position).normalized() * 120.0
-		nearest.take_damage(maxi(4, int(damage * 0.4)), kb)
+		nearest.take_damage(maxi(4, int(eff_damage() * 0.4)), kb)
 		var beam := _familiar.create_tween()
 		beam.tween_property(_familiar, "scale", Vector2(0.9, 0.9), 0.08)
 		beam.tween_property(_familiar, "scale", Vector2(0.6, 0.6), 0.15)
@@ -284,7 +289,7 @@ func _apply_class_stats() -> void:
 	match player_class:
 		GameData.PlayerClass.KNIGHT:
 			# Polyvalent robuste (débutant), mais plus le tank quasi-invincible d'avant.
-			max_health = 185; damage = 22.0; speed = 165.0; max_armor = 15; crit_chance = 5
+			max_health = 185; damage = 23.0; speed = 165.0; max_armor = 15; crit_chance = 5
 			has_ranged = false
 		GameData.PlayerClass.ASSASSIN:
 			# Canon de verre mobile : esquive, gros crit, très fragile.
@@ -293,7 +298,7 @@ func _apply_class_stats() -> void:
 		GameData.PlayerClass.MAGE:
 			# Le plus fragile : distance native, aucune armure. (PV 52->58 ; dégâts 19->21 :
 			# sim moteur + outil Go concordent -> DPS et survie les plus bas, léger coup de pouce.)
-			max_health = 58; damage = 21.0; speed = 200.0; max_armor = 0; crit_chance = 10
+			max_health = 60; damage = 24.0; speed = 200.0; max_armor = 0; crit_chance = 10
 			has_ranged = true
 		GameData.PlayerClass.BERSERKER:
 			# Bruiser agressif : gros dégâts + régén. (Dégâts 30->27 : équilibrage, outil Go.)
@@ -305,8 +310,9 @@ func _apply_class_stats() -> void:
 			has_ranged = true
 		GameData.PlayerClass.PALADIN:
 			# Tank sacré : résistant + régén légère, lent, dégâts moyens (plus increvable).
-			max_health = 170; damage = 20.0; speed = 172.0; max_armor = 14; crit_chance = 8
+			max_health = 170; damage = 21.0; speed = 172.0; max_armor = 14; crit_chance = 8
 			has_ranged = false
+	_class_damage = damage        # référence de la courbe de dégâts (GameData.soft_damage)
 	# Bonus permanents du forgeron (méta-progression) + déblocage crit. En coop, ils sont PROPRES
 	# à chaque joueur : on lit les modificateurs TRANSMIS par le pair (via NetManager.peers),
 	# sinon l'hôte appliquerait SA méta à tous (fuite de données entre profils). Repli solo = global.
@@ -464,7 +470,7 @@ func _physics_process(delta: float) -> void:
 		if _dash_t <= 0.0:
 			is_dashing = false
 	else:
-		var target_vel := dir * (speed * (1.5 if _overdrive_t > 0.0 else 1.0))
+		var target_vel := dir * (speed * GameData.rfx.mul("speed") * (1.5 if _overdrive_t > 0.0 else 1.0))
 		if Secret.slippery():
 			velocity = velocity.lerp(target_vel, 0.06)   # « Laboratoire » : inertie glissante (solo)
 		else:
@@ -612,7 +618,9 @@ func _tick_timers(delta: float) -> void:
 	if _shadow_t > 0.0:
 		_shadow_t -= delta
 		if _shadow_t <= 0.0: _shadow_ready = false   # fenêtre de Frappe de l'ombre expirée
-	if _active_cd > 0.0: _active_cd -= delta
+	if _active_cd > 0.0: _active_cd -= delta / GameData.rfx.mul("cd")   # effet de salle : recharges
+	if _dash_cd > 0.0 and GameData.rfx.mul("cd") != 1.0:
+		_dash_cd -= delta * (1.0 / GameData.rfx.mul("cd") - 1.0)
 	if _shield_t > 0.0: _shield_t -= delta
 	if _overdrive_t > 0.0: _overdrive_t -= delta
 	# Berserker & Paladin : régénération passive (le Paladin, plus lent mais plus tanky).
@@ -702,10 +710,10 @@ func attack(target: Vector2) -> void:
 	# Rage (Berserker) via class_atk_mult ; crit normal sinon.
 	var shadow: bool = consume_shadow_strike()
 	swing_crit = shadow or roll_crit()
-	var smult := 2.6 if shadow else (2.0 if swing_crit else 1.0)
+	var smult: float = GameData.SHADOW_MULT if shadow else (GameData.CRIT_MULT if swing_crit else 1.0)
 	smult *= class_atk_mult()
 	# Maîtrise/rune d'arme (forgeron) : multiplicateur de dégâts propre au type d'arme.
-	swing_dmg = int(damage * smult * GameData.weapon_dmg_mult(weapon_type))
+	swing_dmg = int(eff_damage() * smult * GameData.weapon_dmg_mult(weapon_type))
 	# Identité sonore par classe (mêlée lourde / taillade vive) + proc « Frappe de l'ombre ».
 	GameData.play_sfx(_melee_sfx())
 	if shadow:
@@ -715,7 +723,7 @@ func attack(target: Vector2) -> void:
 	if GameData.weapon_leech(weapon_type) > 0:   # Rune Vampirique : soin par attaque
 		heal(GameData.weapon_leech(weapon_type))
 	var spd := 0.2 if player_class == GameData.PlayerClass.ASSASSIN else 0.4
-	spd *= GameData.weapon_cooldown_mult(weapon_type)   # maîtrise/rune : cadence
+	spd *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd")   # forge + effet de salle
 	_attack_t = spd
 	var dir := (target - global_position).normalized()
 	_attack_dir = dir
@@ -761,7 +769,8 @@ func shoot(target: Vector2) -> void:
 	if GameData.weapon_leech(weapon_type) > 0:   # Rune Vampirique : soin par salve
 		heal(GameData.weapon_leech(weapon_type))
 	# Maîtrise/rune d'arme (forgeron) : multiplicateur de dégâts propre au type d'arme.
-	var dmg := int(damage * (1.5 if _overdrive_t > 0.0 else 1.0) * class_atk_mult() * GameData.weapon_dmg_mult(weapon_type))
+	var native: bool = player_class == GameData.PlayerClass.MAGE or player_class == GameData.PlayerClass.RANGER
+	var dmg := int(eff_damage() * (1.3 if _overdrive_t > 0.0 else 1.0) * (1.0 if native else GameData.FOUND_WEAPON_MULT) * class_atk_mult() * GameData.weapon_dmg_mult(weapon_type))
 	_shot_crit = roll_crit()
 	# Passif MAGE « Canalisation » : chaque 4e projectile est un critique garanti (rythme).
 	if player_class == GameData.PlayerClass.MAGE:
@@ -770,15 +779,16 @@ func shoot(target: Vector2) -> void:
 			_mage_charge = 0
 			_shot_crit = true
 	if _shot_crit:
-		dmg = int(dmg * 2.0)
+		dmg = int(dmg * GameData.CRIT_MULT)
 	var cooldown := 0.5
 	# Relique Œil Multiple : 2 projectiles latéraux en plus PAR exemplaire (cumulable). Les paires
 	# s'écartent davantage à chaque copie (éventail), de sorte qu'un 2e/3e exemplaire compte vraiment.
-	var ms_copies := relics.count("multishot")
+	var ms_copies: int = mini(relics.count("multishot"), GameData.MULTISHOT_MAX)
+	var side_dmg: int = maxi(1, int(dmg * GameData.MULTISHOT_SIDE))
 	for i in ms_copies:
 		var spread: float = 0.22 + 0.16 * i
-		_spawn_proj(dir.rotated(spread), 400.0, dmg)
-		_spawn_proj(dir.rotated(-spread), 400.0, dmg)
+		_spawn_proj(dir.rotated(spread), 400.0, side_dmg)
+		_spawn_proj(dir.rotated(-spread), 400.0, side_dmg)
 	# Rôdeur : volée de 3 flèches rapide (arme de base). Équilibrage (sim moteur : le Rôdeur
 	# sortait à +114 % du DPS médian avec 3 flèches à PLEIN dégât) -> chaque flèche à 50 % des
 	# dégâts : la volée reste gratifiante (~1,5× une frappe) sans écraser les autres classes.
@@ -788,8 +798,8 @@ func shoot(target: Vector2) -> void:
 			_spawn_proj(dir.rotated(a), 480.0, arrow_dmg, 0, false, true)
 		cooldown = 0.35
 		if _overdrive_t > 0.0:
-			cooldown *= 0.5
-		cooldown *= GameData.weapon_cooldown_mult(weapon_type)   # maîtrise/rune : cadence
+			cooldown *= 0.65
+		cooldown *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd")
 		_shoot_t = cooldown
 		return
 	match weapon_type:
@@ -815,8 +825,8 @@ func shoot(target: Vector2) -> void:
 		_:
 			_spawn_proj(dir, 400.0, dmg)
 	if _overdrive_t > 0.0:
-		cooldown *= 0.5
-	cooldown *= GameData.weapon_cooldown_mult(weapon_type)   # maîtrise/rune : cadence
+		cooldown *= 0.65
+	cooldown *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd")
 	_shoot_t = cooldown
 
 ## En solo : spawn local. En coop : demande à l'hôte de spawner (host-autoritaire).
@@ -1018,7 +1028,7 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 		_invincible_t = 1.0
 		GameData.play_sfx("sfx_shield", -1.0)   # bouclier qui encaisse
 		return
-	var final_dmg := dmg
+	var final_dmg := maxi(1, int(round(dmg * GameData.rfx.mul("taken")))) if dmg > 0 else 0   # effet de salle
 	if armor > 0:
 		var mitigated: int = min(final_dmg, armor * 5)
 		armor -= max(1, mitigated / 5)
@@ -1171,6 +1181,9 @@ func heal(amount: int) -> void:
 	# Modificateur NG+ « Soins réduits ».
 	if GameData.has_ng_mod("scarce"):
 		amount = int(amount * 0.7)
+	var hm: float = GameData.rfx.mul("heal")
+	if hm != 1.0 and amount > 0:
+		amount = maxi(1, int(round(amount * hm)))   # effet de salle (Flétrissure, Pacte)
 	health = min(health + amount, max_health)
 	health_changed.emit(health, max_health)
 
@@ -1179,7 +1192,7 @@ func add_gold(amount: int) -> void:
 	if amount > 0 and "greed" in relics:
 		amount = int(amount * 1.5)
 	if amount > 0:
-		amount = int(amount * GameData.omen_gold_mult())   # présage « Nuée vorace »
+		amount = int(amount * GameData.omen_gold_mult() * GameData.rfx.mul("gold"))   # présage + effet de salle
 	gold = max(0, gold + amount)
 
 func add_keys(amount: int) -> void:

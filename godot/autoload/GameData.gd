@@ -255,7 +255,34 @@ const UPGRADE_DEFS := {
 }
 # Plafonds de stats de run (jouabilité / anti-trivialisation). Reliques & maîtrise d'arme restent
 # utiles jusqu'à ces bornes ; au-delà, l'excédent est écrêté (cap, pas suppression).
-const MAX_CRIT_PCT := 75          # crit jamais garanti (reste une chance, pas une certitude)
+const MAX_CRIT_PCT := 60          # (refonte équilibrage : 75 -> 60) crit jamais garanti (reste une chance, pas une certitude)
+const CRIT_MULT := 1.8            # (2,0 -> 1,8) un critique reste un vrai pic, sans doubler tout le débit
+const SHADOW_MULT := 2.5          # Frappe de l'ombre (Assassin) : identité conservée (2,6 -> 2,5)
+const MULTISHOT_SIDE := 0.45      # projectiles latéraux d'Œil Multiple (avant : pleins dégâts, ×7 au contact)
+const MULTISHOT_MAX := 3          # exemplaires comptés
+const FOUND_WEAPON_MULT := 0.75   # arme de tir ramassée par une classe de MÊLÉE (elle frappe en plus)
+
+## DÉGÂTS EFFECTIFS : le bonus cumulé (forge + reliques) compte plein jusqu'à +100 % de la base de la
+## classe, puis à moitié jusqu'à +200 %, puis au quart — borné à +200 % effectifs. Les builds offensifs
+## restent les plus forts, mais +40 de reliques sur une base de 16 ne multiplie plus le débit par 4.
+func soft_damage(base: float, total: float) -> float:
+	if base <= 0.0 or total <= base:
+		return total
+	var r := (total - base) / base
+	var eff := minf(r, 1.0) + 0.5 * clampf(r - 1.0, 0.0, 1.0) + 0.25 * maxf(0.0, r - 2.0)
+	return base * (1.0 + minf(eff, 2.0))
+
+## Monstres ordinaires : progression par monde (0-6), puis pente adoucie en NG+ (pas d'éponges).
+func enemy_hp_curve(loop: int) -> float:
+	return 1.0 + 0.55 * mini(loop, WORLD_COUNT - 1) + 0.30 * maxi(0, loop - WORLD_COUNT + 1)
+func enemy_dmg_curve(loop: int) -> float:
+	return 1.0 + 0.32 * mini(loop, WORLD_COUNT - 1) + 0.18 * maxi(0, loop - WORLD_COUNT + 1)
+
+## Coop : PV selon l'effectif (1 / 2 / 3 / 4 joueurs). Le boss suit la puissance RÉELLE du groupe.
+func coop_boss_hp(n: int) -> float:
+	return 1.0 + 0.8 * maxi(0, n - 1)          # 1 / 1,8 / 2,6 / 3,4
+func coop_enemy_hp(n: int) -> float:
+	return 1.0 + 0.4 * maxi(0, n - 1)          # 1 / 1,4 / 1,8 / 2,2 (le nombre d'ennemis monte aussi)
 const MAX_PLAYER_SPEED := 360.0   # px/s : très rapide mais contrôlable (base classes 165-250)
 
 # --- #9a : Arbre de déblocages du forgeron (perks permanents, payés en meta_gold) ---
@@ -2655,7 +2682,8 @@ func has_lore(id: String) -> bool:
 ## Chaque entrée : cat (catégorie), min_world (profondeur requise), weight (fréquence relative).
 ## L'affectation est SEEDÉE dans WorldGenerator -> reproductible à graine égale (parité solo/coop,
 ## reprise de partie). Les effets sont appliqués par Room (solo) et SharedWorld (coop, combat).
-const EVENT_CHANCE := 0.33
+const EVENT_CHANCE := 0.5      # (0,33 -> 0,5 : chaque événement porte désormais un effet réel, cf. RoomFx)
+var rfx = preload("res://scripts/RoomFx.gd").new()   # effet de la salle en cours (bonus / malus)
 const ROOM_EVENTS := {
 	# Combat
 	"ambush":     {"cat": "combat", "min_world": 0, "weight": 5},
@@ -2674,6 +2702,18 @@ const ROOM_EVENTS := {
 	# Environnemental (identité de biome plus marquée aux mondes profonds)
 	"volatile":   {"cat": "env", "min_world": 2, "weight": 3},
 	"dark":       {"cat": "env", "min_world": 1, "weight": 3},
+	# Effets seuls (aucune rencontre ajoutée) : bénéfiques puis néfastes.
+	"fury":       {"cat": "reward", "min_world": 0, "weight": 3},
+	"spring":     {"cat": "reward", "min_world": 0, "weight": 3},
+	"focus":      {"cat": "reward", "min_world": 0, "weight": 3},
+	"ward":       {"cat": "reward", "min_world": 0, "weight": 3},
+	"gale":       {"cat": "reward", "min_world": 0, "weight": 2},
+	"weak":       {"cat": "risk", "min_world": 1, "weight": 3},
+	"stone":      {"cat": "risk", "min_world": 0, "weight": 3},
+	"frenzy":     {"cat": "risk", "min_world": 1, "weight": 3},
+	"wither":     {"cat": "risk", "min_world": 1, "weight": 2},
+	"leaden":     {"cat": "risk", "min_world": 1, "weight": 2},
+	"embers":     {"cat": "env", "min_world": 2, "weight": 3},
 }
 
 ## Libellé localisé court d'un événement (bannière en jeu). fr/en inline (hors grande table L).
@@ -2691,6 +2731,8 @@ func event_label(id: String) -> String:
 		"glass": "Razor's edge", "volatile": "Volatile air", "dark": "Darkness",
 	}
 	var d: Dictionary = en if language == Language.EN else fr
+	if not d.has(id) and rfx.TABLE.has(id):
+		return str(rfx.TABLE[id]["en" if language == Language.EN else "fr"])
 	return d.get(id, "")
 
 ## Couleur de la bannière d'événement (par catégorie).
@@ -3371,6 +3413,7 @@ const STRINGS := {
 	"room_cursed": {"fr": "Salle Maudite", "en": "Cursed Room"},
 	"room_devil": {"fr": "Pacte Obscur", "en": "Dark Pact"},
 	"room_depths": {"fr": "Salle des Profondeurs", "en": "Room of the Depths"},
+	"coop_loading": {"fr": "Synchronisation de l'équipe", "en": "Synchronising the party"},
 	"world_load_failed": {"fr": "Le donjon n'a pas pu être généré. Relance une partie (détails dans le journal).", "en": "The dungeon could not be generated. Start a new run (details in the log)."},
 	"host_left_title": {"fr": "L'hôte a quitté la partie", "en": "The host left the game"},
 	# --- Réglages : onglets + options (repris de la version SFML) ---

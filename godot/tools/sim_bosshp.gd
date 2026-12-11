@@ -1,40 +1,83 @@
 extends SceneTree
-## SIM P2 — TTK par boss. Lit les VRAIS PV (Boss._configure_type, difficulté MEDIUM, boucle 0)
-## et calcule le temps-pour-tuer à partir du DPS MESURÉ par classe (sim_balance), au niveau de
-## base et avec un facteur d'équipement (reliques + forge) de fin de partie.
-## NB : TTK = ESTIMATION (PV / DPS), PAS un combat joué. Sert à calibrer la table de PV.
-
-# DPS de base MESURÉ en moteur (cf. tools/sim_balance.gd). Médiane 78.
-const DPS := {"Guerrier": 58.0, "Assassin": 92.0, "Mage": 56.0, "Berserker": 78.0, "Rodeur": 82.0, "Paladin": 54.0}
-const DPS_MED := 78.0
-# Facteurs d'équipement plausibles au stade du boss (monde 0 ~ peu d'objets ; monde 6 ~ très équipé).
-const GEAR_BY_WORLD := [1.1, 1.3, 1.6, 1.9, 2.2, 2.6, 3.0]
-
+## SIM équilibrage boss : durée de combat simulée avec les VRAIES valeurs du jeu (PV du boss, plafond
+## par coup, trempe, transitions, ouvertures) et le débit réel des classes (dégâts effectifs, critiques,
+## cadence). 60 % du temps passé à frapper. ESTIMATION chiffrée, PAS un combat joué.
+## Profils : nu / équipé (palier normal du monde) / max (forge au plafond + 6 reliques offensives).
 func _initialize() -> void:
 	await process_frame
 	var gd = get_root().get_node("GameData")
-	gd.difficulty = gd.Difficulty.MEDIUM
+	gd.dev_run = true
+	gd.difficulty = 1
 	gd.loop_count = 0
-	var scene := load("res://scenes/enemies/Boss.tscn")
-	print("=== SIM TTK boss (PV réels, difficulté MEDIUM, boucle 0) ===")
-	print("%-22s %6s %7s %9s %10s" % ["Boss (monde)", "PV", "gear×", "TTK méd.", "TTK éq.méd."])
-	for wi in range(7):
-		var b = scene.instantiate()
-		b.world_idx = wi
-		get_root().add_child(b)
-		await process_frame
-		var hp: int = b.max_health
-		var gear: float = GEAR_BY_WORLD[wi]
-		var ttk_base: float = hp / DPS_MED
-		var ttk_gear: float = hp / (DPS_MED * gear)
-		print("%-22s %6d %7.1f %8.0fs %9.0fs" % [b.boss_name + " (" + str(wi + 1) + ")", hp, gear, ttk_base, ttk_gear])
-		b.queue_free()
-		await process_frame
-	print("\n-- Boss FINAL (monde 7) par classe, équipé (×%.1f) --" % GEAR_BY_WORLD[6])
-	var bf = scene.instantiate(); bf.world_idx = 6; get_root().add_child(bf); await process_frame
-	var hpf: int = bf.max_health
-	for n in DPS.keys():
-		print("  %-10s TTK éq. = %4.0fs" % [n, hpf / (DPS[n] * GEAR_BY_WORLD[6])])
-	bf.queue_free()
-	print("\nNB : TTK = ESTIMATION (PV / DPS mesuré × équipement), hors esquive/mécaniques. Pas un combat joué.")
+	var names: Array = gd.CLASS_NAMES_FR
+	var scene = load("res://scenes/enemies/Boss.tscn")
+	for prof in ["nu", "equipe", "max"]:
+		print("\n=== durée (s) — profil %s — normal, solo ===" % prof)
+		var head := "%-22s %6s" % ["Boss", "PV"]
+		for n in names: head += " %9s" % n
+		print(head)
+		for wi in 7:
+			var b = scene.instantiate()
+			b.world_idx = wi
+			get_root().add_child(b)
+			b.set_physics_process(false)
+			var line := "%-22s %6d" % [b.boss_name, b.max_health]
+			for c in 6:
+				gd.selected_class = c
+				var p = load("res://scenes/Player.tscn").instantiate()
+				get_root().add_child(p)
+				p._apply_class_stats()
+				var base: float = p._class_damage
+				var crit: float = float(p.crit_chance)
+				var dmg := base
+				var mult := 1.0
+				match prof:
+					"equipe":
+						dmg += 3.0 * mini(8, int(wi * 1.2)) + 8.0 * int((wi + 1) / 3)
+						crit += 10.0 * float(wi >= 2) + 15.0 * float(wi >= 4)
+						mult = 1.0 + 0.06 * wi
+					"max":
+						dmg += 24.0 + 24.0
+						crit = 60.0
+						mult = 1.52
+				crit = minf(crit, gd.MAX_CRIT_PCT)
+				var hit: float = gd.soft_damage(base, dmg) * mult
+				var cd: float = [0.4, 0.2, 0.5, 0.4, 0.35, 0.4][c] * (0.75 if prof == "max" else 1.0)
+				var volley: float = 1.5 if c == 4 else 1.0
+				var ms: float = (1.0 + 2.0 * 0.45 * 2.0) if prof == "max" and c in [2, 4] else 1.0
+				line += " %8.0fs" % _fight(b, hit * volley * ms, crit, cd)
+				p.free()
+			print(line)
+			b.free()
+	print("\nNB : estimation (60 % du temps à frapper), le Créateur compte ses DEUX formes.")
 	quit()
+
+func _fight(b, hit: float, crit: float, cd: float) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var hp: float = b.max_health
+	var forms := 2 if b.world_idx == 5 else 1
+	var t := 0.0
+	var ph := 1
+	b._burst = 0.0
+	while t < 900.0:
+		t += cd
+		b._burst = maxf(0.0, b._burst - b.max_health * b._free_rate() * cd)
+		if rng.randf() > 0.6:
+			continue
+		var d := hit * (1.8 if rng.randf() * 100.0 < crit else 1.0)
+		if fposmod(t, 8.0) < 2.0:
+			d *= 1.25
+		if b.world_idx >= 5 and ph >= 2 and fposmod(t, 3.6) < 1.4:
+			d *= 0.4
+		hp -= b._tempered(int(d))
+		if ph < 3 and hp < b.max_health * (3 - ph) / 3.0:
+			ph += 1
+			t += 1.6
+		if hp <= 0.0:
+			forms -= 1
+			if forms <= 0:
+				return t
+			hp = b.max_health
+			ph = 1
+	return t

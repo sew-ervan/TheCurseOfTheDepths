@@ -168,6 +168,16 @@ func _wall_at(pos: Vector2) -> bool:
 func _proj_sync(pos: Vector2) -> void:
 	_net_pos = pos
 
+## Une cible n'est touchée qu'UNE fois par le même tir. (Avant : un trait perforant infligeait ses
+## dégâts à CHAQUE image passée dans la cible — une vingtaine de fois sur un boss.)
+var _hit_ids := {}
+func can_hit(target: Object) -> bool:
+	var id := target.get_instance_id()
+	if _hit_ids.has(id):
+		return false
+	_hit_ids[id] = true
+	return true
+
 ## Appelé par la cible touchée (résolveur : Room en solo, CoopWorld en coop).
 func on_hit() -> void:
 	_spawn_impact()

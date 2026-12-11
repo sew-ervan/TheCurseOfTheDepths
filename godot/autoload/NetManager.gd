@@ -247,13 +247,21 @@ func start_game() -> void:
 	if started:          # anti double-lancement : une session déjà démarrée ne se relance pas
 		return
 	session_seed = randi()
-	rpc("_do_start", session_seed, GameData.loop_count)
+	rpc("_do_start", session_seed, GameData.loop_count, int(GameData.difficulty))
 
 ## Le monde (loop_count) est imposé par l'HÔTE : avant, chaque poste générait le donjon depuis SA
 ## propre progression en mémoire -> même graine mais monde/échelle différents = désynchronisation.
 @rpc("authority", "reliable", "call_local")
-func _do_start(seed: int, loop: int = 0) -> void:
+func _do_start(seed: int, loop: int = 0, diff: int = -1) -> void:
 	session_seed = seed
+	# La DIFFICULTÉ entre dans la génération (nombre de salles) : sans elle, un invité réglé sur une
+	# autre difficulté que l'hôte construisait un AUTRE donjon à graine égale -> salles inexistantes,
+	# aucune porte, carte vide chez lui seulement (« une partie sur deux »).
+	if diff >= 0:
+		GameData.difficulty = clampi(diff, 0, 2)
+	GameData.daily_mode = false        # restes d'une partie solo : ils modifiaient ennemis/joueurs
+	GameData.daily_mods = []
+	GameData.run_omen = {}
 	GameData.loop_count = clampi(loop, 0, GameData.WORLD_COUNT * 50)   # borné (donnée réseau)
 	GameData.nightmare_mode = false
 	started = true

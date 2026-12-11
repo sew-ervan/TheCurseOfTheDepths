@@ -183,6 +183,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _font == null:
 		_font = get_theme_default_font()
+	_draw_room_fx()
 	if not p.is_empty():
 		_draw_player_panel()
 		_draw_actions()
@@ -560,3 +561,46 @@ func _dash_icon(c: Vector2, r: float, a := 1.0) -> void:
 		var o := Vector2(-r * 0.6 + i * r * 0.55, 0)
 		draw_polyline(PackedVector2Array([c + o + Vector2(-r * 0.25, -r * 0.6), c + o + Vector2(r * 0.3, 0), c + o + Vector2(-r * 0.25, r * 0.6)]),
 			Color(col.r, col.g, col.b, a * (0.45 + 0.27 * i)), maxf(2.0, r * 0.2))
+
+# ------------------------------------------------------------------ effet de salle (bonus / malus)
+## Liseré coloré aux bords de l'écran (vert = bénéfique, rouge = néfaste) + encart : icône, nom,
+## description, temps restant. Dessiné par le HUD -> identique en OG et en NEXT, solo et coop.
+func _draw_room_fx() -> void:
+	var gd = get_node_or_null("/root/GameData")
+	if gd == null or not gd.rfx.active():
+		return
+	var s := k()
+	var fx = gd.rfx
+	var en: bool = int(gd.language) == 1
+	var col: Color = fx.color()
+	var age: float = (Time.get_ticks_msec() - int(fx.started_ms)) / 1000.0
+	var pulse := 0.5 + 0.5 * sin(_t * 2.2)
+	var depth := 34.0 * s
+	var a0 := 0.16 + 0.07 * pulse + 0.3 * clampf(1.0 - age / 1.2, 0.0, 1.0)
+	var cin := Color(col.r, col.g, col.b, 0.0)
+	var cout := Color(col.r, col.g, col.b, a0)
+	for q in [[Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, depth), Vector2(0, depth)],
+			[Vector2(0, size.y), size, Vector2(size.x, size.y - depth), Vector2(0, size.y - depth)],
+			[Vector2.ZERO, Vector2(0, size.y), Vector2(depth, size.y), Vector2(depth, 0)],
+			[Vector2(size.x, 0), size, Vector2(size.x - depth, size.y), Vector2(size.x - depth, 0)]]:
+		draw_polygon(PackedVector2Array(q), PackedColorArray([cout, cout, cin, cin]))
+	if not boss.is_empty():
+		return
+	var head: String = fx.title(en)
+	var sub: String = fx.desc(en)
+	if fx.left > 0.0:
+		head += "  ·  %d s" % int(ceil(fx.left))
+	var fs1 := int(17 * s)
+	var fs2 := int(13 * s)
+	var w := maxf(_font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x) + 58 * s
+	var geo := boss_bar_rect()
+	var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, geo.position.y - 22 * s), Vector2(w, 44 * s))
+	_frame(r, _bg(), Color(col.r, col.g, col.b, 0.85), 2.0)
+	# icône : flèche montante (bonus) / descendante (malus) — lisible sans la couleur
+	var c := r.position + Vector2(24 * s, 22 * s)
+	var d := -1.0 if fx.good() else 1.0
+	var rr := 11.0 * s
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, rr * d), c + Vector2(-rr, 0), c + Vector2(rr, 0)]), col)
+	draw_rect(Rect2(c + Vector2(-rr * 0.4, -rr if d > 0.0 else 0.0), Vector2(rr * 0.8, rr)), col)
+	_text(r.position + Vector2(46 * s, 18 * s), head, fs1, col.lightened(0.25), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+	_text(r.position + Vector2(46 * s, 36 * s), sub, fs2, C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 3)

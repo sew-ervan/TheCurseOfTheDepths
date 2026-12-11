@@ -44,6 +44,7 @@ signal session_ended   # fin de partie coop (victoire) -> Main revient au menu
 
 func _ready() -> void:
 	add_to_group("coop_world")
+	preload("res://scripts/coop/CoopLoading.gd").attach(self)   # rien n'est montré tant que le monde n'est pas prêt
 	NetManager.peer_dropped.connect(_on_peer_dropped)
 	_generate_world()
 	_build_arena()
@@ -332,7 +333,7 @@ func _spawn_enemies() -> void:
 			$EnemySpawner.spawn({
 				"t": pool[randi() % pool.size()], "id": eid,
 				"x": ox + randf_range(250, s.x - 250), "y": randf_range(250, s.y - 250),
-				"el": _world_idx >= 1 and randf() < elite_chance,
+				"el": _world_idx >= 1 and randf() < elite_chance, "hp": GameData.coop_enemy_hp(1),
 			})
 			eid += 1
 
@@ -340,6 +341,7 @@ func _make_enemy(data: Dictionary) -> Node:
 	var e := ENEMY_SCENE.instantiate()
 	e.enemy_type = data.t
 	e.elite = data.get("el", false)
+	e.hp_scale = data.get("hp", 1.0)
 	e.name = "e%d" % data.id
 	e.position = Vector2(data.x, data.y)
 	if data.has("h"):                            # salle propriétaire héritée (invocations, P1)
@@ -467,6 +469,8 @@ func _physics_process(delta: float) -> void:
 		var consumed := false
 		for e in enemies:
 			if e.get_bounds().has_point(proj.global_position):
+				if not proj.can_hit(e):
+					continue
 				e.take_damage(proj.damage, proj.direction * 200.0, proj.crit)
 				proj.on_hit()
 				consumed = true
@@ -736,13 +740,18 @@ func net_boss_begin() -> void:
 func _spawn_boss() -> void:
 	var o := GameData.room_origin(_n)
 	var b = $BossSpawner.spawn({"w": GameData.current_world(),
-		"x": o.x + GameData.ROOM_SIZE.x * 0.5, "y": 350.0})
+		"x": o.x + GameData.ROOM_SIZE.x * 0.5, "y": 350.0, "hp": GameData.coop_boss_hp(_n)})
 	if b:
+		b.phase_reward.connect(func(_p):
+			for p in get_tree().get_nodes_in_group("players"):
+				if not p.is_downed:
+					_to_owner(p, "net_heal", [25]))
 		b.died.connect(func(_pos): _on_boss_dead())
 
 func _make_boss(data: Dictionary) -> Node:
 	var b := (load("res://scenes/enemies/Boss.tscn") as PackedScene).instantiate()
 	b.world_idx = data.w
+	b.hp_scale = data.get("hp", 1.0)
 	b.name = "boss"
 	b.position = Vector2(data.x, data.y)
 	return b
@@ -793,8 +802,12 @@ func _wait_clients_ready() -> void:
 				missing.append(int(id))
 		if missing.is_empty():
 			break
-		if Time.get_ticks_msec() - t0 > 12000:
-			GameData.launch_step("Coop : clients non prêts après 12 s -> lancement quand même", str(missing))
+		if Time.get_ticks_msec() - t0 > 30000:
+			# Un poste muet après 30 s n'a pas chargé la partie : lancer sans lui le laissait à vie dans
+			# une carte vide (apparitions perdues). On le détache proprement (il revient à son menu).
+			GameData.launch_step("Coop : poste(s) non prêts après 30 s -> déconnectés", str(missing))
+			for id in missing:
+				multiplayer.multiplayer_peer.disconnect_peer(int(id))
 			break
 		await get_tree().create_timer(0.1).timeout
 	_host_started = true
