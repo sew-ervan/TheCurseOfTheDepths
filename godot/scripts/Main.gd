@@ -156,6 +156,9 @@ func _ready() -> void:
 	next_stage.main = self
 	add_child(next_stage)
 	_nav.fallback = _nav_fallback
+	var cursor = preload("res://scripts/ui/CursorGuard.gd").new()
+	cursor.main = self
+	add_child(cursor)
 	_show_menu()
 
 const NEXT_STAGE_SCRIPT := preload("res://scripts/next/NextStage.gd")
@@ -2328,6 +2331,8 @@ func _menu_action(label: String, cb: Callable) -> Control:
 const ACTION_LABEL := {
 	"move_up": "up", "move_down": "down", "move_left": "left", "move_right": "right",
 	"dash": "dash_lbl", "interact": "interact_lbl", "active_item": "item_lbl", "weapon_next": "weapon_next",
+	"aim_up": "aim_up", "aim_down": "aim_down", "aim_left": "aim_left", "aim_right": "aim_right",
+	"attack": "attack_lbl", "shoot": "shoot_lbl", "block": "block_lbl", "bomb": "bomb_lbl", "inventory": "inv_lbl",
 }
 var _rebinding := ""            # action en cours de remap CLAVIER
 var _rebinding_joy := ""        # action en cours de remap MANETTE

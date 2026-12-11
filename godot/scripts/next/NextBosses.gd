@@ -434,3 +434,125 @@ static func _shadow(a) -> void:
 	Kit.cape(a, r.back, night2, 1.5, 2.2)
 	a._rune = a._part(a, a._torus_flat(1.8, 1.95), glow, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
 	a._dome = a._make_dome(Color(0.6, 0.2, 1.0), 2.7, 2.2)
+
+## FORMES ÉVOLUÉES (monde 4 et plus) : ce qui change sur le modèle à chaque transformation.
+static func evolve(a, w: int, form: int) -> void:
+	var t: Node3D = a._torso if a._torso != null else a._body
+	var h: float = a._height
+	var tint := [Color(0.35, 0.12, 0.08), Color(1.0, 0.45, 0.1)]          # [chair, lueur]
+	match w:
+		3: tint = [Color(0.16, 0.12, 0.12), Color(1.0, 0.42, 0.08)]
+		4: tint = [Color(0.75, 0.35, 0.6), Color(1.0, 0.8, 0.55)]
+		5: tint = [Color(1.0, 0.62, 0.95), Color(1.0, 0.4, 0.9)] if form == 2 else [Color(0.22, 0.08, 0.1), Color(1.0, 0.22, 0.14)]
+		6: tint = [Color(0.12, 0.04, 0.2), Color(0.8, 0.35, 1.0)] if form == 2 else [Color(0.04, 0.01, 0.03), Color(1.0, 0.12, 0.3)]
+		7: tint = [Color(0.4, 0.05, 0.25), Color(1.0, 0.25, 0.6)] if form == 2 else [Color(0.07, 0.01, 0.02), Color(1.0, 0.16, 0.12)]
+	var flesh: Color = tint[0]
+	var glowc: Color = tint[1]
+	a._recolor(func(m: StandardMaterial3D):
+		var lit := m.emission_enabled and m.emission_energy_multiplier >= 1.0
+		m.albedo_color = m.albedo_color.lerp(flesh, 0.55)
+		if lit:
+			m.emission = m.emission.lerp(glowc, 0.8)
+			m.emission_energy_multiplier *= 1.25
+		else:
+			m.emission_enabled = true
+			m.emission = glowc
+			m.emission_energy_multiplier = 0.12)
+	a._aura_col = glowc
+	if a._aura:
+		a._aura.color = glowc
+	var lava: Material = a._emissive(glowc, 2.6)
+	var hard: Material = a._mat(flesh.darkened(0.2), 0.4, 0.4, true, "metal")
+	match w:
+		3:     # GOLEM : la carapace éclate, pics de lave dans le dos, poings en fusion, course penchée
+			a._hunch = 0.3
+			a._heavy = false
+			for i in 9:
+				var k := -1.0 if i % 2 == 0 else 1.0
+				a._part(t, a._cyl(0.0, 0.2, 1.1 + 0.15 * (i % 3), 5), lava if i % 3 == 0 else hard, Vector3(0.22 * k * (1 + i % 4), 1.2 - 0.14 * i + 0.3, -0.75), Vector3(-1.1, 0, -0.25 * k))
+			for el in a._elbows:
+				a._part(el, a._sphere(0.62), a._halo_mat(glowc), Vector3(0, -0.92, 0.05))
+				for i in 3:
+					a._part(el, a._cyl(0.0, 0.12, 0.5, 5), lava, Vector3(-0.28 + 0.28 * i, -0.9, 0.62), Vector3(PI / 2, 0, 0))
+			_crown(a, a._head, lava, 0.42, 7, 0.55, 0.3)
+		4:     # AETHERAX : supernova — cœur stellaire, quatre ailes de lumière, troisième anneau
+			a._part(t, a._sphere(0.5), lava, Vector3(0, 1.1, 0.35))
+			a._part(t, a._sphere(0.78), a._halo_mat(glowc), Vector3(0, 1.1, 0.35))
+			for k in [-1.0, 1.0]:
+				for j in 2:
+					_light_wing(a, t, Vector3(0.3 * k, 1.5 - 0.6 * j, -0.3), k, 2.0 - 0.5 * j, lava, 0.35 - 0.6 * j)
+			_orbit_ring(a, 2.0, 2.5, lava, 6, 0.9)
+			_crown(a, a._head, lava, 0.34, 8, 0.6, 0.25)
+		5:
+			if form == 2:   # CRÉATEUR, forme finale : seconde auréole, éclats de monde en orbite
+				_orbit_ring(a, 2.0, 2.2, lava, 8, 0.35)
+				_crown(a, a._head, lava, 0.3, 9, 0.5, 0.3)
+			else:           # dieu déchu : le masque se fend, ailes noires, il pose pied, courbé
+				a._hunch = 0.35
+				a._hover = false
+				for k in [-1.0, 1.0]:
+					for j in 3:
+						_light_wing(a, t, Vector3(0.25 * k, 1.1 - 0.35 * j, -0.35), k, 2.4 - 0.5 * j, hard, 0.6 - 0.7 * j)
+					a._part(a._head, a._cyl(0.0, 0.1, 0.8, 5), hard, Vector3(0.22 * k, 0.4, 0), Vector3(-0.3, 0, -0.5 * k))
+				a._part(a._head, a._box(Vector3(0.05, 0.5, 0.1)), lava, Vector3(0.04, 0.02, 0.26), Vector3(0, 0, 0.2))
+				a._part(t, a._sphere(0.3), lava, Vector3(0, 0.6, 0.35))
+		6:
+			if form == 2:   # OMBRE : éclipse — ailes de nuit, disque ardent
+				for k in [-1.0, 1.0]:
+					for j in 2:
+						_light_wing(a, t, Vector3(0.35 * k, 1.1 - 0.4 * j, -0.35), k, 2.6 - 0.7 * j, hard, 0.45 - 0.8 * j)
+				_crown(a, a._head, lava, 0.3, 6, 0.7, 0.25)
+			else:           # fin de toute lumière : quatre bras d'ombre, yeux partout, cœur rouge
+				a._hunch = 0.42
+				for k in [-1.0, 1.0]:
+					for j in 2:
+						var arm: Node3D = a._pivot(t, Vector3(0.55 * k, 0.9 - 0.4 * j, -0.2))
+						Kit.bone_between(a, arm, Vector3.ZERO, Vector3(1.0 * k, 0.5 - 0.5 * j, 0.2), 0.16, hard)
+						Kit.bone_between(a, arm, Vector3(1.0 * k, 0.5 - 0.5 * j, 0.2), Vector3(1.5 * k, 0.1 - 0.6 * j, 0.9), 0.11, hard)
+						for c in 3:
+							Kit.bone_between(a, arm, Vector3(1.5 * k, 0.1 - 0.6 * j, 0.9), Vector3((1.5 + 0.18 * (c - 1)) * k, -0.35 - 0.6 * j, 1.35), 0.07, lava)
+						a._capes.append(arm)
+				for i in 8:
+					a._part(t, a._sphere(0.07), a._eye_mat, Vector3(sin(i * 2.4) * 0.4, 0.15 + 0.12 * i, 0.42))
+				_orbit_ring(a, 2.2, 2.6, lava, 10, 1.1)
+		_:
+			if form == 2:   # REFLET : cornes, éclats de miroir en orbite
+				for k in [-1.0, 1.0]:
+					a._part(a._head, a._cyl(0.0, 0.07, 0.5, 6), hard, Vector3(0.16 * k, 0.26, 0), Vector3(-0.4, 0, -0.5 * k))
+				_orbit_ring(a, h * 0.6, 1.0, lava, 7, 0.25)
+			else:           # ce que tu deviendras : ailes brisées, couronne de ronces, dos voûté, en lévitation
+				a._hunch = 0.3
+				a._hover = true
+				for k in [-1.0, 1.0]:
+					for j in 3:
+						_light_wing(a, t, Vector3(0.14 * k, 0.5 - 0.14 * j, -0.2), k, 1.5 - 0.3 * j, hard if j % 2 == 0 else lava, 0.75 - 0.6 * j)
+				_crown(a, a._head, lava, 0.22, 8, 0.4, 0.2)
+				a._part(t, a._sphere(0.13), lava, Vector3(0, 0.3, 0.22))
+				_orbit_ring(a, h * 0.9, 1.4, lava, 9, 0.6)
+	if a._rune:
+		a._rune.scale *= Vector3(1.25, 1.0, 1.25)
+
+static func _crown(a, head: Node3D, m: Material, r: float, n: int, len: float, y: float) -> void:
+	for i in n:
+		var an := TAU * i / n
+		a._part(head, a._cyl(0.0, 0.07 * len / 0.5, len * (1.0 if i % 2 == 0 else 0.65), 5), m, Vector3(sin(an) * r, y + len * 0.4, cos(an) * r), Vector3(cos(an) * 0.3, 0, -sin(an) * 0.3))
+
+## Aile de lames : cinq plumes rayonnantes sur un pivot qui bat (NextActor._wings).
+static func _light_wing(a, parent: Node3D, at: Vector3, k: float, span: float, m: Material, lift: float) -> void:
+	var w: Node3D = a._pivot(parent, at)
+	for i in 5:
+		var an := lift + 0.5 - 0.26 * i
+		var l := span * (1.0 - 0.11 * i)
+		a._part(w, a._prism(Vector3(0.2, l, 0.05)), m, Vector3(cos(an) * k, sin(an), -0.12) * l * 0.5, Vector3(0, 0, k * (an - PI * 0.5)))
+	if k < 0.0:                    # gauches d'abord : NextActor déduit le côté de l'ordre
+		a._wings.insert(0, w)
+	else:
+		a._wings.append(w)
+
+static func _orbit_ring(a, y: float, r: float, m: Material, n: int, tilt: float) -> void:
+	var ring: Node3D = a._pivot(a, Vector3(0, y, 0))
+	ring.rotation = Vector3(tilt, 0, tilt * 0.5)
+	for i in n:
+		var an := TAU * i / n
+		a._part(ring, a._cyl(0.0, 0.13, 0.55, 4), m, Vector3(sin(an), 0, cos(an)) * r, Vector3(an, 0, an * 2.0))
+	a._orbits.append(ring)

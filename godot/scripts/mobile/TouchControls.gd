@@ -23,6 +23,7 @@ const DEFAULTS := {
 	"item": Vector2(0.82, 0.50),
 	"bomb": Vector2(0.94, 0.52),
 	"weapon": Vector2(0.94, 0.34),
+	"block": Vector2(0.62, 0.70),
 	"interact": Vector2(0.58, 0.86),
 	"pause": Vector2(0.96, 0.08),
 	"map": Vector2(0.89, 0.08),
@@ -30,10 +31,10 @@ const DEFAULTS := {
 }
 # Diamètre de chaque commande en millimètres physiques (≥ 9 mm = cible tactile confortable).
 const SIZE_MM := {
-	"stick": 24.0, "attack": 17.0, "shoot": 12.5, "dash": 11.0, "item": 11.0, "bomb": 10.0, "weapon": 10.0,
+	"stick": 24.0, "attack": 17.0, "shoot": 12.5, "dash": 11.0, "item": 11.0, "bomb": 10.0, "weapon": 10.0, "block": 12.0,
 	"interact": 11.0, "pause": 8.5, "map": 8.5, "inv": 8.5,
 }
-const ACTION := {"dash": "dash", "item": "active_item", "bomb": "bomb", "weapon": "weapon_next", "interact": "interact",
+const ACTION := {"dash": "dash", "item": "active_item", "bomb": "bomb", "weapon": "weapon_next", "block": "block", "interact": "interact",
 	"pause": "pause", "map": "map", "inv": "inventory"}
 const STICK_ZONE_X := 0.45      # moitié gauche (hors bandeau du haut) = zone du joystick flottant
 const STICK_DEAD := 0.18
@@ -136,6 +137,8 @@ func _shown(id: String) -> bool:
 	match id:
 		"shoot":
 			return p != null and bool(p.get("has_ranged"))
+		"block":
+			return p != null and int(p.get("shield_id")) != 0
 		"item":
 			return p != null and int(p.get("active_item")) != 0
 		"bomb":
@@ -344,6 +347,9 @@ func _draw_icon(id: String, c: Vector2, s: float, col: Color) -> void:
 			_canvas.draw_line(c + Vector2(-s, 0), c + Vector2(s, 0), col, 3.0)
 			_canvas.draw_line(c + Vector2(s, 0), c + Vector2(s * 0.45, -s * 0.45), col, 3.0)
 			_canvas.draw_line(c + Vector2(s, 0), c + Vector2(s * 0.45, s * 0.45), col, 3.0)
+		"block":        # écu
+			_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.75, -s * 0.8), c + Vector2(s * 0.75, -s * 0.8),
+				c + Vector2(s * 0.7, s * 0.1), c + Vector2(0, s), c + Vector2(-s * 0.7, s * 0.1)]), col)
 		"dash":         # double chevron
 			for o in [-0.45, 0.25]:
 				_canvas.draw_polyline(PackedVector2Array([c + Vector2(s * o, -s * 0.7),

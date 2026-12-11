@@ -47,7 +47,7 @@ func _initialize() -> void:
 	for k in stage._actors:
 		var a = stage._actors[k]
 		if is_instance_valid(a) and a.kind == "player" and not a.is_queued_for_deletion():
-			hero_cls = int(a.get_meta("cls", -1)) / 10   # classe x 10 + arme
+			hero_cls = int(a.get_meta("cls", -1)) / 1000   # classe x 1000 + arme x 10 + bouclier
 	_check("changement de classe : héros 3D reconstruit (classe %d)" % hero_cls, hero_cls == new_cls)
 	# Porte proche -> halo renforcé.
 	hub._player.global_position = hub._door_rect.get_center()

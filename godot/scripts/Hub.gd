@@ -589,7 +589,7 @@ func _forge_card(title: String, lines: Array, cost_text: String, action_text: St
 # --- Catégorie : Armes (maîtrise permanente par type) ---
 func _forge_cat_weapons() -> void:
 	var cap := GameData.weapon_mastery_cap()
-	for wt in GameData.WEAPON_IDS:
+	for wt in GameData.forge_weapons():
 		var w := int(wt)
 		var lvl := GameData.weapon_mastery_level(w)
 		var maxed := GameData.weapon_mastery_maxed(w)
@@ -616,7 +616,7 @@ func _forge_cat_reforge() -> void:
 		_forge_lock_note(GameData.L("forge_locked_tier") % GameData.forge_tier_label(1))
 		return
 	var c := GameData.reforge_cost(0)
-	for wt in GameData.WEAPON_IDS:
+	for wt in GameData.forge_weapons():
 		var w := int(wt)
 		var lines := [GameData.L("forge_rune_cur") % GameData.rune_label(GameData.weapon_rune_id(w))]
 		var state := 0 if GameData.can_reforge(w) else 1
@@ -626,21 +626,23 @@ func _forge_cat_reforge() -> void:
 
 # --- Catégorie : Stats (bonus permanents, or) ---
 func _forge_cat_upgrades() -> void:
-	for key in ["health", "damage", "armor", "speed"]:
+	for key in ["health", "damage", "armor", "speed", "guard"]:
 		var k := String(key)
 		var lvl := int(GameData.meta_upgrades[k])
-		var per := int(GameData.UPGRADE_DEFS[k]["per"])
-		var mx := int(GameData.UPGRADE_DEFS[k].get("max", 99))
+		var mx := GameData.upgrade_cap()
 		var at_max := GameData.upgrade_at_max(k)
 		var cost := GameData.upgrade_cost(k)
 		var lines := [
 			"%s %d / %d" % [GameData.L("level"), mini(lvl, mx), mx],
-			("%s +%d  (MAX)" % [GameData.L("forge_cur"), mini(lvl, mx) * per]) if at_max
-				else ("%s +%d  →  %s +%d" % [GameData.L("forge_cur"), lvl * per, GameData.L("forge_next"), (lvl + 1) * per]),
+			("%s +%d  (MAX)" % [GameData.L("forge_cur"), GameData.meta_bonus(k)]) if at_max
+				else ("%s +%d  →  %s +%d" % [GameData.L("forge_cur"), GameData.meta_bonus(k), GameData.L("forge_next"), GameData.upgrade_bonus_at(k, lvl + 1)]),
 		]
+		if at_max:
+			lines.append(GameData.L("upgrade_cap_hint") % (mx + GameData.UPGRADE_STEP))
 		# État : 2 = indisponible (plafond atteint), 1 = or insuffisant, 0 = achetable.
-		var state := 2 if at_max else (0 if GameData.meta_gold >= cost else 1)
-		var cost_text := "MAX" if at_max else "%d %s" % [cost, GameData.L("gold")]
+		var state := 2 if at_max else (0 if GameData.can_buy_upgrade(k) else 1)
+		var sh := GameData.upgrade_shards(k)
+		var cost_text := "MAX" if at_max else ("%d %s" % [cost, GameData.L("gold")] if sh == 0 else GameData.L("forge_cost") % [cost, sh])
 		_forge_card(GameData.upgrade_label(k), lines, cost_text, GameData.L("forge_buy"), state, _forge_cat_color(2),
 			func() -> bool: return GameData.buy_upgrade(k))
 

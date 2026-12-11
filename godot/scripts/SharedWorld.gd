@@ -648,6 +648,10 @@ func _finish_room(combat: bool) -> void:
 			_room_event = ""
 
 func _grant_team_relic() -> void:
+	# Salle au trésor, défi… : chaque joueur a aussi une chance de trouver une pièce d'équipement.
+	if randf() < 0.45:
+		for p in get_tree().get_nodes_in_group("players"):
+			_to_owner(p, "net_find_gear", [])
 	var id := GameData.random_relic()
 	for p in get_tree().get_nodes_in_group("players"):
 		_to_owner(p, "net_grant_relic", [id])
@@ -774,6 +778,9 @@ func _make_projectile(data: Dictionary) -> Node:
 	p.is_poison = data.get("poison", false)
 	p.arrow = data.get("arrow", false)
 	p.crit = data.get("crit", false)
+	var wp: int = int(data.get("wp", 0))
+	p.set_meta("wpn", wp)                       # apparence du tir
+	p.piercing = wp in [4, 7, 9]
 	if data.has("st"):
 		p.set_meta("boss_style", int(data.st))   # visuel NEXT uniquement (jamais lu par la simulation)
 	return p
@@ -789,7 +796,7 @@ func _make_boss(data: Dictionary) -> Node:
 
 # ------------------------------------------------------------------ projectiles (hôte)
 @rpc("any_peer", "reliable")
-func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounces: int, owner_id: int, arrow: bool = false, crit: bool = false) -> void:
+func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounces: int, owner_id: int, arrow: bool = false, crit: bool = false, wpn: int = 0) -> void:
 	if not multiplayer.is_server():
 		return
 	# Anti-triche (Phase 3) : détecte les valeurs forgées (hors plage) et l'usurpation
@@ -806,6 +813,7 @@ func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounce
 		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
 		"spd": clampf(spd, 0.0, 2000.0), "dmg": clampi(dmg, 0, 500),
 		"b": clampi(bounces, 0, 8), "o": owner_id, "fp": true, "poison": false, "arrow": arrow, "crit": crit,
+		"wp": clampi(wpn, 0, 9),
 	})
 
 ## `style` : étiquette PUREMENT visuelle du tir de boss (rendu NEXT ; -1 = aucune), transmise aux clients.
@@ -1007,7 +1015,7 @@ func _update_boss_bar() -> void:
 	if boss and is_instance_valid(boss) and _room_type == WorldGenerator.RoomType.BOSS:
 		_hud.set_boss({"name": str(boss.get("boss_name")) if boss.get("boss_name") != null else "", "hp": int(boss.health),
 			"max": int(boss.max_health), "phase": _boss_phase_of(boss),
-			"enraged": bool(boss.get("_enraged"))})
+			"enraged": bool(boss.get("_enraged")), "form": boss.form, "forms": boss.form_count()})
 	else:
 		_hud.set_boss({})
 
@@ -1136,6 +1144,8 @@ func _peer_ping(id: int) -> int:
 ## Phase du boss lisible sur TOUS les postes : `phase` n'est calculée que chez l'hôte (take_damage) ;
 ## les PV, eux, sont répliqués et les seuils sont fixes (2/3 et 1/3) -> même phase partout.
 func _boss_phase_of(boss: Node) -> int:
+	if boss.form_count() > 1:
+		return int(boss.form)
 	var mx := maxf(1.0, float(boss.max_health))
 	var by_hp := 1 + (1 if float(boss.health) < mx * 2.0 / 3.0 else 0) + (1 if float(boss.health) < mx / 3.0 else 0)
 	var ph = boss.get("phase")

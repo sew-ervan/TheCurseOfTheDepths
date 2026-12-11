@@ -46,6 +46,7 @@ func _ready() -> void:
 	if GameData.nightmare_mode:
 		_world = _nightmare_map()      # arène nocturne unique : Le Reflet
 	else:
+		_gen.legacy_boss = not GameData.pending_run.is_empty() and int(GameData.pending_run.get("gen", 1)) < 2
 		_world = _gen.generate_world(GameData.current_world(), GameData.difficulty, GameData.run_seed)
 	_player = PLAYER_SCENE.instantiate()
 	add_child(_player)
@@ -267,10 +268,12 @@ func _save_run() -> void:
 	GameData.save_run({
 		"loop": GameData.loop_count, "difficulty": int(GameData.difficulty),
 		"class": int(GameData.selected_class), "seed": GameData.run_seed,
+		"gen": 1 if _gen.legacy_boss else 2,      # version de la génération (reprise : même carte)
 		"grid_x": _grid.x, "grid_y": _grid.y,
 		"cleared": cleared, "visited": visited,
 		"player_hp": _player.health, "player_gold": _player.gold, "player_keys": _player.keys,
-		"player_weapon": _player.weapon_type, "player_weapons": _player.weapons.duplicate(), "player_item": _player.active_item,
+		"player_weapon": _player.weapon_type, "player_weapons": _player.weapons.duplicate(),
+		"player_shields": _player.shields.duplicate(), "player_shield": _player.shield_id, "player_item": _player.active_item,
 		# Stuff de run (avant : perdu à la reprise — reliques et bombes non sauvegardées).
 		"player_relics": _player.relics.duplicate(), "player_bombs": _player.bombs,
 		"curse_taint": GameData.curse_taint,   # #11 : corruption du monde en cours (sinon remise à 0 à la reprise)
@@ -689,6 +692,7 @@ func capture_loadout() -> void:
 		"relics": _player.relics.duplicate(),
 		"weapon": _player.weapon_type,
 		"weapons": _player.weapons.duplicate(),
+		"shields": _player.shields.duplicate(), "shield": _player.shield_id,
 		"item": _player.active_item,
 		"bombs": _player.bombs,
 		"gold": _player.gold,
@@ -982,7 +986,7 @@ func _update_boss_bar() -> void:
 	var boss = _room.get_active_boss() if _room.has_method("get_active_boss") else null
 	if boss and is_instance_valid(boss):
 		_hud.set_boss({"name": str(boss.boss_name), "hp": int(boss.health), "max": int(boss.max_health),
-			"phase": int(boss.phase), "enraged": bool(boss.get("_enraged"))})
+			"phase": int(boss.phase), "enraged": bool(boss.get("_enraged")), "form": boss.form, "forms": boss.form_count()})
 	else:
 		_hud.set_boss({})
 
@@ -1119,8 +1123,15 @@ func _bdlg_cancel(close := true) -> void:
 		GameData.hide_letterbox(_dlg_letterbox)
 		_dlg_letterbox = null
 
+var _gear_given := false
 func _on_boss_killed(_pos: Vector2 = Vector2.ZERO) -> void:
 	_bdlg_cancel(true)
+	# Boss vaincu en NG+ : équipement garanti tant qu'il en reste à découvrir.
+	if GameData.ngplus_tier() > 0 and not GameData.nightmare_mode and not _gear_given:
+		_gear_given = true
+		get_tree().create_timer(2.5).timeout.connect(func() -> void:
+			if _player != null and is_instance_valid(_player) and not _player.is_dead:
+				_give_gear())
 	if _toast_label != null and is_instance_valid(_toast_label):
 		_toast_label.visible = false        # provocation du Reflet affichée en bandeau
 
@@ -1232,17 +1243,12 @@ func _open_chest(info: Dictionary = {}) -> void:
 		var relic := GameData.random_relic(_player.relics, _player.capped_relics())
 		_player.grant_relic(relic)
 		_relic_popup(relic)
-	elif r < 70:
-		# Une arme PAS ENCORE possédée ; si on les a toutes, une relique à la place.
-		var pool := [Player.Weapon.SHOTGUN, Player.Weapon.LASER, Player.Weapon.BOOMERANG, Player.Weapon.PIERCER].filter(func(x): return not x in _player.weapons)
-		if pool.is_empty():
+	elif r < 72:
+		# Arme ou bouclier PAS ENCORE possédé ; si on a tout, une relique à la place.
+		if not _give_gear():
 			var rel := GameData.random_relic(_player.relics, _player.capped_relics())
 			_player.grant_relic(rel)
 			_relic_popup(rel)
-		else:
-			var w: int = pool[randi() % pool.size()]
-			_player.set_weapon_type(w)
-			_toast(GameData.L("chest_weapon") + "(" + GameData.weapon_name(w) + ")  —  " + GameData.L("weapon_hint") % GameData.prompt_key("weapon_next"))
 	elif r < 90:
 		var it: int = [Player.ActiveItem.MEDKIT, Player.ActiveItem.SHIELD, Player.ActiveItem.OVERDRIVE, Player.ActiveItem.BLINK][randi() % 4]
 		_player.set_active_item(it)
@@ -1251,6 +1257,21 @@ func _open_chest(info: Dictionary = {}) -> void:
 		_player.heal(20)
 		_toast(GameData.L("chest_gold_heal"))
 	_refresh_hud()
+
+## Pièce d'équipement tirée au sort selon la boucle et le monde (cf. Arsenal). Faux si tout est déjà là.
+func _give_gear() -> bool:
+	var g: Dictionary = Player.ARS.pick(Player.ARS.pool(_player.weapons, _player.shields, GameData.ngplus_tier(), GameData.current_world()))
+	if g.is_empty():
+		return false
+	if g.kind == "weapon":
+		_player.set_weapon_type(int(g.id))
+		_toast("%s (%s · %s)  —  %s" % [GameData.L("chest_weapon"), GameData.weapon_name(g.id), GameData.rarity_name(Player.ARS.rarity(g.id)),
+			GameData.L("weapon_hint") % GameData.prompt_key("weapon_next")])
+	else:
+		_player.obtain_shield(int(g.id))
+		_toast("%s%s (%s)  —  %s" % [GameData.L("chest_shield"), GameData.shield_name(g.id), GameData.rarity_name(Player.ARS.rarity(g.id, true)), GameData.prompt_key("block")])
+	GameData.play_sfx("sfx_powerup", -2.0)
+	return true
 
 # ------------------------------------------------------------------ boutique
 func _open_shop() -> void:
@@ -1269,6 +1290,19 @@ func _open_shop() -> void:
 		{"label": GameData.L("shop_item") + GameData.L("item_blink"), "cost": 50, "tip": GameData.item_desc(Player.ActiveItem.BLINK), "cb": func(): _player.set_active_item(Player.ActiveItem.BLINK)},
 		{"label": GameData.L("shop_bombs"), "cost": 25, "tip": GameData.L("shop_bombs"), "cb": func(): _player.bombs += 3},
 	]
+	# Équipement de la boucle : le marchand propose jusqu'à trois pièces que l'on n'a pas encore.
+	var extra: Array = Player.ARS.pool(_player.weapons, _player.shields, GameData.ngplus_tier(), GameData.current_world()) \
+		.filter(func(e): return e.kind == "shield" or int(e.id) > 4)
+	extra.shuffle()
+	for e in extra.slice(0, 3):
+		var gid: int = int(e.id)
+		var rar: int = Player.ARS.rarity(gid, e.kind == "shield")
+		if e.kind == "shield":
+			items.append({"label": "%s%s (%s)" % [GameData.L("shop_shield"), GameData.shield_name(gid), GameData.rarity_name(rar)], "cost": 55 + 35 * rar,
+				"shd": gid, "tip": GameData.shield_desc(gid), "cb": func(): _player.obtain_shield(gid)})
+		else:
+			items.append({"label": "%s%s (%s)" % [GameData.L("shop_weapon"), GameData.weapon_name(gid), GameData.rarity_name(rar)], "cost": 60 + 45 * rar,
+				"wpn": gid, "tip": GameData.weapon_desc(gid), "cb": func(): _player.set_weapon_type(gid)})
 	# Modificateur NG+ « Cupidité » : prix majorés.
 	if GameData.has_ng_mod("greed"):
 		for it in items:
@@ -1296,10 +1330,13 @@ func _open_shop() -> void:
 			if int(it.get("wpn", 0)) in _player.weapons:
 				_player.equip_weapon(int(it.wpn))          # déjà possédée : équipée, jamais repayée
 				_toast(it.label)
+			elif int(it.get("shd", 0)) in _player.shields:
+				_player.equip_shield(int(it.shd))
+				_toast(it.label)
 			elif _player.gold >= it.cost:
 				_player.add_gold(-it.cost)
 				it.cb.call()
-				if it.has("wpn"):
+				if it.has("wpn") or it.has("shd"):
 					b.text = "%s  (%s)" % [it.label, GameData.L("weapon_owned")]
 				title.text = "%s  —  %s : %d" % [GameData.L("merchant"), GameData.L("gold"), _player.gold]
 				_toast(GameData.L("bought") + it.label)

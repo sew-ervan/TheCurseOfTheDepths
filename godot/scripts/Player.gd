@@ -25,7 +25,8 @@ var _regen_t := 0.0
 var _relic_regen_t := 0.0            # relique « Ankh Régénérant » : régén lente indépendante
 
 # Armes (0 basic, 1 shotgun, 2 laser, 3 boomerang) & objet actif.
-enum Weapon { BASIC, SHOTGUN, LASER, BOOMERANG, PIERCER }
+enum Weapon { BASIC, SHOTGUN, LASER, BOOMERANG, PIERCER, REAPER, HAMMER, VOIDBOW, STARSTAFF, CURSEBLADE }
+const ARS := preload("res://scripts/Arsenal.gd")
 enum ActiveItem { NONE, MEDKIT, SHIELD, OVERDRIVE, BLINK }
 var weapon_type: int = Weapon.BASIC
 var weapons: Array = []          # armes trouvées pendant la run (on en change librement) ; 0 = arme de classe
@@ -72,8 +73,22 @@ var is_attacking := false
 var is_dashing := false
 var attack_id := 0                 # incrémenté à chaque coup (évite les multi-hits)
 var _last_move_dir := Vector2.RIGHT
-var _pad_mode := false               # dernier périphérique actif = manette (sinon souris/clavier)
-var _last_mouse_screen := Vector2.ZERO
+var aim_dir := Vector2.RIGHT         # direction des coups (touches / stick), jamais la souris
+var _aim_pad := false                # visée au stick droit en cours
+
+# --- BOUCLIER (équipement) : maintenir « block » ; couvre un arc devant soi, use l'endurance de garde.
+const PERFECT_WINDOW := 0.18         # parade parfaite : garde levée juste avant le coup
+var shields: Array = []              # boucliers possédés
+var shield_id := 0                   # bouclier équipé (0 = aucun)
+var blocking := false
+var guard := 0.0
+var _block_t := 0.0                  # temps depuis la levée de garde
+var _guard_wait := 0.0               # délai avant régénération
+var _guard_broken := 0.0             # garde brisée : impossible de bloquer
+var _riposte_t := 0.0                # parade parfaite : prochain coup critique
+var block_n := 0                     # compteur de parades (lu par l'animation et les effets)
+var block_kind := 0                  # dernière parade : 1 bloquée, 2 parfaite, 3 garde brisée
+var _shield_spr: Sprite2D
 var _shake_amp := 0.0                 # secousses d'écran (réglage gameplay)
 var _footprint_t := 0.0               # cadence des traces de pas (réglage gameplay)
 var _revive_ready := false            # déblocage « Amulette de renaissance » (solo, 1×/run)
@@ -205,6 +220,10 @@ func _ready() -> void:
 	_slash.z_index = 3
 	_slash.modulate = _class_tint
 	add_child(_slash)
+	_shield_spr = Sprite2D.new()      # bouclier visible en OG (en NEXT : vrai modèle 3D)
+	_shield_spr.z_index = 4
+	add_child(_shield_spr)
+	_refresh_shield_sprite()
 	_net_pos = global_position
 
 ## Familier : flotte autour du joueur ; en solo, frappe l'ennemi le plus proche.
@@ -282,6 +301,10 @@ func _apply_unlocks() -> void:
 		equip_weapon(0)
 		if int(l.get("weapon", 0)) != 0:
 			set_weapon_type(int(l.get("weapon", 0)))
+		for s in l.get("shields", []):
+			obtain_shield(int(s), false)
+		if int(l.get("shield", -1)) >= 0:
+			equip_shield(int(l.get("shield", 0)))
 		if int(l.get("item", 0)) != 0:
 			set_active_item(int(l.get("item", 0)))
 		bombs = maxi(bombs, int(l.get("bombs", bombs)))
@@ -343,6 +366,9 @@ func _apply_class_stats() -> void:
 			max_health = 170; damage = 21.0; speed = 172.0; max_armor = 14; crit_chance = 8
 			has_ranged = false
 	_class_ranged = has_ranged
+	# Le Guerrier commence TOUJOURS avec son écu ; changer de classe au campement le lui retire.
+	shields = []
+	shield_id = 0
 	_class_damage = damage        # référence de la courbe de dégâts (GameData.soft_damage)
 	# Bonus permanents du forgeron (méta-progression) + déblocage crit. En coop, ils sont PROPRES
 	# à chaque joueur : on lit les modificateurs TRANSMIS par le pair (via NetManager.peers),
@@ -372,6 +398,10 @@ func _apply_class_stats() -> void:
 	speed = minf(speed, GameData.MAX_PLAYER_SPEED)
 	health = max_health
 	armor = max_armor
+	if player_class == GameData.PlayerClass.KNIGHT:
+		obtain_shield(1)
+	else:
+		_refresh_shield_sprite()
 
 func _setup_sprite() -> void:
 	# Texture de classe (dédiée si présente) via le helper partagé (cf. GameData).
@@ -465,7 +495,8 @@ func _physics_process(delta: float) -> void:
 		if carried_by == 0:
 			velocity = Vector2.ZERO
 			move_and_slide()
-			_net_sync.rpc(global_position, facing_left, _frame, false, attack_id, melee_rect, swing_dmg, swing_crit)
+			_net_sync.rpc(global_position, facing_left, _frame, false, attack_id, melee_rect, swing_dmg, swing_crit,
+				aim_dir, shield_id, block_n, block_kind, weapon_type)
 		return
 
 	_tick_timers(delta)
@@ -474,8 +505,9 @@ func _physics_process(delta: float) -> void:
 	if moving:
 		dir = dir.normalized()
 		_last_move_dir = dir
-		if not is_dashing:
+		if not is_dashing and not is_attacking and not blocking:
 			facing_left = dir.x < 0.0
+	_update_aim(dir)
 
 	# --- Dash (Assassin) : 0.3s d'invincibilité, recharge 10s ---
 	if Input.is_action_just_pressed("dash") and can_ever_dash() and _dash_cd <= 0.0 and not is_dashing:
@@ -501,7 +533,7 @@ func _physics_process(delta: float) -> void:
 		if _dash_t <= 0.0:
 			is_dashing = false
 	else:
-		var target_vel := dir * (speed * GameData.rfx.mul("speed") * (1.5 if _overdrive_t > 0.0 else 1.0))
+		var target_vel := dir * ((block_slow() if blocking else 1.0) * speed * GameData.rfx.mul("speed") * (1.5 if _overdrive_t > 0.0 else 1.0))
 		if Secret.slippery():
 			velocity = velocity.lerp(target_vel, 0.06)   # « Laboratoire » : inertie glissante (solo)
 		else:
@@ -521,54 +553,24 @@ func _physics_process(delta: float) -> void:
 			_footprint_t = 0.2
 			_spawn_footprint()
 
-	# --- Visée intelligente (manette OU souris) ---
-	# Détection du périphérique actif : un mouvement de souris bascule en mode souris ;
-	# une entrée MANETTE (stick de visée OU stick de déplacement) bascule en mode manette.
-	# IMPORTANT : on lit les VRAIS axes de la manette (pas `dir`, qui fusionne clavier+manette),
-	# sinon bouger au clavier basculerait à tort en mode manette et l'attaque ne viserait plus la souris.
-	var aim_stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	var move_stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
-	var pad_aiming := aim_stick.length() > 0.3
-	var mouse_screen := get_viewport().get_mouse_position()
-	if _last_mouse_screen.distance_to(mouse_screen) > 2.0:
-		_pad_mode = false
-	_last_mouse_screen = mouse_screen
-	if pad_aiming or move_stick.length() > 0.4:
-		_pad_mode = true
-	# Cible de visée : stick droit > (manette sans visée) direction de déplacement > souris.
-	var target: Vector2
-	# Commandes TACTILES (mobile) : le pad d'attaque fournit une direction (glisser) ou rien (tap =
-	# visée auto sur l'ennemi le plus proche). Prioritaire : il n'y a ni souris ni stick sur mobile.
+	# Les coups partent dans la direction des TOUCHES (ou du stick), lue au moment où ils sont lancés.
+	var target := global_position + aim_dir * 200.0
 	var touch_aim: bool = is_multiplayer_authority() and GameData.touch_aim_active
-	if touch_aim:
-		var ta: Vector2 = GameData.touch_aim
-		if ta.length() < 0.2:
-			var near := _nearest_enemy_pos(520.0)
-			ta = (near - global_position) if near != Vector2.INF else _last_move_dir
-		target = global_position + ta.normalized() * 200.0
-		target = _aim_assist(target)
-	elif pad_aiming:
-		target = global_position + aim_stick.normalized() * 200.0
-	elif _pad_mode:
-		target = global_position + _last_move_dir * 200.0
-	else:
-		target = get_global_mouse_position()
-	# Assistance de visée (manette) : biais vers l'ennemi le plus proche dans l'axe visé.
-	if _pad_mode:
-		target = _aim_assist(target)
 	var want_attack: bool = Input.is_action_pressed("attack")
 	var want_shoot: bool = Input.is_action_pressed("shoot")
+	var want_block: bool = Input.is_action_pressed("block")
 	# Tactile actif : attaque/tir viennent UNIQUEMENT des pads. Android émule un clic souris à chaque
 	# toucher (nécessaire aux menus) et « attack » est lié au clic gauche -> sans ce filtre, appuyer
 	# sur « esquive » attaquerait aussi en direction du bouton.
 	if GameData.touch_live:
 		want_attack = GameData.touch_attack
 		want_shoot = GameData.touch_shoot
-	if want_attack:
+	_update_guard(delta, want_block or (want_shoot and not has_ranged))
+	if want_attack and not blocking:
 		attack(target)
 	# Tir : gâchette/bouton, OU au stick droit pour les classes à distance (twin-stick).
-	if want_shoot or (pad_aiming and has_ranged):
-		shoot(target)
+	if (want_shoot or (_aim_pad and has_ranged)) and not blocking:
+		shoot(_aim_assist(target) if touch_aim or _aim_pad else _aim_snap(target))
 	if Input.is_action_just_pressed("active_item"):
 		use_active_item()
 	if not weapons.is_empty():           # plusieurs armes : changement à la volée
@@ -600,7 +602,163 @@ func _physics_process(delta: float) -> void:
 	# Diffuse ma position/état d'attaque aux autres joueurs (l'hôte s'en sert pour
 	# résoudre la mêlée contre les ennemis).
 	if _coop:
-		_net_sync.rpc(global_position, facing_left, _frame, is_attacking, attack_id, melee_rect, swing_dmg, swing_crit)
+		_net_sync.rpc(global_position, facing_left, _frame, is_attacking, attack_id, melee_rect, swing_dmg, swing_crit,
+			_attack_dir if not blocking else aim_dir, shield_id if not blocking else -shield_id, block_n, block_kind, weapon_type)
+
+## Direction des coups : pad tactile > stick droit > touches de direction d'attaque > déplacement ;
+## rien d'enfoncé = la dernière. La souris n'intervient jamais.
+func _update_aim(move: Vector2) -> void:
+	_aim_pad = false
+	var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if GameData.touch_aim_active:
+		var ta: Vector2 = GameData.touch_aim
+		if ta.length() < 0.2:           # simple appui : ennemi le plus proche
+			var near := _nearest_enemy_pos(520.0)
+			ta = (near - global_position) if near != Vector2.INF else _last_move_dir
+		aim_dir = ta.normalized()
+	elif st.length() > maxf(0.3, GameData.stick_deadzone):
+		aim_dir = st.normalized()
+		_aim_pad = true
+	else:
+		var k := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+		if k.length() > 0.2:
+			aim_dir = k.normalized()
+		elif move.length() > 0.01:
+			aim_dir = move.normalized()
+
+## Tir au clavier (8 directions) : un ennemi dans le secteur visé est pris pour cible exacte. Sans
+## cela, toute cible hors des 8 axes serait intouchable. Jamais un ennemi d'un AUTRE secteur.
+func _aim_snap(target: Vector2) -> Vector2:
+	var dir := (target - global_position).normalized()
+	var best := target
+	var best_s := 1e9
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e):
+			continue
+		var to: Vector2 = e.global_position - global_position
+		var d := to.length()
+		if d < 8.0 or d > 760.0 or absf(dir.angle_to(to)) > deg_to_rad(23.0):
+			continue
+		var s := d * (1.0 + absf(dir.angle_to(to)))
+		if s < best_s:
+			best_s = s
+			best = e.global_position
+	return best
+
+# ------------------------------------------------------------------ bouclier
+func guard_max() -> float:
+	if shield_id == 0:
+		return 0.0
+	return float(ARS.SHIELDS[shield_id].guard) + GameData.meta_bonus("guard") + 8.0 * mini(relics.count("armor"), 5)
+
+func block_slow() -> float:
+	return float(ARS.SHIELDS.get(shield_id, {}).get("slow", 1.0))
+
+func obtain_shield(id: int, equip := true) -> void:
+	if not ARS.SHIELDS.has(id):
+		return
+	if not id in shields:
+		shields.append(id)
+	if equip:
+		equip_shield(id)
+
+## Équipe un bouclier POSSÉDÉ (0 = aucun). Son bonus d'armure suit l'équipement.
+func equip_shield(id: int) -> bool:
+	if id != 0 and not id in shields:
+		return false
+	if id != shield_id:
+		var d: int = int(ARS.SHIELDS.get(id, {}).get("armor", 0)) - int(ARS.SHIELDS.get(shield_id, {}).get("armor", 0))
+		max_armor = maxi(0, max_armor + d)
+		armor = clampi(armor + maxi(0, d), 0, max_armor)
+		var r := guard / maxf(1.0, guard_max()) if shield_id != 0 else 1.0
+		shield_id = id
+		guard = guard_max() * r
+	blocking = false
+	_refresh_shield_sprite()
+	return true
+
+func _update_guard(delta: float, want: bool) -> void:
+	_riposte_t = maxf(0.0, _riposte_t - delta)
+	_guard_broken = maxf(0.0, _guard_broken - delta)
+	var on: bool = want and shield_id != 0 and _guard_broken <= 0.0 and not is_dashing and _attack_t <= 0.0
+	if on and not blocking:
+		_block_t = 0.0
+		GameData.play_sfx("sfx_shield", -14.0)
+	blocking = on
+	_block_t += delta
+	if blocking:
+		_guard_wait = 0.7
+		facing_left = aim_dir.x < 0.0 if absf(aim_dir.x) > 0.1 else facing_left
+	else:
+		_guard_wait -= delta
+		if _guard_wait <= 0.0 and _guard_broken <= 0.0:
+			guard = minf(guard_max(), guard + (16.0 + guard_max() * 0.12) * delta)
+	_refresh_shield_sprite()
+
+## Le coup (venant de l'opposé de son recul) est-il arrêté par le bouclier ? Renvoie les dégâts
+## RESTANTS. Une zone au sol, sans direction, ne se bloque pas.
+func _block_damage(dmg: int, knockback: Vector2) -> int:
+	if not blocking or knockback.length() < 1.0 or dmg <= 0:
+		return dmg
+	var sh: Dictionary = ARS.SHIELDS[shield_id]
+	if absf(aim_dir.angle_to(-knockback)) > deg_to_rad(float(sh.arc)):
+		return dmg
+	block_n += 1
+	var at := global_position + aim_dir * 30.0
+	if _block_t <= PERFECT_WINDOW:
+		block_kind = 2
+		_riposte_t = 1.2
+		guard = minf(guard_max(), guard + 12.0)
+		if int(sh.get("heal", 0)) > 0:
+			heal(int(sh.heal))
+		if bool(sh.get("reflect", false)):
+			_shot_crit = false
+			_spawn_proj(aim_dir, 620.0, mini(dmg * 3, 400), 0, true)
+		GameData.play_sfx("sfx_crit", -2.0)
+		GameData.play_sfx("sfx_shield", 0.0)
+		GameData.spawn_floating_text(get_parent(), at, GameData.L("shield_perfect"), Color(1.0, 0.9, 0.5), 30)
+		if not _coop and GameData.hit_stop:
+			GameData.do_hit_stop(0.25, 0.07)
+		GameData.rumble(0.2, 0.5, 0.12)
+		return 0
+	block_kind = 1
+	var cut := float(sh.block)
+	if player_class == GameData.PlayerClass.KNIGHT:
+		cut = minf(0.95, cut + 0.08)         # le Guerrier sait tenir un bouclier
+	guard -= dmg * cut
+	_guard_wait = 1.0
+	velocity += knockback * 0.35
+	shake(4.0)
+	GameData.rumble(0.25, 0.3, 0.1)
+	if guard <= 0.0:
+		guard = 0.0
+		block_kind = 3
+		_guard_broken = 2.5
+		blocking = false
+		GameData.play_sfx("hit", 2.0)
+		GameData.spawn_floating_text(get_parent(), at, GameData.L("shield_break"), Color(1.0, 0.4, 0.3), 30)
+	else:
+		GameData.play_sfx("sfx_shield", -3.0)
+	return int(round(dmg * (1.0 - cut)))
+
+## Bouclier dessiné (OG) : au côté au repos, en avant pendant la garde, éclat à la parade.
+func _refresh_shield_sprite() -> void:
+	if _shield_spr == null:
+		return
+	_shield_spr.visible = shield_id != 0 and not is_dead and not is_downed
+	if not _shield_spr.visible:
+		return
+	_shield_spr.texture = GameData.shield_texture(shield_id)
+	var side := -1.0 if facing_left else 1.0
+	if blocking:
+		_shield_spr.position = _shield_spr.position.lerp(aim_dir * 26.0 + Vector2(0, -2), 0.5)
+		_shield_spr.scale = _shield_spr.scale.lerp(Vector2(1.25, 1.25), 0.4)
+		_shield_spr.show_behind_parent = aim_dir.y < -0.6
+	else:
+		_shield_spr.position = _shield_spr.position.lerp(Vector2(-11.0 * side, 6.0), 0.3)
+		_shield_spr.scale = _shield_spr.scale.lerp(Vector2(0.8, 0.8), 0.3)
+		_shield_spr.show_behind_parent = false
+	_shield_spr.modulate = Color(1, 1, 1, 0.45) if _guard_broken > 0.0 else Color.WHITE
 
 ## Anti-triche (Phase 3). L'hôte reçoit du propriétaire sa position ET son coup de mêlée résolu
 ## (architecture de parité des passifs). Un client MODIFIÉ peut forger ces valeurs. L'hôte pose
@@ -635,7 +793,16 @@ func _ac_check(pos: Vector2, sdmg: int, now: float = -1.0) -> void:
 	_ac_last_t = now
 
 @rpc("authority", "unreliable_ordered", "call_remote")
-func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int, mrect: Rect2, sdmg: int = 0, scrit: bool = false) -> void:
+func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int, mrect: Rect2, sdmg: int = 0, scrit: bool = false,
+		adir: Vector2 = Vector2.RIGHT, sh: int = 0, bn: int = 0, bk: int = 0, wt: int = 0) -> void:
+	weapon_type = clampi(wt, 0, 9)      # (affichage : arme tenue par ce joueur)
+	_attack_dir = adir
+	aim_dir = adir
+	shield_id = absi(sh) if ARS.SHIELDS.has(absi(sh)) else 0    # signe négatif = garde levée
+	blocking = sh < 0 and shield_id != 0
+	block_n = bn
+	block_kind = bk
+	_refresh_shield_sprite()
 	var host: bool = NetManager.active and multiplayer.is_server()
 	if host:
 		_ac_check(pos, sdmg)          # observe + journalise (sans sanction)
@@ -750,12 +917,18 @@ func attack(target: Vector2) -> void:
 	# Frappe de l'ombre (Assassin, après dash) = critique garanti + bonus de dégâts ;
 	# Rage (Berserker) via class_atk_mult ; crit normal sinon.
 	var shadow: bool = consume_shadow_strike()
-	swing_crit = shadow or roll_crit()
+	var riposte: bool = _riposte_t > 0.0
+	_riposte_t = 0.0
+	swing_crit = shadow or riposte or roll_crit()
 	var pace := _pace(true)
 	var smult: float = GameData.SHADOW_MULT if shadow else (GameData.CRIT_MULT if swing_crit else 1.0)
 	smult *= class_atk_mult()
 	# Maîtrise/rune d'arme (forgeron) : multiplicateur de dégâts propre au type d'arme.
-	swing_dmg = int(eff_damage() * smult * pace * GameData.weapon_dmg_mult(weapon_type))
+	var wpn: Dictionary = ARS.wpn(weapon_type)
+	var melee_wpn: bool = bool(wpn.get("melee", false))
+	# Une arme de TIR n'alourdit pas la frappe de mêlée de son porteur (comportement d'origine).
+	var wmult: float = GameData.weapon_dmg_mult(weapon_type) / (1.0 if melee_wpn else float(wpn.get("dmg", 1.0)))
+	swing_dmg = int(eff_damage() * smult * pace * wmult * _synergy())
 	# Identité sonore par classe (mêlée lourde / taillade vive) + proc « Frappe de l'ombre ».
 	GameData.play_sfx(_melee_sfx())
 	if shadow:
@@ -763,18 +936,45 @@ func attack(target: Vector2) -> void:
 	if "lifesteal" in relics:            # Amulette Vampirique : soin à chaque coup
 		_leech_heal(2.0 * pace)
 	if GameData.weapon_leech(weapon_type) > 0:   # Rune Vampirique : soin par attaque
-		_leech_heal(GameData.weapon_leech(weapon_type) * pace)
+		_leech_heal(GameData.weapon_leech(weapon_type) * pace * (2.0 if weapon_type == Weapon.REAPER and "lifesteal" in relics else 1.0))
 	var spd := 0.2 if player_class == GameData.PlayerClass.ASSASSIN else 0.4
-	spd *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd")   # forge + effet de salle
+	spd *= GameData.weapon_cooldown_mult(weapon_type) / (1.0 if melee_wpn else float(wpn.get("cd", 1.0))) * GameData.rfx.mul("cd")   # forge + effet de salle
 	_parry_pad = spd * (pace - 1.0)
 	spd *= pace
 	_swing_len = spd
 	_attack_t = spd
 	var dir := (target - global_position).normalized()
 	_attack_dir = dir
-	var center := global_position + dir * 30.0
-	melee_rect = Rect2(center - Vector2(20, 20), Vector2(40, 40))
+	if absf(dir.x) > 0.1:
+		facing_left = dir.x < 0.0
+	# Zone de frappe : devant soi, dans la direction choisie, selon l'arme (ou la classe).
+	var ra := melee_reach()
+	var center := global_position + dir * ra.x
+	melee_rect = Rect2(center - Vector2(ra.y, ra.y) * 0.5, Vector2(ra.y, ra.y))
+	if bool(wpn.get("wave", false)):     # onde maudite
+		_shot_crit = swing_crit
+		_spawn_proj(dir, 520.0, maxi(1, int(swing_dmg * 0.4)), 0, true)
+	if bool(wpn.get("stagger", false)):
+		shake(6.0)
 	_play_slash(dir, spd)
+
+## (distance du centre du coup, côté de la zone touchée) en pixels.
+func melee_reach() -> Vector2:
+	var w: Dictionary = ARS.wpn(weapon_type)
+	if w.has("reach"):
+		return Vector2(float(w.reach), float(w.area))
+	match player_class:
+		GameData.PlayerClass.ASSASSIN: return Vector2(30, 46)
+		GameData.PlayerClass.BERSERKER, GameData.PlayerClass.PALADIN: return Vector2(38, 64)
+		GameData.PlayerClass.KNIGHT: return Vector2(36, 56)
+	return Vector2(30, 46)
+
+## Accords entre armes, boucliers et reliques.
+func _synergy() -> float:
+	match weapon_type:
+		Weapon.HAMMER: return 1.0 + 0.1 * mini(3, relics.count("armor"))
+		Weapon.CURSEBLADE: return 1.15 if shield_id == 6 else 1.0
+	return 1.0
 
 ## Animation de slash : le croissant balaie dans la direction visée puis s'estompe.
 func _play_slash(dir: Vector2, dur: float) -> void:
@@ -783,12 +983,14 @@ func _play_slash(dir: Vector2, dur: float) -> void:
 	var a := dir.angle()
 	_slash.position = dir * 30.0
 	_slash.rotation = a - 0.6
-	_slash.scale = Vector2(0.9, 0.9)
-	_slash.modulate = Color(_class_tint.r, _class_tint.g, _class_tint.b, 0.95)
+	var ks := melee_reach().y / 46.0
+	_slash.scale = Vector2(0.9, 0.9) * ks
+	var wc: Color = ARS.wpn(weapon_type).get("col", _class_tint) if ARS.is_melee(weapon_type) else _class_tint
+	_slash.modulate = Color(wc.r, wc.g, wc.b, 0.95)
 	_slash.visible = true
 	var tw := _slash.create_tween()
 	tw.tween_property(_slash, "rotation", a + 0.6, dur)
-	tw.parallel().tween_property(_slash, "scale", Vector2(1.35, 1.35), dur)
+	tw.parallel().tween_property(_slash, "scale", Vector2(1.35, 1.35) * ks, dur)
 	tw.parallel().tween_property(_slash, "modulate:a", 0.0, dur)
 	tw.tween_callback(func(): _slash.visible = false)
 
@@ -869,6 +1071,15 @@ func shoot(target: Vector2) -> void:
 			# Trait perforant : rapide, traverse les ennemis.
 			cooldown = 0.45
 			_spawn_proj(dir, 700.0, dmg, 0, true)
+		Weapon.VOIDBOW:
+			cooldown = 1.0          # (× 0,6 de l'arme, cf. Arsenal)
+			for a in [-0.16, 0.0, 0.16]:
+				_spawn_proj(dir.rotated(a), 640.0, dmg, 0, true)
+		Weapon.STARSTAFF:
+			cooldown = 1.0
+			var n := 5 + mini(3, relics.count("multishot"))
+			for i in n:
+				_spawn_proj(dir.rotated((i - (n - 1) * 0.5) * 0.17), 430.0, maxi(1, int(dmg * 0.75)), 2)
 		_:
 			_spawn_proj(dir, 400.0, dmg)
 	if _overdrive_t > 0.0:
@@ -883,9 +1094,9 @@ func _spawn_proj(dir: Vector2, spd: float, dmg: int, bounces: int = 0, piercing 
 		var cw := get_tree().get_first_node_in_group("coop_world")
 		if cw:
 			if multiplayer.is_server():
-				cw.request_projectile(global_position, dir, spd, dmg, bounces, _net_id, arrow, _shot_crit)   # hôte : direct
+				cw.request_projectile(global_position, dir, spd, dmg, bounces, _net_id, arrow, _shot_crit, weapon_type)   # hôte : direct
 			else:
-				cw.rpc_id(1, "request_projectile", global_position, dir, spd, dmg, bounces, _net_id, arrow, _shot_crit)
+				cw.rpc_id(1, "request_projectile", global_position, dir, spd, dmg, bounces, _net_id, arrow, _shot_crit, weapon_type)
 		return
 	var proj := PROJECTILE_SCENE.instantiate()
 	proj.setup(global_position, dir, spd, dmg, true)
@@ -910,7 +1121,7 @@ func equip_weapon(t: int) -> bool:
 	if t != 0 and not t in weapons:
 		return false
 	weapon_type = t
-	has_ranged = t > 0 or _class_ranged
+	has_ranged = (t > 0 and not ARS.is_melee(t)) or _class_ranged
 	return true
 
 ## Armes disponibles, dans l'ordre : arme de classe puis armes trouvées.
@@ -1099,6 +1310,14 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 	if is_attacking and _attack_t > 0.2 + _parry_pad:  # parry en plein swing
 		GameData.play_sfx("sfx_shield", -6.0)   # cliquetis de parade
 		return
+	var blocked := block_n
+	var left := _block_damage(dmg, knockback)
+	if block_n != blocked:                 # arrêté (en tout ou partie) par le bouclier tenu
+		_invincible_t = 0.45 if block_kind != 2 else 0.6
+		if left <= 0:
+			return
+		dmg = left
+		knockback *= 0.3
 	if _shield_t > 0.0:                    # bouclier : encaisse un coup
 		_shield_t = 0.0
 		_invincible_t = 1.0
@@ -1126,7 +1345,7 @@ func take_damage(dmg: int, knockback: Vector2) -> void:
 		GameData.boss_no_hit = false         # dégât subi → le combat de boss n'est plus « sans dégât »
 		GameData.spawn_floating_text(get_parent(), global_position, "-%d" % final_dmg, Color(1.0, 0.35, 0.3), 26)
 		_hurt_anim_t = 0.3                   # déclenche l'anim "hurt" dessinée
-	_invincible_t = 1.0
+	_invincible_t = 1.0 if block_n == blocked else 0.45
 	health_changed.emit(health, max_health)
 	if health <= 0:
 		if _coop:
@@ -1152,6 +1371,7 @@ func _enter_dead_state() -> void:
 	velocity = Vector2.ZERO
 	is_attacking = false
 	is_dashing = false
+	blocking = false
 	_shield_t = 0.0
 	_overdrive_t = 0.0
 	_shadow_ready = false
@@ -1239,6 +1459,25 @@ func net_set_carrying(tid: int) -> void:
 	carrying = tid
 
 ## Relique offerte par l'hôte (salle trésor/défi/maudite en coop). Piloté par l'hôte.
+## Équipement trouvé en coop : l'hôte déclenche, le propriétaire tire SA pièce (qu'il n'a pas encore).
+@rpc("any_peer", "reliable")
+func net_find_gear() -> void:
+	if not _from_host():
+		return
+	var g: Dictionary = ARS.pick(ARS.pool(weapons, shields, GameData.ngplus_tier(), GameData.current_world()))
+	if g.is_empty():
+		return
+	var txt := ""
+	if g.kind == "weapon":
+		set_weapon_type(int(g.id))
+		txt = GameData.weapon_name(g.id)
+	else:
+		obtain_shield(int(g.id))
+		txt = GameData.shield_name(g.id)
+	GameData.play_sfx("sfx_powerup", -2.0)
+	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -50), "✦ " + txt,
+		GameData.rarity_color(ARS.rarity(int(g.id), g.kind == "shield")), 26)
+
 @rpc("any_peer", "reliable")
 func net_grant_relic(id: String) -> void:
 	if not _from_host():

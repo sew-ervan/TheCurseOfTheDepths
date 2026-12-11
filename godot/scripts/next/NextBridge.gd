@@ -36,7 +36,9 @@ static func sample(world: Node) -> Dictionary:
 			"atk_n": int(p.get("attack_id")), "atk_len": float(p.get("_swing_len")), "shot_len": float(p.get("_shot_len")),
 			"can_dash": p.has_method("can_ever_dash") and p.can_ever_dash(),
 			"dash": 1.0 - clampf(float(p.get("_dash_cd")) / maxf(0.1, float(p.get("_dash_max_cd"))), 0.0, 1.0),
-			"aim": p.get("_attack_dir") if bool(p.get("is_attacking")) else Vector2.ZERO,
+			"aim": p.get("aim_dir") if bool(p.get("blocking")) else (p.get("_attack_dir") if bool(p.get("is_attacking")) else Vector2.ZERO),
+			"shield": int(p.get("shield_id")), "block": bool(p.get("blocking")), "block_n": int(p.get("block_n")),
+			"block_kind": int(p.get("block_kind")), "maxhp": int(p.get("max_health")),
 			"dead": bool(p.get("is_dead")), "local": p.is_multiplayer_authority(),
 		})
 	for e in tree.get_nodes_in_group("enemies"):
@@ -51,13 +53,16 @@ static func sample(world: Node) -> Dictionary:
 		}
 		if not is_boss:
 			d["attacking"] = float(e.get("_attack_anim_t")) > 0.0 or float(e.get("_lunge_t")) > 0.0
+			d["tele"] = float(e.get("_telegraph_t")) > 0.0
+			d["lunge"] = float(e.get("_lunge_t")) > 0.0
+			d["maxhp"] = int(e.get("max_health"))
 		if is_boss:
 			d["shift"] = float(e.get("_shift_t")) > 0.0
 			d["exposed"] = float(e.get("_expose_t")) > 0.0
 			d["world"] = int(e.get("world_idx"))
 			# `phase` n'est calculée que chez l'hôte : en coop, les clients la déduisent des PV (comme le HUD).
 			var hr: float = d.hp
-			d["phase"] = int(e.get("phase")) if e.is_multiplayer_authority() or bool(e.get("reflection")) \
+			d["phase"] = int(e.get("phase")) if e.is_multiplayer_authority() or e.form_count() > 1 \
 				else maxi(int(e.get("phase")), 1 + int(hr < 2.0 / 3.0) + int(hr < 1.0 / 3.0))
 			d["act"] = str(e.get("act"))
 			d["act_n"] = int(e.get("act_n"))
@@ -67,7 +72,7 @@ static func sample(world: Node) -> Dictionary:
 			d["intro"] = bool(e.get("_in_intro"))
 			d["reflection"] = bool(e.get("reflection"))
 			d["rcls"] = int(e.get("reflection_class"))
-			d["final"] = bool(e.get("_second_form"))
+			d["form"] = int(e.get("form"))
 			d["active"] = bool(e.get("active"))
 			d["attacking"] = float(e.get("_atk_anim_t")) > 0.0
 			d["enraged"] = bool(e.get("_enraged"))

@@ -245,16 +245,26 @@ var max_loop: int = 0
 var tutorial_seen: bool = false   # onboarding montré une fois (persisté dans meta.cfg)
 
 # Améliorations permanentes du forgeron (niveaux achetés avec meta_gold).
-var meta_upgrades: Dictionary = {"health": 0, "damage": 0, "armor": 0, "speed": 0}
+var meta_upgrades: Dictionary = {"health": 0, "damage": 0, "armor": 0, "speed": 0, "guard": 0}
 # P3 — encadrement des stats : chaque amélioration a un NIVEAU MAX, pour empêcher un farm
 # d'or illimité de rendre le joueur excessivement fort trop tôt (avant il n'y avait aucun
 # plafond). Bonus total borné = health +160, damage +24, armor +18, speed +60.
 const UPGRADE_DEFS := {
-	"health": {"fr": "Vitalité (+20 PV)", "en": "Vitality (+20 HP)", "per": 20, "base": 50, "max": 8},
-	"damage": {"fr": "Puissance (+3 dégâts)", "en": "Power (+3 dmg)", "per": 3, "base": 60, "max": 8},
-	"armor": {"fr": "Armure (+3)", "en": "Armor (+3)", "per": 3, "base": 55, "max": 6},
-	"speed": {"fr": "Célérité (+12 vitesse)", "en": "Swiftness (+12 speed)", "per": 12, "base": 45, "max": 5},
+	"health": {"fr": "Vitalité (+20 PV)", "en": "Vitality (+20 HP)", "per": 20, "base": 50},
+	"damage": {"fr": "Puissance (+3 dégâts)", "en": "Power (+3 dmg)", "per": 3, "base": 60},
+	"armor": {"fr": "Armure (+3)", "en": "Armor (+3)", "per": 3, "base": 55},
+	"speed": {"fr": "Célérité (+12 vitesse)", "en": "Swiftness (+12 speed)", "per": 12, "base": 45},
+	"guard": {"fr": "Bouclier (+6 endurance de garde)", "en": "Shield (+6 guard)", "per": 6, "base": 45},
 }
+## NIVEAU MAX des statistiques : 10 pendant la première boucle, +10 par boucle NG+ ATTEINTE (record du
+## profil). Le bonus par niveau décroît à chaque tranche : monter reste utile sans exploser les chiffres.
+const UPGRADE_STEP := 10
+const UPGRADE_TIER_CAP := 9                       # 100 niveaux au plus
+const UPGRADE_FALLOFF := [1.0, 0.6, 0.45, 0.35, 0.3]   # valeur d'un niveau selon sa tranche de 10
+func best_ng_tier() -> int:
+	return clampi(maxi(max_loop, loop_count) / WORLD_COUNT, 0, UPGRADE_TIER_CAP)
+func upgrade_cap() -> int:
+	return UPGRADE_STEP * (1 + best_ng_tier())
 # Plafonds de stats de run (jouabilité / anti-trivialisation). Reliques & maîtrise d'arme restent
 # utiles jusqu'à ces bornes ; au-delà, l'excédent est écrêté (cap, pas suppression).
 const MAX_CRIT_PCT := 60          # (refonte équilibrage : 75 -> 60) crit jamais garanti (reste une chance, pas une certitude)
@@ -276,9 +286,9 @@ func soft_damage(base: float, total: float) -> float:
 
 ## Monstres ordinaires : progression par monde (0-6), puis pente adoucie en NG+ (pas d'éponges).
 func enemy_hp_curve(loop: int) -> float:
-	return 1.0 + 0.55 * mini(loop, WORLD_COUNT - 1) + 0.30 * maxi(0, loop - WORLD_COUNT + 1)
+	return 1.0 + 0.55 * mini(loop, WORLD_COUNT - 1) + 0.45 * maxi(0, loop - WORLD_COUNT + 1)
 func enemy_dmg_curve(loop: int) -> float:
-	return 1.0 + 0.32 * mini(loop, WORLD_COUNT - 1) + 0.18 * maxi(0, loop - WORLD_COUNT + 1)
+	return 1.0 + 0.32 * mini(loop, WORLD_COUNT - 1) + 0.24 * maxi(0, loop - WORLD_COUNT + 1)
 
 ## Coop : PV selon l'effectif (1 / 2 / 3 / 4 joueurs). Le boss suit la puissance RÉELLE du groupe.
 func coop_boss_hp(n: int) -> float:
@@ -305,15 +315,16 @@ const UNLOCK_ORDER := ["bombs", "magnet", "dash", "crit", "familiar", "relic", "
 # ÉCLATS DE FORGE : ressource de run gagnée en battant des boss, dépensée au forgeron. Persistée.
 var meta_shards: int = 0
 # MAÎTRISE par type d'arme (0..cap) : effets RÉELS en combat (dégâts/cadence/crit), lus par Player.
-var weapon_mastery: Dictionary = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}
+var weapon_mastery: Dictionary = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0}
 # RUNE de reforge par type d'arme ("" = aucune) : UNE spécialisation bornée (pas de résultat absurde).
-var weapon_rune: Dictionary = {0: "", 1: "", 2: "", 3: "", 4: ""}
+var weapon_rune: Dictionary = {0: "", 1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 7: "", 8: "", 9: ""}
 # PALIER du forgeron (0..3) : débloqué par des boss battus + coût ; ouvre reforge/recettes/maîtrise+.
 var forge_tier: int = 0
 # Recette « Pacte de reliques renforcé » : reliques de départ supplémentaires (solo), lues par Player.
 var forge_extra_relics: int = 0
 
-const WEAPON_IDS := [0, 1, 2, 3, 4]        # BASIC, SHOTGUN, LASER, BOOMERANG, PIERCER (Player.Weapon)
+const ARSENAL := preload("res://scripts/Arsenal.gd")
+const WEAPON_IDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # BASIC, SHOTGUN, LASER, BOOMERANG, PIERCER, puis les armes NG+
 const WEAPON_MASTERY_MAX := 5
 const WEAPON_MASTERY_DMG := 0.08           # +8 % dégâts / niveau (cap +40 %)
 const WEAPON_MASTERY_CDR := 0.05           # +5 % cadence / niveau (cooldown ×(1-0.05·lvl))
@@ -375,7 +386,9 @@ var boss_no_hit: bool = false       # vrai tant que le joueur n'a pas été touc
 var key_binds: Dictionary = {}
 # Remap manette : action -> index de bouton JOY_BUTTON_* (remplace le défaut pour ces actions).
 var joy_binds: Dictionary = {}
-const REBINDABLE := ["move_up", "move_down", "move_left", "move_right", "dash", "interact", "active_item", "weapon_next"]
+const REBINDABLE := ["move_up", "move_down", "move_left", "move_right",
+	"aim_up", "aim_down", "aim_left", "aim_right", "attack", "shoot", "block",
+	"dash", "interact", "active_item", "bomb", "weapon_next", "inventory"]
 
 # Graine RNG de la partie (runs variés mais reproductibles).
 var run_seed: int = 0
@@ -419,8 +432,17 @@ func loadout_from_run(d: Dictionary) -> Dictionary:
 		for x in rw:
 			if (x is int or x is float) and int(x) >= 1 and int(x) < WEAPON_IDS.size() and not int(x) in wps:
 				wps.append(int(x))
+	var shs: Array = []          # boucliers (absents des sauvegardes antérieures)
+	var rs = d.get("player_shields", [])
+	if rs is Array:
+		for x in rs:
+			if (x is int or x is float) and ARSENAL.SHIELDS.has(int(x)) and not int(x) in shs:
+				shs.append(int(x))
+	var sh := int(d.get("player_shield", 0)) if d.get("player_shield", 0) is int or d.get("player_shield", 0) is float else 0
 	return {
 		"relics": rel,
+		"shields": shs,
+		"shield": sh if sh in shs else (0 if d.has("player_shield") else -1),
 		"weapons": wps,
 		"bombs": clampi(int(d.get("player_bombs", 0)), 0, 99),
 		"weapon": clampi(int(d.get("player_weapon", 0)), 0, WEAPON_IDS.size() - 1),
@@ -2056,25 +2078,42 @@ func _meta_config() -> ConfigFile:
 
 # ------------------------------------------------------------------ forgeron (upgrades)
 func upgrade_cost(key: String) -> int:
-	return UPGRADE_DEFS[key]["base"] * (meta_upgrades[key] + 1)
+	var lvl := int(meta_upgrades[key])
+	return int(UPGRADE_DEFS[key]["base"] * (lvl + 1) * (1.0 + 0.5 * (lvl / UPGRADE_STEP)))
+
+## Au-delà du niveau 10, chaque niveau coûte aussi des éclats de forge (butin de boss).
+func upgrade_shards(key: String) -> int:
+	return 2 * (int(meta_upgrades[key]) / UPGRADE_STEP)
+
+func can_buy_upgrade(key: String) -> bool:
+	return not upgrade_at_max(key) and meta_gold >= upgrade_cost(key) and meta_shards >= upgrade_shards(key)
+
+## Bonus cumulé pour un niveau donné (rendement décroissant par tranche de 10).
+func upgrade_bonus_at(key: String, lvl: int) -> int:
+	var sum := 0.0
+	for t in UPGRADE_TIER_CAP + 1:
+		sum += clampi(lvl - t * UPGRADE_STEP, 0, UPGRADE_STEP) * float(UPGRADE_FALLOFF[mini(t, UPGRADE_FALLOFF.size() - 1)])
+	return int(round(sum * int(UPGRADE_DEFS[key]["per"])))
 
 ## Niveau d'une amélioration, ÉCRÊTÉ à son max (borne le bonus même si une sauvegarde
 ## antérieure au plafond en contenait davantage — cap, sans toucher à la valeur stockée).
 func upgrade_level(key: String) -> int:
-	return clampi(int(meta_upgrades.get(key, 0)), 0, int(UPGRADE_DEFS[key].get("max", 99)))
+	return clampi(int(meta_upgrades.get(key, 0)), 0, upgrade_cap())
 
 func upgrade_at_max(key: String) -> bool:
-	return int(meta_upgrades.get(key, 0)) >= int(UPGRADE_DEFS[key].get("max", 99))
+	return int(meta_upgrades.get(key, 0)) >= upgrade_cap()
 
 func meta_bonus(key: String) -> int:
-	return upgrade_level(key) * UPGRADE_DEFS[key]["per"]
+	return upgrade_bonus_at(key, upgrade_level(key))
 
 func buy_upgrade(key: String) -> bool:
-	if upgrade_at_max(key):
-		return false                       # plafond atteint : plus d'achat (P3)
+	if not can_buy_upgrade(key):           # plafond de la boucle, or ou éclats insuffisants
+		return false
 	var cost := upgrade_cost(key)
+	var sh := upgrade_shards(key)
 	if meta_gold >= cost:
 		meta_gold -= cost
+		meta_shards -= sh
 		meta_upgrades[key] += 1
 		save_meta()
 		return true
@@ -2113,6 +2152,10 @@ func buy_unlock(id: String) -> bool:
 
 # ------------------------------------------------------------------ forgeron étendu
 ## Nom affiché d'une arme (l'arme de base n'a pas de nom via weapon_name()).
+## Armes montrées à la forge : celles de base, puis les armes NG+ une fois leur boucle atteinte.
+func forge_weapons() -> Array:
+	return WEAPON_IDS.filter(func(w): return int(ARSENAL.wpn(w).get("ng", 0)) <= best_ng_tier())
+
 func weapon_label(wt: int) -> String:
 	var n := weapon_name(wt)
 	return n if n != "" else L("wpn_basic")
@@ -2147,19 +2190,19 @@ func buy_weapon_mastery(wt: int) -> bool:
 
 # -- Multiplicateurs lus en COMBAT (maîtrise + rune) : source unique, pas de stat fictive --
 func weapon_dmg_mult(wt: int) -> float:
-	var m := 1.0 + weapon_mastery_level(wt) * WEAPON_MASTERY_DMG
+	var m := float(ARSENAL.wpn(wt).get("dmg", 1.0)) + weapon_mastery_level(wt) * WEAPON_MASTERY_DMG
 	if String(weapon_rune.get(wt, "")) == "power": m += 0.12
 	return m
 func weapon_cooldown_mult(wt: int) -> float:
 	var m := 1.0 - weapon_mastery_level(wt) * WEAPON_MASTERY_CDR
 	if String(weapon_rune.get(wt, "")) == "swift": m -= 0.12
-	return clampf(m, 0.6, 1.0)
+	return clampf(m, 0.6, 1.0) * float(ARSENAL.wpn(wt).get("cd", 1.0))
 func weapon_crit_bonus(wt: int) -> int:
 	var b := weapon_mastery_level(wt) * WEAPON_MASTERY_CRIT
 	if String(weapon_rune.get(wt, "")) == "keen": b += 8
 	return b
 func weapon_leech(wt: int) -> int:
-	return 1 if String(weapon_rune.get(wt, "")) == "leech" else 0
+	return (1 if String(weapon_rune.get(wt, "")) == "leech" else 0) + int(ARSENAL.wpn(wt).get("leech", 0))
 
 # -- Reforge (rerolle la rune, borné, contrôlé : toujours différente de l'actuelle) --
 func rune_label(id: String) -> String:
@@ -2253,8 +2296,9 @@ func craft_recipe(id: String) -> bool:
 
 ## Éclats gagnés en battant un boss (appelé par register_boss_beaten). Immédiat + persisté.
 func award_boss_shards(no_hit: bool) -> void:
-	meta_shards += 2 + (1 if no_hit else 0)
-	meta_add("shards_total", 2 + (1 if no_hit else 0))
+	var n := 2 + (1 if no_hit else 0) + ngplus_tier()     # boucles NG+ : plus d'éclats
+	meta_shards += n
+	meta_add("shards_total", n)
 
 # ------------------------------------------------------------------ #9b run quotidienne
 func today_key() -> String:
@@ -2625,6 +2669,10 @@ func register_class_played(class_idx: int) -> void:
 func register_world_reached(world_idx: int) -> void:
 	meta_mark("world_%d" % clampi(world_idx, 0, 6))
 	meta_max("max_world", world_idx)
+	# Boucle NG+ atteinte : relève le plafond des statistiques (hors défi du jour et essais DEV).
+	if not daily_mode and not dev_run and not NetManager.active and loop_count > max_loop:
+		max_loop = loop_count
+		save_meta()
 	discover_lore("world_%d" % clampi(world_idx, 0, 6))   # fragment de lore du lieu
 	if daily_mode:
 		check_daily_objective()        # objectif du jour « atteindre le monde N »
@@ -2938,9 +2986,15 @@ func current_joy_name(action: String) -> String:
 	return "—"
 
 ## Détection de CONFLIT : renvoie l'action qui utilise déjà cette touche (hors `action`), ou "".
+func _is_dir(a: String) -> bool:
+	return a.begins_with("move_") or a.begins_with("aim_")
+
 func key_conflict(action: String, keycode: int) -> String:
 	for other in InputMap.get_actions():
 		if other == action or String(other).begins_with("ui_"):
+			continue
+		# Se déplacer et orienter ses coups partagent VOLONTAIREMENT leurs touches (ZQSD par défaut).
+		if _is_dir(action) and _is_dir(other) and action.get_slice("_", 1) == String(other).get_slice("_", 1):
 			continue
 		for ev in InputMap.action_get_events(other):
 			if ev is InputEventKey and ev.keycode == keycode:
@@ -3077,6 +3131,21 @@ func prompt_key(action: String) -> String:
 const STRINGS := {
 	"play": {"fr": "Jouer", "en": "Play"},
 	"new_game": {"fr": "Nouvelle partie", "en": "New game"},
+	"aim_up": {"fr": "Coup vers le haut", "en": "Strike up"},
+	"aim_down": {"fr": "Coup vers le bas", "en": "Strike down"},
+	"aim_left": {"fr": "Coup à gauche", "en": "Strike left"},
+	"aim_right": {"fr": "Coup à droite", "en": "Strike right"},
+	"attack_lbl": {"fr": "Attaquer", "en": "Attack"},
+	"shoot_lbl": {"fr": "Tirer", "en": "Shoot"},
+	"block_lbl": {"fr": "Bouclier (maintenir)", "en": "Shield (hold)"},
+	"bomb_lbl": {"fr": "Bombe", "en": "Bomb"},
+	"inv_lbl": {"fr": "Inventaire", "en": "Inventory"},
+	"touch_btn_block": {"fr": "Bouclier", "en": "Shield"},
+	"shield_break": {"fr": "GARDE BRISÉE", "en": "GUARD BROKEN"},
+	"shield_perfect": {"fr": "PARADE !", "en": "PARRY!"},
+	"chest_shield": {"fr": "Bouclier trouvé : ", "en": "Shield found: "},
+	"shop_shield": {"fr": "Bouclier : ", "en": "Shield: "},
+	"upgrade_cap_hint": {"fr": "Termine une boucle de plus (NG+) pour monter jusqu'à %d", "en": "Complete one more loop (NG+) to reach %d"},
 	"net_failed": {"fr": "Connexion impossible", "en": "Connection failed"},
 	"cat_progress": {"fr": "Progression", "en": "Progress"},
 	"cat_options": {"fr": "Options", "en": "Options"},
@@ -3302,7 +3371,7 @@ const STRINGS := {
 	# --- Tutoriel / onboarding ---
 	"tuto_title": {"fr": "COMMENT JOUER", "en": "HOW TO PLAY"},
 	"tuto_move": {"fr": "Se déplacer : ZQSD / flèches / stick gauche", "en": "Move: WASD / arrows / left stick"},
-	"tuto_attack": {"fr": "Attaquer : clic gauche / RB — Tirer : clic droit / LB", "en": "Attack: left click / RB — Shoot: right click / LB"},
+	"tuto_attack": {"fr": "Orienter ses coups : ZQSD — Attaquer : J ou clic gauche / RB — Tirer : K ou clic droit / LB — Bouclier : Maj / LT", "en": "Aim your blows: WASD — Attack: J or left click / RB — Shoot: K or right click / LB — Shield: Shift / LT"},
 	"tuto_dash": {"fr": "Esquive : Espace / A — Objet : R / Y", "en": "Dash: Space / A — Item: R / Y"},
 	"tuto_interact": {"fr": "Interagir (coffres, PNJ) : E / X — Bombe : F", "en": "Interact (chests, NPCs): E / X — Bomb: F"},
 	"tuto_goal": {"fr": "But : nettoie les salles, trouve le boss, descends toujours plus bas.", "en": "Goal: clear rooms, find the boss, delve ever deeper."},
@@ -3388,7 +3457,7 @@ const STRINGS := {
 	"codex_progress": {"fr": "Fragments : %d / %d", "en": "Fragments: %d / %d"},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
-	"mouse_binds": {"fr": "Souris — Attaque : Clic gauche   ·   Tir : Clic droit", "en": "Mouse — Attack: Left click   ·   Shoot: Right click"},
+	"mouse_binds": {"fr": "La souris ne vise plus : ses clics attaquent et tirent dans la direction des touches.", "en": "The mouse no longer aims: its buttons attack and shoot in your key direction."},
 	"reset_controls": {"fr": "Restaurer les défauts", "en": "Restore defaults"},
 	"shop_weapon": {"fr": "Arme : ", "en": "Weapon: "},
 	"shop_item": {"fr": "Objet : ", "en": "Item: "},
@@ -3607,7 +3676,25 @@ func weapon_name(idx: int) -> String:
 		2: return L("wpn_laser")
 		3: return L("wpn_boomerang")
 		4: return L("wpn_piercer")
-		_: return ""
+		_: return str(ARSENAL.wpn(idx).get("en" if language == Language.EN else "fr", ""))
+
+func shield_name(id: int) -> String:
+	return str(ARSENAL.SHIELDS.get(id, {}).get("en" if language == Language.EN else "fr", ""))
+
+func shield_desc(id: int) -> String:
+	var d: Dictionary = ARSENAL.SHIELDS.get(id, {})
+	if d.is_empty():
+		return ""
+	var en := language == Language.EN
+	return "%s\n%s %d %%  ·  %s %d  ·  %s" % [d["den" if en else "dfr"], "Blocks" if en else "Bloque", int(d.block * 100),
+		"Guard" if en else "Endurance", int(d.guard), rarity_name(int(d.rar))]
+
+func rarity_name(r: int) -> String:
+	return ARSENAL.RARITY[clampi(r, 0, 4)]["en" if language == Language.EN else "fr"]
+
+func rarity_color(r: int) -> Color:
+	return ARSENAL.RARITY[clampi(r, 0, 4)].col
+
 # Nom localisé d'un objet actif (index Player.ActiveItem : 1 medkit, 2 shield, 3 overdrive, 4 blink).
 func item_name(idx: int) -> String:
 	match idx:
@@ -3625,7 +3712,7 @@ func weapon_desc(idx: int) -> String:
 		2: return L("wpn_laser_desc")
 		3: return L("wpn_boomerang_desc")
 		4: return L("wpn_piercer_desc")
-		_: return ""
+		_: return str(ARSENAL.wpn(idx).get("den" if language == Language.EN else "dfr", ""))
 
 ## Description d'un objet actif (index Player.ActiveItem). Vide si aucun.
 func item_desc(idx: int) -> String:
@@ -3642,227 +3729,18 @@ func item_desc(idx: int) -> String:
 ## `on_close` : Callable appelé par le bouton Fermer / raccourci (inventory / pause).
 func build_inventory_panel(player: Node, on_close: Callable) -> CanvasLayer:
 	var layer := CanvasLayer.new()
+	layer.add_to_group("needs_cursor")
 	layer.layer = 20
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	var back := ColorRect.new()
 	back.color = Color(0.04, 0.04, 0.08, 0.94)
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(back)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(center)
-	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.09, 0.14, 0.98)
-	sb.border_color = Color(0.82, 0.66, 0.32)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(fs(22))
-	panel.add_theme_stylebox_override("panel", sb)
-	panel.custom_minimum_size = Vector2(fs(720), 0)
-	center.add_child(panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", fs(10))
-	panel.add_child(v)
-	var t := Label.new()
-	t.text = L("inventory_title")
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", fs(40))
-	t.add_theme_color_override("font_color", Color(0.95, 0.86, 0.55))
-	v.add_child(t)
-	var ranged: bool = player.has_ranged if "has_ranged" in player else false
-	var role := L("inv_ranged") if ranged else L("inv_melee")
-	var subtitle := Label.new()
-	subtitle.text = "%s  ·  %s" % [class_display(player.player_class), role]
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", fs(22))
-	subtitle.add_theme_color_override("font_color", Color(0.75, 0.8, 0.95))
-	v.add_child(subtitle)
-	v.add_child(HSeparator.new())
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", fs(34))
-	cols.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(cols)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", fs(4))
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(left)
-	left.add_child(_inv_header(L("inv_stats")))
-	var stats := GridContainer.new()
-	stats.columns = 2
-	stats.add_theme_constant_override("h_separation", fs(18))
-	stats.add_theme_constant_override("v_separation", fs(4))
-	left.add_child(stats)
-	var hp_col := Color(0.55, 0.95, 0.55)
-	var hp_ratio := float(player.health) / float(max(1, player.max_health))
-	if hp_ratio <= 0.3: hp_col = Color(0.95, 0.4, 0.4)
-	elif hp_ratio <= 0.6: hp_col = Color(0.95, 0.8, 0.4)
-	_inv_stat(stats, L("hp_short"), "%d / %d" % [player.health, player.max_health], hp_col, "stat_health")
-	_inv_stat(stats, L("gold"), "%d" % player.gold, Color(0.95, 0.85, 0.45), "stat_luck")
-	_inv_stat(stats, L("inv_damage"), "%d" % int(round(player.eff_damage())), Color(0.95, 0.72, 0.6), "stat_damage")
-	_inv_stat(stats, L("inv_speed"), "%d" % int(round(player.speed)), Color(0.85, 0.85, 0.95), "stat_speed")
-	_inv_stat(stats, L("inv_armor"), "%d" % player.armor, Color(0.75, 0.85, 0.95), "stat_armor")
-	_inv_stat(stats, L("inv_crit"), "%d%%" % player.crit_chance, Color(0.95, 0.7, 0.85), "stat_crit")
-	cols.add_child(VSeparator.new())
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", fs(4))
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(right)
-	right.add_child(_inv_header(L("inv_equipment")))
-	var wpn := weapon_name(player.weapon_type)
-	if wpn == "":
-		wpn = L("inv_basic")
-	var wline := _inv_line("%s : %s" % [L("inv_weapon"), wpn], Color(0.9, 0.9, 0.95))
-	right.add_child(wline)
-	# Plusieurs armes : un bouton par arme possédée, on équipe d'un clic.
-	if player.has_method("weapon_list") and player.weapon_list().size() > 1:
-		right.add_child(_inv_line(L("weapon_pick") + " :", Color(0.82, 0.7, 0.4)))
-		var wf := HFlowContainer.new()
-		wf.add_theme_constant_override("h_separation", fs(6))
-		wf.add_theme_constant_override("v_separation", fs(6))
-		wf.custom_minimum_size = Vector2(fs(300), 0)
-		var grp := ButtonGroup.new()
-		for w in player.weapon_list():
-			var wb := Button.new()
-			wb.text = weapon_label(w)
-			wb.tooltip_text = weapon_desc(w)
-			wb.toggle_mode = true
-			wb.button_group = grp
-			wb.button_pressed = w == player.weapon_type
-			wb.add_theme_font_size_override("font_size", fs(18))
-			UI.style_button(wb)
-			var wid: int = w
-			wb.pressed.connect(func():
-				if player.equip_weapon(wid):
-					play_ui()
-					wline.text = "%s : %s" % [L("inv_weapon"), weapon_label(wid)])
-			wf.add_child(wb)
-		right.add_child(wf)
-	var itm := item_name(player.active_item)
-	if itm == "":
-		right.add_child(_inv_line("%s : %s" % [L("inv_item"), L("inv_none")], Color(0.6, 0.6, 0.68)))
-	elif player.active_item_ready():
-		right.add_child(_inv_line("%s : %s  ✓ %s" % [L("inv_item"), itm, L("inv_ready")], Color(0.55, 0.95, 0.6)))
-	else:
-		right.add_child(_inv_line("%s : %s  (%ds)" % [L("inv_item"), itm, player.active_item_cooldown()], Color(0.7, 0.7, 0.78)))
-	right.add_child(_inv_header(L("inv_consumables")))
-	right.add_child(_inv_line("%s : %d      %s : %d" % [L("bombs_short"), player.bombs, L("keys_short"), player.keys], Color(0.9, 0.9, 0.95)))
-	var wdesc := weapon_desc(player.weapon_type)
-	if wdesc != "":
-		v.add_child(_inv_desc("⚔ " + wdesc))
-	var idesc := item_desc(player.active_item)
-	if idesc != "":
-		v.add_child(_inv_desc("✦ " + idesc))
-	v.add_child(HSeparator.new())
-	v.add_child(_inv_header("%s  (%d)" % [L("inv_relics"), player.relics.size()]))
-	if player.relics.is_empty():
-		v.add_child(_inv_line(L("inv_none"), Color(0.6, 0.6, 0.68)))
-	else:
-		# Collection de reliques : une CARTE par relique unique, avec la QUANTITÉ (doublons empilés).
-		var counts := {}
-		var order := []
-		for r in player.relics:
-			if not counts.has(r):
-				counts[r] = 0; order.append(r)
-			counts[r] += 1
-		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", fs(8))
-		flow.add_theme_constant_override("v_separation", fs(8))
-		flow.custom_minimum_size = Vector2(fs(676), 0)
-		for r in order:
-			flow.add_child(_relic_chip(relic_name(r), counts[r]))
-		v.add_child(flow)
-	var hint := Label.new()
-	hint.text = L("inv_hint")
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", fs(15))
-	hint.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
-	v.add_child(hint)
-	var close := Button.new()
-	close.text = L("close")
-	close.custom_minimum_size = Vector2(fs(300), fs(46))
-	close.add_theme_font_size_override("font_size", fs(22))
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UI.style_button(close)                       # design system (cohérence)
-	close.pressed.connect(on_close)
-	var sc := Shortcut.new()
-	var ea1 := InputEventAction.new(); ea1.action = "inventory"
-	var ea2 := InputEventAction.new(); ea2.action = "pause"
-	sc.events = [ea1, ea2]
-	close.shortcut = sc
-	close.shortcut_in_tooltip = false
-	v.add_child(close)
-	layer.set_meta("close_button", close)
-	panel.modulate.a = 0.0                      # apparition en fondu (UI moderne)
-	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
+	var inv = load("res://scripts/ui/InventoryPanel.gd").create(player, on_close)
+	layer.add_child(inv)
+	layer.set_meta("close_button", inv.first_focus())     # élément à mettre au premier plan à l'ouverture
+	layer.set_meta("inventory", inv)
 	return layer
-
-func _inv_header(txt: String) -> Label:
-	var l := Label.new()
-	l.text = txt
-	l.add_theme_font_size_override("font_size", fs(20))
-	l.add_theme_color_override("font_color", Color(0.82, 0.7, 0.4))
-	return l
-
-func _inv_stat(grid: GridContainer, label: String, value: String, col: Color, icon_name: String = "") -> void:
-	var a := Label.new()
-	a.text = label
-	a.add_theme_font_size_override("font_size", fs(21))
-	a.add_theme_color_override("font_color", Color(0.72, 0.72, 0.8))
-	# Icône de stat (vrai art vectoriel) à gauche du libellé, si disponible.
-	var ip := "res://assets/ui/stats/%s.png" % icon_name
-	if icon_name != "" and ResourceLoader.exists(ip):
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 6)
-		var ic := TextureRect.new()
-		ic.texture = load(ip)
-		ic.custom_minimum_size = Vector2(fs(22), fs(22))
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		hb.add_child(ic)
-		hb.add_child(a)
-		grid.add_child(hb)
-	else:
-		grid.add_child(a)
-	var b := Label.new()
-	b.text = value
-	b.add_theme_font_size_override("font_size", fs(21))
-	b.add_theme_color_override("font_color", col)
-	grid.add_child(b)
-
-func _inv_line(txt: String, col: Color) -> Label:
-	var l := Label.new()
-	l.text = txt
-	l.add_theme_font_size_override("font_size", fs(21))
-	l.add_theme_color_override("font_color", col)
-	return l
-
-func _inv_desc(txt: String) -> Label:
-	var l := Label.new()
-	l.text = txt
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(fs(676), 0)
-	l.add_theme_font_size_override("font_size", fs(17))
-	l.add_theme_color_override("font_color", Color(0.72, 0.78, 0.7))
-	return l
-
-## Carte d'une relique (collection) : fond violet « rareté », nom + quantité si empilée.
-func _relic_chip(rname: String, count: int) -> Control:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.13, 0.22, 0.95)
-	sb.border_color = Color(0.62, 0.45, 0.85, 0.85)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = fs(10); sb.content_margin_right = fs(10)
-	sb.content_margin_top = fs(5); sb.content_margin_bottom = fs(5)
-	p.add_theme_stylebox_override("panel", sb)
-	var l := Label.new()
-	l.text = rname + ("   ×%d" % count if count > 1 else "")
-	l.add_theme_font_size_override("font_size", fs(16))
-	l.add_theme_color_override("font_color", Color(0.9, 0.85, 0.98))
-	p.add_child(l)
-	return p
 
 func L(key: String) -> String:
 	var lang := "en" if language == Language.EN else "fr"
@@ -4779,6 +4657,40 @@ func slash_texture() -> Texture2D:
 	_tex_cache["slash"] = t
 	return t
 
+## Bouclier dessiné (OG, HUD, inventaire) : écu à bord métallique, couleur et emblème par modèle.
+func shield_texture(id: int) -> Texture2D:
+	var ck := "shield%d" % id
+	if _tex_cache.has(ck):
+		return _tex_cache[ck]
+	var d: Dictionary = ARSENAL.SHIELDS.get(id, ARSENAL.SHIELDS[1])
+	var col: Color = d.col
+	var rim := Color(0.78, 0.76, 0.72) if int(d.rar) < 2 else (Color(0.95, 0.78, 0.35) if int(d.rar) < 4 else Color(0.35, 0.02, 0.06))
+	var n := 34
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var u := (x - 16.5) / 13.0
+			var v := (y - 16.5) / 15.5
+			var wide := 0.96 if v < 0.0 else 0.96 * sqrt(maxf(0.0, 1.0 - v * v))     # écu : droit en haut, pointu en bas
+			if int(d.rar) == 2:
+				wide = sqrt(maxf(0.0, 1.0 - v * v))                                  # épique : rondache
+			if absf(v) > 1.0 or absf(u) > wide:
+				continue
+			var edge := minf(wide - absf(u), 1.0 - absf(v))
+			var c := col
+			if edge < 0.16:
+				c = rim
+			elif absf(u) < 0.1 or absf(v + 0.1) < 0.09:
+				c = rim.darkened(0.2)                                                 # croix centrale
+			if u * u + (v + 0.1) * (v + 0.1) < 0.07:
+				c = rim.lightened(0.3)                                                # umbo
+			c = c.lightened(clampf(-u * 0.22 - v * 0.2, 0.0, 0.3)).darkened(clampf(u * 0.2 + v * 0.25, 0.0, 0.35))
+			c.a = 1.0
+			img.set_pixel(x, y, c)
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache[ck] = t
+	return t
+
 func key_texture() -> Texture2D:
 	if _tex_cache.has("key"):
 		return _tex_cache["key"]
@@ -4805,6 +4717,14 @@ func _setup_input_map() -> void:
 	_add_key("move_down",  [KEY_S, KEY_DOWN])
 	_add_key("move_left",  [KEY_Q, KEY_A, KEY_LEFT])
 	_add_key("move_right", [KEY_D, KEY_RIGHT])
+	# Direction des COUPS (la souris ne vise plus) : Z haut, Q gauche, S bas, D droite.
+	_add_key("aim_up",     [KEY_Z, KEY_W])
+	_add_key("aim_down",   [KEY_S])
+	_add_key("aim_left",   [KEY_Q, KEY_A])
+	_add_key("aim_right",  [KEY_D])
+	_add_key("attack",     [KEY_J])
+	_add_key("shoot",      [KEY_K])
+	_add_key("block",      [KEY_SHIFT, KEY_L])
 	_add_key("dash",       [KEY_SPACE])
 	_add_key("interact",   [KEY_E])
 	_add_key("bomb",       [KEY_F])
@@ -4837,6 +4757,8 @@ func _setup_joypad() -> void:
 	_add_joy_button("active_item", JOY_BUTTON_Y)
 	_add_joy_button("attack", JOY_BUTTON_RIGHT_SHOULDER)
 	_add_joy_button("shoot", JOY_BUTTON_LEFT_SHOULDER)
+	_add_joy_axis("block", JOY_AXIS_TRIGGER_LEFT, 1.0);  _add_joy_button("block", JOY_BUTTON_LEFT_STICK)
+	_add_joy_axis("attack", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_add_joy_button("pause", JOY_BUTTON_START)
 	_add_joy_button("inventory", JOY_BUTTON_BACK)
 	_add_joy_button("bomb", JOY_BUTTON_B)

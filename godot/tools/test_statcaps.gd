@@ -6,18 +6,34 @@ var _fails := 0
 func _initialize() -> void:
 	await process_frame
 	var gd = get_root().get_node("GameData")
+	gd.dev_run = true          # aucun écrit disque
 	gd.loop_count = 0
 	gd.difficulty = gd.Difficulty.MEDIUM
 	print("=== TEST plafonds de stats (P3) ===")
 
 	# 1) Forge : meta_bonus écrêté au niveau max, même si la sauvegarde contient plus.
-	for k in ["health", "damage", "armor", "speed"]:
-		var mx := int(gd.UPGRADE_DEFS[k]["max"])
+	gd.max_loop = 0
+	for k in ["health", "damage", "armor", "speed", "guard"]:
+		var mx := 10
 		var per := int(gd.UPGRADE_DEFS[k]["per"])
+		_check("plafond 10 en première boucle", gd.upgrade_cap() == 10)
 		gd.meta_upgrades[k] = mx + 50          # au-delà du plafond
 		_check("forge %s : bonus écrêté à max×per (=%d)" % [k, mx * per], gd.meta_bonus(k) == mx * per)
 		_check("forge %s : upgrade_at_max vrai" % k, gd.upgrade_at_max(k))
 		_check("forge %s : achat refusé au plafond" % k, gd.buy_upgrade(k) == false)
+	# Boucles NG+ : 20, 30, 40… ; le bonus monte toujours, mais de moins en moins.
+	for tier in [1, 2, 3, 4]:
+		gd.max_loop = 7 * tier
+		_check("NG+%d : plafond %d" % [tier, 10 * (tier + 1)], gd.upgrade_cap() == 10 * (tier + 1))
+	gd.max_loop = 7
+	gd.meta_upgrades["damage"] = 999
+	_check("NG+1 : dégâts au plafond = 30 + 18", gd.meta_bonus("damage") == 48)
+	gd.meta_upgrades["damage"] = 10
+	gd.meta_gold = 100000; gd.meta_shards = 1
+	_check("au-delà de 10 : éclats exigés", not gd.buy_upgrade("damage"))
+	gd.meta_shards = 2
+	_check("au-delà de 10 : achat possible avec éclats", gd.buy_upgrade("damage") and gd.meta_shards == 0)
+	gd.max_loop = 0
 	# remet à zéro pour ne pas polluer la suite d'un éventuel autoload partagé
 	for k in ["health", "damage", "armor", "speed"]:
 		gd.meta_upgrades[k] = 0

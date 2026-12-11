@@ -22,6 +22,32 @@ var _weapon: Node3D
 var _hand_l: Node3D
 var _offhand: Node3D = null      # arme trouvée tenue en main gauche
 var _wpn := 0                    # arme trouvée équipée (0 = arme de classe)
+# Bouclier (cf. NextHeroes._shield) : sanglé au bras, amené devant le buste pendant la garde.
+const SHIELD_CARRY := Transform3D(Basis(Vector3(0, -1, 0), 1.35), Vector3(-0.13, -0.1, 0.05))
+const SHIELD_FRONT := Transform3D(Basis(Vector3.UP, 0.06), Vector3(-0.06, 0.27, 0.5))
+var _shield: Node3D = null
+var _shield_id := 0
+var _block_w := 0.0              # poids de la garde
+var _block_seen := -1            # dernière parade jouée (Player.block_n)
+var _bash := 0.0                 # bras qui encaisse / repousse (s)
+var _bash_amp := 0.0
+var _broken := 0.0               # garde brisée : bras écartés (s)
+# Locomotion : foulée, inclinaisons, esquive, arrêt sur image au choc
+var _gait := 0.0
+var _move_local := Vector2.ZERO  # déplacement dans le repère du modèle (x côté, y avant)
+var _lean := Vector2.ZERO
+var _yaw_rate := 0.0
+var _dash_w := 0.0
+var _skid := 0.0
+var _ghost_t := 0.0
+var _stance := 0.0               # posture de combat (ennemi proche)
+var _weary := 0.0                # PV bas : épaules lourdes
+var _stop := 0.0                 # arrêt sur image (s)
+var _hurt_dir := Vector2(0, -1)  # recul, repère du modèle
+var _hurt_len := 0.22
+var _tele_w := 0.0               # monstre : préparation d'attaque
+var _spawn := 0.0                # monstre : surgissement (s)
+var _last_vel := Vector3.ZERO
 var _atk_seen := -1              # dernier coup de mêlée animé (Player.attack_id)
 var _was_attacking := false
 var _shot_len := 0.5
@@ -33,7 +59,7 @@ var _hover := false             # créature flottante (pas de jambes : lévitati
 var _rune: MeshInstance3D = null
 var _wings: Array = []          # pivots d'ailes (battement)
 var _orbits: Array = []         # pivots en rotation continue (orbes d'Aetherax, auréole du Créateur)
-var _final := false             # Créateur : seconde forme déjà appliquée
+var _form := 1                  # boss : forme affichée (cf. Boss.form)
 var _spin: Node3D = null         # projectile : pivot de rotation propre
 var _spin_axis := Vector3.ZERO  # vitesse angulaire (rad/s) par axe
 var _heavy := false             # démarche lourde (golem)
@@ -84,11 +110,13 @@ static func create(snap_ent: Dictionary) -> Node3D:
 			else:
 				load("res://scripts/next/NextBosses.gd").build(a, int(snap_ent.get("world", 0)))
 		"player":
-			load("res://scripts/next/NextHeroes.gd").build(a, int(snap_ent.get("cls", 0)), int(snap_ent.get("weapon", 0)))
+			load("res://scripts/next/NextHeroes.gd").build(a, int(snap_ent.get("cls", 0)), int(snap_ent.get("weapon", 0)), int(snap_ent.get("shield", 0)))
 		"enemy":
 			load("res://scripts/next/NextFoes.gd").build(a, int(snap_ent.get("type", 0)), bool(snap_ent.get("elite", false)))
 		"proj":
 			a._build_projectile(snap_ent)
+	if a.kind == "enemy":
+		a._spawn = 0.4
 	if a.kind != "proj":
 		Kit.bake(a)            # pièces fusionnées par pivot : ~4× moins d'appels de dessin
 	return a
@@ -153,6 +181,7 @@ func _prism(s: Vector3) -> PrismMesh:
 ## du héros de ta classe, agrandi à taille de boss, teinté de violet sombre, yeux/arme luisants,
 ## cercle de corruption au sol. (Même principe que le 2D : sprite de ta classe + teinte.)
 func _build_reflection(cls: int) -> void:
+	_reflet = true
 	load("res://scripts/next/NextHeroes.gd").build(self, cls)
 	_aura_col = Color(0.75, 0.3, 1.0)
 	_recolor(func(m: StandardMaterial3D):
@@ -194,22 +223,34 @@ func _recolor(fn: Callable) -> void:
 	for i in _mats.size():
 		_base_cols[i] = _mats[i].albedo_color
 
-## Créateur, SECONDE FORME (« Forme Finale ») : la simulation le relève à pleins PV, ×1.6 et teinté
-## magenta ; le modèle 3D se transforme en place (pas de reconstruction, pas de saut visuel).
-func _become_final() -> void:
-	_final = true
-	_recolor(func(m: StandardMaterial3D):
-		var glow := m.emission_enabled and m.emission_energy_multiplier >= 1.0
-		m.albedo_color = m.albedo_color * Color(1.0, 0.6, 1.0)
-		m.emission_enabled = true
-		if glow:      # auréole, rayons, paume : virent au magenta
-			m.emission = Color(1.0, 0.35, 0.9)
-		else:         # corps : or rosé, lueur discrète
-			m.emission = m.emission.lerp(Color(0.6, 0.15, 0.5), 0.6)
-			m.emission_energy_multiplier = minf(m.emission_energy_multiplier, 0.5))
+## TRANSFORMATION d'un boss (monde 4+) : le modèle se métamorphose en place — nouvelle matière, pièces
+## ajoutées propres à chaque boss (NextBosses.evolve), nouvelle posture, taille réelle, et une mise en
+## scène : implosion, colonne de lumière, déflagration.
+func _set_form(n: int, w: int) -> void:
+	var from := _form
+	_form = n
+	var bosses = load("res://scripts/next/NextBosses.gd")
+	for f in range(from + 1, n + 1):
+		bosses.evolve(self, 7 if _reflet else w, f)
 	var tw := create_tween()
-	tw.tween_property(self, "scale", scale * 1.6, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_flash = 0.3
+	var goal := scale * pow(1.24, n - from)
+	tw.tween_property(self, "scale", scale * 0.82, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "scale", goal, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flash = 0.4
+	_roar = 3.0
+	var p := get_parent()
+	if p == null:
+		return
+	var h := _height * goal.y
+	Fx.pillar(p, position, _aura_col, 1.6 * goal.x, h * 2.6, 2.6)
+	tw.parallel().tween_callback(func() -> void:
+		Fx.shock(position, 1.0)
+		Fx.flash(p, position + Vector3(0, h * 0.5, 0), _aura_col, 14.0, 0.9)
+		for i in 3:
+			Fx.ring(p, position + Vector3(0, 0.6 * i, 0), _aura_col if i != 1 else Color.WHITE, 7.5 - 1.5 * i, 0.7 + 0.25 * i)
+		Fx.burst(p, position + Vector3(0, h * 0.5, 0), _aura_col, 60, 10.0, 1.2, 0.16)
+		Fx.debris(p, position + Vector3(0, 0.4, 0), Color(0.4, 0.37, 0.35), 16, 6.0, 0.2))
+var _reflet := false
 
 ## Anneau plat au sol (cercle runique).
 func _torus_flat(r_in: float, r_out: float) -> TorusMesh:
@@ -232,6 +273,9 @@ func _make_dome(col: Color, radius: float, y: float) -> MeshInstance3D:
 ## Le pivot _spin porte la rotation propre (pierre qui roule, éclat qui vrille…).
 func _build_projectile(e: Dictionary) -> void:
 	_height = 0.0
+	var tcol := _proj_color(e)
+	set_meta("col", tcol)
+	Fx.trail(self, tcol, 0.09 if bool(e.get("friendly", false)) else 0.12, 0.8)
 	_spin = _pivot(self, Vector3(0, 0.8, 0))
 	var friendly: bool = e.get("friendly", false)
 	if friendly:
@@ -263,6 +307,26 @@ func _build_projectile(e: Dictionary) -> void:
 			for i in 3:
 				_part(_spin, _torus_flat(0.1 + 0.03 * i, 0.12 + 0.03 * i), _halo_mat(c4), Vector3(0, 0, 0.2 - 0.25 * i), Vector3(PI / 2, 0, 0))
 			_spin_axis = Vector3(0, 0, 1) * 10.0
+		elif w == 7:          # arc du Néant : longue flèche de vide
+			var c7 := Color(1.0, 0.85, 0.35) if crit else Color(0.72, 0.4, 1.0)
+			_part(_spin, _cyl(0.0, 0.1, 0.36, 4), _emissive(c7, 2.8), Vector3(0, 0, 0.5), Vector3(PI / 2, 0, 0))
+			_part(_spin, _capsule(0.03, 1.1), _mat(Color(0.06, 0.03, 0.1), 0.6), Vector3(0, 0, -0.05), Vector3(PI / 2, 0, 0))
+			_part(_spin, _cyl(0.16, 0.0, 1.2, 8), _halo_mat(c7), Vector3(0, 0, -0.3), Vector3(PI / 2, 0, 0))
+			_spin_axis = Vector3(0, 0, 1) * 9.0
+		elif w == 8:          # sceptre stellaire : étoile à branches
+			var c8 := Color(1.0, 0.6, 0.25) if crit else Color(1.0, 0.92, 0.55)
+			_part(_spin, _sphere(0.1), _emissive(Color(1, 1, 0.9), 3.5), Vector3.ZERO)
+			for k in 5:
+				var an := TAU * k / 5.0
+				_part(_spin, _cyl(0.0, 0.07, 0.22, 4), _emissive(c8, 2.6), Vector3(sin(an), 0, cos(an)) * 0.17, Vector3(PI / 2, an, 0))
+			_part(_spin, _sphere(0.22), _halo_mat(c8), Vector3.ZERO)
+			_spin_axis = Vector3(0, 1, 0) * 8.0
+		elif w == 9:          # lame de la Malédiction : croissant écarlate
+			for k in 7:
+				var an := (k - 3) * 0.33
+				var big := 1.0 - 0.22 * absf(k - 3.0)
+				_part(_spin, _box(Vector3(0.26, 0.05, 0.16 * big + 0.04)), _emissive(Color(1.0, 0.2, 0.35), 2.6), Vector3(sin(an) * 0.62, 0, cos(an) * 0.62 - 0.4), Vector3(0, an, 0))
+				_part(_spin, _box(Vector3(0.26, 0.04, 0.34 * big)), _halo_mat(Color(1.0, 0.1, 0.25)), Vector3(sin(an) * 0.5, 0, cos(an) * 0.5 - 0.55), Vector3(0, an, 0))
 		elif e.get("arrow", false):
 			_part(_spin, _cyl(0.025, 0.025, 0.7), _mat(Color(0.5, 0.36, 0.22)), Vector3.ZERO, Vector3(PI / 2, 0, 0))
 			_part(_spin, _cyl(0.0, 0.06, 0.16), _mat(Color(0.75, 0.75, 0.8), 0.4, 0.7), Vector3(0, 0, 0.42), Vector3(PI / 2, 0, 0))
@@ -317,6 +381,24 @@ func _build_projectile(e: Dictionary) -> void:
 	# Tirs hostiles un peu plus gros qu'en 2D : en 3D vue de 3/4 ils doivent rester lisibles pour l'esquive.
 	_spin.scale = Vector3.ONE * 1.3
 
+func _proj_color(e: Dictionary) -> Color:
+	if bool(e.get("friendly", false)):
+		if bool(e.get("crit", false)):
+			return Color(1.0, 0.82, 0.35)
+		match int(e.get("wpn", 0)):
+			1: return Color(1.0, 0.5, 0.15)
+			2: return Color(1.0, 0.25, 0.4)
+			3: return Color(0.95, 0.8, 0.5)
+			4: return Color(0.35, 1.0, 0.8)
+			7: return Color(0.72, 0.4, 1.0)
+			8: return Color(1.0, 0.92, 0.55)
+			9: return Color(1.0, 0.2, 0.35)
+		return Color(0.85, 0.85, 0.7) if bool(e.get("arrow", false)) else Color(0.55, 0.75, 1.0)
+	var st := int(e.get("style", -1))
+	if st >= 0 and st <= 7:
+		return [Color(0.85, 0.75, 0.5), Color(0.5, 0.9, 1.0), Color(1.0, 0.45, 0.1), Color(1.0, 0.55, 0.2), Color(0.6, 0.45, 1.0), Color(1.0, 0.85, 0.4), Color(0.6, 0.2, 1.0), Color(0.75, 0.3, 1.0)][st]
+	return Color(0.55, 1.0, 0.45) if bool(e.get("poison", false)) else Color(1.0, 0.42, 0.34)
+
 ## Halo additif translucide (lueur autour d'un projectile, sans lumière dynamique : coût nul mobile).
 func _halo_mat(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -335,7 +417,9 @@ func _halo_mat_sphere(r: float, col: Color) -> SphereMesh:
 
 # ------------------------------------------------------------------ animation
 func apply(e: Dictionary, delta: float) -> void:
-	_t += delta
+	_stop = maxf(0.0, _stop - delta)
+	var ad := 0.0 if _stop > 0.0 else delta        # temps de l'ANIMATION (figé au choc) ; la position suit toujours
+	_t += ad
 	var target: Vector3 = Bridge.to_3d(e.pos)
 	if _prev_pos == Vector3.INF:
 		position = target
@@ -352,6 +436,8 @@ func apply(e: Dictionary, delta: float) -> void:
 			_spin.rotation += _spin_axis * delta
 		return
 	_aim_t = maxf(0.0, _aim_t - delta)
+	_last_vel = vel
+	var yaw0 := _yaw
 	var moving := Vector2(vel.x, vel.z).length() > 0.4
 	var dead: bool = e.get("dead", false) or e.get("downed", false)
 	if _aim_t > 0.0 and _aim != Vector2.ZERO:            # pendant l'attaque : face à la cible
@@ -362,23 +448,30 @@ func apply(e: Dictionary, delta: float) -> void:
 		var lk: Vector2 = e.look
 		_yaw = lerp_angle(_yaw, atan2(lk.x, lk.y), clampf(delta * 5.0, 0.0, 1.0))
 	rotation.y = _yaw
+	_yaw_rate = lerpf(_yaw_rate, clampf(angle_difference(yaw0, _yaw) / maxf(delta, 0.001), -9.0, 9.0), clampf(delta * 10.0, 0.0, 1.0))
+	var ml := Vector2(vel.x, vel.z).limit_length(8.0).rotated(_yaw)
+	_lean = _lean.lerp((ml - _move_local) * 0.9, clampf(delta * 9.0, 0.0, 1.0))      # élan : on penche quand on accélère
+	_move_local = _move_local.lerp(ml, clampf(delta * 10.0, 0.0, 1.0))
 	# Coup reçu -> flash clair, recul, éclats.
 	_last_hp = e.get("hp", 1.0)
 	var hpv: int = int(e.get("hpv", -1))
 	if _last_hpv >= 0 and hpv >= 0 and hpv < _last_hpv:
 		_flash = 0.12
-		_hurt = 0.22
 		_damage_popup(_last_hpv - hpv)
-		var hit_col := Color(0.9, 0.12, 0.1) if kind == "player" else (_aura_col if kind == "boss" else Color(1.0, 0.75, 0.4))
-		Fx.burst(get_parent(), position + Vector3(0, _height * scale.y * 0.55, 0), hit_col, 8 if kind != "boss" else 5, 3.5, 0.35, 0.07)
+		_take_hit(e, _last_hpv - hpv)
 	_last_hpv = hpv
 	_flash = maxf(0.0, _flash - delta)
 	_hurt = maxf(0.0, _hurt - delta)
 	_roar = maxf(0.0, _roar - delta)
 	_cast = maxf(0.0, _cast - delta)
-	if not _final and bool(e.get("final", false)):
-		_become_final()
+	_block_fx(e, delta)
+	_tele_w = move_toward(_tele_w, 1.0 if e.get("tele", false) else 0.0, delta * 6.0)
+	var near: bool = float(e.get("threat", 9999.0)) < 460.0
+	_stance = move_toward(_stance, 1.0 if near else 0.0, delta * 3.0)
+	_weary = move_toward(_weary, 1.0 if kind == "player" and float(e.get("hp", 1.0)) < 0.3 else 0.0, delta * 2.0)
 	if kind == "boss":
+		if int(e.get("form", 1)) > _form:
+			_set_form(int(e.form), int(e.get("world", 0)))
 		_set_phase(int(e.get("phase", 1)))
 	# Objet actif utilisé (recharge qui repart) -> geste d'incantation + onde.
 	var icd: float = e.get("item_cd", 0.0)
@@ -392,6 +485,8 @@ func apply(e: Dictionary, delta: float) -> void:
 	var exposed: bool = e.get("exposed", false)          # ouverture : dégâts bonus
 	for i in _mats.size():
 		var c: Color = (_base_cols[i] as Color).lerp(Color(0.85, 0.22, 0.18), _desp_w * 0.4)
+		if _tele_w > 0.0:
+			c = c.lerp(Color(1.0, 0.75, 0.2), _tele_w * (0.35 + 0.2 * sin(_t * 30.0)))
 		if immune:
 			c = c.lerp(_aura_col, 0.45 + 0.25 * sin(_t * 22.0))
 		elif exposed:
@@ -418,7 +513,7 @@ func apply(e: Dictionary, delta: float) -> void:
 			_play_act(e)
 		_act_n = n
 	if _act_t > 0.0:
-		_act_t += delta / float(_move.dur)
+		_act_t += ad / float(_move.dur)
 		if not _act_hit and _act_t >= float(_move.hit):
 			_act_hit = true
 			if kind == "player":
@@ -435,7 +530,7 @@ func apply(e: Dictionary, delta: float) -> void:
 		strike(Vector2.ZERO)
 	_was_attacking = att
 	if _atk > 0.0:
-		_atk += delta * (1.6 if kind == "boss" else 2.0)
+		_atk += ad * (1.6 if kind == "boss" else 2.0)
 		if _atk >= 0.5 and not _struck:
 			_struck = true
 			_impact()
@@ -444,7 +539,15 @@ func apply(e: Dictionary, delta: float) -> void:
 	_guard_w = move_toward(_guard_w, 1.0 if e.get("guard", false) else 0.0, delta * 5.0)
 	_intro_w = move_toward(_intro_w, 1.0 if (e.get("intro", false) or _roar > 0.0) else 0.0, delta * 4.0)
 	_stun_w = move_toward(_stun_w, 1.0 if exposed and _act_t <= 0.0 else 0.0, delta * 4.0)
-	_animate_rig(delta, bool(e.get("dashing", false)))
+	_dodge_fx(bool(e.get("dashing", false)), delta)
+	_animate_rig(ad, bool(e.get("dashing", false)))
+	if _spawn > 0.0 and _body:                # surgissement : sort du sol en s'étirant
+		if _spawn >= 0.4 and get_parent():
+			Fx.ring(get_parent(), position, _aura_col, 0.9 * _height, 0.35)
+			Fx.burst(get_parent(), position + Vector3(0, 0.15, 0), Color(0.4, 0.36, 0.34), 7, 2.6, 0.5, 0.11)
+		_spawn = maxf(0.0, _spawn - delta)
+		var sp := 1.0 - _spawn / 0.4
+		_body.scale *= Vector3(0.6 + 0.4 * sp, sp * (1.0 + 0.45 * sin(sp * PI)), 0.6 + 0.4 * sp).max(Vector3.ONE * 0.02)
 	if _dome:
 		_dome.visible = _guard_w > 0.01
 		var dm: StandardMaterial3D = _dome.material_override
@@ -482,6 +585,7 @@ const HeroMoves := preload("res://scripts/next/NextHeroMoves.gd")
 func hero_act(m: Dictionary, dur: float) -> void:
 	_move = m
 	_move["dur"] = maxf(0.25, dur)
+	_skid = 0.0
 	_act_t = 0.001
 	_act_hit = false
 
@@ -499,8 +603,24 @@ func _hero_impact() -> void:
 		"dagger": col = Color(0.8, 0.45, 1.0)
 		"staff": col = Color(0.5, 0.75, 1.0)
 		"bow": col = Color(0.7, 1.0, 0.6)
+		"reaper": col = Color(0.4, 1.0, 0.75)
+		"quake": col = Color(1.0, 0.6, 0.2)
+		"cursed": col = Color(1.0, 0.2, 0.35)
 	col = _move.get("col", col)
+	if bool(get_meta("local", false)):      # la caméra accompagne le coup (recul pour un tir)
+		var heavy: bool = _style in ["hammer", "axe", "reaper", "quake"] and not _move.has("shot")
+		Fx.punch(-fwd if _move.has("shot") else fwd, (0.16 if heavy else 0.07) * (1.8 if _wpn == 1 and _move.has("shot") else 1.0), -1.6 if heavy else -0.4)
 	match str(_move.fx):
+		"quake":
+			var q := position + fwd * 0.9
+			Fx.slash(p, mid + fwd * 0.15, _yaw, col, size, _move.mirror, _move.tilt)
+			for i in 2:
+				Fx.ring(p, q, col if i == 0 else Color(0.8, 0.72, 0.6), 1.9 - 0.6 * i, 0.4 + 0.1 * i)
+			Fx.debris(p, q + Vector3(0, 0.1, 0), Color(0.45, 0.4, 0.36), 14, 5.0, 0.18)
+			Fx.sparks(p, q + Vector3(0, 0.1, 0), Vector3.UP, col, 14, 6.0, 0.45, 0.08, 70.0)
+			Fx.flash(p, q + Vector3(0, 0.8, 0), col, 4.0, 0.25)
+			Fx.scorch(p, q, 1.0)
+			Fx.shock(q, 0.5)
 		"slash":
 			Fx.slash(p, mid + fwd * 0.15, _yaw, col, size, _move.mirror, _move.tilt)
 		"cross":
@@ -577,7 +697,13 @@ func _animate_rig(delta: float, dashing := false) -> void:
 	if _body == null:
 		return
 	var walk := clampf(_speed / 3.2, 0.0, 1.0)
-	var cyc := _t * (4.5 if _heavy else 10.0) * (1.0 + _desp_w * 0.4)
+	var g0 := _gait
+	_gait += delta * walk * (4.5 if _heavy else lerpf(7.0, 11.0, walk)) * (1.0 + _desp_w * 0.4)
+	var cyc := _gait
+	_footfall(g0, walk)
+	# Sens du pas dans le repère du modèle : recul, pas chassés (on peut frapper d'un côté en marchant de l'autre).
+	var ml := _move_local.normalized() if _move_local.length() > 0.3 else Vector2(0, 1)
+	var run := walk if kind == "player" else walk * 0.5
 	var sw := sin(cyc) * walk
 	_body.rotation = Vector3.ZERO
 	_body.scale = Vector3.ONE
@@ -585,10 +711,13 @@ func _animate_rig(delta: float, dashing := false) -> void:
 	# Jambes : balancier des hanches, flexion du genou sur la jambe qui avance.
 	for i in _legs.size():
 		var ph := cyc + (0.0 if i % 2 == 0 else PI)
-		_legs[i].rotation.x = -sin(ph) * 0.75 * walk
+		_legs[i].rotation = Vector3(-sin(ph) * (0.75 + 0.2 * run) * walk * ml.y, 0, sin(ph) * 0.4 * walk * ml.x)
 		if i < _knees.size():
-			_knees[i].rotation.x = (0.12 + 0.95 * maxf(0.0, cos(ph))) * walk + 0.06
-	_body.position.y += absf(cos(cyc)) * 0.06 * walk
+			_knees[i].rotation.x = (0.12 + 1.15 * maxf(0.0, cos(ph) * (1.0 if ml.y >= -0.2 else -1.0))) * walk + 0.06
+	_body.position.y += absf(cos(cyc)) * (0.06 + 0.04 * run) * walk
+	if _legs.size() > 0 and kind != "boss":        # élan, freinage, virage
+		_body.rotation.x = clampf(_lean.y * 0.05, -0.22, 0.22)
+		_body.rotation.z = clampf(-_lean.x * 0.05, -0.2, 0.2) + clampf(_yaw_rate * 0.03, -0.14, 0.14) * walk
 	if _heavy:
 		_body.position.y += absf(sin(cyc)) * 0.12 * walk
 		_body.rotation.z = sw * 0.06
@@ -601,7 +730,7 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		_body.rotation.x = 0.16 * walk
 		_body.rotation.z = sin(_t * 1.1) * 0.03
 	if _torso:
-		_torso.rotation = Vector3(_hunch + sin(_t * 2.2) * 0.02 + 0.1 * walk, sw * 0.16, 0)
+		_torso.rotation = Vector3(_hunch + sin(_t * 2.2) * 0.02 + 0.1 * walk + (0.12 * run * maxf(0.0, ml.y) if kind == "player" else 0.0) + 0.14 * _weary, sw * (0.16 + 0.12 * run), sin(cyc) * 0.05 * run)
 	if _head:
 		_head.rotation = Vector3(-_hunch * 0.8 + sin(_t * 1.3) * 0.03, sin(_t * 0.9) * 0.14 * (1.0 - walk), 0)
 	if kind == "player":
@@ -610,10 +739,11 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		if _hand_l:
 			_hand_l.rotation.x = 0.0
 	if _arm_l and _arm_r:
-		_arm_l.rotation = Vector3(sw * 0.55, 0, -0.14 - sin(_t * 2.2) * 0.02)
-		_arm_r.rotation = Vector3(-sw * 0.55, 0, 0.14 + sin(_t * 2.2) * 0.02)
+		var sa := 0.55 + 0.3 * run
+		_arm_l.rotation = Vector3(sw * sa, 0, -0.14 - sin(_t * 2.2) * 0.02)
+		_arm_r.rotation = Vector3(-sw * sa, 0, 0.14 + sin(_t * 2.2) * 0.02)
 		for el in _elbows:
-			el.rotation = Vector3(-0.45 - 0.2 * walk, 0, 0)
+			el.rotation = Vector3(-0.45 - (0.2 + 0.45 * run) * walk, 0, 0)
 		match _style:     # tenue de repos propre à l'arme
 			"bow":
 				_arm_l.rotation.x -= 0.5
@@ -622,6 +752,28 @@ func _animate_rig(delta: float, dashing := false) -> void:
 			"cast":
 				_arm_l.rotation.x -= 0.3
 				_arm_r.rotation.x -= 0.3
+	if kind == "player" and _stance > 0.0:         # posture de combat : appuis bas, arme haute, souffle court
+		var st := _stance * (1.0 - walk * 0.6) * (1.0 - _block_w)
+		_body.position.y += (-0.05 + sin(_t * 5.0) * 0.014) * st
+		for i in mini(2, _legs.size()):
+			_legs[i].rotation += Vector3(-0.32 if i == 0 else 0.22, 0, -0.1 if i == 0 else 0.1) * st * (1.0 - walk)
+			if i < _knees.size():
+				_knees[i].rotation.x += 0.35 * st
+		if _torso:
+			_torso.rotation += Vector3(0.1, 0.22, 0) * st
+		if _head:
+			_head.rotation.y -= 0.2 * st
+		if _arm_r and _style != "bow":
+			_arm_r.rotation.x -= 0.35 * st
+			_arm_r.rotation.z += 0.12 * st
+			if _elbows.size() > 1:
+				_elbows[1].rotation.x -= 0.5 * st
+		if _arm_l and _shield:
+			_arm_l.rotation.x -= 0.4 * st
+			_elbows[0].rotation.x -= 0.5 * st
+	if _weary > 0.0 and _head:
+		_head.rotation.x += 0.2 * _weary
+		_body.position.y -= 0.03 * _weary
 	for i in _capes.size():
 		var base := 0.05 + 0.1 * walk
 		if i % 3 == 0:
@@ -637,6 +789,8 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		_wings[i].rotation.z = rest + side * 0.14 * sin(fl)
 	for o in _orbits:
 		var spd := delta * (0.9 + 2.2 * _desp_w + 0.5 * (_phase - 1) + (1.5 if _atk > 0.0 else 0.0) + (float(_move.get("orbit", 0.0)) * sin(_act_t * PI) if _act_t > 0.0 else 0.0))
+		if o.has_meta("fast"):
+			spd *= 2.5
 		if o.has_meta("spin_z"):
 			o.rotation.z += spd * 0.5
 		else:
@@ -676,13 +830,171 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		if _arm_l and _arm_r:
 			_arm_l.rotation = _arm_l.rotation.lerp(Vector3(-0.2, 0, -0.1), _stun_w)
 			_arm_r.rotation = _arm_r.rotation.lerp(Vector3(-0.2, 0, 0.1), _stun_w)
-	if dashing:                                    # ruée : corps couché vers l'avant
-		_body.rotation.x += 0.75
-		_body.position.y -= 0.1
+	if _tele_w > 0.0 and kind == "enemy":          # monstre qui prépare son coup : se ramasse, tremble
+		_body.scale *= Vector3(1.0 + 0.1 * _tele_w, 1.0 - 0.12 * _tele_w, 1.0 + 0.1 * _tele_w)
+		_body.rotation.x -= 0.2 * _tele_w
+		_body.position.x += sin(_t * 70.0) * 0.02 * _tele_w
+	_pose_block()
+	if _dash_w > 0.0:                              # esquive : corps couché dans le sens de la course, étiré
+		var f := clampf(ml.y, -1.0, 1.0)
+		_body.rotation.x += 0.8 * _dash_w * f
+		_body.rotation.z -= 0.7 * _dash_w * ml.x
+		_body.position.y -= 0.14 * _dash_w
+		_body.scale *= Vector3(0.94, 0.94, 1.0 + 0.16 * _dash_w)
+		if kind == "player" and _arm_l and _arm_r:
+			_arm_l.rotation = _arm_l.rotation.lerp(Vector3(0.9, 0, -0.5), _dash_w)
+			_arm_r.rotation = _arm_r.rotation.lerp(Vector3(0.9, 0, 0.5), _dash_w)
+	if _skid > 0.0:                                # réception : glisse, genoux fléchis, buste en arrière
+		var sk := sin(_skid / 0.26 * PI)
+		_body.rotation.x -= 0.28 * sk
+		_body.position.y -= 0.12 * sk
+		for i in mini(2, _legs.size()):
+			_legs[i].rotation.x = lerpf(_legs[i].rotation.x, -0.75 if i == 0 else 0.35, sk)
+			if i < _knees.size():
+				_knees[i].rotation.x = lerpf(_knees[i].rotation.x, 0.75, sk)
 	if _hurt > 0.0:
-		var hh := _hurt / 0.22 * (1.0 if kind != "boss" else 0.25)
-		_body.rotation.x -= 0.3 * hh
-		_body.position.z -= 0.12 * hh
+		var hh := sin(clampf(_hurt / _hurt_len, 0.0, 1.0) * PI * 0.5) * (1.0 if kind != "boss" else 0.25) * (1.0 + (_hurt_len - 0.22) * 2.5)
+		_body.rotation.x += 0.38 * hh * _hurt_dir.y
+		_body.rotation.z -= 0.38 * hh * _hurt_dir.x
+		_body.position += Vector3(_hurt_dir.x, 0, _hurt_dir.y) * 0.14 * hh
+		if _head:
+			_head.rotation.x -= 0.4 * hh * _hurt_dir.y
+		if _arm_l and _arm_r and kind != "boss":
+			_arm_l.rotation = _arm_l.rotation.lerp(Vector3(-0.6, 0, -0.9), minf(1.0, hh * 0.6))
+			_arm_r.rotation = _arm_r.rotation.lerp(Vector3(-0.3, 0, 0.9), minf(1.0, hh * 0.6))
+
+# ------------------------------------------------------------------ chocs, garde, esquive, foulée
+## Coup encaissé : sens, violence, impact selon la nature de l'attaque, arrêt sur image.
+func _take_hit(e: Dictionary, dmg: int) -> void:
+	var p := get_parent()
+	var dir: Vector3 = e.get("hit_dir", Vector3.ZERO)
+	if dir == Vector3.ZERO and _last_vel.length() > 0.5:
+		dir = _last_vel.normalized()
+	if dir != Vector3.ZERO:
+		_hurt_dir = Vector2(dir.x, dir.z).rotated(_yaw).normalized()
+	var ratio := float(dmg) / maxf(1.0, float(e.get("maxhp", 400)))
+	_hurt_len = 0.22 + clampf(ratio, 0.0, 0.4) * 0.5
+	_hurt = _hurt_len
+	if p == null:
+		return
+	var at := position + Vector3(0, _height * scale.y * 0.55, 0) - dir * 0.25
+	if kind == "player":
+		_stop = 0.05
+		Fx.impact(p, at, "blood", 0.8 + ratio * 3.0, dir)
+		if bool(get_meta("local", false)):
+			Fx.punch(dir, 0.12 + minf(0.3, ratio), -1.5)
+	elif kind == "boss":
+		_stop = 0.025
+		Fx.impact(p, at, str(e.get("nature", "")), 0.8 + dmg / 150.0, dir)
+	else:
+		_stop = 0.06 + 0.04 * minf(1.0, ratio)
+		Fx.impact(p, at, str(e.get("nature", "")), 0.7 + ratio * 1.6, dir)
+
+## Parades (compteur Player.block_n) : 1 bloqué, 2 parfait, 3 garde brisée.
+func _block_fx(e: Dictionary, delta: float) -> void:
+	if kind != "player":
+		return
+	_bash = maxf(0.0, _bash - delta)
+	_broken = maxf(0.0, _broken - delta)
+	_block_w = move_toward(_block_w, 1.0 if e.get("block", false) and _shield != null else 0.0, delta * 9.0)
+	var n := int(e.get("block_n", 0))
+	if _block_seen >= 0 and n != _block_seen and get_parent() != null:
+		var p := get_parent()
+		var fwd := Vector3(sin(_yaw), 0, cos(_yaw))
+		var at := position + Vector3(0, _height * 0.55, 0) + fwd * 0.6
+		var col := Color.WHITE
+		if ARS.SHIELDS.has(_shield_id):
+			col = (ARS.SHIELDS[_shield_id].col as Color).lightened(0.35)
+		var loc := bool(get_meta("local", false))
+		match int(e.get("block_kind", 1)):
+			2:      # parade parfaite : le bouclier claque vers l'avant, éclat d'or
+				_bash = 0.3
+				_bash_amp = -1.0
+				_stop = 0.07
+				Fx.pop(p, at, Color(1.0, 0.95, 0.7), 0.95, 0.18)
+				Fx.sparks(p, at, fwd, Color(1.0, 0.9, 0.5), 22, 9.0, 0.4, 0.09, 70.0)
+				Fx.ring(p, position, Color(1.0, 0.88, 0.5), 2.4, 0.4)
+				Fx.flash(p, at, Color(1.0, 0.9, 0.6), 5.0, 0.25)
+				if loc:
+					Fx.punch(fwd, 0.25, -3.0)
+			3:      # garde brisée : éclats, bras rejetés
+				_broken = 0.9
+				_bash = 0.0
+				Fx.debris(p, at, col.darkened(0.2), 14, 5.0, 0.14, Vector3.ONE * 0.2)
+				Fx.sparks(p, at, Vector3.ZERO, Color(1.0, 0.45, 0.3), 18, 7.0, 0.4, 0.08)
+				Fx.shock(position, 0.4)
+				if loc:
+					Fx.punch(-fwd, 0.4, 3.0)
+			_:      # bloqué : le bras recule, gerbe d'étincelles
+				_bash = 0.24
+				_bash_amp = 1.0
+				_stop = 0.04
+				Fx.pop(p, at, Color(1.0, 0.9, 0.75), 0.4)
+				Fx.sparks(p, at, fwd, Color(1.0, 0.75, 0.4), 12, 6.5, 0.3, 0.07, 65.0)
+				if loc:
+					Fx.punch(-fwd, 0.15)
+	_block_seen = n
+
+func _pose_block() -> void:
+	if _arm_l == null or _arm_r == null or kind != "player" or _elbows.size() < 2:
+		return
+	var b := _bash_amp * sin(clampf(_bash / 0.3, 0.0, 1.0) * PI)      # > 0 encaisse, < 0 repousse
+	if _block_w > 0.0:
+		var w := _block_w
+		_arm_l.rotation = _arm_l.rotation.lerp(Vector3(-1.05 + 0.3 * b, -0.25, 0.25), w)
+		_elbows[0].rotation.x = lerpf(_elbows[0].rotation.x, -1.0 - 0.4 * b, w)
+		_arm_r.rotation = _arm_r.rotation.lerp(Vector3(0.45, 0, 0.35), w)
+		_elbows[1].rotation.x = lerpf(_elbows[1].rotation.x, -1.1, w)
+		if _torso:
+			_torso.rotation += Vector3(0.16 - 0.2 * b, -0.12, 0) * w
+		_body.position.y -= 0.08 * w
+		_body.position.z -= 0.16 * b * w
+		for i in mini(2, _legs.size()):
+			_legs[i].rotation.x += (-0.4 if i == 0 else 0.3) * w * (1.0 - clampf(_speed / 3.2, 0.0, 1.0) * 0.7)
+			if i < _knees.size():
+				_knees[i].rotation.x += 0.45 * w
+	if _broken > 0.0:
+		var k := minf(1.0, _broken * 2.0)
+		_arm_l.rotation = _arm_l.rotation.lerp(Vector3(-0.4, 0, -1.7), k)
+		_arm_r.rotation = _arm_r.rotation.lerp(Vector3(0.2, 0, 0.9), k)
+		_body.rotation.x -= 0.28 * k
+	if _shield:
+		var w := _block_w * (1.0 if _broken <= 0.0 else 0.0)
+		if w > 0.0 and _torso and is_inside_tree():
+			var want := _torso.global_transform * SHIELD_FRONT.translated_local(Vector3(0, 0, -0.16 * b))
+			_shield.transform = SHIELD_CARRY.interpolate_with((_elbows[0].global_transform.affine_inverse() * want).orthonormalized(), smoothstep(0.0, 1.0, w))
+		else:
+			_shield.transform = SHIELD_CARRY
+
+## Esquive : silhouettes rémanentes et poussière au départ, glissade à l'arrivée.
+func _dodge_fx(dashing: bool, delta: float) -> void:
+	var was := _dash_w > 0.5
+	_dash_w = move_toward(_dash_w, 1.0 if dashing else 0.0, delta * 14.0)
+	_skid = maxf(0.0, _skid - delta)
+	_ghost_t -= delta
+	if kind != "player" or get_parent() == null:
+		return
+	if dashing and _ghost_t <= 0.0:
+		_ghost_t = 0.055
+		Fx.ghost(self, Color(0.5, 0.75, 1.0))
+		Fx.burst(get_parent(), position + Vector3(0, 0.1, 0), Color(0.42, 0.4, 0.38), 4, 1.8, 0.4, 0.1)
+	if dashing and not was and bool(get_meta("local", false)):
+		Fx.punch(Vector3.ZERO, 0.0, 2.5)
+	if was and not dashing and _dash_w <= 0.9 and _skid <= 0.0:
+		_skid = 0.26
+		Fx.burst(get_parent(), position + Vector3(0, 0.08, 0), Color(0.45, 0.42, 0.4), 6, 2.4, 0.45, 0.11)
+
+## Un pied touche le sol : poussière en course ; un colosse fait vibrer la salle.
+func _footfall(before: float, walk: float) -> void:
+	if walk < 0.75 or _hover or _legs.is_empty() or get_parent() == null or floori(before / PI) == floori(_gait / PI):
+		return
+	if _heavy:
+		Fx.shock(position, 0.08)
+		Fx.burst(get_parent(), position + Vector3(0, 0.1, 0), Color(0.45, 0.42, 0.4), 6, 2.0, 0.5, 0.14)
+	elif kind == "player":
+		Fx.burst(get_parent(), position + Vector3(0, 0.05, 0), Color(0.4, 0.38, 0.36), 3, 1.0, 0.35, 0.07)
+
+const ARS := preload("res://scripts/Arsenal.gd")
 
 ## Pose d'attaque par famille d'arme. a : 0 -> 0,45 armement ; 0,5 impact ; -> 1 retour.
 func _attack_pose(a: float) -> void:
@@ -795,13 +1107,20 @@ func vanish() -> void:
 		var c := position + Vector3(0, _height * 0.5, 0)
 		Fx.burst(p, c, Color(0.6, 0.35, 0.9) if _style in ["staff", "cast"] else Color(0.55, 0.1, 0.12), 14, 4.0, 0.6, 0.09)
 		Fx.burst(p, c, Color(0.5, 0.45, 0.45), 8, 1.6, 0.8, 0.16)
-		if _body:
-			tw.tween_property(_body, "rotation:x", -PI * 0.5, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.tween_property(self, "position:y", -0.9, 0.5).set_delay(0.15)
+		if _body:            # projeté dans le sens du coup, rebondit, puis s'enfonce
+			var lw := _hurt_dir.rotated(-_yaw)
+			var d := Vector3(lw.x, 0, lw.y)
+			Fx.sparks(p, c, d + Vector3(0, 0.6, 0), Color(1.0, 0.8, 0.5), 10, 6.0, 0.35, 0.07, 50.0)
+			var fly := create_tween()
+			fly.tween_property(self, "position", position + d * 0.75 + Vector3(0, 0.4, 0), 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			fly.tween_property(self, "position", position + d * 1.15, 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(_body, "rotation", Vector3(PI * 0.5 * (1.0 if _hurt_dir.y > 0.0 else -1.0), randf_range(-0.8, 0.8), randf_range(-0.4, 0.4)), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(self, "position:y", -0.9, 0.5).set_delay(0.2)
 		else:
 			tw.tween_property(self, "scale", Vector3.ZERO, 0.3)
 	elif kind == "proj":
-		Fx.burst(p, position + Vector3(0, 0.8, 0), get_meta("col", Color(1, 0.6, 0.4)), 6, 2.6, 0.28, 0.06)
+		Fx.sparks(p, position + Vector3(0, 0.8, 0), -Vector3(sin(rotation.y), -0.4, cos(rotation.y)), get_meta("col", Color(1, 0.6, 0.4)), 8, 4.5, 0.28, 0.06, 60.0)
+		Fx.pop(p, position + Vector3(0, 0.8, 0), get_meta("col", Color(1, 0.6, 0.4)), 0.3)
 		tw.tween_property(self, "scale", Vector3.ZERO, 0.08)
 	else:
 		tw.tween_property(self, "scale", scale * Vector3(1.0, 0.05, 1.0), 0.3)
