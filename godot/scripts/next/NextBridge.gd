@@ -33,6 +33,8 @@ static func sample(world: Node) -> Dictionary:
 			"cls": int(p.get("player_class")),
 			"attacking": bool(p.get("is_attacking")), "dashing": bool(p.get("is_dashing")),
 			"downed": bool(p.get("is_downed")), "item_cd": float(p.get("_active_cd")), "weapon": int(p.get("weapon_type")),
+			"can_dash": p.has_method("can_ever_dash") and p.can_ever_dash(),
+			"dash": 1.0 - clampf(float(p.get("_dash_cd")) / maxf(0.1, float(p.get("_dash_max_cd"))), 0.0, 1.0),
 			"aim": p.get("_attack_dir") if bool(p.get("is_attacking")) else Vector2.ZERO,
 			"dead": bool(p.get("is_dead")), "local": p.is_multiplayer_authority(),
 		})
@@ -133,6 +135,8 @@ static func room_layout(room: Node) -> Dictionary:
 		lay.mspikes.append(ms.rect)
 	for ct in room.get("_collapse"):
 		lay.collapse.append(ct.rect)
+	if int((room.get("room_data") as Dictionary).get("type", -1)) == WorldGenerator.RoomType.START:
+		lay["camp"] = Vector2(GameData.ROOM_SIZE.x * 0.5, GameData.ROOM_SIZE.y * 0.32)
 	if room.get("_has_merchant"):
 		lay["merchant"] = (room.get("_merchant_rect") as Rect2).get_center()
 	if room.get("_has_casino"):
@@ -278,6 +282,9 @@ static func shared_layout(sw: Node) -> Dictionary:
 		else:
 			lay.walls.append(Rect2(full.position, Vector2(t, d.position.y - full.position.y)))
 			lay.walls.append(Rect2(Vector2(full.position.x, d.end.y), Vector2(t, full.end.y - d.end.y)))
+	var camp = sw.get("_camp")
+	if camp != null and is_instance_valid(camp) and camp.visible:
+		lay["camp"] = camp.position
 	for p in sw.get("_pillars"):
 		if is_instance_valid(p) and not p.is_queued_for_deletion():
 			lay.pillars.append(_body_rect(p))

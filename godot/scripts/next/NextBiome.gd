@@ -1,0 +1,501 @@
+extends RefCounted
+## BIOMES du NEXT Mode : chaque monde a son sol, ses murs, ses piliers, son architecture, sa lumière,
+## son atmosphère et ses particules. Le campement (hub) est le biome 7.
+## Décor purement visuel : posé contre les murs ou hors de la salle, jamais haut dans la zone de jeu
+## (aucun obstacle visible qui n'existerait pas dans la simulation 2D).
+
+const Kit := preload("res://scripts/next/NextKit.gd")
+const GROUND := preload("res://scripts/next/next_ground.gdshader")
+
+## a/b : pierre ; glow : lueur ; sky : fond ; amb/sun : lumières ; fire : flammes ; fog ; part : particules
+const DATA := [
+	{"a": Color(0.5, 0.42, 0.32), "b": Color(0.27, 0.22, 0.18), "glow": Color(1.0, 0.6, 0.2), "g": 0.0, "sky": Color(0.05, 0.035, 0.025), "amb": Color(0.55, 0.47, 0.4), "sun": Color(1.0, 0.86, 0.66), "fire": Color(1.0, 0.58, 0.24), "fog": 0.014, "part": "dust", "pc": Color(0.9, 0.75, 0.5)},
+	{"a": Color(0.4, 0.46, 0.58), "b": Color(0.2, 0.24, 0.34), "glow": Color(0.45, 0.85, 1.0), "g": 0.0, "sky": Color(0.03, 0.05, 0.085), "amb": Color(0.42, 0.52, 0.68), "sun": Color(0.7, 0.85, 1.0), "fire": Color(0.4, 0.8, 1.0), "fog": 0.016, "part": "snow", "pc": Color(0.9, 0.97, 1.0)},
+	{"a": Color(0.4, 0.24, 0.2), "b": Color(0.17, 0.09, 0.08), "glow": Color(1.0, 0.36, 0.05), "g": 3.2, "sky": Color(0.1, 0.02, 0.01), "amb": Color(0.62, 0.36, 0.3), "sun": Color(1.0, 0.62, 0.42), "fire": Color(1.0, 0.4, 0.1), "fog": 0.015, "part": "ember", "pc": Color(1.0, 0.5, 0.12)},
+	{"a": Color(0.5, 0.5, 0.42), "b": Color(0.3, 0.31, 0.26), "glow": Color(0.5, 1.0, 0.5), "g": 0.0, "sky": Color(0.03, 0.055, 0.03), "amb": Color(0.48, 0.56, 0.42), "sun": Color(0.95, 1.0, 0.75), "fire": Color(0.55, 1.0, 0.45), "fog": 0.014, "part": "spore", "pc": Color(0.65, 1.0, 0.45)},
+	{"a": Color(0.2, 0.2, 0.42), "b": Color(0.07, 0.06, 0.18), "glow": Color(0.5, 0.55, 1.0), "g": 2.2, "sky": Color(0.015, 0.01, 0.05), "amb": Color(0.45, 0.42, 0.75), "sun": Color(0.75, 0.75, 1.0), "fire": Color(0.5, 0.5, 1.0), "fog": 0.01, "part": "star", "pc": Color(0.8, 0.85, 1.0)},
+	{"a": Color(0.82, 0.78, 0.68), "b": Color(0.5, 0.44, 0.36), "glow": Color(1.0, 0.85, 0.4), "g": 0.0, "sky": Color(0.16, 0.12, 0.07), "amb": Color(0.6, 0.55, 0.46), "sun": Color(1.0, 0.92, 0.7), "fire": Color(1.0, 0.8, 0.35), "fog": 0.01, "part": "mote", "pc": Color(1.0, 0.88, 0.5)},
+	{"a": Color(0.2, 0.14, 0.28), "b": Color(0.055, 0.035, 0.09), "glow": Color(0.65, 0.18, 1.0), "g": 1.7, "sky": Color(0.015, 0.005, 0.025), "amb": Color(0.46, 0.36, 0.62), "sun": Color(0.8, 0.65, 1.0), "fire": Color(0.7, 0.25, 1.0), "fog": 0.02, "part": "ash", "pc": Color(0.6, 0.3, 0.9)},
+	{"a": Color(0.42, 0.38, 0.42), "b": Color(0.25, 0.22, 0.27), "glow": Color(1.0, 0.6, 0.2), "g": 0.0, "sky": Color(0.04, 0.035, 0.06), "amb": Color(0.5, 0.46, 0.52), "sun": Color(0.9, 0.85, 1.0), "fire": Color(1.0, 0.6, 0.28), "fog": 0.012, "part": "dust", "pc": Color(1.0, 0.7, 0.4)},
+]
+
+static func data(w: int) -> Dictionary:
+	return DATA[clampi(w, 0, DATA.size() - 1)]
+
+static func ground(w: int, wall := false) -> ShaderMaterial:
+	var d := data(w)
+	var m := ShaderMaterial.new()
+	m.shader = GROUND
+	m.set_shader_parameter("style", w if w < 7 else 0)
+	var k := 0.8 if wall else 1.0
+	m.set_shader_parameter("col_a", Color(d.a.r * k, d.a.g * k, d.a.b * k))
+	m.set_shader_parameter("col_b", Color(d.b.r * k, d.b.g * k, d.b.b * k))
+	m.set_shader_parameter("col_glow", d.glow)
+	m.set_shader_parameter("glow", d.g)
+	m.set_shader_parameter("cheap", Kit.quality() <= 0)
+	return m
+
+## Matériaux partagés au sein d'une salle (indispensable à la fusion des maillages du décor).
+static var _cache := {}
+
+static func _km(col: Color, kind := "stone", rough := 0.8, metal := 0.0, tile := 0.8) -> StandardMaterial3D:
+	var k := [col, kind, rough, metal, tile]
+	if not _cache.has(k):
+		_cache[k] = Kit.mat(col, kind, rough, metal, tile)
+	return _cache[k]
+
+static func stone(w: int, dark := 1.0) -> StandardMaterial3D:
+	var c: Color = data(w).a
+	return _km(Color(c.r * dark, c.g * dark, c.b * dark), "stone", 0.9, 0.0, 0.7)
+
+static func glow_mat(col: Color, e := 2.0) -> StandardMaterial3D:
+	var k := ["glow", col, e]
+	if _cache.has(k):
+		return _cache[k]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = e
+	_cache[k] = m
+	return m
+
+# ------------------------------------------------------------------ lumière et atmosphère
+static func environment(w: int) -> Environment:
+	_cache.clear()
+	var d := data(w)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = d.sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = d.amb
+	env.ambient_light_energy = 0.62
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = GameData.shaders_enabled
+	env.glow_intensity = 0.7
+	env.fog_enabled = true
+	env.fog_light_color = (d.sky as Color).lerp(d.glow, 0.12)
+	env.fog_density = d.fog
+	if Kit.quality() >= 2 and GameData.shaders_enabled:
+		env.ssao_enabled = true
+		env.ssao_radius = 0.9
+		env.ssao_intensity = 2.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.1
+	return env
+
+static func sun(w: int) -> DirectionalLight3D:
+	var l := DirectionalLight3D.new()
+	l.rotation = Vector3(deg_to_rad(-58.0), deg_to_rad(28.0), 0.0)
+	l.light_energy = 0.75
+	l.light_color = data(w).sun
+	l.shadow_enabled = Kit.quality() >= 1
+	l.directional_shadow_max_distance = 38.0
+	return l
+
+## Particules d'ambiance réparties dans tout le volume de la salle.
+static func particles(w: int, size: Vector3, center: Vector3) -> CPUParticles3D:
+	var d := data(w)
+	var p := CPUParticles3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3.ONE
+	p.mesh = b
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(d.pc.r, d.pc.g, d.pc.b, 0.75)
+	p.material_override = m
+	p.amount = maxi(10, int(70 * GameData.particle_scale()))
+	p.lifetime = 6.0
+	p.preprocess = 6.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(size.x * 0.5, 1.6, size.z * 0.5)
+	p.position = center + Vector3(0, 1.8, 0)
+	p.scale_amount_min = 0.02
+	p.scale_amount_max = 0.05
+	p.direction = Vector3(0.4, 1, 0.2)
+	p.spread = 60.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.05
+	p.initial_velocity_max = 0.2
+	match str(d.part):
+		"snow":
+			p.gravity = Vector3(0.05, -0.25, 0)
+			p.position.y += 2.0
+		"ember":
+			p.gravity = Vector3(0, 0.3, 0)
+			p.scale_amount_max = 0.07
+			p.position.y -= 1.2
+		"ash":
+			p.gravity = Vector3(0, 0.12, 0)
+			p.scale_amount_max = 0.08
+		"spore", "mote":
+			p.scale_amount_max = 0.065
+	return p
+
+# ------------------------------------------------------------------ construction
+class Deco:
+	extends RefCounted
+	var root: Node3D
+	func part(mesh: Mesh, m: Material, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = m
+		mi.position = pos
+		mi.rotation = rot
+		mi.scale = scl
+		root.add_child(mi)
+		return mi
+	func box(s: Vector3, m: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+		var b := BoxMesh.new()
+		b.size = s
+		return part(b, m, pos, rot)
+	func cone(r: float, h: float, m: Material, pos: Vector3, rot := Vector3.ZERO, seg := 6, top := 0.0) -> MeshInstance3D:
+		var c := CylinderMesh.new()
+		c.top_radius = top
+		c.bottom_radius = r
+		c.height = h
+		c.radial_segments = seg
+		c.rings = 1
+		return part(c, m, pos, rot)
+	func ball(r: float, m: Material, pos: Vector3, scl := Vector3.ONE) -> MeshInstance3D:
+		var s := SphereMesh.new()
+		s.radius = r
+		s.height = r * 2.0
+		s.radial_segments = 10
+		s.rings = 5
+		return part(s, m, pos, Vector3.ZERO, scl)
+	func rod(p0: Vector3, p1: Vector3, r: float, m: Material) -> void:
+		var v := p1 - p0
+		var mi := cone(r, v.length(), m, (p0 + p1) * 0.5, Vector3.ZERO, 6, r * 0.6)
+		var y := v.normalized()
+		var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
+		mi.basis = Basis(x, y, x.cross(y))
+
+## Décor complet d'une salle : architecture murale, éléments au sol, horizon.
+## `r` : rectangle de la salle en mètres (x, z) ; `gaps` : milieux des portes [{side, at}].
+static func decorate(parent: Node3D, w: int, r: Rect2, gaps: Array, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var k := Deco.new()
+	k.root = Node3D.new()
+	parent.add_child(k.root)
+	_horizon(k, w, r, rng)
+	var step := 2.6
+	# Murs nord, est, ouest : un motif d'architecture tous les ~2,6 m, sauf devant les portes.
+	var nx := int(r.size.x / step)
+	for i in nx:
+		var x := r.position.x + (i + 0.5) * r.size.x / nx
+		if not _near_gap(gaps, "north", x):
+			_wall_motif(k, w, Vector3(x, 0, r.position.y + 0.62), 0.0, rng, i)
+	var nz := int(r.size.y / step)
+	for i in nz:
+		var z := r.position.y + (i + 0.5) * r.size.y / nz
+		for side in ["west", "east"]:
+			if not _near_gap(gaps, side, z):
+				_wall_motif(k, w, Vector3(r.position.x + 0.62 if side == "west" else r.end.x - 0.62, 0, z), PI * 0.5 if side == "west" else -PI * 0.5, rng, i + 1)
+	# Éléments bas éparpillés (contre les murs surtout) + détails au ras du sol.
+	for i in (46 if Kit.quality() > 0 else 20):
+		var edge := rng.randf() < 0.75
+		var p := Vector3(rng.randf_range(r.position.x + 0.9, r.end.x - 0.9), 0, rng.randf_range(r.position.y + 0.9, r.end.y - 0.9))
+		if edge:
+			match rng.randi() % 4:
+				0: p.z = r.position.y + rng.randf_range(0.75, 1.2)
+				1: p.z = r.end.y - rng.randf_range(0.75, 1.1)
+				2: p.x = r.position.x + rng.randf_range(0.75, 1.2)
+				_: p.x = r.end.x - rng.randf_range(0.75, 1.2)
+		if _blocks_gap(gaps, p):
+			continue
+		_floor_detail(k, w, p, rng, edge)
+	Kit.bake(k.root)
+
+static func _near_gap(gaps: Array, side: String, v: float) -> bool:
+	for g in gaps:
+		if g.side == side and absf(g.at - v) < 2.1:
+			return true
+	return false
+
+static func _blocks_gap(gaps: Array, p: Vector3) -> bool:
+	for g in gaps:
+		if Vector2(p.x, p.z).distance_to(g.pos) < 2.4:
+			return true
+	return false
+
+## Au-delà des murs : le monde continue (sol en contrebas, reliefs, ciel du biome).
+static func _horizon(k: Deco, w: int, r: Rect2, rng: RandomNumberGenerator) -> void:
+	var d := data(w)
+	var c := Vector3(r.get_center().x, 0, r.get_center().y)
+	var dark := stone(w, 0.35)
+	var lit := glow_mat(d.glow, 1.4)
+	if w != 4 and w != 6:     # abysse et néant : on flotte dans le vide
+		var pm := PlaneMesh.new()
+		pm.size = r.size + Vector2(60, 60)
+		k.part(pm, ground(w, true), c + Vector3(0, -2.5, 0))
+	for i in 34:
+		var a := rng.randf() * TAU
+		var dir := Vector3(cos(a), 0, sin(a))
+		if dir.z > 0.35:      # côté caméra : rien de haut
+			continue
+		var p := c + Vector3(dir.x * (r.size.x * 0.5 + rng.randf_range(2.0, 9.0)), -2.5, dir.z * (r.size.y * 0.5 + rng.randf_range(2.0, 9.0)))
+		var h := rng.randf_range(3.5, 8.0)
+		match w:
+			0: k.cone(rng.randf_range(0.7, 1.7), h, dark, p + Vector3(0, h * 0.5, 0), Vector3(0, a, 0), 7, 0.15)
+			1:
+				k.cone(rng.randf_range(0.4, 1.0), h, dark if i % 2 == 0 else lit, p + Vector3(0, h * 0.5, 0), Vector3(rng.randf_range(-0.15, 0.15), a, 0), 5)
+			2:
+				k.cone(rng.randf_range(0.6, 1.4), h, dark, p + Vector3(0, h * 0.5, 0), Vector3(0, a, rng.randf_range(-0.2, 0.2)), 5)
+				k.ball(rng.randf_range(0.3, 0.8), lit, p + Vector3(0.8, 0.1, 0.4), Vector3(1.6, 0.3, 1.6))
+			3:
+				k.cone(0.55, h * 0.8, dark, p + Vector3(0, h * 0.4, 0), Vector3(0, a, rng.randf_range(-0.12, 0.12)), 10, 0.5)
+				k.ball(1.1, _km(Color(0.14, 0.26, 0.09), "cloth", 1.0), p + Vector3(0.6, 0.4, 0.5), Vector3(1.4, 0.8, 1.2))
+			4:
+				k.cone(rng.randf_range(0.2, 0.6), h * 0.4, lit if i % 3 == 0 else dark, p + Vector3(0, rng.randf_range(0.0, 5.0), 0), Vector3(rng.randf(), a, rng.randf()), 5)
+				k.ball(0.06, glow_mat(Color(0.9, 0.95, 1.0), 3.0), p + Vector3(rng.randf_range(-3, 3), rng.randf_range(-4, 5), rng.randf_range(-3, 3)))
+			5: k.cone(0.5, h + 1.0, stone(w, 0.8), p + Vector3(0, h * 0.5, 0), Vector3.ZERO, 14, 0.42)
+			6:
+				k.rod(p + Vector3(0, -3, 0), p + Vector3(rng.randf_range(-1, 1), h * 0.6, rng.randf_range(-1, 1)), 0.5, dark)
+				if i % 3 == 0:
+					k.ball(0.12, lit, p + Vector3(0, h * 0.65, 0))
+			_: k.cone(1.2, h, _km(Color(0.09, 0.14, 0.1), "cloth", 1.0), p + Vector3(0, h * 0.5, 0), Vector3.ZERO, 8)
+
+## Motif mural (repère local : +Z vers l'intérieur de la salle). `i` alterne les variantes.
+static func _wall_motif(k: Deco, w: int, at: Vector3, yaw: float, rng: RandomNumberGenerator, i: int) -> void:
+	var d := data(w)
+	var b := Basis(Vector3.UP, yaw)
+	var R := Vector3(0, yaw, 0)
+	var P := func(x: float, y: float, z: float) -> Vector3: return at + b * Vector3(x, y, z)
+	var st := stone(w, 0.75)
+	var glow := glow_mat(d.glow, 2.0)
+	match w:
+		0:    # CAVERNES : étais de mine, stalagmites, filons
+			if i % 3 == 0:
+				var wood := _km(Color(0.36, 0.24, 0.14), "wood", 0.9)
+				for s in [-0.8, 0.8]:
+					k.box(Vector3(0.2, 2.6, 0.2), wood, P.call(s, 1.3, 0.1), R)
+				k.box(Vector3(2.1, 0.24, 0.26), wood, P.call(0, 2.55, 0.1), R)
+			else:
+				for q in 3:
+					var h := rng.randf_range(0.5, 1.7)
+					k.cone(rng.randf_range(0.2, 0.36), h, st, P.call(rng.randf_range(-1, 1), h * 0.5, rng.randf_range(-0.05, 0.15)), Vector3(0, rng.randf() * 6.0, 0), 6, 0.04)
+				if i % 2 == 0:
+					for q in 4:
+						k.cone(0.07, 0.3, glow_mat(Color(1.0, 0.75, 0.25), 1.2), P.call(rng.randf_range(-0.5, 0.5), rng.randf_range(0.8, 1.6), 0.0), Vector3(rng.randf() * 3.0, 0, rng.randf() * 3.0), 4)
+		1:    # CRYPTES GELÉES : niches voûtées à crâne, stalactites de glace
+			if i % 2 == 0:
+				k.box(Vector3(1.1, 1.5, 0.1), _km(Color(0.05, 0.06, 0.1)), P.call(0, 1.15, -0.02), R)
+				for s in [-0.62, 0.62]:
+					k.box(Vector3(0.18, 1.7, 0.26), st, P.call(s, 0.85, 0.04), R)
+				k.box(Vector3(1.5, 0.22, 0.3), st, P.call(0, 1.85, 0.04), R)
+				var bone := _km(Color(0.82, 0.84, 0.82), "wood", 0.8)
+				k.ball(0.17, bone, P.call(0, 0.75, 0.1))
+				for s in [-0.06, 0.06]:
+					k.ball(0.035, glow, P.call(s, 0.78, 0.25))
+				for q in 4:
+					k.rod(P.call(-0.35, 0.42 + q * 0.06, 0.1), P.call(0.35, 0.46, 0.15), 0.045, bone)
+			for q in 5:
+				var h := rng.randf_range(0.3, 0.9)
+				k.cone(0.09, h, glow_mat(Color(0.55, 0.82, 1.0), 0.5), P.call(-1.1 + q * 0.5, 2.25 - h * 0.5, 0.1), Vector3(PI, 0, 0), 5)
+		2:    # ENFERS : coulées de lave, pieux d'obsidienne, chaînes
+			if i % 3 == 0:
+				k.box(Vector3(0.6, 2.2, 0.08), glow_mat(Color(1.0, 0.42, 0.06), 2.8), P.call(0, 1.1, 0.0), R)
+				k.ball(0.62, glow_mat(Color(1.0, 0.5, 0.1), 2.2), P.call(0, 0.03, 0.15), Vector3(1.2, 0.08, 0.6))
+				for s in [-0.5, 0.5]:
+					k.box(Vector3(0.28, 2.4, 0.3), st, P.call(s, 1.2, 0.02), R)
+			else:
+				for q in 4:
+					var h := rng.randf_range(0.7, 2.1)
+					k.cone(0.19, h, _km(Color(0.09, 0.06, 0.07), "metal", 0.25, 0.3), P.call(-0.9 + q * 0.6, h * 0.5, 0.05), Vector3(0.12, rng.randf(), rng.randf_range(-0.2, 0.2)), 5)
+		3:    # RUINES : colonnes brisées, lianes, fougères
+			if i % 2 == 0:
+				var h := rng.randf_range(1.0, 2.7)
+				k.cone(0.34, 0.2, st, P.call(0, 0.1, 0.1), Vector3.ZERO, 12, 0.34)
+				k.cone(0.27, h, stone(w, 0.95), P.call(0, h * 0.5 + 0.2, 0.1), Vector3.ZERO, 12, 0.24)
+			var leaf := _km(Color(0.2, 0.42, 0.12), "cloth", 1.0)
+			for q in 3:
+				var x := rng.randf_range(-1.1, 1.1)
+				var y := 2.25
+				for s in 5:
+					k.ball(0.11, leaf, P.call(x + sin(s * 1.7 + q) * 0.08, y, 0.12), Vector3(1.2, 0.7, 0.6))
+					y -= rng.randf_range(0.2, 0.34)
+			for q in 5:
+				k.cone(0.05, 0.45, leaf, P.call(rng.randf_range(-1, 1), 0.2, 0.25), Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5)), 4)
+		4:    # ABYSSE : grappes de cristaux, monolithes gravés
+			if i % 3 == 0:
+				k.box(Vector3(0.7, 2.5, 0.3), stone(w, 0.6), P.call(0, 1.25, 0.05), R)
+				for q in 4:
+					k.box(Vector3(0.36 - 0.12 * (q % 2), 0.06, 0.02), glow, P.call(0, 0.6 + q * 0.5, 0.21), R)
+			else:
+				for q in 5:
+					var h := rng.randf_range(0.4, 1.7)
+					k.cone(0.15, h, glow_mat(Color(0.45, 0.4, 0.95) if q % 2 == 0 else Color(0.3, 0.65, 1.0), 0.9), P.call(rng.randf_range(-0.8, 0.8), h * 0.4, 0.05), Vector3(rng.randf_range(-0.1, 0.4), 0, rng.randf_range(-0.4, 0.4)), 5)
+		5:    # SANCTUAIRE : pilastres cannelés, bannières, soleils d'or
+			var gold := _km(Color(0.95, 0.74, 0.3), "metal", 0.3, 0.7)
+			if i % 2 == 0:
+				k.cone(0.26, 2.7, stone(w, 1.0), P.call(0, 1.35, 0.1), Vector3.ZERO, 14, 0.24)
+				for y in [0.1, 2.65]:
+					k.box(Vector3(0.72, 0.2, 0.6), gold, P.call(0, y, 0.1), R)
+			else:
+				k.box(Vector3(0.95, 1.7, 0.05), _km(Color(0.62, 0.12, 0.16), "cloth", 0.9), P.call(0, 1.25, 0.06), R)
+				k.box(Vector3(1.15, 0.09, 0.1), gold, P.call(0, 2.12, 0.08), R)
+				k.ball(0.22, gold, P.call(0, 1.4, 0.09), Vector3(1, 1, 0.3))
+				for q in 8:
+					var an := TAU * q / 8.0
+					k.ball(0.05, gold, P.call(sin(an) * 0.34, 1.4 + cos(an) * 0.34, 0.09))
+		6:    # NÉANT : racines de nuit, yeux, éclats suspendus
+			for q in 3:
+				var x := rng.randf_range(-1.0, 1.0)
+				k.rod(P.call(x, 0, 0.1), P.call(x + rng.randf_range(-0.5, 0.5), rng.randf_range(1.2, 2.6), -0.1), 0.17, _km(Color(0.1, 0.06, 0.15), "wood", 0.8))
+			if i % 2 == 0:
+				k.ball(0.2, _km(Color(0.06, 0.03, 0.09)), P.call(0, 1.5, 0.05))
+				k.ball(0.13, glow_mat(Color(0.95, 0.25, 0.75), 2.4), P.call(0, 1.5, 0.17), Vector3(1.3, 0.7, 0.6))
+			else:
+				k.cone(0.14, 0.7, glow, P.call(0, 2.3, 0.1), Vector3(0.3, 0, 0.5), 4)
+		_:    # CAMPEMENT : palissade, fanions
+			var wood := _km(Color(0.34, 0.23, 0.14), "wood", 0.9)
+			for q in 4:
+				k.cone(0.2, 2.6 + 0.2 * (q % 2), wood, P.call(-0.95 + q * 0.63, 1.3, 0.0), Vector3.ZERO, 7, 0.17)
+				k.cone(0.17, 0.35, wood, P.call(-0.95 + q * 0.63, 2.75 + 0.2 * (q % 2), 0.0), Vector3.ZERO, 7)
+			if i % 3 == 0:
+				k.box(Vector3(0.6, 1.1, 0.04), _km(Color(0.5, 0.12, 0.14), "cloth", 0.9), P.call(0, 1.6, 0.25), R)
+
+## Détail bas (≤ 0,35 m en zone de jeu) : jamais confondu avec un obstacle.
+static func _floor_detail(k: Deco, w: int, p: Vector3, rng: RandomNumberGenerator, edge: bool) -> void:
+	var d := data(w)
+	var s := rng.randf_range(0.7, 1.3) * (1.0 if edge else 0.6)
+	var rot := Vector3(0, rng.randf() * TAU, 0)
+	match w:
+		0:
+			for q in 3:
+				k.ball(0.13 * s, stone(w, 0.8), p + Vector3(rng.randf_range(-0.2, 0.2), 0.04, rng.randf_range(-0.2, 0.2)), Vector3(1.2, 0.7, 1))
+			if rng.randf() < 0.3 and edge:
+				k.cone(0.03, 0.2, _km(Color(0.85, 0.8, 0.65)), p + Vector3(0.2, 0.1, 0), Vector3.ZERO, 6, 0.03)
+				k.ball(0.11, glow_mat(Color(0.35, 0.8, 1.0), 0.9), p + Vector3(0.2, 0.22, 0), Vector3(1, 0.5, 1))
+		1:
+			if rng.randf() < 0.5:
+				k.ball(0.3 * s, _km(Color(0.82, 0.9, 0.98), "cloth", 0.7), p, Vector3(1.4, 0.22, 1.1))
+			else:
+				var bone := _km(Color(0.8, 0.8, 0.76), "wood", 0.8)
+				k.rod(p + Vector3(-0.16, 0.04, 0), p + Vector3(0.16, 0.04, 0.08), 0.04, bone)
+				k.ball(0.09, bone, p + Vector3(0.12, 0.07, -0.14))
+		2:
+			k.cone(0.12 * s, 0.3 * s, _km(Color(0.1, 0.07, 0.07), "stone", 0.5), p + Vector3(0, 0.12 * s, 0), Vector3(rng.randf_range(-0.4, 0.4), 0, 0.2), 5)
+			if rng.randf() < 0.35:
+				k.ball(0.1, glow_mat(d.glow, 2.0), p + Vector3(0.18, 0.0, 0.1), Vector3(1.5, 0.35, 1.2))
+		3:
+			var leaf := _km(Color(0.24, 0.48, 0.14), "cloth", 1.0)
+			for q in 6:
+				k.cone(0.03, rng.randf_range(0.16, 0.34) * s, leaf, p + Vector3(rng.randf_range(-0.16, 0.16), 0.1, rng.randf_range(-0.16, 0.16)), Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), 4)
+			if rng.randf() < 0.2:
+				k.ball(0.05, glow_mat(Color(1.0, 0.9, 0.5), 0.9), p + Vector3(0, 0.26, 0))
+		4:
+			k.cone(0.07 * s, 0.32 * s, glow_mat(Color(0.5, 0.5, 1.0), 1.0), p + Vector3(0, 0.12, 0), Vector3(0.3, rot.y, 0.2), 5)
+		5:
+			if edge and rng.randf() < 0.5:
+				k.cone(0.06, 0.3, _km(Color(0.95, 0.74, 0.3), "metal", 0.3, 0.7), p + Vector3(0, 0.15, 0), Vector3.ZERO, 8, 0.1)
+				k.ball(0.07, glow_mat(Color(1.0, 0.85, 0.45), 2.2), p + Vector3(0, 0.36, 0))
+			else:
+				k.box(Vector3(0.16, 0.02, 0.05), glow_mat(Color(1.0, 0.95, 0.8), 0.5), p + Vector3(0, 0.02, 0), rot)
+		6:
+			k.rod(p, p + Vector3(rng.randf_range(-0.2, 0.2), 0.3 * s, rng.randf_range(-0.2, 0.2)), 0.06, _km(Color(0.12, 0.07, 0.18), "wood", 0.8))
+		_:
+			k.ball(0.1 * s, stone(w, 0.8), p, Vector3(1.2, 0.7, 1))
+
+## Pilier (obstacle RÉEL de la simulation : l'emprise au sol est exactement celle de la collision).
+static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var k := Deco.new()
+	var deco := Node3D.new()
+	pn.add_child(deco)
+	k.root = deco
+	var m := stone(w, 1.0)
+	var m2 := stone(w, 0.6)
+	var sx := size.x
+	var sz := size.z
+	k.box(Vector3(sx, 0.35, sz), m2, Vector3(0, 0.175, 0))
+	match w:
+		0:
+			for i in 5:
+				var h := rng.randf_range(1.0, 2.3) if i > 0 else 2.5
+				var o := Vector3.ZERO if i == 0 else Vector3(rng.randf_range(-0.3, 0.3) * sx, 0, rng.randf_range(-0.3, 0.3) * sz)
+				k.cone(minf(sx, sz) * (0.46 if i == 0 else 0.26), h, m, o + Vector3(0, h * 0.5, 0), Vector3(0, rng.randf() * 6.0, 0), 7, 0.07)
+		1:
+			k.box(Vector3(sx * 0.82, 1.9, sz * 0.82), m, Vector3(0, 1.1, 0))
+			k.box(Vector3(sx, 0.2, sz), m2, Vector3(0, 2.1, 0))
+			var ice := glow_mat(Color(0.5, 0.82, 1.0), 0.6)
+			for i in 6:
+				k.cone(0.1, rng.randf_range(0.3, 0.7), ice, Vector3(rng.randf_range(-0.45, 0.45) * sx, 1.85, sz * 0.46), Vector3(PI, 0, 0), 5)
+		2:
+			var obs := _km(Color(0.12, 0.08, 0.08), "metal", 0.3, 0.2)
+			var lava := glow_mat(Color(1.0, 0.4, 0.06), 2.4)
+			for i in 5:
+				var h := 2.4 - 0.3 * i
+				k.cone(minf(sx, sz) * 0.36, h, obs, Vector3(rng.randf_range(-0.25, 0.25) * sx, h * 0.5, rng.randf_range(-0.25, 0.25) * sz), Vector3(rng.randf_range(-0.12, 0.12), rng.randf(), rng.randf_range(-0.12, 0.12)), 5)
+			k.box(Vector3(sx * 1.02, 0.08, sz * 1.02), lava, Vector3(0, 0.36, 0))
+		3:
+			k.cone(minf(sx, sz) * 0.4, 1.9, m, Vector3(0, 1.2, 0), Vector3.ZERO, 12, minf(sx, sz) * 0.35)
+			k.box(Vector3(sx * 0.95, 0.22, sz * 0.95), m2, Vector3(0.05, 2.15, 0), Vector3(0.05, 0.1, 0.06))
+			var moss := _km(Color(0.2, 0.4, 0.12), "cloth", 1.0)
+			k.ball(0.4, moss, Vector3(-0.1, 2.24, 0), Vector3(sx * 0.9, 0.3, sz * 0.9))
+			for i in 4:
+				k.ball(0.15, moss, Vector3(sx * 0.3, 1.9 - i * 0.34, sz * 0.36), Vector3(1, 1.2, 0.6))
+		4:
+			for i in 6:
+				var h := rng.randf_range(1.2, 2.6)
+				var cm := glow_mat(Color(0.42, 0.36, 0.9) if i % 2 == 0 else Color(0.25, 0.55, 0.95), 0.7)
+				k.cone(minf(sx, sz) * 0.24, h, cm, Vector3(rng.randf_range(-0.28, 0.28) * sx, h * 0.45, rng.randf_range(-0.28, 0.28) * sz), Vector3(rng.randf_range(-0.2, 0.2), rng.randf(), rng.randf_range(-0.2, 0.2)), 5)
+		5:
+			var gold := _km(Color(0.95, 0.74, 0.3), "metal", 0.3, 0.7)
+			k.cone(minf(sx, sz) * 0.38, 2.0, m, Vector3(0, 1.3, 0), Vector3.ZERO, 16, minf(sx, sz) * 0.34)
+			for y in [0.42, 2.3]:
+				k.box(Vector3(sx * 0.96, 0.18, sz * 0.96), gold, Vector3(0, y, 0))
+		6:
+			var rune := glow_mat(Color(0.65, 0.2, 1.0), 2.0)
+			k.box(Vector3(sx * 0.8, 2.3, sz * 0.8), m, Vector3(0, 1.3, 0), Vector3(0, 0.08, 0.05))
+			for i in 4:
+				k.box(Vector3(sx * (0.5 - 0.2 * (i % 2)), 0.06, 0.02), rune, Vector3(0.02, 0.7 + 0.42 * i, sz * 0.43))
+		_:
+			k.box(Vector3(sx * 0.9, 1.7, sz * 0.9), m, Vector3(0, 1.0, 0))
+	# Matériaux propres à CE pilier (il devient translucide quand il masque le héros).
+	var own := {}
+	for c in deco.get_children():
+		var src: Material = c.material_override
+		if not own.has(src):
+			own[src] = src.duplicate()
+		c.material_override = own[src]
+	var mats: Array = own.values()
+	Kit.bake(deco)
+	return mats
+
+## Cadre de porte TOUJOURS visible (ouverte ou fermée) : montants, linteau, clé de voûte, seuil.
+static func door_frame(parent: Node3D, w: int, side: String, center: Vector3, span: float) -> void:
+	var k := Deco.new()
+	k.root = Node3D.new()
+	k.root.position = center
+	k.root.rotation.y = {"north": 0.0, "south": PI, "west": PI * 0.5, "east": -PI * 0.5}[side]
+	parent.add_child(k.root)
+	var m := stone(w, 1.15)
+	var m2 := stone(w, 0.55)
+	var lamp := glow_mat(data(w).fire, 2.6)
+	var low := side == "south"       # côté caméra : encadrement bas pour ne rien masquer
+	var h := 0.95 if low else 2.9
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(0.5, h, 0.95), m, Vector3(s * (span * 0.5 + 0.2), h * 0.5, 0))
+		k.box(Vector3(0.64, 0.22, 1.1), m2, Vector3(s * (span * 0.5 + 0.2), 0.11, 0))
+		k.box(Vector3(0.62, 0.18, 1.05), m2, Vector3(s * (span * 0.5 + 0.2), h, 0))
+		k.ball(0.13, lamp, Vector3(s * (span * 0.5 + 0.2), h + 0.24 if low else 1.9, 0.0 if low else 0.56))
+	if not low:
+		k.box(Vector3(span + 1.0, 0.5, 0.95), m, Vector3(0, 3.1, 0))
+		k.box(Vector3(span + 1.3, 0.16, 1.1), m2, Vector3(0, 3.42, 0))
+		k.cone(0.34, 0.6, lamp, Vector3(0, 3.1, 0.42), Vector3(PI, PI / 4, 0), 4, 0.2)
+		# Passage sombre au-delà du seuil (on « voit » que ça continue).
+		var black := StandardMaterial3D.new()
+		black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		black.albedo_color = Color(0.01, 0.008, 0.015)
+		k.box(Vector3(span, 2.85, 0.04), black, Vector3(0, 1.42, -0.7))
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(span, 1.5)
+	k.part(pm, ground(w), Vector3(0, 0.012, -0.2))
+	Kit.bake(k.root)

@@ -3110,9 +3110,13 @@ const STRINGS := {
 	"transfer_err_damaged": {"fr": "Code incomplet ou abîmé : recopie-le en entier", "en": "Code incomplete or damaged: copy it again in full"},
 	"transfer_err_locked": {"fr": "Import impossible pendant une partie de test", "en": "Import unavailable during a test run"},
 	"transfer_err_write": {"fr": "Écriture impossible (stockage plein ?)", "en": "Could not write (storage full?)"},
+	"opt_next_quality": {"fr": "Qualité 3D (NEXT)", "en": "3D quality (NEXT)"},
+	"nq_low": {"fr": "Basse", "en": "Low"},
+	"nq_mid": {"fr": "Moyenne", "en": "Medium"},
+	"nq_high": {"fr": "Haute", "en": "High"},
 	"opt_render_mode": {"fr": "Rendu", "en": "Rendering"},
 	"render_og": {"fr": "OG — 2D d'origine", "en": "OG — original 2D"},
-	"render_next": {"fr": "NEXT — 3D (prototype : salle du boss)", "en": "NEXT — 3D (prototype: boss room)"},
+	"render_next": {"fr": "NEXT — 3D", "en": "NEXT — 3D"},
 	"confirm_restart": {"fr": "Recommencer depuis le monde 1 ?\nLe stuff et la progression de cette run seront perdus.", "en": "Restart from world 1?\nThis run's gear and progress will be lost."},
 	"pause_hint": {"fr": "%s : Reprendre", "en": "%s: Resume"},
 	"music": {"fr": "Musique", "en": "Music"},
@@ -3681,7 +3685,7 @@ func build_inventory_panel(player: Node, on_close: Callable) -> CanvasLayer:
 	elif hp_ratio <= 0.6: hp_col = Color(0.95, 0.8, 0.4)
 	_inv_stat(stats, L("hp_short"), "%d / %d" % [player.health, player.max_health], hp_col, "stat_health")
 	_inv_stat(stats, L("gold"), "%d" % player.gold, Color(0.95, 0.85, 0.45), "stat_luck")
-	_inv_stat(stats, L("inv_damage"), "%d" % int(round(player.damage)), Color(0.95, 0.72, 0.6), "stat_damage")
+	_inv_stat(stats, L("inv_damage"), "%d" % int(round(player.eff_damage())), Color(0.95, 0.72, 0.6), "stat_damage")
 	_inv_stat(stats, L("inv_speed"), "%d" % int(round(player.speed)), Color(0.85, 0.85, 0.95), "stat_speed")
 	_inv_stat(stats, L("inv_armor"), "%d" % player.armor, Color(0.75, 0.85, 0.95), "stat_armor")
 	_inv_stat(stats, L("inv_crit"), "%d%%" % player.crit_chance, Color(0.95, 0.7, 0.85), "stat_crit")

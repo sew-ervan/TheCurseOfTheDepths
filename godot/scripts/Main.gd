@@ -2074,10 +2074,13 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(): GameData.dynamic_lights = not GameData.dynamic_lights; GameData.apply_live_video()))
 			v.add_child(_opt_toggle(GameData.L("opt_hdchars"), GameData.hd_characters,
 				func(): GameData.hd_characters = not GameData.hd_characters))
-			# OG (2D d'origine) / NEXT (rendu 3D, prototype Phase 0 : salle du boss, solo).
+			# OG (2D d'origine) / NEXT (rendu 3D complet : campement, salles, boss, coop).
 			v.add_child(_opt_dropdown(GameData.L("opt_render_mode"),
 				[GameData.L("render_og"), GameData.L("render_next")], GameData.render_mode,
 				func(idx): GameData.render_mode = idx))
+			v.add_child(_opt_dropdown(GameData.L("opt_next_quality"),
+				[GameData.L("nq_low"), GameData.L("nq_mid"), GameData.L("nq_high")], GameData.next_quality,
+				func(idx): GameData.next_quality = idx))
 
 	# Accès au Laboratoire (options secrètes) — visible seulement une fois découvert.
 	if Secret.unlocked:

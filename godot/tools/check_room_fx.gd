@@ -26,7 +26,7 @@ func _initialize() -> void:
 	p.armor = 0; p._attack_t = 0.0; p.is_attacking = false
 	fx.begin("ward"); p.health = 150; p._invincible_t = 0.0; p.take_damage(40, Vector2.ZERO)
 	ck("sanctuaire : 40 -> 30", p.health == 120)
-	fx.begin("gilded"); var g0: int = p.gold; p.add_gold(10); ck("salle doree : or x2", p.gold - g0 == 20)
+	fx.begin("gilded"); var g0: int = p.gold; p.add_gold(10); ck("salle doree : or x2", p.gold - g0 == int(10 * gd.omen_gold_mult() * 2.0))
 	fx.begin("spring"); p.health = 50
 	for i in 20: fx.tick(0.1, p)
 	ck("source vive : +4 PV en 2 s", p.health == 54)

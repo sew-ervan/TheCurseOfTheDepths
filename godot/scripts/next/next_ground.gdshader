@@ -1,0 +1,154 @@
+shader_type spatial;
+// Sols et murs des biomes NEXT : pierre PROCÉDURALE en coordonnées monde (aucune texture externe),
+// avec relief (normale déduite de la hauteur) et veines lumineuses animées selon le biome.
+// style : 0 caverne · 1 crypte gelée · 2 enfers · 3 ruines moussues · 4 abysse · 5 sanctuaire · 6 néant
+uniform int style = 0;
+uniform vec4 col_a : source_color = vec4(0.4, 0.36, 0.3, 1.0);
+uniform vec4 col_b : source_color = vec4(0.26, 0.23, 0.2, 1.0);
+uniform vec4 col_glow : source_color = vec4(1.0, 0.4, 0.1, 1.0);
+uniform float glow = 0.0;
+uniform float relief = 0.05;
+uniform float scale = 1.0;
+uniform bool cheap = false;
+
+varying vec3 wp;
+varying vec3 wn;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+vec2 hash2(vec2 p) {
+	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+	return fract(sin(p) * 43758.5453);
+}
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i).x, hash2(i + vec2(1, 0)).x, f.x), mix(hash2(i + vec2(0, 1)).x, hash2(i + vec2(1, 1)).x, f.x), f.y);
+}
+float fbm(vec2 p) {
+	return noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.28 + noise(p * 4.3 + 19.0) * 0.17;
+}
+// Pavage irrégulier : x = distance au joint, y = identifiant de dalle.
+vec2 cells(vec2 p) {
+	vec2 n = floor(p);
+	vec2 f = fract(p);
+	float d1 = 9.0;
+	float d2 = 9.0;
+	float id = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = vec2(float(i), float(j));
+			vec2 o = 0.2 + 0.6 * hash2(n + g);
+			float d = length(g + o - f);
+			if (d < d1) { d2 = d1; d1 = d; id = o.x; }
+			else if (d < d2) { d2 = d; }
+		}
+	}
+	return vec2(d2 - d1, id);
+}
+// Dalles rectangulaires en quinconce.
+vec2 slabs(vec2 p, vec2 size) {
+	vec2 uv = p / size;
+	uv.x += mod(floor(uv.y), 2.0) * 0.5;
+	vec2 f = fract(uv);
+	vec2 e = min(f, 1.0 - f) * size;
+	return vec2(min(e.x, e.y), hash2(floor(uv)).x);
+}
+
+void fragment() {
+	vec3 an = abs(wn);
+	vec2 p = an.y > 0.6 ? wp.xz : (an.x > an.z ? wp.zy : wp.xy);
+	p *= scale;
+	bool wall = an.y <= 0.6;
+	float joint = 1.0;
+	float id = 0.5;
+	float n = cheap ? noise(p * 1.7) : fbm(p * 1.6);
+	float h = 0.0;
+	float vein = 0.0;
+	float rough = 0.9;
+	float metal = 0.0;
+	vec3 col;
+	if (style == 0 || style == 3) {
+		vec2 c = style == 0 && !wall ? cells(p * 0.75 + n * 0.25) : slabs(p + n * 0.05, wall ? vec2(1.1, 0.5) : vec2(1.5, 1.1));
+		joint = smoothstep(0.02, 0.09, c.x);
+		id = c.y;
+		h = joint * 0.7 + n * 0.5;
+		col = mix(col_b.rgb, col_a.rgb, 0.35 + 0.4 * id + 0.35 * n) * mix(0.35, 1.0, joint);
+		if (style == 3) {      // mousse : tapis irrégulier, plus dense dans les joints
+			float m = smoothstep(0.5, 0.68, noise(p * 0.45 + 31.0) * 0.75 + n * 0.3 + (1.0 - joint) * 0.12);
+			col = mix(col, vec3(0.13, 0.27, 0.08) * (0.7 + 0.7 * noise(p * 9.0)), m * (wall ? 0.75 : 0.9));
+			h += m * 0.35;
+		}
+	} else if (style == 1) {
+		vec2 c = slabs(p, wall ? vec2(0.9, 0.9) : vec2(2.0, 2.0));
+		joint = smoothstep(0.02, 0.06, c.x);
+		id = c.y;
+		float ice = smoothstep(0.48, 0.66, noise(p * 0.5 + 11.0) * 0.8 + n * 0.25);
+		vec2 k = cells(p * 1.3 + 3.0);
+		col = mix(col_b.rgb, col_a.rgb, 0.3 + 0.45 * id + 0.3 * n) * mix(0.4, 1.0, joint);
+		col = mix(col, vec3(0.55, 0.78, 0.92) * (0.75 + 0.35 * n), ice * 0.8);
+		col += ice * (1.0 - smoothstep(0.0, 0.05, k.x)) * vec3(0.3, 0.4, 0.45);
+		rough = mix(0.85, 0.15, ice);
+		h = joint * 0.6 * (1.0 - ice) + n * 0.25;
+	} else if (style == 2) {
+		vec2 c = cells(p * 0.55 + n * 0.3);
+		joint = smoothstep(0.03, 0.14, c.x);
+		id = c.y;
+		h = joint + n * 0.4;
+		col = mix(col_b.rgb, col_a.rgb, 0.3 + 0.4 * id + 0.4 * n) * mix(0.25, 1.0, joint);
+		float flow = noise(p * 0.8 + vec2(TIME * 0.12, -TIME * 0.07));
+		vein = (1.0 - smoothstep(0.0, 0.11, c.x)) * smoothstep(0.35, 0.75, flow + (wall ? -0.15 : 0.0));
+	} else if (style == 4) {
+		vec2 c = cells(p * 0.6);
+		joint = smoothstep(0.01, 0.05, c.x);
+		id = c.y;
+		h = joint * 0.4 + id * 0.5 + n * 0.15;
+		col = mix(col_b.rgb, col_a.rgb, id * 0.8 + 0.2 * n);
+		vein = (1.0 - smoothstep(0.0, 0.035, c.x)) * (0.45 + 0.55 * sin(TIME * 1.3 + id * 20.0 + p.x));
+		vec2 sc = floor(p * 5.0);
+		vec2 so = hash2(sc);
+		float star = step(0.955, so.x) * smoothstep(0.13, 0.0, length(fract(p * 5.0) - 0.5)) * (0.5 + 0.5 * sin(TIME * 2.0 + so.y * 30.0));
+		vein += star * 1.6;
+		rough = 0.3;
+		metal = 0.2;
+	} else if (style == 5) {
+		vec2 c = slabs(p, wall ? vec2(1.6, 0.8) : vec2(2.0, 2.0));
+		float chk = mod(floor(p.x * 0.5) + floor(p.y * 0.5), 2.0);
+		float v = abs(sin(p.x * 1.3 + p.y * 0.7 + fbm(p * 1.1) * 7.0));
+		joint = smoothstep(0.03, 0.05, c.x);
+		col = mix(col_a.rgb, col_b.rgb, wall ? 0.2 : chk * 0.75) * (0.86 + 0.2 * n);
+		col = mix(col * 0.78, col, smoothstep(0.0, 0.16, v));
+		col = mix(vec3(0.85, 0.62, 0.22), col, joint);
+		metal = (1.0 - joint) * 0.8;
+		rough = mix(0.3, 0.35, joint);
+		h = joint * 0.3;
+	} else {
+		float w = noise(p * 0.7 + vec2(noise(p * 0.5 + TIME * 0.03), noise(p * 0.5 - TIME * 0.025)) * 2.4) * 0.75 + n * 0.25;
+		vec2 c = cells(p * 0.5 + w * 0.4);
+		joint = smoothstep(0.02, 0.1, c.x);
+		h = w * 0.8 + joint * 0.5;
+		col = mix(col_b.rgb, col_a.rgb, w * 0.9 + 0.2 * c.y) * mix(0.5, 1.0, joint);
+		vein = (1.0 - smoothstep(0.0, 0.022, abs(w - 0.5))) * (0.5 + 0.5 * sin(TIME * 0.9 + w * 18.0));
+		rough = 0.6;
+	}
+	if (!cheap) {       // relief : pente de la hauteur, projetée dans l'espace de la vue
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		float hx = dFdx(h) * relief;
+		float hy = dFdy(h) * relief;
+		vec3 r1 = cross(dy, NORMAL);
+		vec3 r2 = cross(NORMAL, dx);
+		float det = dot(dx, r1);
+		vec3 g = sign(det) * (hx * r1 + hy * r2);
+		NORMAL = normalize(abs(det) * NORMAL - g);
+	}
+	float base_ao = wall ? mix(0.55, 1.0, smoothstep(0.0, 0.9, wp.y)) : 1.0;   // pied de mur plus sombre
+	ALBEDO = col * base_ao;
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	EMISSION = col_glow.rgb * vein * glow * (wall ? 1.0 : 0.4);   // sol : discret (les zones de danger priment)
+}

@@ -257,6 +257,7 @@ func _build_hud() -> void:
 	_hud = GAME_HUD.new()
 	layer.add_child(_hud)
 	var col := GameData.hud_column(layer)    # lignes empilées (aucun chevauchement)
+	_hud.column = col               # (sa hauteur suit la mise en page OG / NEXT)
 	col.position.y = 12.0 + _hud.panel_height()
 	var lbl := Label.new()
 	lbl.add_theme_font_size_override("font_size", 20)

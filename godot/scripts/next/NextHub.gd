@@ -22,6 +22,9 @@ var _last_forge_sig := -1
 
 func build_hub(lay: Dictionary) -> void:
 	_biome = Color(0.36, 0.33, 0.4)
+	_w = 7
+	var sz := GameData.ROOM_SIZE / Bridge.PX_PER_M
+	Biome.decorate(self, 7, Rect2(Vector2.ZERO, sz), [], 7)
 	for st in lay.statues:
 		_build_statue(st)
 	_build_forge(Bridge.to_3d(lay.smith))

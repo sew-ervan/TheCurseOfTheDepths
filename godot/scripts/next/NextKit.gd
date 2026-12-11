@@ -195,7 +195,7 @@ static func bake(a) -> void:
 		var groups := {}
 		for c in n.get_children():
 			stack.append(c)
-			if not (c is MeshInstance3D) or c.get_child_count() > 0 or c == a._dome or c == a._rune or c.has_meta("keep"):
+			if not (c is MeshInstance3D) or c.get_child_count() > 0 or c == a.get("_dome") or c == a.get("_rune") or c.has_meta("keep"):
 				continue
 			if c.material_override == null or not c.visible:
 				continue
