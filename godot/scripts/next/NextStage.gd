@@ -219,6 +219,8 @@ func _deactivate() -> void:
 	_cam = null
 	_actors.clear()
 	_hazards.clear()
+	_critters.clear()
+	_lantern = null
 	_room3d = null
 	_hub3d = null
 	_hub_mode = false
@@ -312,6 +314,14 @@ func _build_arena(room: Rect2, w: int) -> void:
 			flame.material_override = fmat
 			flame.position = p + Vector3(0, 2.75, 0)
 			_root3d.add_child(flame)
+	_make_critters(bw, size_m, center)
+	_lantern = null
+	if GameData.next_quality >= 1:          # halo chaud qui suit le héros : il se détache toujours du décor
+		_lantern = OmniLight3D.new()
+		_lantern.light_color = Color(1.0, 0.9, 0.76)
+		_lantern.omni_range = 5.5
+		_lantern.omni_attenuation = 1.4
+		_root3d.add_child(_lantern)
 	_cam = Camera3D.new()
 	_cam.fov = 46.0
 	_cam.far = 120.0
@@ -332,22 +342,27 @@ func _sync(snap: Dictionary, delta: float) -> void:
 		seen[e.key] = true
 		var a = _actors.get(e.key)
 		# Classe changée (statue du hub) : le héros est reconstruit avec la nouvelle tenue/arme.
-		if a != null and is_instance_valid(a) and e.kind == "player" and int(a.get_meta("cls", -1)) != int(e.get("cls", 0)) * 10 + int(e.get("weapon", 0)):
+		if a != null and is_instance_valid(a) and e.kind == "player" and int(a.get_meta("cls", -1)) != _outfit(e):
 			a.queue_free()
 			a = null
 		if a == null or not is_instance_valid(a):
 			a = Actor.create(e)
-			a.set_meta("cls", int(e.get("cls", 0)) * 10 + int(e.get("weapon", 0)))
+			a.set_meta("cls", _outfit(e))
 			a.set_meta("local", bool(e.get("local", false)))
 			_root3d.add_child(a)
 			_actors[e.key] = a
 			if e.kind == "proj":
 				_shooter_strikes(e, snap)
+				_light_up(a, a.get_meta("col", Color.WHITE))
 		if e.kind == "player" and e.get("aim", Vector2.ZERO) != Vector2.ZERO:
 			a._aim = e.aim
 			a._aim_t = 0.15
 		elif e.kind == "enemy" or e.kind == "boss":
 			e["look"] = _nearest_hero(e.pos, snap) - Vector2(e.pos)
+			if int(a._last_hpv) > int(e.get("hpv", -1)):      # touché à cette image : par quoi, d'où ?
+				_blame(e, snap)
+		if e.kind == "player":
+			e["threat"] = _nearest_foe(e.pos, snap)
 		a.apply(e, delta)
 		if e.kind == "player" and e.get("local", false):
 			player_pos = a.position
@@ -360,6 +375,9 @@ func _sync(snap: Dictionary, delta: float) -> void:
 			if is_instance_valid(a):
 				if a.kind == "proj" and _room3d != null:
 					_room3d.chip(a.position)
+				elif a.kind == "boss":          # mort du boss : la caméra s'attarde sur lui
+					_kill_t = 2.2
+					_kill_pos = a.position
 				a.vanish()
 			_actors.erase(k)
 	_sync_hazards(snap.hazards)
@@ -371,6 +389,10 @@ func _sync(snap: Dictionary, delta: float) -> void:
 			var ph: float = n.get_meta("flicker")
 			n.light_energy = 1.5 + 0.25 * sin(Time.get_ticks_msec() * 0.011 + ph) + 0.1 * sin(Time.get_ticks_msec() * 0.037 + ph)
 	_update_camera(player_pos, boss_pos, boss_h, snap, delta)
+	if _lantern:
+		_lantern.position = player_pos + Vector3(0, 2.2, 0.8) if player_pos != Vector3.INF else Vector3(0, -50, 0)
+		_lantern.light_energy = 0.85 + 0.08 * sin(Time.get_ticks_msec() * 0.006)
+	_sync_critters(delta)
 	# Atteint seulement si tout s'est construit et synchronisé (cf. filet de sécurité de _process).
 	if _hud3d:
 		_hud3d.feed(snap, delta)
@@ -387,7 +409,21 @@ func _update_camera(hero: Vector3, boss: Vector3, boss_h: float, snap: Dictionar
 	if boss != Vector3.INF:
 		dist = hero.distance_to(boss)
 		focus = hero.lerp(boss, 0.36)
+	elif _hub_mode:
+		pass
 	elif _last_hero != Vector3.INF:
+		# Mêlée : on ouvre un peu le cadre et on se décale vers le groupe d'ennemis proche.
+		var sum := Vector3.ZERO
+		var cnt := 0
+		for e in snap.entities:
+			if e.kind == "enemy":
+				var q := Bridge.to_3d(e.pos)
+				if q.distance_to(hero) < 8.0:
+					sum += q
+					cnt += 1
+		_crowd = lerpf(_crowd, minf(1.0, cnt / 5.0), clampf(delta * 1.5, 0.0, 1.0))
+		if cnt > 0:
+			focus = hero.lerp(sum / cnt, 0.16)
 		var v := (hero - _last_hero) / maxf(delta, 0.001)
 		_lead = _lead.lerp(v.limit_length(6.0) * 0.16, clampf(delta * 2.0, 0.0, 1.0))
 		focus += _lead
@@ -397,6 +433,20 @@ func _update_camera(hero: Vector3, boss: Vector3, boss_h: float, snap: Dictionar
 		back = 9.6                 # campement : statues, forge et porte tiennent dans l'image
 	elif boss != Vector3.INF:
 		back += 0.8
+	else:
+		back += 1.1 * _crowd
+	# Moments forts : transformation du boss (gros plan sur lui), puis sa mort.
+	_kill_t = maxf(0.0, _kill_t - delta)
+	var shifting := false
+	for e in snap.entities:
+		if e.kind == "boss" and bool(e.get("shift", false)):
+			shifting = true
+	if shifting and boss != Vector3.INF:
+		focus = hero.lerp(boss, 0.75)
+		back = maxf(7.5, back * 0.82)
+	elif _kill_t > 0.6 and boss == Vector3.INF:
+		focus = hero.lerp(_kill_pos, 0.6)
+		back = 8.0
 	var r: Rect2 = snap.room
 	var lo := Bridge.to_3d(r.position)
 	var hi := Bridge.to_3d(r.end)
@@ -404,17 +454,140 @@ func _update_camera(hero: Vector3, boss: Vector3, boss_h: float, snap: Dictionar
 	var mz := minf(2.6, (hi.z - lo.z) * 0.5)
 	focus.x = clampf(focus.x, lo.x + mx, hi.x - mx)
 	focus.z = clampf(focus.z, lo.z + mz, hi.z - mz)
-	var k := 1.0 if _first else clampf(delta * 5.0, 0.0, 1.0)
+	var k := 1.0 if _first else 1.0 - exp(-(3.2 if shifting or _kill_t > 0.6 else 5.5) * delta)
 	_cam_focus = _cam_focus.lerp(focus, k)
 	_cam_base = _cam_base.lerp(_cam_focus + Vector3(0, back * 1.12, back), k)
 	_first = false
 	_shake = maxf(0.0, _shake - delta * 1.6)
+	# Poussée directionnelle et pincement du champ (ressorts amortis) : coups donnés, reçus, parades, esquive.
+	if GameData.screen_shake:
+		_push += Fx.kick * (GameData.shake_intensity / 100.0)
+		_fov_off += Fx.fov * (GameData.shake_intensity / 100.0)
+	Fx.kick = Vector3.ZERO
+	Fx.fov = 0.0
+	_push = _push.limit_length(0.7).lerp(Vector3.ZERO, 1.0 - exp(-9.0 * delta))
+	_fov_off = lerpf(clampf(_fov_off, -6.0, 5.0), 0.0, 1.0 - exp(-6.0 * delta))
+	_cam.fov = 46.0 + _fov_off
 	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.16 * _shake * _shake * (GameData.shake_intensity / 100.0) if GameData.screen_shake else Vector3.ZERO
+	jit += _push
 	_cam.position = _cam_base + jit
 	_cam.look_at(_cam_focus + Vector3(0, 0.7, -0.7) + jit * 0.5)
 
 var _last_hero := Vector3.INF
 var _lead := Vector3.ZERO
+var _push := Vector3.ZERO
+var _fov_off := 0.0
+var _crowd := 0.0
+var _kill_t := 0.0
+var _kill_pos := Vector3.ZERO
+var _lantern: OmniLight3D = null
+var _critters: Array = []       # petites bêtes / lueurs qui animent la salle
+
+## Tenue affichée d'un héros (classe, arme, bouclier) : tout changement reconstruit le modèle.
+func _outfit(e: Dictionary) -> int:
+	return int(e.get("cls", 0)) * 1000 + int(e.get("weapon", 0)) * 10 + int(e.get("shield", 0))
+
+func _nearest_foe(pos: Vector2, snap: Dictionary) -> float:
+	var bd := 9999.0
+	for e in snap.entities:
+		if e.kind == "enemy" or e.kind == "boss":
+			bd = minf(bd, pos.distance_to(e.pos))
+	return bd
+
+## Nature (tranchant, feu, vide…) et sens du coup reçu par `e` : projectile ami tout proche, sinon
+## le héros le plus proche. Purement visuel.
+func _blame(e: Dictionary, snap: Dictionary) -> void:
+	var bd := 90.0
+	for q in snap.entities:
+		if q.kind == "proj" and q.friendly and Vector2(q.pos).distance_to(e.pos) < bd:
+			bd = Vector2(q.pos).distance_to(e.pos)
+			var d: Vector2 = q.dir
+			e["hit_dir"] = Vector3(d.x, 0, d.y).normalized()
+			e["nature"] = {1: "fire", 2: "fire", 3: "slash", 4: "pierce", 7: "void", 8: "star", 9: "curse"}.get(int(q.wpn), "pierce" if q.arrow else "arcane")
+	if e.has("nature"):
+		return
+	bd = 420.0
+	for q in snap.entities:
+		if q.kind == "player":
+			var dd: float = Vector2(q.pos).distance_to(e.pos)
+			if dd < bd:
+				bd = dd
+				var d: Vector2 = (Vector2(e.pos) - Vector2(q.pos)).normalized()
+				e["hit_dir"] = Vector3(d.x, 0, d.y)
+				var a = _actors.get(q.key)
+				var st := "sword"
+				if a != null and is_instance_valid(a):
+					st = str(a._style)
+					if a._move.has("shot"):
+						st = {1: "fire", 2: "fire", 4: "pierce", 7: "void", 8: "star"}.get(int(q.weapon), st)
+				e["nature"] = {"dagger": "pierce", "hammer": "holy", "bow": "pierce", "staff": "arcane", "reaper": "soul", "quake": "blunt", "cursed": "curse",
+					"fire": "fire", "pierce": "pierce", "void": "void", "star": "star"}.get(st, "slash")
+
+## Lueur portée par un projectile (5 au plus à la fois, jamais en qualité basse).
+func _light_up(a: Node3D, col: Color) -> void:
+	if GameData.next_quality <= 0 or get_tree().get_node_count_in_group("next_plight") >= 5:
+		return
+	var l := OmniLight3D.new()
+	l.add_to_group("next_plight")
+	l.light_color = col
+	l.light_energy = 1.3
+	l.omni_range = 2.6
+	l.position.y = 0.7
+	a.add_child(l)
+
+## Vie du décor : chauves-souris, flocons-fées, braises, papillons, oiseaux de lumière… Ils tournent
+## au-dessus de la salle et détalent quand un choc éclate près d'eux. Aucun rôle dans le jeu.
+const CRITTER := [Color(0.16, 0.12, 0.12), Color(0.75, 0.95, 1.0), Color(1.0, 0.5, 0.15), Color(0.6, 0.95, 0.5),
+	Color(0.6, 0.65, 1.0), Color(1.0, 0.88, 0.5), Color(0.6, 0.25, 0.9), Color(1.0, 0.75, 0.35)]
+
+func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
+	_critters.clear()
+	if GameData.next_quality <= 0:
+		return
+	var m := StandardMaterial3D.new()
+	m.albedo_color = CRITTER[w]
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if w != 0:
+		m.emission_enabled = true
+		m.emission = CRITTER[w]
+		m.emission_energy_multiplier = 1.4
+	var wm := PrismMesh.new()
+	wm.size = Vector3(0.2, 0.26, 0.01)
+	wm.left_to_right = 0.9
+	for i in (6 if GameData.next_quality >= 2 else 4):
+		var n := Node3D.new()
+		for k in [-1.0, 1.0]:
+			var pv := Node3D.new()
+			pv.scale.x = k
+			var mi := MeshInstance3D.new()
+			mi.mesh = wm
+			mi.material_override = m
+			mi.position.x = 0.1
+			mi.rotation.x = -PI / 2
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pv.add_child(mi)
+			n.add_child(pv)
+		_root3d.add_child(n)
+		_critters.append({"n": n, "c": center, "r": size_m * randf_range(0.28, 0.46), "t": randf() * TAU, "s": randf_range(0.18, 0.4) * (1 if i % 2 == 0 else -1), "h": randf_range(1.9, 2.6), "f": 0.0})
+
+func _sync_critters(delta: float) -> void:
+	for q in _critters:
+		var n: Node3D = q.n
+		if not is_instance_valid(n):
+			continue
+		for w in _waves:
+			if float(w[2]) > 0.3 and float(w[1]) < 0.1 and (w[0] as Vector3).distance_to(n.position) < 7.0:
+				q.f = 1.5
+		q.f = maxf(0.0, float(q.f) - delta)
+		q.t += delta * float(q.s) * (1.0 + 4.0 * minf(1.0, q.f))
+		var t: float = q.t
+		var pos: Vector3 = q.c + Vector3(cos(t) * q.r.x, float(q.h) + sin(t * 5.0) * 0.25 + 0.8 * minf(1.0, q.f), sin(t * 1.7) * q.r.y)
+		var d := pos - n.position
+		n.position = pos
+		if d.length() > 0.001:
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(d.x, d.z), clampf(delta * 6.0, 0.0, 1.0))
+		for k in 2:
+			(n.get_child(k) as Node3D).rotation.z = sin(Time.get_ticks_msec() * 0.018 + float(q.h) * 9.0) * 0.9 * (1.0 if k == 1 else -1.0)
 
 ## Zones de danger : disque teinté + contour net AU RAYON EXACT des dégâts + remplissage qui grandit
 ## jusqu'au bord à l'instant de l'impact (on lit le temps restant d'un coup d'œil), puis déflagration.

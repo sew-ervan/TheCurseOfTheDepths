@@ -74,6 +74,20 @@ static func melee(style: String, n: int) -> Dictionary:
 				[0.15, {"R": V(0.5, -0.3, 0.2), "r": -0.1, "w": 1.0, "T": V(0.45, 0.4, 0), "P": V(0, -0.18, 0), "E": Vector2(-0.6, 1.0), "F": Vector2(0.4, 0.9)}],
 				[0.28, {"R": V(-2.4, -0.1, 0.1), "r": -0.1, "w": 1.0, "T": V(-0.25, -0.3, 0), "P": V(0, 0.14, 0.25)}],
 				[0.58, {"R": V(-2.7, -0.1, 0.1), "r": -0.4, "w": 0.8, "T": V(-0.3, -0.35, 0), "P": V(0, 0.05, 0.15)}]]}
+		"reaper":         # faux : deux fauches amples, puis un tour complet
+			match n:
+				0: return {"hit": 0.28, "fx": "slash", "mirror": true, "tilt": 0.12, "size": 2.3, "keys": _cut(1.0, 1.3, true, 0.28)}
+				1: return {"hit": 0.28, "fx": "slash", "mirror": false, "tilt": -0.12, "size": 2.3, "keys": _cut(-1.0, 1.3, true, 0.28)}
+			return {"hit": 0.3, "fx": "cross", "size": 2.4, "spin": -1.0, "keys": _cut(1.0, 1.0, true, 0.3)}
+		"quake":          # marteau colossal : tout passe par le sol
+			match n:
+				1: return {"hit": 0.3, "fx": "quake", "mirror": false, "tilt": -0.9, "size": 2.2, "keys": _chop(0.3, 0.35)}
+			return {"hit": 0.32, "fx": "quake", "mirror": true, "tilt": 1.4, "size": 2.2 + 0.2 * n, "keys": _chop(0.32, 0.25 + 0.25 * n)}
+		"cursed":         # lame maudite : fentes longues, estoc final
+			match n:
+				0: return {"hit": 0.2, "fx": "slash", "mirror": true, "tilt": 0.5, "size": 2.0, "keys": _cut(1.0, 1.7, false, 0.2)}
+				1: return {"hit": 0.2, "fx": "slash", "mirror": false, "tilt": 0.5, "size": 2.0, "keys": _cut(-1.0, 1.7, false, 0.2)}
+			return {"hit": 0.22, "fx": "cross", "size": 2.1, "keys": _stab(1.0, 0.22)}
 		"bow":            # l'arc sert de bâton ; dernier coup : pied
 			match n:
 				0: return {"hit": 0.22, "fx": "slash", "mirror": false, "tilt": 0.3, "size": 1.4, "keys": [
@@ -117,8 +131,12 @@ static func shot(style: String, weapon: int) -> Dictionary:
 			[0.05, {"L": V(0.4, 0, -0.3), "l": -1.7, "k": 1.2, "T": V(0, -0.7, 0)}],
 			[0.14, {"L": V(-1.55, 0.2, 0), "l": 0.0, "k": 1.55, "T": V(0.25, 0.55, 0), "R": V(0.6, 0, 0.5), "P": V(0, -0.08, 0.35), "E": Vector2(-0.5, 0.2), "F": Vector2(-0.8, 0.7)}],
 			[0.5, {"L": V(-1.45, 0.2, 0), "l": -0.1, "k": 1.5, "T": V(0.2, 0.5, 0), "R": V(0.5, 0, 0.4), "P": V(0, -0.06, 0.25)}]]}
-	if style == "bow":
-		return {"hit": 0.05, "fx": "cast", "size": 0.8, "col": Color(0.95, 0.9, 0.7), "keys": [    # décoche, puis encoche la flèche suivante
+		8: return {"hit": 0.1, "fx": "muzzle", "size": 1.4, "col": Color(1.0, 0.9, 0.5), "keys": [        # sceptre stellaire : grand geste en éventail
+			[0.06, {"L": V(-1.2, -1.3, -0.1), "l": -0.4, "k": 1.2, "T": V(-0.05, -0.7, 0), "P": V(0, 0.05, 0)}],
+			[0.22, {"L": V(-1.65, 1.0, 0), "l": 0.0, "k": 1.5, "T": V(0.15, 0.7, 0), "R": V(-0.4, 0, 0.9), "H": V(-0.1, -0.3, 0), "P": V(0, 0.03, 0.15)}],
+			[0.6, {"L": V(-1.9, 0.7, 0), "l": -0.1, "k": 1.2, "T": V(0.05, 0.5, 0), "R": V(-0.3, 0, 0.7)}]]}
+	if style == "bow" or weapon == 7:
+		return {"hit": 0.05, "fx": "cast", "size": 0.8 if weapon != 7 else 1.4, "col": Color(0.95, 0.9, 0.7) if weapon != 7 else Color(0.72, 0.4, 1.0), "keys": [    # décoche, puis encoche la flèche suivante
 			[0.06, {"L": V(-1.55, 0.35, 0), "l": 0.0, "R": V(-1.5, 0.5, 0), "r": -1.6, "T": V(0, 0.5, 0), "H": V(0, -0.45, 0)}],
 			[0.16, {"L": V(-1.65, 0.3, 0), "l": -0.05, "R": V(-0.9, 1.2, 0.4), "r": -1.0, "T": V(-0.05, 0.6, 0), "H": V(0, -0.5, 0), "P": V(0, 0, -0.05)}],
 			[0.45, {"L": V(-1.2, 0.3, 0), "l": -0.3, "R": V(-2.7, 0, 0.4), "r": -1.9, "T": V(0, 0.3, 0)}],

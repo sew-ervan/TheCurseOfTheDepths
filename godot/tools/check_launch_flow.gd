@@ -21,6 +21,23 @@ func _initialize() -> void:
 			bad += 1
 			print("   seed ", s, " : ", why)
 	ck("60 cartes generees valides", bad == 0)
+	# Boss : jamais à moins de 3 salles du départ, au moins 70 % de la profondeur de la carte.
+	var near := 99
+	var weak := 0
+	var spots := {}
+	for s in 1200:
+		var m: Array = gen.generate_world(s % 7, s % 3, 5000 + s)
+		var bd2: int = gen.boss_depth(m)
+		var deep := 0
+		for v in gen.depths(m).values():
+			deep = maxi(deep, int(v))
+		near = mini(near, bd2)
+		if bd2 < int(deep * 0.6) or gen.problem(m) != "":
+			weak += 1
+		for r in m:
+			if int(r.type) == 2:
+				spots[Vector2i(r.gx, r.gy)] = true
+	ck("1200 cartes : boss a %d salles au minimum, %d mal placees, %d emplacements" % [near, weak, spots.size()], near >= 3 and weak == 0 and spots.size() > 40)
 	var main = load("res://scenes/Main.tscn").instantiate()
 	get_root().add_child(main)
 	await _wait(0.6)

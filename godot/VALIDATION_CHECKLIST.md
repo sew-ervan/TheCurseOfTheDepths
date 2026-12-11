@@ -208,3 +208,14 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Marchand : une arme déjà possédée est marquée « possédée » et ne coûte rien.
 - [ ] NEXT : chaque monde a ses murs sculptés ; les piliers restent visibles ; rien ne bloque là où rien ne se voit.
 - [ ] Version Linux : le jeu se lance, plein écran, son, manette.
+
+## Combat, boss, NG+ et interface (2026-12-11) — à jouer
+- [ ] Progression puis Retour puis Jouer : la partie se lance, rien ne reste affiché par-dessus.
+- [ ] Attaquer en haut, bas, gauche, droite et en diagonale en bougeant la souris : le coup suit le clavier. Idem à la manette.
+- [ ] Plein écran, deux écrans : le curseur disparaît en combat, revient en pause, inventaire et menu.
+- [ ] Guerrier : Maj lève le bouclier ; coup de face réduit, coup de dos plein ; parade au dernier moment ; garde brisée.
+- [ ] Changer de bouclier dans l'inventaire : il change aussi en 3D ; quitter puis reprendre : il est toujours là.
+- [ ] Boss 4 et 5 : seconde forme, vie pleine. Boss 6, 7 et Le Reflet : trois formes. Chacune une seule fois, coop comprise.
+- [ ] NG+ : les plafonds passent à 20, une arme NG+ finit par tomber, jamais dès la première salle.
+- [ ] NEXT : course, recul, esquive, coups reçus, monstres qui surgissent ; caméra confortable (sinon baisser les secousses).
+- [ ] Inventaire plein : tout est atteignable au clavier, à la souris et à la manette.

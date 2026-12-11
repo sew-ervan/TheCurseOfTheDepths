@@ -1,6 +1,6 @@
 # The Curse of the Depths — Roadmap (Godot)
 
-Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12-11 : équilibrage, mondes, NEXT 3D, effets de salle)
+Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12-11 : combat, bouclier, formes de boss, NG+, inventaire, navigation des menus)
 
 ## 📊 État réel (audit 2026-12-10, vérifié dans le code)
 Légende : ✅ terminé (implémenté + vérifié automatiquement) · 🟡 implémenté, **validation EN JEU
@@ -32,7 +32,7 @@ Aucun point ci-dessous n'a été validé par une partie jouée.
 | Sujet | État | Reste à faire |
 |---|---|---|
 | Rééquilibrage général (joueur, monstres, coop) | 🟡 | jouer une run complète par classe ; valeurs et raisons : `BALANCE.md` |
-| PV des boss : 2 400 / 4 200 / 6 800 / 10 000 / 14 500 / 2×10 500 / 27 000 | 🟡 | chronométrer les sept duels |
+| PV des boss : 2 400 / 4 200 / 6 800 puis, par forme, 2×6 000 / 2×8 600 / 3×8 400 / 3×10 800 | 🟡 | chronométrer les sept duels |
 | Progression des monstres par monde (+55 % PV, +32 % dégâts par monde) | 🟡 | ressenti des mondes 4 à 7 |
 | Map vide au lancement (génération vérifiée, 3 essais, synchro coop de la difficulté) | 🟡 | lancer solo et coop plusieurs fois |
 | Dialogues de boss coupés à sa mort (solo, hôte, client) | 🟡 | tuer un boss pendant qu'il parle |
@@ -53,6 +53,36 @@ Aucun point ci-dessous n'a été validé par une partie jouée.
 
 Outils de contrôle visuel : `tools/shot_next_actors.gd` (planche des modèles), `tools/shot_next_rooms.gd`
 (salle / boss / départ / campement de chaque monde).
+
+## ⚔️ Combat, NEXT 3D, boss, NG+ et interface (2026-12-11)
+🟡 = codé et vérifié par tests automatiques, **pas encore joué**. Aucune ligne n'a été validée en partie.
+
+| Sujet | État | Détail / reste à faire |
+|---|---|---|
+| Lancement de partie (Jouer ouvrait Progression) | 🟡 | cause : la page Progression n'était pas libérée et restait sous le jeu ; corrigé |
+| Retour des menus : un seul historique | 🟡 | une fenêtre se ferme avant la page ; jamais de sortie de run par erreur |
+| Attaque dirigée au clavier (ZQSD, J / K, stick) | 🟡 | la souris ne vise plus ; OG et NEXT ; touches réglables. Vérifié avec de vraies touches injectées ; aucune manette essayée |
+| Curseur caché et retenu pendant le combat | 🟡 | vérifié fenêtré ; plein écran et deux écrans à essayer |
+| Bouclier (six modèles, Guerrier équipé d'office) | 🟡 | garde, parade parfaite, garde brisée ; Maj / gâchette gauche ; butin, forge (« Garde »), inventaire, sauvegarde, coop |
+| Formes de boss : 2 aux mondes 4 et 5, 3 aux mondes 6, 7 et Le Reflet | 🟡 | vie pleine, taille réelle, nouvelles attaques. Durée des duels à chronométrer |
+| Armes NG+ (5) | 🟡 | NG+1 : Faucheuse, Marteau ; NG+2 : Arc, Sceptre ; NG+3 : Lame. En coop, au hasard avec la relique d'équipe |
+| Plafonds d'amélioration par boucle : 10, 20, 30, 40, 50… | 🟡 | une ancienne sauvegarde ne dépasse pas son plafond ; coûts et monstres relevés. Courbe à juger en NG+ |
+| Salle de boss éloignée | 🟡 | 1 200 cartes : jamais à moins de 3 salles du départ |
+| Inventaire défilant par catégories | 🟡 | grille, fiche, équiper / ranger ; testé de 640×480 à 2560×1080 |
+| NEXT — foulée, pas chassés, élan, posture de combat, esquive, surgissement et mort des monstres | 🟡 | `NextActor.gd` |
+| NEXT — impacts selon la nature du coup, arrêt sur image, traînes, lueurs | 🟡 | `NextFx.impact` ; nature devinée à l'écran (projectile ou héros proche), donc approximative à plusieurs en coop |
+| NEXT — caméra : groupe, transformation et mort du boss, poussée des coups | 🟡 | suit le réglage « secousses » |
+| NEXT — petite faune par monde, halo du héros | 🟡 | absent en Qualité 3D Basse |
+
+Reste connu :
+- ⬜ Les pièces ajoutées aux boss transformés sont des formes simples, non sculptées.
+- ⬜ Les effets sonores du bouclier et des armes NG+ réutilisent ceux du jeu.
+- ⬜ L'encart d'effet de salle recouvre la fin de l'objectif quand celui-ci est long.
+- ⬜ `test_passives` : un échec, antérieur à cette intervention.
+- ⬜ APK Android à refaire (l'actuel date d'avant ces changements).
+
+Contrôles : `tools/check_combat.gd`, `check_boss_forms.gd`, `check_next_anim.gd`, `check_cursor.gd` (avec fenêtre) ;
+planches : `shot_next_actors.gd -- <image> ng|boucliers|garde|formes2|formes3`.
 
 ## 🐞 Lot « bugs + HUD + donjon + Android » (2026-12-10) — PB1 à PB9
 Tous **implémentés et vérifiés par tests** ; 🟡 = reste à valider EN JEU (voir `VALIDATION_CHECKLIST.md`).

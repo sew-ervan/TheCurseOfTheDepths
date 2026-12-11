@@ -242,3 +242,190 @@ static func aura(parent: Node, col: Color, radius: float, height: float) -> CPUP
 	p.position = Vector3(0, height * 0.3, 0)
 	parent.add_child(p)
 	return p
+
+## Colonne de lumière (transformation de boss, grands événements) : jaillit, tourne, s'amincit.
+static func pillar(parent: Node, pos: Vector3, col: Color, radius: float, height: float, life: float) -> void:
+	if parent == null:
+		return
+	var root := Node3D.new()
+	root.position = pos
+	parent.add_child(root)
+	for i in 2:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = radius * (0.75 if i == 0 else 0.35)
+		cm.bottom_radius = radius * (1.0 if i == 0 else 0.45)
+		cm.height = height
+		cm.cap_top = false
+		cm.cap_bottom = false
+		mi.mesh = cm
+		var m := glow(col if i == 0 else col.lightened(0.3), 0.05 if i == 0 else 0.08)
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = m
+		mi.position.y = height * 0.5
+		root.add_child(mi)
+	root.scale = Vector3(0.1, 0.02, 0.1)
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector3(1.15, 1, 1.15), life * 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(root, "rotation:y", TAU, life)
+	tw.tween_property(root, "scale", Vector3(0.02, 1.1, 0.02), life * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(root.queue_free)
+
+## Réactions de CAMÉRA demandées par les acteurs (poussée directionnelle, pincement du champ) :
+## consommées chaque image par NextStage.
+static var kick := Vector3.ZERO
+static var fov := 0.0
+
+static func punch(dir: Vector3, amount: float, zoom := 0.0) -> void:
+	kick = (kick + dir * amount).limit_length(0.6)
+	fov = clampf(fov + zoom, -7.0, 7.0)
+
+## Étincelles filantes, étirées dans leur sens de vol. `dir` nul : gerbe ronde.
+static func sparks(parent: Node, pos: Vector3, dir: Vector3, col: Color, n: int, speed: float, life: float, size: float, spread := 45.0, grav := -7.0) -> void:
+	if not _room_left(parent):
+		return
+	var p := CPUParticles3D.new()
+	p.add_to_group("next_fx")
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.22, 2.6, 0.22)
+	p.mesh = bm
+	p.material_override = glow(col.lightened(0.25), 1.0)
+	p.particle_flag_align_y = true
+	p.amount = maxi(3, int(n * GameData.particle_scale()))
+	p.lifetime = life
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.direction = dir if dir != Vector3.ZERO else Vector3.UP
+	p.spread = spread if dir != Vector3.ZERO else 180.0
+	p.initial_velocity_min = speed * 0.45
+	p.initial_velocity_max = speed
+	p.damping_min = speed * 0.8
+	p.damping_max = speed * 1.4
+	p.gravity = Vector3(0, grav, 0)
+	p.scale_amount_min = size * 0.5
+	p.scale_amount_max = size
+	var c := Curve.new()
+	c.add_point(Vector2(0, 1))
+	c.add_point(Vector2(1, 0))
+	p.scale_amount_curve = c
+	p.position = pos
+	parent.add_child(p)
+	p.emitting = true
+	var tw := p.create_tween()
+	tw.tween_interval(life + 0.15)
+	tw.tween_callback(p.queue_free)
+
+## Éclat bref en étoile (contact) : gonfle puis s'éteint en 0,12 s.
+static func pop(parent: Node, pos: Vector3, col: Color, size: float, life := 0.13) -> void:
+	if not _room_left(parent):
+		return
+	var mi := MeshInstance3D.new()
+	mi.add_to_group("next_fx")
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 12
+	sm.rings = 6
+	mi.mesh = sm
+	var m := glow(col, 0.8)
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = Vector3.ONE * size * 0.3
+	parent.add_child(mi)
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * size, life).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, life)
+	tw.chain().tween_callback(mi.queue_free)
+
+## IMPACT selon la NATURE du coup (tranchant, perçant, contondant, sacré, arcane, feu, vide, âme,
+## étoile, maudit) et sa puissance `pw` (0,5 léger … 2 énorme). `dir` : sens du coup.
+const NATURE := {
+	"slash": Color(0.95, 0.96, 1.0), "pierce": Color(0.8, 1.0, 0.75), "blunt": Color(0.95, 0.8, 0.55),
+	"holy": Color(1.0, 0.88, 0.45), "arcane": Color(0.5, 0.75, 1.0), "fire": Color(1.0, 0.5, 0.15),
+	"void": Color(0.72, 0.38, 1.0), "soul": Color(0.45, 1.0, 0.75), "star": Color(1.0, 0.92, 0.55),
+	"curse": Color(1.0, 0.2, 0.35), "blood": Color(0.9, 0.12, 0.1),
+}
+
+static func impact(parent: Node, pos: Vector3, nature: String, pw: float, dir := Vector3.ZERO) -> void:
+	var col: Color = NATURE.get(nature, Color(1.0, 0.75, 0.4))
+	pw = clampf(pw, 0.5, 2.0)
+	pop(parent, pos, col, 0.22 + 0.2 * pw)
+	match nature:
+		"slash":                       # gerbe en travers du coup
+			var side := dir.cross(Vector3.UP) if dir != Vector3.ZERO else Vector3.RIGHT
+			sparks(parent, pos, (side + Vector3(0, 0.4, 0)).normalized(), col, int(5 * pw), 7.0 * pw, 0.28, 0.07, 16.0)
+			sparks(parent, pos, (dir * 0.6 - side + Vector3(0, 0.3, 0)).normalized(), col, int(5 * pw), 7.0 * pw, 0.28, 0.07, 16.0)
+		"pierce":                      # jet étroit qui ressort dans le dos
+			sparks(parent, pos, (dir + Vector3(0, 0.15, 0)).normalized() if dir != Vector3.ZERO else Vector3.UP, col, int(9 * pw), 10.0 * pw, 0.25, 0.06, 9.0, -2.0)
+		"blunt":                       # onde et gravats
+			ring(parent, pos, col, 0.7 + 0.5 * pw, 0.28)
+			debris(parent, Vector3(pos.x, 0.2, pos.z), Color(0.5, 0.46, 0.42), int(6 * pw), 3.5, 0.12)
+			sparks(parent, pos, Vector3.ZERO, col, int(6 * pw), 5.0, 0.25, 0.07)
+		"holy":                        # rayons qui montent
+			sparks(parent, pos, Vector3.UP, col, int(9 * pw), 6.0, 0.5, 0.07, 28.0, 2.0)
+			ring(parent, pos, col, 0.8 + 0.4 * pw, 0.35)
+		"arcane":                      # bulle et éclats qui flottent
+			pop(parent, pos, col.darkened(0.2), 0.5 + 0.25 * pw, 0.26)
+			sparks(parent, pos, Vector3.ZERO, col, int(9 * pw), 3.6, 0.5, 0.05, 180.0, 1.5)
+		"fire":                        # braises qui montent
+			burst(parent, pos, col, int(10 * pw), 3.2, 0.6, 0.08)
+			sparks(parent, pos, Vector3.UP, Color(1.0, 0.8, 0.35), int(6 * pw), 5.0, 0.5, 0.06, 60.0, 3.0)
+		"void":                        # cœur sombre, lueurs qui tournoient
+			burst(parent, pos, Color(0.12, 0.05, 0.2), int(8 * pw), 2.0, 0.5, 0.16)
+			sparks(parent, pos, Vector3.ZERO, col, int(10 * pw), 6.0, 0.35, 0.06, 180.0, 0.0)
+		"soul":                        # feux follets
+			sparks(parent, pos, Vector3.UP, col, int(8 * pw), 3.4, 0.7, 0.08, 40.0, 3.0)
+		"star":
+			for i in 4:
+				sparks(parent, pos, Vector3(cos(i * PI * 0.5), 0.35, sin(i * PI * 0.5)), col, 2, 6.0, 0.4, 0.08, 6.0, -1.0)
+		"curse":
+			sparks(parent, pos, dir if dir != Vector3.ZERO else Vector3.UP, col, int(10 * pw), 7.0, 0.4, 0.08, 70.0, -2.0)
+			burst(parent, pos, Color(0.1, 0.02, 0.04), int(6 * pw), 2.4, 0.5, 0.14)
+		_:
+			sparks(parent, pos, dir, col, int(8 * pw), 4.5, 0.35, 0.06, 60.0)
+
+## Traîne d'un projectile : braises laissées derrière lui (elles ne le suivent pas).
+static func trail(parent: Node3D, col: Color, size: float, y: float) -> void:
+	if GameData.next_quality <= 0:
+		return
+	var p := CPUParticles3D.new()
+	p.mesh = _cube()
+	p.material_override = glow(col, 0.55)
+	p.amount = maxi(4, int(12 * GameData.particle_scale()))
+	p.lifetime = 0.32
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_max = 0.5
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = size * 0.5
+	p.scale_amount_max = size
+	var c := Curve.new()
+	c.add_point(Vector2(0, 1))
+	c.add_point(Vector2(1, 0))
+	p.scale_amount_curve = c
+	p.position.y = y
+	parent.add_child(p)
+
+## Image rémanente (esquive) : silhouette translucide de `actor` qui s'efface sur place.
+static func ghost(actor: Node3D, col: Color) -> void:
+	var parent := actor.get_parent()
+	if GameData.next_quality <= 0 or not _room_left(parent):
+		return
+	var m := glow(col, 0.3)
+	var root := Node3D.new()
+	root.add_to_group("next_fx")
+	parent.add_child(root)
+	for mi in actor.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var g := MeshInstance3D.new()
+		g.mesh = mi.mesh
+		for i in g.mesh.get_surface_count():
+			g.set_surface_override_material(i, m)
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(g)
+		g.global_transform = mi.global_transform
+	var tw := root.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.28)
+	tw.tween_callback(root.queue_free)

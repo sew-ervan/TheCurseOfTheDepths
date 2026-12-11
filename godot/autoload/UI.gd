@@ -18,6 +18,20 @@ const TEXT_DIM  := Color(0.62, 0.62, 0.70)
 const DANGER    := Color(0.90, 0.35, 0.33)
 const OK_GREEN  := Color(0.45, 0.85, 0.5)
 
+## Le survol ne prend le focus que si la souris vient VRAIMENT de bouger : un curseur posé au milieu
+## de l'écran volait le focus à chaque page ouverte, et Entrée / A validait alors un autre bouton.
+var _mouse_ms := -1000
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _input(e: InputEvent) -> void:
+	if (e is InputEventMouseMotion and e.relative.length() > 1.0) or e is InputEventMouseButton:
+		_mouse_ms = Time.get_ticks_msec()
+
+func mouse_active() -> bool:
+	return Time.get_ticks_msec() - _mouse_ms < 400
+
 func _sb(bg: Color, border: Color, bw: int, radius: int, ml := 16, mt := 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
@@ -61,7 +75,7 @@ func style_button(btn: Button, big := false) -> void:
 		btn.focus_exited.connect(func():
 			var t := btn.create_tween()
 			t.tween_property(btn, "scale", Vector2.ONE, 0.08))
-		btn.mouse_entered.connect(btn.grab_focus)
+		btn.mouse_entered.connect(func(): if mouse_active(): btn.grab_focus())
 		btn.pivot_offset = btn.custom_minimum_size * 0.5
 	# « Laboratoire » : gigotement + arc-en-ciel (effets interface absurdes).
 	if Secret.jiggle():

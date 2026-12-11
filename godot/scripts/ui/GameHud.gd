@@ -151,10 +151,14 @@ static func player_state(pl: Node) -> Dictionary:
 		"shield_t": float(pl.get("_shield_t")), "overdrive_t": float(pl.get("_overdrive_t")),
 		"shadow": bool(pl.get("_shadow_ready")), "downed": bool(pl.get("is_downed")),
 		"curse": gd.curse_corruption() if gd else 0.0,
+		"shield": int(pl.get("shield_id")), "guard": float(pl.get("guard")),
+		"guard_max": pl.guard_max() if pl.has_method("guard_max") else 0.0,
+		"blocking": bool(pl.get("blocking")), "broken": float(pl.get("_guard_broken")) > 0.0,
 		"weapon": int(pl.get("weapon_type")) if pl.get("weapon_type") != null else 0,
 		"weapons": pl.weapon_list() if pl.has_method("weapon_list") else [0],
 	}
 	if gd:
+		d["key_block"] = gd.prompt_key("block")
 		d["key_weapon"] = gd.prompt_key("weapon_next")
 		d["item_name"] = gd.item_name(d.item) if d.item != 0 else ""
 		d["key_item"] = gd.prompt_key("active_item")
@@ -463,6 +467,8 @@ func _draw_actions() -> void:
 	var slots := []
 	if (p.get("weapons", []) as Array).size() > 1:      # plusieurs armes : arme tenue + rappel des autres
 		slots.append({"kind": "weapon", "key": str(p.get("key_weapon", ""))})
+	if int(p.get("shield", 0)) != 0:
+		slots.append({"kind": "shield", "key": str(p.get("key_block", ""))})
 	slots.append({"kind": "item", "icon": int(p.get("item", 0)), "cd": float(p.get("item_cd", 0.0)), "max": float(p.get("item_cd_max", 1.0)),
 		"key": str(p.get("key_item", "")), "empty": int(p.get("item", 0)) == 0})
 	slots.append({"kind": "bomb", "count": int(p.get("bombs", 0)), "key": str(p.get("key_bomb", "")), "empty": int(p.get("bombs", 0)) <= 0})
@@ -499,6 +505,15 @@ func _draw_actions() -> void:
 					_frame(wr, Color(_bg().r, _bg().g, _bg().b, 0.78), C_GOLD if on else C_FRAME_DIM, 1.5 * s)
 					_weapon_icon(int(w), wr.get_center(), 8 * s, 1.0 if on else 0.55)
 					wx += ws + 4 * s
+			"shield":      # bouclier + arc d'endurance de garde
+				var gdt = get_node_or_null("/root/GameData")
+				var broken := bool(p.get("broken", false))
+				if gdt:
+					draw_texture_rect(gdt.shield_texture(int(p.get("shield", 1))), Rect2(c - Vector2(17, 17) * s, Vector2(34, 34) * s), false,
+						Color(1, 0.5, 0.45, 0.5) if broken else (Color(1.25, 1.2, 1.0) if bool(p.get("blocking", false)) else Color.WHITE))
+				var gf := clampf(float(p.get("guard", 0.0)) / maxf(1.0, float(p.get("guard_max", 1.0))), 0.0, 1.0)
+				var gr := Rect2(r.position + Vector2(5 * s, sz - 10 * s), Vector2(sz - 10 * s, 5 * s))
+				_bar(gr, gf, 0.0, Color(1.0, 0.35, 0.25) if broken or gf < 0.25 else Color(0.45, 0.7, 1.0), Color(0.85, 0.95, 1.0))
 			"item":
 				if int(sl.icon) != 0:
 					_item_icon(int(sl.icon), c, 17 * s, a)
@@ -573,7 +588,14 @@ func _draw_boss() -> void:
 		fill = fill.lerp(Color.WHITE, _boss_flash / 0.6)
 	_bar(r, _boss_show / mx, _boss_chip / mx, fill, Color(1.0, 0.45, 0.4))
 	# repères de phase (2/3 et 1/3 des PV)
-	for th in [2.0 / 3.0, 1.0 / 3.0]:
+	var forms := int(boss.get("forms", 1))
+	for i in (forms if forms > 1 else 0):        # vies restantes du boss : un losange par forme
+		var dc := Vector2(size.x * 0.5 + (i - (forms - 1) * 0.5) * 20.0 * s, r.end.y + 23 * s)
+		var lost: bool = i < int(boss.get("form", 1)) - 1
+		var dr := 6.0 * s
+		draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -dr), dc + Vector2(dr, 0), dc + Vector2(0, dr), dc + Vector2(-dr, 0)]),
+			Color(0.2, 0.15, 0.15, 0.9 * a) if lost else Color(1.0, 0.45, 0.25, a))
+	for th in ([2.0 / 3.0, 1.0 / 3.0] if forms == 1 else []):
 		var tx: float = r.position.x + r.size.x * th
 		draw_line(Vector2(tx, r.position.y - 2 * s), Vector2(tx, r.end.y + 2 * s), Color(1, 0.9, 0.7, 0.8 * a), 2.0)
 	# phase (chiffres romains) + PV
@@ -712,6 +734,26 @@ func _weapon_icon(w: int, c: Vector2, r: float, a := 1.0) -> void:
 		4:   # perceur
 			draw_line(c + Vector2(-r, r), c + Vector2(r * 0.3, -r * 0.3), wood, r * 0.2)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.05, -r * 0.4), c + Vector2(r, -r), c + Vector2(r * 0.4, -r * 0.05)]), Color(0.35, 1.0, 0.8, a))
+		5:   # faucheuse
+			draw_line(c + Vector2(-r * 0.7, r), c + Vector2(r * 0.4, -r * 0.8), Color(0.3, 0.25, 0.35, a), r * 0.2)
+			draw_arc(c + Vector2(-r * 0.2, r * 0.1), r * 1.0, -PI * 0.75, -PI * 0.12, 14, Color(0.6, 1.0, 0.8, a), r * 0.28)
+		6:   # marteau
+			draw_line(c + Vector2(-r * 0.8, r), c + Vector2(r * 0.2, -r * 0.2), wood, r * 0.24)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.45, -r * 0.5), c + Vector2(r * 0.25, -r * 1.1), c + Vector2(r * 0.95, -r * 0.3), c + Vector2(r * 0.25, r * 0.3)]), Color(0.8, 0.6, 0.35, a))
+		7:   # arc du néant
+			draw_arc(c + Vector2(-r * 0.5, 0), r, -PI * 0.42, PI * 0.42, 16, Color(0.72, 0.4, 1.0, a), r * 0.22)
+			draw_line(c + Vector2(-r * 0.2, -r * 0.95), c + Vector2(-r * 0.2, r * 0.95), steel, 1.5)
+			draw_line(c + Vector2(-r * 0.8, 0), c + Vector2(r * 0.95, 0), Color(0.9, 0.75, 1.0, a), r * 0.12)
+		8:   # sceptre stellaire
+			draw_line(c + Vector2(-r * 0.9, r * 0.9), c + Vector2(r * 0.2, -r * 0.2), Color(0.3, 0.3, 0.5, a), r * 0.22)
+			var sp := PackedVector2Array()
+			for i in 10:
+				sp.append(c + Vector2(r * 0.4, -r * 0.4) + Vector2.from_angle(-PI * 0.5 + TAU * i / 10.0) * r * (0.7 if i % 2 == 0 else 0.3))
+			draw_colored_polygon(sp, Color(1.0, 0.9, 0.5, a))
+		9:   # lame de la malédiction
+			draw_line(c + Vector2(-r * 0.9, r * 0.9), c + Vector2(-r * 0.4, r * 0.4), wood, r * 0.22)
+			draw_line(c + Vector2(-r * 0.65, r * 0.1), c + Vector2(-r * 0.1, r * 0.65), steel, r * 0.2)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.5, r * 0.25), c + Vector2(r, -r), c + Vector2(-r * 0.25, r * 0.5)]), Color(1.0, 0.25, 0.4, a))
 		_:
 			var ct := _class_tex(int(p.get("class", 0)))
 			if ct:

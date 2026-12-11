@@ -363,7 +363,7 @@ func _on_enemy_died() -> void:
 # --- Projectiles (host-autoritaire) ---
 ## Un joueur demande un tir ; seul l'hôte spawn le projectile (répliqué aux clients).
 @rpc("any_peer", "reliable")
-func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounces: int, owner_id: int, arrow: bool = false, crit: bool = false) -> void:
+func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounces: int, owner_id: int, arrow: bool = false, crit: bool = false, wpn: int = 0) -> void:
 	if not multiplayer.is_server():
 		return
 	# Bornes défensives : un client forgeant l'appel ne peut pas créer de projectile aux valeurs
@@ -379,6 +379,7 @@ func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounce
 		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
 		"spd": clampf(spd, 0.0, 2000.0), "dmg": clampi(dmg, 0, 500),
 		"b": clampi(bounces, 0, 8), "o": owner_id, "fp": true, "poison": false, "arrow": arrow, "crit": crit,
+		"wp": clampi(wpn, 0, 9),
 	})
 
 ## Zone dangereuse TÉLÉGRAPHIÉE d'un boss (mécanique signature) — cf. SharedWorld.boss_hazard.
@@ -431,6 +432,9 @@ func _make_projectile(data: Dictionary) -> Node:
 	p.is_poison = data.get("poison", false)
 	p.arrow = data.get("arrow", false)
 	p.crit = data.get("crit", false)
+	var wp: int = int(data.get("wp", 0))
+	p.set_meta("wpn", wp)                       # apparence du tir
+	p.piercing = wp in [4, 7, 9]
 	if data.has("st"):
 		p.set_meta("boss_style", int(data.st))   # visuel NEXT uniquement (jamais lu par la simulation)
 	return p
@@ -840,7 +844,9 @@ func _hud_boss() -> void:
 		return
 	var mx := maxf(1.0, float(b.max_health))
 	var ph := 1 + (1 if float(b.health) < mx * 2.0 / 3.0 else 0) + (1 if float(b.health) < mx / 3.0 else 0)
-	_hud.set_boss({"name": str(b.boss_name), "hp": int(b.health), "max": int(mx), "phase": ph, "enraged": bool(b.get("_enraged"))})
+	if b.form_count() > 1:
+		ph = b.form
+	_hud.set_boss({"form": b.form, "forms": b.form_count(), "name": str(b.boss_name), "hp": int(b.health), "max": int(mx), "phase": ph, "enraged": bool(b.get("_enraged"))})
 
 # ------------------------------------------------------------------ énigmes : retours au joueur (PB7)
 ## Une herse s'ouvre : son, et alerte si elle est dans MA salle (« Herse ouverte par Léa ! »).

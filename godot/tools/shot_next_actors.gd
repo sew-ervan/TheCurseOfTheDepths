@@ -6,6 +6,15 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
 	var mode: String = args[1]
+	var form := 1
+	if mode.begins_with("formes"):          # formes2 | formes3 : boss transformés
+		form = int(mode.right(1))
+		mode = "bosses"
+	var ng := mode == "ng"                  # ng : armes 5-9 ; boucliers | garde : les six boucliers
+	var sh := mode in ["boucliers", "garde"]
+	var guard := mode == "garde"
+	if ng or sh:
+		mode = "armes"
 	var gd = get_root().get_node("GameData")
 	gd.dev_run = true
 	for c in get_root().get_children():
@@ -42,7 +51,7 @@ func _initialize() -> void:
 	var cols := 4 if not mode in ["heroes", "armes"] else 3
 	var list := []
 	for i in n:
-		var e := {"kind": {"bosses": "boss", "foes": "enemy", "heroes": "player", "armes": "player"}[mode], "key": str(i), "world": i, "type": i, "cls": i, "weapon": (i % 5) if mode == "armes" else 0,
+		var e := {"form": form, "kind": {"bosses": "boss", "foes": "enemy", "heroes": "player", "armes": "player"}[mode], "key": str(i), "world": i, "type": i, "cls": i, "weapon": 0 if sh else ((i % 5) + (5 if ng else 0) if mode == "armes" else 0), "shield": i + 1 if sh else 0, "block": guard, "threat": 100.0 if ng else 9999.0,
 			"hp": 1.0, "hpv": 100, "pos": Vector2((i % cols - (cols - 1) / 2.0) * gap, (i / cols) * gap * 1.05) * 64.0, "look": Vector2(0.25, 1)}
 		var a = A.create(e)
 		root.add_child(a)
@@ -53,7 +62,7 @@ func _initialize() -> void:
 	cam.position = Vector3(0, gap * 1.9, gap * 3.4) if not mode in ["heroes", "armes"] else Vector3(0, 4.2, 6.6)
 	cam.look_at(Vector3(0, gap * 0.22, gap * 0.45))
 	cam.current = true
-	for f in 40:
+	for f in (40 if form == 1 else 150):
 		for q in list:
 			if mode in ["heroes", "armes"] and args.size() > 3 and f > 25:     # coup (0-2) ou « tir » <instant>
 				if f == 26:

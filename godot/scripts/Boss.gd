@@ -40,7 +40,19 @@ const BOSS_PROFILE_NAMES := ["boss_roi_gobelin", "boss_roi_liche", "boss_reine_d
 # dans son propre _physics_process).
 var _idle_t := 0.0
 var _boss_scale := 1.0
-var _second_form := false
+
+# --- FORMES (monde 4 et plus) : à 0 PV le boss se transforme, retrouve TOUTE sa vie, grandit, accélère
+# et change de jeu. Mondes 4-5 : 2 formes ; mondes 6-7 et Le Reflet : 3. Chaque forme ne se déclenche
+# qu'une fois : elle rend invulnérable dans l'instant, quels que soient les coups simultanés.
+const FORM_SHIFT_DUR := 3.0
+const FORM_GROW := 1.24
+var form := 1
+var _shift_len := 1.6
+var _refill := false                  # PV en train de remonter pendant la transformation
+var _form_t := 0.0                    # délai avant la prochaine attaque propre à la forme
+var _seq: Array = []                  # suite d'actions programmées : [délai, action]
+var _orbit_dir := 1.0
+var _form_aura: Sprite2D = null
 # Animation dessinée des boss à planche (0 Gobelin / 1 Liche) : AnimatedSprite2D frère, piloté
 # par état ; `_sprite` reste le carrier logique INVISIBLE (hitbox = get_bounds via sa texture).
 var _banim: AnimatedSprite2D = null
@@ -96,10 +108,11 @@ func _configure_type() -> void:
 		0: boss_name = "Le Roi Gobelin";      max_health = 2400;  damage = 15
 		1: boss_name = "Le Roi Liche";        max_health = 4200;  damage = 20
 		2: boss_name = "La Reine Demoniaque"; max_health = 6800;  damage = 25
-		3: boss_name = "Le Roi Golem";        max_health = 10000; damage = 30
-		4: boss_name = "Aetherax l'Infini";   max_health = 14500; damage = 38
-		5: boss_name = "Le Createur";         max_health = 10500; damage = 43
-		6: boss_name = "L'Ombre Primordiale"; max_health = 27000; damage = 48
+		# (à partir d'ici : PV PAR FORME, cf. form_count)
+		3: boss_name = "Le Roi Golem";        max_health = 6000;  damage = 30
+		4: boss_name = "Aetherax l'Infini";   max_health = 8600;  damage = 36
+		5: boss_name = "Le Createur";         max_health = 8400;  damage = 38
+		6: boss_name = "L'Ombre Primordiale"; max_health = 10800; damage = 42
 		_: boss_name = "Anomalie";            max_health = 900;   damage = 20
 	speed = 80.0
 	# Difficulté.
@@ -142,7 +155,7 @@ func _configure_reflection() -> void:
 	var loops: int = maxi(1, GameData.ngplus_tier())     # nb de boucles complétées (>=1 ici)
 	# « Le Reflet » = l'épreuve ultime : résistance alignée sur les boss finaux rééquilibrés (P2),
 	# et montée par boucle renforcée (« jusqu'à l'impossible »).
-	max_health = 24000 + 9000 * (loops - 1)
+	max_health = 10000 + 3600 * (loops - 1)      # par forme (3)
 	damage = 38 + 12 * (loops - 1)
 	speed = 100.0 + 6.0 * (loops - 1)
 	match GameData.difficulty:
@@ -219,6 +232,11 @@ func _physics_process(delta: float) -> void:
 	# Transition de phase : le boss se redresse, rugit et n'attaque pas ; à la fin -> attaque signature.
 	if _shift_t > 0.0:
 		_shift_t -= delta
+		if _refill:
+			health = clampi(int(max_health * (1.0 - _shift_t / _shift_len)), 1, max_health)
+			if _shift_t <= 0.0:
+				health = max_health
+				_refill = false
 		velocity = Vector2.ZERO
 		_sprite.position.y = sin(_idle_t * 34.0) * 4.0
 		_sprite.modulate = _base_tint.lerp(Color.WHITE, 0.5 + 0.5 * sin(_idle_t * 22.0))
@@ -251,6 +269,7 @@ func _physics_process(delta: float) -> void:
 	if not _enraged and _fight_t > enrage_time():
 		_enrage()
 	_update_guard(delta)         # finals : fenêtres de garde télégraphiées (dès la phase 2)
+	_form_tick(delta)
 
 	var to_player := target.global_position - global_position
 	var dist := maxf(to_player.length(), 0.001)
@@ -262,6 +281,16 @@ func _physics_process(delta: float) -> void:
 		_clamp_to_room()
 	elif _expose_t > 0.0:
 		velocity = Vector2.ZERO          # ouverture : le boss reprend son souffle, immobile
+	elif form >= 2 and _circles():
+		# Formes évoluées mobiles : elles tournent autour du héros à distance de tir au lieu de
+		# marcher droit sur lui, et changent de sens sans prévenir.
+		if randf() < delta * 0.25:
+			_orbit_dir = -_orbit_dir
+		var dirp := to_player / dist
+		var want := dirp.orthogonal() * _orbit_dir + dirp * clampf((dist - 290.0) / 110.0, -1.0, 1.0)
+		velocity = want.normalized() * speed
+		move_and_slide()
+		_clamp_to_room()
 	elif dist > 200.0:
 		velocity = (to_player / dist) * speed
 		move_and_slide()
@@ -318,7 +347,7 @@ func _net_act(name: String, dir: Vector2) -> void:
 	act_n += 1
 	act_dir = dir
 	if name == "shift":
-		_shift_t = SHIFT_DUR
+		_shift_t = _shift_len
 		_expose_t = 0.0
 
 func _aim_dir() -> Vector2:
@@ -458,7 +487,7 @@ func _reflection_patterns() -> void:
 		_spiral_ang += 0.4
 		match phase:
 			1:
-				_p_spread(3, deg_to_rad(30), 320.0)
+				_p_spread(5 if _enraged else 3, deg_to_rad(30), 320.0)
 			2:
 				_p_ring(10, 260.0, _spiral_ang)
 				_p_spread(3, deg_to_rad(35), 340.0)
@@ -470,7 +499,7 @@ func _reflection_patterns() -> void:
 		_special_t = 0.0
 		_p_summon()
 	# Charge en phase 3 (il fond sur toi comme tu fondrais sur lui).
-	if _lunge_t <= 0.0 and phase == 3 and _special_t > 2.5 and randf() < 0.03:
+	if _lunge_t <= 0.0 and phase >= 2 and _special_t > 2.5 and randf() < 0.03:
 		_lunge_t = 0.6
 		_act("charge", true)
 
@@ -479,6 +508,8 @@ func _run_patterns() -> void:
 		_reflection_patterns()
 		return
 	var period := 3.0 if phase == 1 else 1.5
+	if form >= 2:
+		period = 1.9 - 0.25 * form    # une forme évoluée attaque plus vite (et a ses attaques propres)
 	if _enraged:
 		period *= 0.6                 # attaques ~40 % plus fréquentes
 	if _desperate:
@@ -512,7 +543,7 @@ func _run_patterns() -> void:
 				_p_ring(12, 300.0, deg_to_rad(15))
 			5:   # Le Créateur : alterne spirale et rafale visée.
 				_spiral_ang += 0.4
-				if _second_form:
+				if form >= 2:
 					_p_ring(14, 280.0, _spiral_ang)
 					_p_spread(5, deg_to_rad(40), 340.0)
 				elif int(_idle_t) % 2 == 0:
@@ -943,7 +974,7 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 		dmg = maxi(1, int(dmg * GUARD_DR))
 	health -= dmg
 	# Un coup ne peut pas SAUTER une phase : les PV s'arrêtent au seuil, l'excédent est perdu.
-	if phase < 3:
+	if phase < 3 and form_count() == 1:
 		var floor_hp: int = int(max_health * (2.0 if phase == 1 else 1.0) / 3.0) - 1
 		health = maxi(health, floor_hp)
 	_hurt_flash = 0.12
@@ -955,21 +986,8 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	else:
 		GameData.spawn_floating_text(get_parent(), tpos, str(dmg), Color(1.0, 0.85, 0.3))
 	velocity += knockback * 0.2          # résistance au recul
-	if reflection:
-		# 3 phases : 2/3 puis 1/3 des PV. Chaque passage = réplique + intensification.
-		if phase == 1 and health < max_health * 2 / 3:
-			phase = 2
-			_base_tint = Color(0.85, 0.25, 0.55)
-			phase_changed.emit(2)
-			_begin_shift()
-		elif phase == 2 and health < max_health / 3:
-			phase = 3
-			speed *= 1.2
-			_base_tint = Color(1.0, 0.2, 0.25)
-			phase_changed.emit(3)
-			_begin_shift()
-	else:
-		# Bosses normaux : 3 phases (2/3 puis 1/3 des PV) — vrais changements (patterns
+	if form_count() == 1:
+		# Mondes 1 à 3 : 3 phases (2/3 puis 1/3 des PV) — vrais changements (patterns
 		# plus denses via `phase` dans _run_patterns) + réplique de phase.
 		if phase == 1 and health < max_health * 2 / 3:
 			phase = 2
@@ -985,22 +1003,14 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 			_say("phase3")
 			_begin_shift()
 	# Phase de DÉSESPOIR (finals) : sous 15 % de PV, dernière ligne droite (patterns denses, garde OFF).
-	if _has_guard() and not _desperate and health > 0 and health < int(max_health * DESPERATE_HP_PCT):
+	if _has_guard() and not _desperate and phase >= 3 and health > 0 and health < int(max_health * DESPERATE_HP_PCT):
 		_trigger_desperation()
 	# Réplique « acculé » (une fois, sous 20 % de PV).
-	if not _said_low and health > 0 and health < max_health * 0.2:
+	if not _said_low and form == form_count() and health > 0 and health < max_health * 0.2:
 		_said_low = true
 		_say("low")
-	# Créateur : seconde forme quand il tombe la première fois.
-	if world_idx == 5 and health <= 0 and not _second_form:
-		health = max_health
-		_second_form = true
-		phase = 1                # la forme finale rejoue ses 3 phases (avant : bloquée en phase 3)
-		_desperate = false
-		_begin_shift()
-		boss_name = "Le Createur (Forme Finale)"
-		_base_tint = Color(1, 0.4, 1)
-		_boss_scale *= 1.6
+	if health <= 0 and form < form_count():
+		_next_form()
 		return
 	if health <= 0:
 		_dead = true
@@ -1023,12 +1033,12 @@ const SHIFT_DUR := 1.6
 const EXPOSE_DUR := 2.0
 const EXPOSE_MULT := 1.25
 const HIT_CAP_PCT := 0.05         # un coup ne retire jamais plus de 5 % des PV max
-const FIGHT_TARGET := [50.0, 60.0, 75.0, 95.0, 110.0, 70.0, 180.0]   # s (Créateur : par forme)
+const FIGHT_TARGET := [50.0, 60.0, 75.0, 57.0, 65.0, 56.0, 72.0]   # s (dès le monde 4 : par forme)
 const BURST_POOL := 0.06          # réserve (salve d'ouverture) avant que la trempe n'agisse
 const BURST_DR := 0.25            # part de l'excédent réellement subie
 ## Rage : proportionnelle à la durée de combat visée (avant : 35 s pour tous -> avec des combats
 ## plus longs, tous les boss auraient passé l'essentiel du combat enragés).
-const ENRAGE_BY_WORLD := [80.0, 90.0, 110.0, 130.0, 150.0, 190.0, 220.0]
+const ENRAGE_BY_WORLD := [80.0, 90.0, 110.0, 160.0, 180.0, 230.0, 260.0]
 var _shift_t := 0.0
 var _expose_t := 0.0
 var _burst := 0.0
@@ -1036,13 +1046,13 @@ var _immune_txt_cd := 0.0
 
 func enrage_time() -> float:
 	if reflection:
-		return 170.0
+		return 250.0
 	return ENRAGE_BY_WORLD[clampi(world_idx, 0, ENRAGE_BY_WORLD.size() - 1)]
 
 ## Débit (part des PV max par seconde) encaissé SANS réduction : ~1,5 × celui d'un joueur bien équipé
 ## du palier -> un jeu normal ne rencontre jamais la trempe, seule une combinaison démesurée la subit.
 func _free_rate() -> float:
-	var t: float = 150.0 if reflection else float(FIGHT_TARGET[clampi(world_idx, 0, FIGHT_TARGET.size() - 1)])
+	var t: float = 64.0 if reflection else float(FIGHT_TARGET[clampi(world_idx, 0, FIGHT_TARGET.size() - 1)])
 	return 2.5 / t
 
 ## Dégâts réellement subis après plafond par coup et trempe (jamais nuls : aucun blocage possible).
@@ -1057,7 +1067,9 @@ func _tempered(dmg: int) -> int:
 func _begin_shift() -> void:
 	if health <= 0:
 		return
-	_shift_t = SHIFT_DUR
+	_shift_len = FORM_SHIFT_DUR if _refill else SHIFT_DUR
+	_shift_t = _shift_len
+	_seq.clear()
 	_act("shift", true)
 	_expose_t = 0.0
 	_expose_fx(false)
@@ -1088,3 +1100,187 @@ var _exposed_fx := false
 func _net_expose() -> void:
 	_expose_t = EXPOSE_DUR
 	_expose_fx(true)
+
+# ------------------------------------------------------------------ FORMES (monde 4 et plus)
+func form_count() -> int:
+	if reflection or world_idx >= 5:
+		return 3
+	return 2 if world_idx >= 3 else 1
+
+func _circles() -> bool:
+	return reflection or world_idx >= 4
+
+const FORM_NAMES := {
+	3: [["Cœur en fusion", "Molten Heart"]],
+	4: [["Supernova", "Supernova"]],
+	5: [["Forme Finale", "Final Form"], ["Dieu déchu", "Fallen God"]],
+	6: [["Éclipse", "Eclipse"], ["Fin de toute lumière", "End of All Light"]],
+	7: [["Enragé", "Enraged"], ["Ce que tu deviendras", "What You Will Become"]],
+}
+const FORM_TINT := {
+	3: [Color(1.0, 0.62, 0.4)], 4: [Color(1.0, 0.75, 0.95)],
+	5: [Color(1.0, 0.55, 0.95), Color(1.0, 0.4, 0.35)],
+	6: [Color(0.8, 0.5, 1.0), Color(1.0, 0.3, 0.45)],
+	7: [Color(0.85, 0.25, 0.55), Color(1.0, 0.2, 0.25)],
+}
+
+func _next_form() -> void:
+	health = 1
+	_refill = true                       # la vie remonte sous les yeux du joueur, jusqu'au maximum
+	_desperate = false
+	_fight_t = minf(_fight_t, enrage_time() * 0.5)
+	speed *= 1.16
+	damage = int(damage * 1.12)
+	_apply_form(form + 1)
+	phase = form
+	_form_t = 3.0
+	_begin_shift()
+	phase_changed.emit(form)
+	_said_low = false
+	_say("phase%d" % form, true)
+	if _coop and is_multiplayer_authority():
+		_net_form.rpc(form)
+
+## Apparence et gabarit d'une forme (hôte ET clients) : taille réelle, corps touchable, teinte, aura.
+func _apply_form(n: int) -> void:
+	if n <= form:
+		return
+	_boss_scale *= pow(FORM_GROW, n - form)
+	_scale *= pow(FORM_GROW, n - form)
+	var col: CollisionShape2D = get_node_or_null("Collision")
+	if col != null:
+		col.scale *= pow(1.12, n - form)
+	form = n
+	phase = maxi(phase, n)
+	var k := 7 if reflection else world_idx
+	_base_tint = FORM_TINT[k][n - 2]
+	var base := boss_name.get_slice(" — ", 0)
+	boss_name = "%s — %s" % [base, FORM_NAMES[k][n - 2][1 if _is_en() else 0]]
+	if _form_aura == null:
+		_form_aura = Sprite2D.new()
+		_form_aura.texture = GameData.light_texture()
+		_form_aura.z_index = -1
+		add_child(_form_aura)
+	_form_aura.modulate = Color(_base_tint.r, _base_tint.g, _base_tint.b, 0.4)
+	_form_aura.scale = Vector2.ONE * (1.1 + 0.4 * n)
+	var tw := _form_aura.create_tween().set_loops()
+	tw.tween_property(_form_aura, "modulate:a", 0.7, 0.5)
+	tw.tween_property(_form_aura, "modulate:a", 0.35, 0.5)
+	# Transformation spectaculaire : éclair, ondes en chaîne, secousse.
+	for i in 3:
+		get_tree().create_timer(0.1 + 0.55 * i).timeout.connect(_form_burst)
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.has_method("shake"):
+			p.shake(16.0)
+	GameData.rumble(0.8, 1.0, 0.8)
+	GameData.play_sfx("sfx_rage", -2.0)
+
+func _form_burst() -> void:
+	if not is_instance_valid(self) or _dead or get_parent() == null:
+		return
+	GameData.spawn_shockwave(get_parent(), global_position)
+	spawn_death_particles(18, 5.0)
+
+@rpc("authority", "reliable", "call_remote")
+func _net_form(n: int) -> void:
+	_shift_len = FORM_SHIFT_DUR
+	_shift_t = FORM_SHIFT_DUR
+	_apply_form(n)
+	phase = n
+
+## Attaques PROPRES aux formes évoluées : jouées en plus des attaques ordinaires.
+func _form_tick(delta: float) -> void:
+	for s in _seq:
+		s[0] -= delta
+	var due := _seq.filter(func(s): return s[0] <= 0.0)
+	_seq = _seq.filter(func(s): return s[0] > 0.0)
+	for s in due:
+		(s[1] as Callable).call()
+	if form < 2 or _expose_t > 0.0:
+		return
+	_form_t -= delta
+	if _form_t > 0.0:
+		return
+	_form_t = (8.5 if form == 2 else 6.0) * (0.75 if _enraged else 1.0)
+	_act("sig", true)
+	GameData.play_sfx("sfx_boss_roar", -9.0)
+	var d: int = maxi(8, int(damage * 0.75))
+	match 7 if reflection else world_idx:
+		3: _form_golem(d)
+		4: _form_aetherax(d)
+		5: _form_creator(d)
+		6: _form_shadow(d)
+		_: _form_reflet(d)
+
+func _later(t: float, c: Callable) -> void:
+	_seq.append([t, c])
+
+## Golem en fusion : une faille de lave court du boss vers le joueur, puis une gerbe de roche.
+func _form_golem(d: int) -> void:
+	var from := global_position
+	var dir := _aim_dir()
+	for lane in [-0.38, 0.0, 0.38]:
+		for i in 7:
+			var p := from + dir.rotated(lane) * (150.0 + 125.0 * i)
+			_later(0.09 * i, func(): _hazard(p, 78.0, 0.8, d))
+	_later(1.6, func(): _p_ring(14, 240.0, randf()))
+
+## Aetherax, supernova : double spirale qui s'ouvre, puis couronne d'étoiles qui tombe.
+func _form_aetherax(d: int) -> void:
+	for i in 14:
+		_later(0.13 * i, func():
+			for k in 2:
+				_fire(Vector2.from_angle(0.42 * i * _orbit_dir + PI * k), 270.0))
+	var c := _player_pos()
+	for i in 6:
+		_later(0.5 + 0.12 * i, func(): _hazard(c + Vector2.from_angle(TAU * i / 6.0) * 170.0, 90.0, 0.9, d))
+
+## Créateur : croix du jugement sur le joueur ; déchu, il quadrille toute la salle.
+func _form_creator(d: int) -> void:
+	var c := _player_pos()
+	for i in range(-3, 4):
+		_hazard(c + Vector2(145.0 * i, 0), 74.0, 1.0, d)
+		if i != 0:
+			_hazard(c + Vector2(0, 145.0 * i), 74.0, 1.0, d)
+	if form >= 3:
+		var s := GameData.ROOM_SIZE
+		var o := _arena_center() - s * 0.5
+		var odd := randi() % 2
+		_later(1.5, func():
+			for x in 6:
+				for y in 4:
+					if (x + y) % 2 == odd:
+						_hazard(o + Vector2(s.x * (x + 0.5) / 6.0, s.y * (y + 0.5) / 4.0), 95.0, 1.15, d))
+	else:
+		_later(1.2, func(): _p_ring(18, 260.0, randf()))
+
+## Ombre : elle plonge et surgit dans le dos du joueur ; à la fin, une éclipse se referme sur lui.
+func _form_shadow(d: int) -> void:
+	_blink(d, 0.0)
+	if form >= 3:
+		var c := _player_pos()
+		for r in 3:
+			_later(1.4 + 0.55 * r, func():
+				for i in 10 - 2 * r:
+					_hazard(c + Vector2.from_angle(TAU * i / (10 - 2 * r)) * (420.0 - 130.0 * r), 85.0, 0.8, d))
+
+## Reflet : enchaînement d'esquives et de frappes, comme le joueur ; puis mille échos.
+func _form_reflet(d: int) -> void:
+	for i in form:
+		_blink(d, 0.85 * i)
+	if form >= 3:
+		for i in 10:
+			_later(2.6 + 0.16 * i, func(): _p_spread(3, deg_to_rad(16), 400.0))
+
+## Disparition puis réapparition ANNONCÉE (zone au sol) près du joueur, suivie d'une salve.
+func _blink(d: int, at: float) -> void:
+	_later(at, func():
+		var to := _player_pos() - _aim_dir() * -150.0
+		var o := _arena_center() - GameData.ROOM_SIZE * 0.5
+		to = to.clamp(o + Vector2(110, 110), o + GameData.ROOM_SIZE - Vector2(110, 110))
+		_hazard(to, 120.0, 0.65, d)
+		_later(0.65, func():
+			global_position = to
+			velocity = Vector2.ZERO
+			_act("charge", true)
+			_p_ring(8 + 2 * form, 280.0, randf())))

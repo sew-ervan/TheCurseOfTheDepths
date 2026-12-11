@@ -65,3 +65,9 @@ les causes, borné les pics, **puis** relevé les PV.
 Progression par monde : **+55 % de PV et +32 % de dégâts** (`enemy_hp_curve` / `enemy_dmg_curve`), puis
 +30 % / +18 % par monde en NG+. Exemple, gobelin : 72 PV au monde 1, 190 au monde 4, 309 au monde 7 ; il tombe en 0,8 s
 puis 1,3 s avec l'équipement attendu.
+
+## Formes de boss et plafonds NG+ (2026-12-11)
+- PV PAR FORME : monde 4 : 6 000 ×2 ; monde 5 : 8 600 ×2 ; monde 6 : 8 400 ×3 ; monde 7 : 10 800 ×3 ; Le Reflet :
+  10 000 + 3 600 par boucle, ×3. Ces valeurs remplacent celles données plus haut pour ces boss.
+- Améliorations permanentes : plafond 10 × (boucle atteinte + 1). Monstres en NG+ : +45 % PV et +24 % dégâts par boucle.
+- Aucune de ces valeurs n'a encore été éprouvée en jeu.

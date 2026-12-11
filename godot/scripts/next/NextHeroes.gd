@@ -3,18 +3,24 @@ extends RefCounted
 ## vue de 3/4 sans couleur) + arme. `style` pilote les animations d'attaque (NextActor).
 
 const Kit := preload("res://scripts/next/NextKit.gd")
+const ARS := preload("res://scripts/Arsenal.gd")
 
-static func build(a, cls: int, weapon := 0) -> void:
+static func build(a, cls: int, weapon := 0, shield := 0) -> void:
 	a._height = 1.55
 	match cls:
 		1: _assassin(a, weapon)
 		2: _mage(a)
 		3: _berserker(a)
 		4: _ranger(a, weapon)
-		5: _paladin(a, weapon)
+		5: _paladin(a, weapon, shield)
 		_: _warrior(a, weapon)
 	if weapon > 0:
-		_found_weapon(a, weapon)
+		if ARS.is_melee(weapon):
+			_great_weapon(a, weapon)
+		else:
+			_found_weapon(a, weapon)
+	if shield > 0:
+		_shield(a, shield)
 
 ## Main gauche libre : avec une arme trouvée, le bouclier / l'arc / la seconde dague passent dans le dos.
 static func _off(a, r: Dictionary, weapon: int, pos: Vector3, back_rot := Vector3.ZERO, back_pos := Vector3.ZERO) -> Node3D:
@@ -64,10 +70,6 @@ static func _warrior(a, weapon := 0) -> void:
 		a._part(a._head, a._box(Vector3(0.06, 0.2 - 0.02 * absf(i - 1), 0.1)), red, Vector3(0, 0.38 - 0.035 * i * i * 0.3, 0.14 - 0.1 * i), Vector3(-0.3 + 0.2 * i, 0, 0))
 	Kit.cape(a, r.back, a._mat(Color(0.12, 0.22, 0.5), 0.9, 0.0, false, "cloth"), 0.5, 0.75)
 	_blade(a, r.hand_r, a._mat(Color(0.86, 0.9, 1.0), 0.2, 0.7, false, "metal"), dark, gold, 0.85, 0.085)
-	var sh: Node3D = _off(a, r, weapon, Vector3(-0.08, 0.06, 0.1), Vector3(0, PI, 0))
-	a._part(sh, a._cyl(0.34, 0.34, 0.06, 20), blue, Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3(1, 1, 1.15))
-	a._part(sh, a._torus_flat(0.31, 0.37), steel, Vector3(0, 0, 0.02), Vector3(PI / 2, 0, 0), Vector3(1, 1, 1.15))
-	a._part(sh, a._sphere(0.1), gold, Vector3(0, 0, 0.05), Vector3.ZERO, Vector3(1, 1, 0.6))
 
 ## ASSASSIN : silhouette basse et fine, capuche, masque, longue écharpe violette, deux dagues.
 static func _assassin(a, weapon := 0) -> void:
@@ -205,7 +207,7 @@ static func _ranger(a, weapon := 0) -> void:
 	a._part(bow, a._cyl(0.008, 0.008, 1.24, 4), a._mat(Color(0.9, 0.9, 0.85)), Vector3(0, 0, -0.2))
 
 ## PALADIN : plates blanches et or, heaume ailé, auréole, pavois au soleil, marteau de lumière.
-static func _paladin(a, weapon := 0) -> void:
+static func _paladin(a, weapon := 0, shield := 0) -> void:
 	a._style = "hammer"
 	var white: Material = a._mat(Color(0.88, 0.86, 0.8), 0.4, 0.45, true, "metal")
 	var gold: Material = a._mat(Color(1.0, 0.78, 0.3), 0.3, 0.6, false, "metal")
@@ -240,6 +242,8 @@ static func _paladin(a, weapon := 0) -> void:
 	for k in [-1.0, 1.0]:
 		a._part(r.hand_r, a._box(Vector3(0.05, 0.3, 0.3)), gold, Vector3(0.24 * k, 0, 0.75))
 	a._part(r.hand_r, a._box(Vector3(0.2, 0.28, 0.1)), light, Vector3(0, 0, 0.75))
+	if shield > 0:                    # un vrai bouclier remplace le pavois de cérémonie
+		return
 	var sh: Node3D = _off(a, r, weapon, Vector3(-0.1, 0.06, 0.1), Vector3(0, PI, 0))
 	a._part(sh, a._box(Vector3(0.5, 0.75, 0.06)), white, Vector3.ZERO)
 	a._part(sh, a._prism(Vector3(0.5, 0.22, 0.06)), white, Vector3(0, -0.48, 0), Vector3(0, 0, PI))
@@ -264,6 +268,36 @@ static func _found_weapon(a, w: int) -> void:
 	var brass: Material = a._mat(Color(0.86, 0.62, 0.26), 0.35, 0.65, false, "metal")
 	var dark: Material = a._mat(Color(0.2, 0.18, 0.24), 0.5, 0.4, false, "metal")
 	match w:
+		7:   # ARC DU NÉANT : branches d'os noir barbelées, corde et cœur de vide
+			var voi: Material = a._emissive(Color(0.7, 0.35, 1.0), 2.4)
+			var pts := [Vector3(0, -0.78, -0.34), Vector3(0, -0.5, 0.02), Vector3(0, -0.14, 0.1), Vector3(0, 0.14, 0.1), Vector3(0, 0.5, 0.02), Vector3(0, 0.78, -0.34)]
+			n.rotation.x = PI / 2          # l'arc reste vertical quand le bras se tend
+			for i in 5:
+				Kit.bone_between(a, n, pts[i], pts[i + 1], 0.05 if i != 2 else 0.065, dark)
+			for k in [-1.0, 1.0]:
+				a._part(n, a._cyl(0.0, 0.05, 0.3, 5), dark, Vector3(0, 0.52 * k, 0.14), Vector3(PI / 2, 0, 0))
+				a._part(n, a._cyl(0.0, 0.04, 0.22, 5), voi, Vector3(0, 0.8 * k, -0.4), Vector3(0.9 * k if k > 0.0 else PI + 0.9 * -k, 0, 0))
+				Kit.bone_between(a, n, Vector3(0, 0.78 * k, -0.34), Vector3(0, 0, -0.34), 0.012, voi)
+			a._part(n, a._sphere(0.085), voi, Vector3(0, 0, 0.17))
+			a._part(n, a._torus_flat(0.13, 0.15), voi, Vector3(0, 0, 0.17), Vector3(0, 0, PI / 2))
+		8:   # SCEPTRE STELLAIRE : hampe de nuit, étoile d'or à huit branches, planètes en orbite
+			var star: Material = a._emissive(Color(1.0, 0.88, 0.45), 2.6)
+			var night: Material = a._mat(Color(0.16, 0.17, 0.36), 0.5, 0.4, false, "metal")
+			a._part(n, a._cyl(0.034, 0.045, 1.0, 8), night, Vector3(0, 0, 0.14), fwd)
+			a._part(n, a._sphere(0.07), brass, Vector3(0, 0, -0.38))
+			for z in [0.02, 0.5]:
+				a._part(n, a._cyl(0.058, 0.058, 0.06, 10), brass, Vector3(0, 0, z), fwd)
+			a._part(n, a._sphere(0.1), star, Vector3(0, 0, 0.8))
+			for k in 8:
+				var an := TAU * k / 8.0
+				a._part(n, a._cyl(0.0, 0.045, 0.28 if k % 2 == 0 else 0.17, 4), star, Vector3(sin(an), cos(an), 0) * (0.2 if k % 2 == 0 else 0.15) + Vector3(0, 0, 0.8), Vector3(0, 0, -an))
+			var orb: Node3D = a._pivot(n, Vector3(0, 0, 0.8))
+			orb.rotation.x = PI / 2 - 0.4
+			orb.set_meta("fast", true)
+			a._part(orb, a._torus_flat(0.34, 0.352), brass, Vector3.ZERO)
+			for k in 3:
+				a._part(orb, a._sphere(0.045), a._emissive([Color(0.5, 0.8, 1.0), Color(1.0, 0.5, 0.4), Color(0.6, 1.0, 0.7)][k], 2.0), Vector3(sin(TAU * k / 3.0), 0, cos(TAU * k / 3.0)) * 0.345)
+			a._orbits.append(orb)
 		1:   # TROMBLON : crosse galbée, canon cerclé de laiton, gueule évasée encore rouge
 			a._part(n, a._box(Vector3(0.09, 0.2, 0.13)), wood, Vector3(0, -0.13, -0.3), Vector3(0.5, 0, 0))
 			a._part(n, a._box(Vector3(0.08, 0.1, 0.3)), wood, Vector3(0, -0.02, -0.12), Vector3(0.25, 0, 0))
@@ -308,3 +342,128 @@ static func _found_weapon(a, w: int) -> void:
 			var tip: Material = a._emissive(Color(0.35, 1.0, 0.8), 2.2)
 			a._part(n, a._cyl(0.0, 0.075, 0.42, 4), tip, Vector3(0, 0, 0.92), fwd)
 			a._part(n, a._torus_flat(0.075, 0.095), tip, Vector3(0, 0, 0.74), fwd)
+
+
+## ARMES DE MÊLÉE NG+ (5 Faucheuse d'âmes, 6 Marteau du Séisme, 9 Lame de la Malédiction) : elles
+## REMPLACENT l'arme de classe dans la main droite et imposent leur propre enchaînement de coups.
+static func _great_weapon(a, w: int) -> void:
+	var h: Node3D = a._weapon
+	if h == null:
+		return
+	for c in h.get_children():
+		h.remove_child(c)
+		c.free()
+	a._wpn = w
+	var fwd := Vector3(PI / 2, 0, 0)
+	var dark: Material = a._mat(Color(0.16, 0.13, 0.18), 0.5, 0.4, false, "metal")
+	var steel: Material = a._mat(Color(0.72, 0.78, 0.84), 0.2, 0.8, false, "metal")
+	match w:
+		5:
+			a._style = "reaper"
+			var soul: Material = a._emissive(Color(0.45, 1.0, 0.75), 2.2)
+			var bone: Material = a._mat(Color(0.82, 0.78, 0.66), 0.8, 0.0, false, "wood")
+			a._part(h, a._cyl(0.034, 0.042, 1.75, 8), dark, Vector3(0, 0, 0.3), fwd)
+			a._part(h, a._cyl(0.0, 0.05, 0.22, 6), bone, Vector3(0, 0, -0.66), Vector3(-PI / 2, 0, 0))
+			Kit.skull(a, h, 0.12, bone, soul, Vector3(0, 0.02, 1.1))
+			# lame courbe : segments qui s'affinent, fil luisant au creux
+			var prev := Vector3(0, 0, 1.16)
+			for i in 6:
+				var f := (i + 1) / 6.0
+				var nx := Vector3(-1.02 * f, 0, 1.16 + 0.2 * sin(f * PI * 0.75) - 0.42 * f * f)
+				var d := nx - prev
+				var wd := 0.24 * (1.0 - 0.82 * f)
+				a._part(h, a._box(Vector3(d.length() + 0.04, 0.035, wd + 0.03)), steel, (prev + nx) * 0.5, Vector3(0, atan2(-d.z, d.x), 0))
+				a._part(h, a._box(Vector3(d.length() + 0.04, 0.02, 0.03)), soul, (prev + nx) * 0.5 - Vector3(0, 0, wd * 0.5 + 0.02), Vector3(0, atan2(-d.z, d.x), 0))
+				prev = nx
+		6:
+			a._style = "quake"
+			var rock: Material = a._mat(Color(0.46, 0.4, 0.34), 0.95, 0.0, false, "stone")
+			var lava: Material = a._emissive(Color(1.0, 0.55, 0.15), 2.4)
+			var brass: Material = a._mat(Color(0.86, 0.62, 0.26), 0.35, 0.65, false, "metal")
+			a._part(h, a._cyl(0.045, 0.055, 1.25, 8), dark, Vector3(0, 0, 0.3), fwd)
+			a._part(h, a._sphere(0.09), brass, Vector3(0, 0, -0.34))
+			a._part(h, a._box(Vector3(0.82, 0.42, 0.42)), rock, Vector3(0, 0, 0.98))
+			for k in [-1.0, 1.0]:
+				a._part(h, a._box(Vector3(0.1, 0.5, 0.5)), brass, Vector3(0.36 * k, 0, 0.98))
+				a._part(h, a._box(Vector3(0.06, 0.32, 0.32)), rock, Vector3(0.45 * k, 0, 0.98))
+				a._part(h, a._box(Vector3(0.46, 0.035, 0.02)), lava, Vector3(0, 0.1 * k, 1.2), Vector3(0, 0, 0.5 * k))
+				a._part(h, a._box(Vector3(0.02, 0.1, 0.3)), lava, Vector3(0.485 * k, 0, 0.98))
+			a._part(h, a._box(Vector3(0.5, 0.02, 0.04)), lava, Vector3(0, 0.215, 0.98), Vector3(0, 0.5, 0))
+		_:
+			a._style = "cursed"
+			var curse: Material = a._emissive(Color(1.0, 0.15, 0.3), 2.4)
+			var black: Material = a._mat(Color(0.1, 0.06, 0.09), 0.35, 0.7, false, "metal")
+			a._part(h, a._cyl(0.032, 0.032, 0.34, 8), dark, Vector3(0, 0, -0.06), fwd)
+			a._part(h, a._sphere(0.06), curse, Vector3(0, 0, -0.26))
+			for k in [-1.0, 1.0]:                  # garde en ailes de chauve-souris
+				Kit.bone_between(a, h, Vector3(0, 0, 0.12), Vector3(0.26 * k, 0, 0.2), 0.04, black)
+				a._part(h, a._cyl(0.0, 0.05, 0.26, 5), black, Vector3(0.28 * k, 0, 0.1), Vector3(-PI / 2, 0, 0.0))
+			for i in 4:                            # lame flamboyante, ondulée
+				a._part(h, a._box(Vector3(0.17 - 0.02 * i, 0.04, 0.34)), black, Vector3(0.03 * (1 if i % 2 == 0 else -1), 0, 0.32 + 0.28 * i), Vector3(0, 0.2 * (1 if i % 2 == 0 else -1), 0))
+			a._part(h, a._prism(Vector3(0.13, 0.32, 0.04)), black, Vector3(0, 0, 1.44), fwd)
+			a._part(h, a._box(Vector3(0.035, 0.055, 1.1)), curse, Vector3(0, 0, 0.74))
+			a._part(h, a._sphere(0.06), curse, Vector3(0, 0.0, 0.14))
+
+## BOUCLIER équipé, sanglé à l'avant-bras gauche. NextActor l'amène devant le corps pendant la garde.
+## Repère du bouclier : face tournée vers +Z.
+static func _shield(a, id: int) -> void:
+	if a._elbows.is_empty() or not ARS.SHIELDS.has(id):
+		return
+	var n: Node3D = a._pivot(a._elbows[0], Vector3.ZERO)
+	a._shield = n
+	a._shield_id = id
+	n.transform = a.SHIELD_CARRY
+	var col: Color = ARS.SHIELDS[id].col
+	var main: Material = a._mat(col, 0.5, 0.35, false, "metal")
+	var steel: Material = a._mat(Color(0.68, 0.72, 0.8), 0.3, 0.7, false, "metal")
+	var gold: Material = a._mat(Color(0.95, 0.74, 0.3), 0.3, 0.6, false, "metal")
+	var flat := Vector3(PI / 2, 0, 0)
+	match id:
+		1:   # écu du garde : forme de blason, croix et umbo d'or
+			a._part(n, a._box(Vector3(0.56, 0.5, 0.06)), main, Vector3(0, 0.1, 0))
+			a._part(n, a._prism(Vector3(0.56, 0.36, 0.06)), main, Vector3(0, -0.33, 0), Vector3(0, 0, PI))
+			a._part(n, a._box(Vector3(0.62, 0.06, 0.09)), steel, Vector3(0, 0.36, 0))
+			for k in [-1.0, 1.0]:
+				a._part(n, a._box(Vector3(0.05, 0.52, 0.09)), steel, Vector3(0.28 * k, 0.1, 0))
+				a._part(n, a._box(Vector3(0.05, 0.46, 0.09)), steel, Vector3(0.14 * k, -0.34, 0), Vector3(0, 0, -0.66 * k))
+			a._part(n, a._box(Vector3(0.07, 0.72, 0.04)), gold, Vector3(0, -0.02, 0.04))
+			a._part(n, a._box(Vector3(0.46, 0.07, 0.04)), gold, Vector3(0, 0.12, 0.04))
+			a._part(n, a._sphere(0.1), steel, Vector3(0, 0.12, 0.05), Vector3.ZERO, Vector3(1, 1, 0.6))
+		2:   # fer noir : rondache lourde, rivets et pointe
+			a._part(n, a._cyl(0.42, 0.42, 0.07, 20), main, Vector3.ZERO, flat)
+			a._part(n, a._torus_flat(0.37, 0.45), steel, Vector3(0, 0, 0.02), flat)
+			for i in 8:
+				a._part(n, a._sphere(0.035), steel, Vector3(sin(TAU * i / 8.0), cos(TAU * i / 8.0), 0) * 0.31 + Vector3(0, 0, 0.04))
+			a._part(n, a._cyl(0.0, 0.11, 0.26, 8), steel, Vector3(0, 0, 0.15), flat)
+		3:   # égide sacrée : ovale d'or, soleil lumineux
+			a._part(n, a._cyl(0.36, 0.36, 0.06, 24), main, Vector3.ZERO, flat, Vector3(1, 1, 1.3))
+			a._part(n, a._torus_flat(0.32, 0.39), gold, Vector3(0, 0, 0.02), flat, Vector3(1, 1, 1.3))
+			a._part(n, a._sphere(0.11), a._emissive(Color(1.0, 0.9, 0.5), 2.0), Vector3(0, 0, 0.05), Vector3.ZERO, Vector3(1, 1, 0.5))
+			for i in 10:
+				var an := TAU * i / 10.0
+				a._part(n, a._box(Vector3(0.03, 0.14, 0.03)), gold, Vector3(sin(an) * 0.2, cos(an) * 0.24, 0.04), Vector3(0, 0, -an))
+		4:   # pavois : mur rectangulaire bombé, algues de bronze, gemme
+			for k in [-1.0, 0.0, 1.0]:
+				a._part(n, a._box(Vector3(0.28, 1.15, 0.08)), main, Vector3(0.24 * k, -0.04, -0.05 * absf(k)), Vector3(0, 0.35 * k, 0))
+			for y in [0.5, 0.0, -0.58]:
+				a._part(n, a._box(Vector3(0.74, 0.07, 0.1)), gold, Vector3(0, y, 0.02))
+			a._part(n, a._sphere(0.12), a._emissive(Color(0.3, 1.0, 0.8), 1.8), Vector3(0, 0.25, 0.06), Vector3.ZERO, Vector3(1, 1.4, 0.5))
+		5:   # miroir du Néant : disque poli cerné d'éclats flottants
+			a._part(n, a._cyl(0.36, 0.36, 0.05, 28), a._mat(Color(0.75, 0.7, 0.95), 0.05, 1.0, false, "metal"), Vector3.ZERO, flat)
+			a._part(n, a._torus_flat(0.34, 0.4), a._emissive(Color(0.65, 0.4, 1.0), 1.8), Vector3(0, 0, 0.02), flat)
+			for i in 6:
+				var an := TAU * i / 6.0
+				a._part(n, a._prism(Vector3(0.12, 0.24, 0.05)), main, Vector3(sin(an), cos(an), 0) * 0.5, Vector3(0, 0, -an))
+			a._part(n, a._torus_flat(0.14, 0.17), a._emissive(Color(0.85, 0.7, 1.0), 1.6), Vector3(0, 0, 0.04), flat)
+		_:   # rempart maudit : écu hérissé, œil écarlate
+			var curse: Material = a._emissive(Color(1.0, 0.15, 0.25), 2.2)
+			var black: Material = a._mat(Color(0.12, 0.07, 0.1), 0.4, 0.6, false, "metal")
+			a._part(n, a._box(Vector3(0.62, 0.56, 0.08)), main, Vector3(0, 0.1, 0))
+			a._part(n, a._prism(Vector3(0.62, 0.5, 0.08)), main, Vector3(0, -0.43, 0), Vector3(0, 0, PI))
+			for k in [-1.0, 1.0]:
+				a._part(n, a._box(Vector3(0.08, 0.6, 0.12)), black, Vector3(0.31 * k, 0.1, 0))
+				for i in 3:
+					a._part(n, a._cyl(0.0, 0.06, 0.28, 5), black, Vector3(0.4 * k, 0.34 - 0.3 * i, 0), Vector3(0, 0, -1.2 * k))
+				a._part(n, a._cyl(0.0, 0.08, 0.36, 5), black, Vector3(0.24 * k, 0.52, 0), Vector3(0, 0, -0.3 * k))
+			a._part(n, a._sphere(0.14), curse, Vector3(0, 0.08, 0.05), Vector3.ZERO, Vector3(1.3, 0.7, 0.5))
+			a._part(n, a._box(Vector3(0.04, 0.2, 0.06)), black, Vector3(0, 0.08, 0.09))

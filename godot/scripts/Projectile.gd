@@ -88,6 +88,17 @@ func _ready() -> void:
 					if not crit:
 						spr.modulate = Color(0.35, 1.0, 0.8)
 					_no_spin = true
+				7:   # arc du Néant : trait de vide
+					spr.scale = Vector2(1.1, 0.3)
+					spr.modulate = Color(0.72, 0.4, 1.0)
+					_no_spin = true
+				8:   # sceptre stellaire
+					spr.scale = Vector2(0.5, 0.5)
+					spr.modulate = Color(1.0, 0.9, 0.5)
+				9:   # onde maudite
+					spr.scale = Vector2(0.6, 1.3)
+					spr.modulate = Color(1.0, 0.25, 0.4)
+					_no_spin = true
 			_base_scale = spr.scale
 			_spawn_trail(spr.modulate)
 	rotation = direction.angle()

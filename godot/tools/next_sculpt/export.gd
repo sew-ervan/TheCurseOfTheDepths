@@ -17,8 +17,10 @@ func _initialize() -> void:
 		for w in 7:
 			A.create({"kind": "boss", "key": "b", "world": w}).free()
 		for c in 6:
-			for wp in 8:
+			for wp in 10:
 				A.create({"kind": "player", "key": "p", "cls": c, "weapon": wp}).free()
+			for sh in range(1, 7):
+				A.create({"kind": "player", "key": "p", "cls": c, "shield": sh}).free()
 		for t in 8:
 			for e in [false, true]:
 				A.create({"kind": "enemy", "key": "e", "type": t, "elite": e}).free()

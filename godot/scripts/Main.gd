@@ -15,7 +15,6 @@ var _ui: CanvasLayer = null    # écran d'UI courant
 var _secret_taps := 0          # compteur de découverte du Laboratoire (coin bas-droit)
 var _lobby_fx: CanvasLayer = null   # ambiance PERSISTANTE du lobby (survit aux refreshes)
 var _lobby_peer_count := -1         # suivi arrivées/départs (sons + réactions)
-var _friends_open := false          # l'écran Amis (en ligne) est-il affiché ?
 var _friends_status := ""           # dernier état de connexion au service d'amis
 var _lobby_slots: Dictionary = {}   # id du joueur -> panneau de son emplacement (pour les emotes)
 
@@ -24,8 +23,10 @@ var _lobby_slots: Dictionary = {}   # id du joueur -> panneau de son emplacement
 # destination codée en dur. Chaque entrée est un Callable qui RECONSTRUIT l'écran précédent.
 # Le menu principal est la racine (pile vidée). Les écrans de JEU (HUB/PLAYING/LOBBY) ne sont
 # jamais empilés : la pause gère le gameplay, pas ce système.
-var _nav_stack: Array[Callable] = []
-var _cur_screen: Callable = Callable()   # reconstructeur de l'écran de menu affiché
+const MENU_NAV := preload("res://scripts/ui/MenuNav.gd")
+var _nav := MENU_NAV.new()
+var _nav_stack: Array[Callable]:
+	get: return _nav.stack
 
 ## Emotes du lobby (texte court + couleur ; pas de glyphe à risque).
 const EMOTES := [
@@ -51,28 +52,52 @@ func _on_secret_tap() -> void:
 ## `_nav_back()` y revienne exactement. Évite les doublons consécutifs (pas deux fois le même
 ## écran d'affilée dans l'historique).
 func _nav_goto(builder: Callable) -> void:
-	if _cur_screen.is_valid() and (_nav_stack.is_empty() or _nav_stack.back() != _cur_screen):
-		_nav_stack.append(_cur_screen)
-	_cur_screen = builder
-	builder.call()
+	_nav.goto(builder)
 
-## Retour : revient à l'écran précédent RÉEL (sommet de pile). Si la pile est vide (on est à la
-## racine), on affiche le menu principal. Jamais de destination « prédéfinie » arbitraire.
+## Retour : page réellement précédente. Les réglages modifiés sont toujours enregistrés.
 func _nav_back() -> void:
-	if _nav_stack.is_empty():
-		_show_menu()
+	if _nav.cur == Callable(self, "_show_settings"):
+		GameData.save_settings()
+	if _state == State.LOBBY and _nav.cur == Callable(self, "_show_lobby"):
+		# Quitter un salon où d'autres joueurs attendent se confirme.
+		if NetManager.peers.size() > 1:
+			_nav.goto(_confirm_leave_lobby)
+		else:
+			_leave_lobby()
 		return
-	var prev: Callable = _nav_stack.pop_back()
-	_cur_screen = prev
-	if prev.is_valid():
-		prev.call()
-	else:
-		_show_menu()
+	if _state == State.DIFFICULTY:
+		_state = State.MENU
+	_nav.back()
+
+## Aucune page précédente : le contexte décide. Jamais de sortie de partie ici.
+func _nav_fallback() -> void:
+	match _state:
+		State.PLAYING, State.HUB:
+			_resume_from_pause()
+		State.GAMEOVER, State.VICTORY:
+			pass                       # écran de fin : il faut choisir
+		_:
+			_show_menu()
+
+func _confirm_leave_lobby() -> void:
+	_ui = _make_screen(GameData.L("leave_lobby") + " ?", [
+		{"text": GameData.L("yes"), "cb": _leave_lobby},
+		{"text": GameData.L("back"), "cb": _nav_back},
+	], false, Color(0, 0, 0, 0.85))
+
+## Sortie du salon : retour à la page d'où l'on y était entré (Multijoueur, Rejoindre, Amis).
+func _leave_lobby() -> void:
+	_state = State.MENU
+	NetManager.leave()
+	_clear_lobby_ambience()
+	var lobby := Callable(self, "_show_lobby")
+	if _nav.cur != lobby and _nav.previous() == lobby:
+		_nav.stack.pop_back()          # on était sur la confirmation
+	_nav.back()
 
 ## Racine de navigation : vide l'historique (le menu principal n'a pas de « précédent »).
 func _nav_reset_root() -> void:
-	_nav_stack.clear()
-	_cur_screen = Callable(self, "_show_menu")
+	_nav.reset(_show_menu)
 
 ## Petite bannière éphémère centrée en haut (réutilisée pour divers messages).
 func _show_toast(msg: String) -> void:
@@ -107,10 +132,10 @@ func _ready() -> void:
 	# Service d'amis en ligne : rafraîchit l'écran Amis à chaque état / erreur reçus.
 	FriendsClient.state_updated.connect(func(_s):
 		_friends_status = "connected"
-		if _friends_open: _show_friends(false))
+		if _friends_shown(): _show_friends())
 	FriendsClient.request_failed.connect(func(w):
 		_friends_status = String(w)
-		if _friends_open: _show_friends(false))
+		if _friends_shown(): _show_friends())
 	# Objectif quotidien accompli → notification + son.
 	GameData.daily_objective_done.connect(func(reward):
 		GameData.play_sfx("sfx_powerup", 0.0)
@@ -130,6 +155,10 @@ func _ready() -> void:
 	var next_stage = NEXT_STAGE_SCRIPT.new()
 	next_stage.main = self
 	add_child(next_stage)
+	_nav.fallback = _nav_fallback
+	var cursor = preload("res://scripts/ui/CursorGuard.gd").new()
+	cursor.main = self
+	add_child(cursor)
 	_show_menu()
 
 const NEXT_STAGE_SCRIPT := preload("res://scripts/next/NextStage.gd")
@@ -140,14 +169,12 @@ var _touch: CanvasLayer = null
 ## Transfert de progression (PC <-> mobile) via le presse-papiers : fonctionne pareil sur bureau
 ## et sur Android (aucune permission de fichier). Import = confirmation (remplace la progression).
 func _show_transfer() -> void:
-	_clear_ui()
-	var ret := _settings_return
 	_ui = _make_screen(GameData.L("transfer_title"), [
 		{"text": GameData.L("transfer_copy"), "cb": func():
 			DisplayServer.clipboard_set(GameData.export_progress_code())
 			_show_toast(GameData.L("transfer_copied"))},
-		{"text": GameData.L("transfer_paste"), "cb": _confirm_transfer_import},
-		{"text": GameData.L("back"), "cb": func(): _show_settings(ret)},
+		{"text": GameData.L("transfer_paste"), "cb": func(): _nav_goto(_confirm_transfer_import)},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0.06, 0.05, 0.08, 0.96), [GameData.L("transfer_help")])
 
 func _confirm_transfer_import() -> void:
@@ -156,9 +183,9 @@ func _confirm_transfer_import() -> void:
 	_ui = _make_screen(GameData.L("transfer_confirm"), [
 		{"text": GameData.L("yes"), "cb": func():
 			var err := GameData.import_progress_code(code)
-			_show_transfer()
+			_nav_back()
 			_show_toast(GameData.L("transfer_ok") if err == "" else GameData.L(err))},
-		{"text": GameData.L("back"), "cb": _show_transfer},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.88))
 
 ## Éditeur de disposition tactile : masque les Réglages le temps de l'édition, puis y revient.
@@ -167,7 +194,7 @@ func _open_touch_editor() -> void:
 	_clear_ui()
 	_touch.open_editor()
 	await _touch.editor_closed
-	_show_settings(_settings_return)
+	_show_settings()
 
 ## Cycle de vie MOBILE : Android peut tuer l'appli en arrière-plan sans prévenir. En quittant le
 ## premier plan : pause (solo) + sauvegarde de la run et des réglages. Le geste/bouton « Retour »
@@ -184,16 +211,16 @@ func _notification(what: int) -> void:
 					_current._save_run()
 			GameData.save_settings()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _state == State.PLAYING:
-				_toggle_pause()
+			if _ui and is_instance_valid(_ui):
+				_nav_back()
 			else:
-				# Ailleurs : exactement comme Échap/« B » -> chaque écran garde SA logique de retour.
+				# En jeu : exactement comme Échap (ferme l'interface ouverte, sinon ouvre la pause).
 				var ev := InputEventAction.new()
-				ev.action = "ui_cancel"
+				ev.action = "pause"
 				ev.pressed = true
 				Input.parse_input_event(ev)
 				var up := InputEventAction.new()
-				up.action = "ui_cancel"
+				up.action = "pause"
 				Input.parse_input_event(up)
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
@@ -289,7 +316,14 @@ func _launch_world(label: String) -> bool:
 	_on_world_load_failed("initialisation incomplète (%s)" % label)
 	return false
 
+## Retire TOUT écran de menu. Cause du « lancement vers Progression » : l'écran Succès remplaçait
+## `_ui` sans libérer la page Progression, qui restait cachée dessous puis réapparaissait, opaque,
+## par-dessus la partie. Chaque écran est désormais marqué et aucun ne peut survivre.
 func _clear_ui() -> void:
+	for c in get_children():
+		if c.has_meta("menu_screen") and not c.is_queued_for_deletion():
+			c.visible = false
+			c.queue_free()
 	if _ui and is_instance_valid(_ui):
 		_ui.queue_free()
 	_ui = null
@@ -314,7 +348,7 @@ func _show_menu() -> void:
 	opts.append({"text": GameData.L("play"), "cb": func(): _nav_goto(_show_cat_play)})
 	opts.append({"text": GameData.L("cat_progress"), "cb": func(): _nav_goto(_show_cat_progress)})
 	opts.append({"text": GameData.L("cat_options"), "cb": func(): _nav_goto(_show_cat_options)})
-	opts.append({"text": GameData.L("quit"), "cb": _confirm_quit})
+	opts.append({"text": GameData.L("quit"), "cb": func(): _nav_goto(_confirm_quit)})
 	_ui = _make_screen("THE CURSE OF THE DEPTHS", opts, true, UI.BG, [], "res://assets/textures/menu_bg.png")
 	var sub := Label.new()
 	sub.text = "%s : %d      %s : %d" % [GameData.L("acc_gold"), GameData.meta_gold, GameData.L("max_loop_lbl"), GameData.max_loop]
@@ -377,17 +411,17 @@ func _show_menu() -> void:
 const _MENU_BG := "res://assets/textures/menu_bg.png"
 
 func _show_cat_play() -> void:
-	_clear_current()
+	GameData.daily_mode = false        # on revient du défi du jour sans l'avoir lancé
+	GameData.daily_mods = []
 	var opts: Array = [
 		{"text": GameData.L("new_game"), "cb": func(): _nav_goto(_show_difficulty)},
-		{"text": GameData.L("daily_run"), "cb": _start_daily},
+		{"text": GameData.L("daily_run"), "cb": func(): _nav_goto(_start_daily)},
 		{"text": GameData.L("multiplayer"), "cb": func(): _nav_goto(_show_multiplayer)},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	]
 	_ui = _make_screen(GameData.L("play"), opts, false, UI.BG, [], _MENU_BG)
 
 func _show_cat_progress() -> void:
-	_clear_current()
 	var opts: Array = [
 		{"text": GameData.L("leaderboard"), "cb": func(): _nav_goto(_show_leaderboard)},
 		{"text": GameData.L("achievements"), "cb": func(): _nav_goto(_show_achievements)},
@@ -397,7 +431,6 @@ func _show_cat_progress() -> void:
 	_ui = _make_screen(GameData.L("cat_progress"), opts, false, UI.BG, [], _MENU_BG)
 
 func _show_cat_options() -> void:
-	_clear_current()
 	var opts: Array = [
 		{"text": GameData.L("settings"), "cb": func(): _nav_goto(_show_settings)},
 		{"text": GameData.L("credits"), "cb": func(): _nav_goto(_show_credits)},
@@ -425,6 +458,7 @@ func _start_hub(diff: int) -> void:
 	_state = State.HUB
 	_clear_ui()
 	_clear_current()
+	_nav.reset()
 	get_tree().paused = false
 	GameData.play_music("res://assets/sounds/music_menu.ogg", "res://assets/sounds/music_1.ogg")
 	_current = HUB_SCENE.instantiate()
@@ -438,13 +472,15 @@ func _start_hub(diff: int) -> void:
 	GameData.launch_step("HUB prêt (joueur contrôlable, porte -> donjon)")
 	# Onboarding : au tout premier campement de la sauvegarde.
 	if not GameData.tutorial_seen:
-		_show_tutorial()
+		get_tree().paused = true
+		_nav_goto(_show_tutorial)
 
 func _start_dungeon() -> void:
 	GameData.launch_step("Porte franchie -> initialisation du donjon (SOLO)", "classe=%d" % GameData.selected_class)
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
+	_nav.reset()
 	DiscordPresence.set_presence(
 		GameData.L("rp_daily") if GameData.daily_mode else GameData.L("rp_solo"),
 		GameData.class_display(GameData.selected_class))
@@ -476,6 +512,7 @@ func _resume_from(d: Dictionary) -> void:
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
+	_nav.reset()
 	get_tree().paused = false
 	GameData.reset_run_stats()
 	# #11 : la corruption est propre au MONDE en cours (remise à 0 à chaque nouveau monde, comme
@@ -679,11 +716,14 @@ func _end_daily(title: String, bg: Color) -> void:
 	if is_record:
 		lines.append(GameData.L("new_record"))
 	get_tree().paused = true
-	_nav_reset_root()        # écran terminal : l'historique repart de la racine (menu principal)
-	_ui = _make_screen(GameData.L("daily_run") + " — " + title, [
-		{"text": GameData.L("leaderboard"), "cb": func(): _nav_goto(_show_leaderboard)},
-		{"text": GameData.L("main_menu"), "cb": _show_menu},
-	], false, bg, lines)
+	# Page à part entière : Retour depuis le classement ramène à CE bilan, pas au menu.
+	var page := func() -> void:
+		_ui = _make_screen(GameData.L("daily_run") + " — " + title, [
+			{"text": GameData.L("leaderboard"), "cb": func(): _nav_goto(_show_leaderboard)},
+			{"text": GameData.L("main_menu"), "cb": _show_menu},
+		], false, bg, lines)
+	_nav.reset()
+	_nav_goto(page)
 
 ## Lignes de l'écran de fin de run à partir de GameData.run_stats.
 func _run_stat_lines() -> Array:
@@ -781,10 +821,10 @@ func _show_daily_briefing() -> void:
 	v.add_child(start)
 	# Classement du jour.
 	var lb := UI.make_button(GameData.L("leaderboard"), 360, 42, 20)
-	lb.pressed.connect(_show_leaderboard)
+	lb.pressed.connect(func(): _nav_goto(_show_leaderboard))
 	v.add_child(lb)
 	panel.close.text = GameData.L("back")
-	panel.close.pressed.connect(func(): GameData.daily_mode = false; _show_menu())
+	panel.close.pressed.connect(_nav_back)
 	_ui = panel.layer
 	start.grab_focus()
 
@@ -837,7 +877,7 @@ func _show_leaderboard() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("leaderboard"), 14, 660.0)
 	var v: VBoxContainer = panel.body
-	panel.close.pressed.connect(_nav_back)
+	_as_back(panel.close)
 	# Onglets de portée.
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -871,7 +911,7 @@ func _show_leaderboard() -> void:
 	fbtn.custom_minimum_size = Vector2(0, 44)
 	fbtn.add_theme_font_size_override("font_size", 20)
 	_style_menu_button(fbtn)
-	fbtn.pressed.connect(_show_friends)
+	fbtn.pressed.connect(func(): _nav_goto(_show_friends); FriendsClient.refresh())
 	v.add_child(fbtn)
 	_ui = panel.layer
 
@@ -941,13 +981,15 @@ func _fill_daily(v: VBoxContainer) -> void:
 ## Écran AMIS — branché sur le service en ligne (FriendsClient). Garde une voie de
 ## configuration locale (URL du serveur) pour les tests. Ne bloque jamais si le serveur
 ## est indisponible : un bandeau d'état clair est toujours affiché.
-func _show_friends(initial := true) -> void:
-	_friends_open = true
+func _friends_shown() -> bool:
+	return _nav.cur == Callable(self, "_show_friends") and _ui != null and is_instance_valid(_ui)
+
+func _show_friends() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("friends_title"), 16, 700.0)
 	var v: VBoxContainer = panel.body
 	panel.close.text = GameData.L("back")
-	panel.close.pressed.connect(func(): _friends_open = false; _show_leaderboard())
+	panel.close.pressed.connect(_nav_back)
 	# Bandeau d'état de connexion (toujours visible).
 	v.add_child(_friends_status_line())
 	v.add_child(HSeparator.new())
@@ -1023,7 +1065,7 @@ func _show_friends(initial := true) -> void:
 			jb.add_theme_color_override("font_color", UI.OK_GREEN)
 			jb.pressed.connect(func():
 				if join != "" and NetManager.join_game(join) == "":
-					_friends_open = false; _show_lobby())
+					_nav_goto(_show_lobby))
 			h.add_child(jb); v.add_child(h)
 	# --- Liste d'amis (statut en ligne + activité) ---
 	v.add_child(_friends_header(GameData.L("fr_my_friends")))
@@ -1034,10 +1076,8 @@ func _show_friends(initial := true) -> void:
 		for fr in friends:
 			v.add_child(_friend_row(fr as Dictionary))
 	v.add_child(HSeparator.new())
-	v.add_child(_menu_action(GameData.L("fr_change_server"), func(): FriendsClient.set_server(""); _friends_status = ""; _show_friends(false)))
+	v.add_child(_menu_action(GameData.L("fr_change_server"), func(): FriendsClient.set_server(""); _friends_status = ""; _show_friends()))
 	_ui = panel.layer
-	if initial:
-		FriendsClient.refresh()   # tire l'état à l'ouverture (déclenche un rebuild via le signal)
 
 ## Bandeau d'état coloré du service d'amis.
 func _friends_status_line() -> Control:
@@ -1089,7 +1129,7 @@ func _build_friends_setup(v: VBoxContainer) -> void:
 			FriendsClient.refresh()             # déjà inscrit : on récupère l'état
 		else:
 			FriendsClient.register(pe.text if pe.text != "" else "Joueur")
-		_show_friends(false))
+		_show_friends())
 	v.add_child(cb)
 
 func _friends_header(txt: String) -> Control:
@@ -1187,8 +1227,7 @@ const ACH_CAT_LABELS := {
 }
 
 ## Écran des succès : défilable, par catégorie, avec progression, cachés et titres.
-## `return_cb` : cible du bouton Retour (menu principal par défaut, ou menu pause).
-func _show_achievements(return_cb: Callable = Callable()) -> void:
+func _show_achievements() -> void:
 	var layer := _overlay()
 	var v := layer.get_node("Back/V") as VBoxContainer
 	var n_done := 0
@@ -1237,7 +1276,7 @@ func _show_achievements(return_cb: Callable = Callable()) -> void:
 	back.custom_minimum_size = Vector2(GameData.fs(360), GameData.fs(46))
 	back.add_theme_font_size_override("font_size", GameData.fs(22))
 	_style_menu_button(back)
-	back.pressed.connect(return_cb if return_cb.is_valid() else Callable(self, "_nav_back"))
+	back.pressed.connect(_nav_back)
 	v.add_child(back)
 	_ui = layer
 	back.grab_focus()
@@ -1301,35 +1340,37 @@ func _ach_row(id: String) -> Control:
 	return row
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _state == State.PLAYING and event.is_action_pressed("pause"):
-		_toggle_pause()
-		return
 	# Raccourcis de test (BUILD DEBUG uniquement) : F10 au menu principal.
 	if _state == State.MENU and GameData.dev_tools_enabled() and event is InputEventKey \
 			and event.pressed and not event.echo and event.keycode == KEY_F10:
 		_nav_goto(_show_dev_jump)
 		get_viewport().set_input_as_handled()
 		return
-	# Hors jeu : Échap / Annuler (clavier + bouton B manette via ui_cancel) = RETOUR dans les
-	# menus. Revient à l'écran précédent réel (pile), ferme donc d'abord une fenêtre ouverte.
-	# N'agit qu'en contexte menu (pas en jeu : là, Échap gère la pause ci-dessus).
-	if event.is_action_pressed("ui_cancel") and (_state == State.MENU or _state == State.DIFFICULTY):
-		if not _nav_stack.is_empty():
+	var menu_open: bool = _ui != null and is_instance_valid(_ui)
+	# Écran ouvert (menu, réglages, pause, confirmation...) : Échap / B = Retour, une page à la fois.
+	if menu_open and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		if _state != State.MENU or not _nav.stack.is_empty():
 			_nav_back()
-			get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("pause"):
+		_toggle_pause()
 
 func _toggle_pause() -> void:
-	if _ui and is_instance_valid(_ui):        # menu ouvert -> fermer/reprendre
-		_resume_from_pause()
+	if _ui and is_instance_valid(_ui):        # écran ouvert -> page précédente (ou reprise)
+		_nav_back()
+		return
+	if _state != State.PLAYING and _state != State.HUB:
 		return
 	# Coop : on ne fige PAS l'arbre (pause locale = désync réseau). Le jeu continue
 	# de tourner sous le menu (standard des jeux coop). Solo : vraie pause de l'arbre.
 	if not NetManager.active:
 		get_tree().paused = true
-	_open_pause_menu()
+	_nav.reset()
+	_nav_goto(_open_pause_menu)
 
 func _resume_from_pause() -> void:
 	_clear_ui()
+	_nav.reset()
 	if not NetManager.active:
 		get_tree().paused = false
 
@@ -1339,19 +1380,19 @@ func _open_pause_menu() -> void:
 	var title := GameData.L("pause") + ("  (coop)" if coop else "")
 	var opts: Array = [
 		{"text": GameData.L("resume"), "cb": _resume_from_pause},
-		{"text": GameData.L("achievements"), "cb": func(): _show_achievements(_open_pause_menu)},
-		{"text": GameData.L("settings"), "cb": func(): _show_settings(_open_pause_menu)},
+		{"text": GameData.L("achievements"), "cb": func(): _nav_goto(_show_achievements)},
+		{"text": GameData.L("settings"), "cb": func(): _nav_goto(_show_settings)},
 	]
 	# Recommencer la run (solo uniquement : repart au campement de la même difficulté).
-	if not coop and not GameData.daily_mode:
-		opts.append({"text": GameData.L("restart_run"), "cb": _confirm_restart_run})
+	if not coop and not GameData.daily_mode and _state == State.PLAYING:
+		opts.append({"text": GameData.L("restart_run"), "cb": func(): _nav_goto(_confirm_restart_run)})
 	# Retour au menu principal AVEC CONFIRMATION (coop : quitte la session).
 	if coop:
 		opts.append({"text": GameData.L("main_menu"), "cb": _end_coop})
 	else:
-		opts.append({"text": GameData.L("main_menu"), "cb": _confirm_leave_menu})
+		opts.append({"text": GameData.L("main_menu"), "cb": func(): _nav_goto(_confirm_leave_menu)})
 	# Quitter le jeu directement depuis la pause (avec confirmation), sans repasser par le menu.
-	opts.append({"text": GameData.L("quit"), "cb": _confirm_quit_pause})
+	opts.append({"text": GameData.L("quit"), "cb": func(): _nav_goto(_confirm_quit_pause)})
 	_ui = _make_screen(title, opts, false, Color(0, 0, 0, 0.55 if coop else 0.72))
 	# Fondu d'ouverture + rappel des touches en pied.
 	for ch in _ui.get_children():
@@ -1375,21 +1416,20 @@ func _open_pause_menu() -> void:
 func _confirm_restart_run() -> void:
 	_ui = _make_screen(GameData.L("confirm_restart"), [
 		{"text": GameData.L("yes"), "cb": func(): _clear_ui(); get_tree().paused = false; _begin_new_run_at_camp()},
-		{"text": GameData.L("back"), "cb": _open_pause_menu},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.82))
 
 func _confirm_leave_menu() -> void:
 	_ui = _make_screen(GameData.L("confirm_leave"), [
 		{"text": GameData.L("yes"), "cb": func(): get_tree().paused = false; _show_menu()},
-		{"text": GameData.L("back"), "cb": _open_pause_menu},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.82))
 
-## Onboarding : rappel des commandes. Depuis le jeu (return_cb vide) → met en pause
-## et reprend à la fermeture ; depuis les Réglages → revient à l'écran fourni.
-func _show_tutorial(return_cb: Callable = Callable()) -> void:
-	var from_game := not return_cb.is_valid()
-	if from_game:
-		get_tree().paused = true
+## Onboarding : rappel des commandes. Refermé, il rend la main au jeu (campement) ou aux Réglages.
+func _show_tutorial() -> void:
+	if not GameData.tutorial_seen:
+		GameData.tutorial_seen = true
+		GameData.save_meta()
 	var lines := [
 		GameData.L("tuto_move"),
 		GameData.L("tuto_attack"),
@@ -1399,14 +1439,7 @@ func _show_tutorial(return_cb: Callable = Callable()) -> void:
 		GameData.L("tuto_goal"),
 	]
 	_ui = _make_screen(GameData.L("tuto_title"), [
-		{"text": GameData.L("tuto_got_it"), "cb": func():
-			GameData.tutorial_seen = true
-			GameData.save_meta()
-			if return_cb.is_valid():
-				return_cb.call()
-			else:
-				_clear_ui()
-				get_tree().paused = false},
+		{"text": GameData.L("tuto_got_it"), "cb": _nav_back},
 	], false, Color(0.05, 0.05, 0.1, 0.94), lines)
 
 func _bank_run() -> void:
@@ -1456,7 +1489,7 @@ func _show_licenses() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("licenses"), 16, 760.0)
 	var v: VBoxContainer = panel.body
-	panel.close.pressed.connect(_nav_back)
+	_as_back(panel.close)
 	var body := Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(GameData.fs(720), 0)
@@ -1480,7 +1513,7 @@ func _show_licenses() -> void:
 func _confirm_quit() -> void:
 	_ui = _make_screen(GameData.L("quit_confirm"), [
 		{"text": GameData.L("quit"), "cb": func(): get_tree().quit()},
-		{"text": GameData.L("back"), "cb": _show_menu},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	])
 
 ## Confirmation de « Quitter le jeu » depuis la PAUSE : annuler revient au menu pause
@@ -1488,7 +1521,7 @@ func _confirm_quit() -> void:
 func _confirm_quit_pause() -> void:
 	_ui = _make_screen(GameData.L("quit_confirm"), [
 		{"text": GameData.L("quit"), "cb": func(): get_tree().quit()},
-		{"text": GameData.L("back"), "cb": _open_pause_menu},
+		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.82))
 
 ## Multijoueur désactivé pour le moment : annoncé comme fonctionnalité à venir.
@@ -1502,13 +1535,13 @@ func _show_multiplayer_soon() -> void:
 func _show_multiplayer() -> void:
 	_ui = _make_screen(GameData.L("multiplayer"), [
 		{"text": GameData.L("host"), "cb": _do_host},
-		{"text": GameData.L("join"), "cb": _show_join},
+		{"text": GameData.L("join"), "cb": func(): _nav_goto(_show_join)},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	])
 
 func _do_host() -> void:
 	if NetManager.host_game() == "":
-		_show_lobby()
+		_nav_goto(_show_lobby)
 
 func _show_join() -> void:
 	_clear_ui()
@@ -1530,13 +1563,13 @@ func _show_join() -> void:
 	connect_btn.add_theme_font_size_override("font_size", 24)
 	connect_btn.pressed.connect(func():
 		if NetManager.join_game(ip.text) == "":
-			_show_lobby())
+			_nav_goto(_show_lobby))
 	v.add_child(connect_btn)
 	var back_btn := Button.new()
 	back_btn.text = GameData.L("back")
 	back_btn.custom_minimum_size = Vector2(360, 50)
 	back_btn.add_theme_font_size_override("font_size", 24)
-	back_btn.pressed.connect(func(): NetManager.leave(); _show_multiplayer())
+	back_btn.pressed.connect(_nav_back)
 	v.add_child(back_btn)
 	_ui = layer
 	_focus_first(v)
@@ -1718,7 +1751,7 @@ func _show_lobby() -> void:
 	leave_btn.text = GameData.L("leave_lobby")
 	leave_btn.custom_minimum_size = Vector2(360, 46)
 	leave_btn.add_theme_font_size_override("font_size", 22)
-	leave_btn.pressed.connect(func(): NetManager.leave(); _show_menu())
+	leave_btn.pressed.connect(_nav_back)
 	v.add_child(leave_btn)
 	_ui = layer
 	_focus_first(v)
@@ -1892,16 +1925,21 @@ func _play_lobby_emote(id, e) -> void:
 		spr.play("attack")
 
 func _on_players_changed() -> void:
-	if _state == State.LOBBY:
+	if _state == State.LOBBY and _nav.cur == Callable(self, "_show_lobby"):
 		_show_lobby()
 
 func _on_net_failed() -> void:
-	_show_menu()
+	if _state == State.LOBBY:
+		_leave_lobby()                 # page d'où l'on tentait de rejoindre : l'adresse reste à portée
+	else:
+		_show_menu()
+	_show_toast(GameData.L("net_failed"))
 
 ## L'hôte a quitté en cours de partie : on nettoie et on affiche un message dédié.
 func _on_host_left() -> void:
 	_state = State.MENU
 	_clear_current()
+	_nav_reset_root()
 	get_tree().paused = false
 	_ui = _make_screen(GameData.L("host_left_title"), [
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
@@ -1912,6 +1950,7 @@ func _start_coop() -> void:
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
+	_nav.reset()
 	_clear_lobby_ambience()
 	get_tree().paused = false
 	DiscordPresence.set_presence(GameData.L("rp_coop"), "%d %s" % [NetManager.peers.size(), GameData.L("rp_players")])
@@ -1935,7 +1974,9 @@ func _end_coop() -> void:
 
 ## Base d'overlay plein écran (fond + VBox centré) pour les écrans construits à la main.
 func _overlay() -> CanvasLayer:
+	_clear_ui()
 	var layer := CanvasLayer.new()
+	layer.set_meta("menu_screen", true)
 	layer.layer = 10
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	var bg := ColorRect.new()
@@ -1958,15 +1999,9 @@ func _overlay() -> CanvasLayer:
 	return layer
 
 # ------------------------------------------------------------------ réglages
-var _settings_return: Callable = Callable()
 var _settings_tab: int = 0     # 0=Vidéo  1=Audio  2=Gameplay (comme la version SFML)
 
-func _show_settings(return_cb: Callable = Callable()) -> void:
-	# Cible de retour : fournie par l'appelant (ex. menu pause), sinon menu principal.
-	if return_cb.is_valid():
-		_settings_return = return_cb
-	elif not _settings_return.is_valid():
-		_settings_return = _nav_back    # pas de cible explicite -> retour à l'écran précédent réel
+func _show_settings() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("settings"), 11, 640.0)
 	var layer: CanvasLayer = panel.layer
@@ -2014,13 +2049,13 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 				func(val): GameData.shake_intensity = val, "%", 0.0, 150.0))
 			v.add_child(_slider_row(GameData.L("opt_rumble_intensity"), GameData.rumble_intensity,
 				func(val): GameData.rumble_intensity = val; GameData.rumble(0.4, 0.6, 0.2), "%", 0.0, 150.0))
-			v.add_child(_menu_action(GameData.L("controls"), _show_controls))
-			v.add_child(_menu_action(GameData.L("tuto_show"), func(): _show_tutorial(func(): _show_settings())))
+			v.add_child(_menu_action(GameData.L("controls"), func(): _nav_goto(_show_controls)))
+			v.add_child(_menu_action(GameData.L("tuto_show"), func(): _nav_goto(_show_tutorial)))
 			# Commandes TACTILES (mobile ; « Activées » permet aussi une tablette/écran tactile PC).
 			v.add_child(_opt_dropdown(GameData.L("opt_touch"),
 				[GameData.L("touch_auto"), GameData.L("touch_on"), GameData.L("touch_off")], GameData.touch_mode,
 				func(idx): GameData.touch_mode = idx; call_deferred("_show_settings")))
-			v.add_child(_menu_action(GameData.L("transfer_title"), _show_transfer))
+			v.add_child(_menu_action(GameData.L("transfer_title"), func(): _nav_goto(_show_transfer)))
 			if GameData.touch_controls_enabled():
 				v.add_child(_opt_toggle(GameData.L("opt_touch_left"), GameData.touch_left_handed,
 					func(): GameData.touch_left_handed = not GameData.touch_left_handed))
@@ -2087,17 +2122,9 @@ func _show_settings(return_cb: Callable = Callable()) -> void:
 		var sep2 := Control.new(); sep2.custom_minimum_size = Vector2(0, 6); v.add_child(sep2)
 		var lab := UI.make_button(GameData.L("lab_btn"), 360, 44, 20)
 		lab.add_theme_color_override("font_color", Color(0.75, 0.95, 0.6))
-		lab.pressed.connect(_show_secret)
+		lab.pressed.connect(func(): _nav_goto(_show_secret))
 		v.add_child(lab)
-	panel.close.text = GameData.L("back")
-	panel.close.pressed.connect(func():
-		GameData.save_settings()
-		var ret := _settings_return
-		_settings_return = Callable()   # réinit : le prochain accès repart du menu principal
-		if ret.is_valid():
-			ret.call()
-		else:
-			_nav_back())
+	_as_back(panel.close)
 	_ui = layer
 	_focus_first(v)
 
@@ -2106,7 +2133,7 @@ func _show_codex() -> void:
 	_clear_ui()
 	var panel := GameData.build_menu_panel(self, GameData.L("codex"), 18, 720.0)
 	var v: VBoxContainer = panel.body
-	panel.close.pressed.connect(_nav_back)
+	_as_back(panel.close)
 	var prog := Label.new()
 	prog.text = GameData.L("codex_progress") % [GameData.found_lore.size(), GameData.LORE_FRAGMENTS.size()]
 	prog.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2174,8 +2201,7 @@ func _show_secret() -> void:
 	reset.add_theme_color_override("font_color", UI.DANGER)
 	reset.pressed.connect(func(): Secret.reset_all(); _show_secret())
 	v.add_child(reset)
-	panel.close.text = GameData.L("back")
-	panel.close.pressed.connect(_show_settings)
+	_as_back(panel.close)
 	_ui = layer
 	_focus_first(v)
 
@@ -2285,6 +2311,12 @@ func _opt_dropdown(label: String, items: Array, current: int, on_select: Callabl
 	h.add_child(ob)
 	return h
 
+## Bouton Retour d'un panneau : même texte, même style, même effet partout.
+func _as_back(b: Button) -> void:
+	b.text = GameData.L("back")
+	_style_menu_button(b)
+	b.pressed.connect(_nav_back)
+
 func _menu_action(label: String, cb: Callable) -> Control:
 	var b := Button.new()
 	b.text = label
@@ -2299,6 +2331,8 @@ func _menu_action(label: String, cb: Callable) -> Control:
 const ACTION_LABEL := {
 	"move_up": "up", "move_down": "down", "move_left": "left", "move_right": "right",
 	"dash": "dash_lbl", "interact": "interact_lbl", "active_item": "item_lbl", "weapon_next": "weapon_next",
+	"aim_up": "aim_up", "aim_down": "aim_down", "aim_left": "aim_left", "aim_right": "aim_right",
+	"attack": "attack_lbl", "shoot": "shoot_lbl", "block": "block_lbl", "bomb": "bomb_lbl", "inventory": "inv_lbl",
 }
 var _rebinding := ""            # action en cours de remap CLAVIER
 var _rebinding_joy := ""        # action en cours de remap MANETTE
@@ -2397,8 +2431,7 @@ func _show_controls() -> void:
 	var reset_btn := UI.make_button(GameData.L("reset_controls"), 360, 44, 20)
 	reset_btn.pressed.connect(func(): GameData.reset_controls(); _show_controls())
 	v.add_child(reset_btn)
-	panel.close.text = GameData.L("back")
-	panel.close.pressed.connect(_show_settings)
+	_as_back(panel.close)
 	_ui = layer
 	if first_btn:
 		first_btn.grab_focus()
@@ -2462,6 +2495,7 @@ func _slider_row(text: String, value: float, cb: Callable, suffix := "%", min_v 
 ## Construit un écran plein cadre : fond, titre, et une pile de boutons.
 func _make_screen(title: String, options: Array, is_title := false, bg := Color(0.06, 0.05, 0.08, 1.0), stat_lines: Array = [], bg_tex := "") -> CanvasLayer:
 	_clear_ui()
+	get_viewport().gui_release_focus()
 	# Adapte boutons/espacement pour que TOUTE la liste tienne à l'écran : sinon les dernières
 	# options (ex. « Quitter ») passaient SOUS le bord visible en 720p (menu à 10 entrées).
 	# Hauteur LOGIQUE de conception de l'UI (stretch canvas_items -> l'UI vit en 720, quelle
@@ -2489,6 +2523,7 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 		_bfont = 26
 		_scroll = _n * _bh + (_n - 1) * _bsep > _avail
 	var layer := CanvasLayer.new()
+	layer.set_meta("menu_screen", true)
 	layer.layer = 10
 	var back := ColorRect.new()
 	back.color = bg

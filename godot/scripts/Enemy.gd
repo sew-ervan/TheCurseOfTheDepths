@@ -445,6 +445,7 @@ func _enemy_sync(pos: Vector2, hp: int) -> void:
 		_hurt_flash = 0.15
 		_squash_t = 0.12          # les clients voient aussi le pop (feel identique)
 	_net_health = hp
+	health = hp          # PV réels chez les clients (barre de boss, phases, rendu 3D)
 	_net_pos = pos
 
 ## Feedback de dégâts répliqué chez les clients (coop) : nombre flottant identique au
