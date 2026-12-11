@@ -22,12 +22,15 @@ var _said_class := false            # réaction à la classe jouée une fois
 func _say(trigger: String, force := false) -> void:
 	if reflection or world_idx < 0 or world_idx > 6:
 		return
+	if _dead or health <= 0:             # mort : plus AUCUNE réplique (règle unique, tous modes)
+		return
 	if not BossDialogue.can_speak(force):
 		return
 	var t := BossDialogue.line(world_idx, trigger)
 	if t != "":
 		boss_say.emit(boss_name, t)
 
+var _dead := false                   # mort confirmée : plus de réplique, plus de dégâts reçus
 var _atk_t := 0.0
 var _special_t := 0.0
 # --- IA de décision (profils Go, Utility-AI + mémoire) ---
@@ -88,21 +91,23 @@ func _configure_type() -> void:
 		# pour qu'un personnage bien équipé ne tue plus un boss final en ~15 s (TTK équipé visé
 		# ~8 s début → ~47 s final médian ; cf. tools/sim_bosshp.gd). La difficulté reste portée
 		# par les PHASES/patterns (fenêtres d'opportunité), pas par une barre de vie interminable.
-		0: boss_name = "Le Roi Gobelin";      max_health = 650;   damage = 15
-		1: boss_name = "Le Roi Liche";        max_health = 1050;  damage = 20
-		2: boss_name = "La Reine Demoniaque"; max_health = 1800;  damage = 25
-		3: boss_name = "Le Roi Golem";        max_health = 2800;  damage = 30
-		4: boss_name = "Aetherax l'Infini";   max_health = 4800;  damage = 40
-		5: boss_name = "Le Createur";         max_health = 7200;  damage = 45
-		6: boss_name = "L'Ombre Primordiale"; max_health = 11000; damage = 50
+		# (Refonte équilibrage 2026-12) Durées de combat VISÉES, joueur équipé du palier, ~60 % de
+		# temps passé à frapper : 50 s / 60 s / 75 s / 95 s / 110 s / 2×70 s / 180 s. cf. BALANCE.md.
+		0: boss_name = "Le Roi Gobelin";      max_health = 2400;  damage = 15
+		1: boss_name = "Le Roi Liche";        max_health = 4200;  damage = 20
+		2: boss_name = "La Reine Demoniaque"; max_health = 6800;  damage = 25
+		3: boss_name = "Le Roi Golem";        max_health = 10000; damage = 30
+		4: boss_name = "Aetherax l'Infini";   max_health = 14500; damage = 38
+		5: boss_name = "Le Createur";         max_health = 10500; damage = 43
+		6: boss_name = "L'Ombre Primordiale"; max_health = 27000; damage = 48
 		_: boss_name = "Anomalie";            max_health = 900;   damage = 20
 	speed = 80.0
 	# Difficulté.
 	match GameData.difficulty:
 		GameData.Difficulty.EASY:
-			max_health = int(max_health * 0.7); damage = int(damage * 0.7); speed *= 0.9
+			max_health = int(max_health * 0.75); damage = int(damage * 0.7); speed *= 0.9
 		GameData.Difficulty.HARD:
-			max_health = int(max_health * 1.5); damage = int(damage * 1.3); speed *= 1.25
+			max_health = int(max_health * 1.35); damage = int(damage * 1.3); speed *= 1.25
 	# Boucle NG+ : par PALIER de cycle complet (loop_count/WORLD_COUNT), pas par monde —
 	# sinon la mise à l'échelle est exponentielle dès la 1re descente (bug d'équilibrage).
 	var ng_tier: int = int(GameData.loop_count / GameData.WORLD_COUNT)
@@ -137,7 +142,7 @@ func _configure_reflection() -> void:
 	var loops: int = maxi(1, GameData.ngplus_tier())     # nb de boucles complétées (>=1 ici)
 	# « Le Reflet » = l'épreuve ultime : résistance alignée sur les boss finaux rééquilibrés (P2),
 	# et montée par boucle renforcée (« jusqu'à l'impossible »).
-	max_health = 6500 + 3000 * (loops - 1)
+	max_health = 24000 + 9000 * (loops - 1)
 	damage = 38 + 12 * (loops - 1)
 	speed = 100.0 + 6.0 * (loops - 1)
 	match GameData.difficulty:
@@ -207,6 +212,25 @@ func _physics_process(delta: float) -> void:
 			GameData.hide_letterbox(_letterbox)
 			_letterbox = null
 		return
+	_immune_txt_cd -= delta
+	_burst = maxf(0.0, _burst - float(max_health) * _free_rate() * delta)   # réserve anti-burst qui se vide
+	# Transition de phase : le boss se redresse, rugit et n'attaque pas ; à la fin -> attaque signature.
+	if _shift_t > 0.0:
+		_shift_t -= delta
+		velocity = Vector2.ZERO
+		_sprite.position.y = sin(_idle_t * 34.0) * 4.0
+		_sprite.modulate = _base_tint.lerp(Color.WHITE, 0.5 + 0.5 * sin(_idle_t * 22.0))
+		_drive_boss_anim(delta)
+		if _shift_t <= 0.0:
+			_sprite.modulate = _base_tint
+			_sig_t = 0.0                      # la nouvelle phase S'OUVRE sur sa mécanique
+		if _coop:
+			_enemy_sync.rpc(global_position, health)
+		return
+	if _expose_t > 0.0:
+		_expose_t -= delta
+		if _expose_t <= 0.0:
+			_expose_fx(false)
 	_atk_t += delta
 	_special_t += delta
 	# Réaction à la classe du joueur (une fois, en début de combat).
@@ -222,7 +246,7 @@ func _physics_process(delta: float) -> void:
 		_say("taunt")
 	_fight_t += delta
 	AIBrain.tick_cooldowns(_ai_cd, delta)
-	if not _enraged and _fight_t > ENRAGE_TIME:
+	if not _enraged and _fight_t > enrage_time():
 		_enrage()
 	_update_guard(delta)         # finals : fenêtres de garde télégraphiées (dès la phase 2)
 
@@ -234,6 +258,8 @@ func _physics_process(delta: float) -> void:
 		velocity = (to_player / dist) * speed * 4.0
 		move_and_slide()
 		_clamp_to_room()
+	elif _expose_t > 0.0:
+		velocity = Vector2.ZERO          # ouverture : le boss reprend son souffle, immobile
 	elif dist > 200.0:
 		velocity = (to_player / dist) * speed
 		move_and_slide()
@@ -283,7 +309,17 @@ func _p_spread(count: int, spread: float, spd: float) -> void:
 		var t := 0.0 if count == 1 else (float(i) / (count - 1) - 0.5)
 		_fire(Vector2.from_angle(base + t * spread), spd)
 
+## Les combats durent plus longtemps : on borne le nombre de sbires VIVANTS (pas de marée sans fin).
+func _minion_room() -> int:
+	var alive := 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e != self and not e.is_queued_for_deletion():
+			alive += 1
+	return maxi(0, 6 - alive)
+
 func _p_summon() -> void:
+	if _minion_room() < 2:
+		return
 	_spawn_sibling(Enemy.Type.CHASER, global_position + Vector2(100, 0))
 	_spawn_sibling(Enemy.Type.CHASER, global_position + Vector2(-100, 0))
 
@@ -510,6 +546,7 @@ func _player_pos() -> Vector2:
 
 ## Appel de renforts en éventail autour du boss (identité « commandant de horde »).
 func _warband(n: int) -> void:
+	n = mini(n, _minion_room())
 	for i in n:
 		var off := Vector2.from_angle(TAU * i / maxi(1, n)) * 120.0
 		_spawn_sibling(Enemy.Type.CHASER, global_position + off)
@@ -524,6 +561,14 @@ func _boss_signature(delta: float) -> void:
 		base *= 0.7
 	_sig_t = maxf(3.0, base)
 	var hdmg: int = maxi(8, int(damage * 0.8))
+	# Coop : la signature menace TOUTE l'équipe (avant : seul le joueur le plus proche était visé,
+	# les autres frappaient sans risque).
+	if _coop:
+		for p in get_tree().get_nodes_in_group("players"):
+			if p != target and not p.is_downed \
+					and p.global_position.distance_to(global_position) < GameData.ROOM_SIZE.x:
+				_hazard(p.global_position, 130.0, 1.1, hdmg)
+	_open_window()
 	if reflection:
 		_sig_reflection(hdmg)
 		return
@@ -840,13 +885,28 @@ func get_bounds() -> Rect2:
 func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	# INVULNÉRABLE tant que le boss n'est pas réveillé (dormant) ou pendant sa
 	# cinématique d'entrée : impossible de le tuer avant qu'il puisse riposter.
-	if not active or _in_intro:
+	if not active or _in_intro or _dead:
 		return
+	# TRANSITION DE PHASE : invulnérable le temps du rugissement (le joueur VOIT la phase changer).
+	if _shift_t > 0.0:
+		if _immune_txt_cd <= 0.0:
+			_immune_txt_cd = 0.5
+			GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -80),
+				"IMMUNE" if _is_en() else "IMMUNISÉ", Color(0.75, 0.75, 0.85), 26)
+		return
+	# FENÊTRE D'OUVERTURE (juste après une attaque signature) : le boss encaisse plus.
+	if _expose_t > 0.0:
+		dmg = int(dmg * EXPOSE_MULT)
+	dmg = _tempered(dmg)
 	# Garde (finals) : dégâts réduits mais JAMAIS nuls -> le boss reste tuable (aucun softlock) ;
 	# le nombre réduit affiché télégraphie la garde au joueur (frappe plutôt les ouvertures).
 	if _guarding:
 		dmg = maxi(1, int(dmg * GUARD_DR))
 	health -= dmg
+	# Un coup ne peut pas SAUTER une phase : les PV s'arrêtent au seuil, l'excédent est perdu.
+	if phase < 3:
+		var floor_hp: int = int(max_health * (2.0 if phase == 1 else 1.0) / 3.0) - 1
+		health = maxi(health, floor_hp)
 	_hurt_flash = 0.12
 	# Impact sur un boss : thud grave et lourd (identité « on frappe un colosse »).
 	GameData.play_sfx("sfx_crit" if crit else "sfx_hit_boss", -4.0 if crit else -7.0)
@@ -862,11 +922,13 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 			phase = 2
 			_base_tint = Color(0.85, 0.25, 0.55)
 			phase_changed.emit(2)
+			_begin_shift()
 		elif phase == 2 and health < max_health / 3:
 			phase = 3
 			speed *= 1.2
 			_base_tint = Color(1.0, 0.2, 0.25)
 			phase_changed.emit(3)
+			_begin_shift()
 	else:
 		# Bosses normaux : 3 phases (2/3 puis 1/3 des PV) — vrais changements (patterns
 		# plus denses via `phase` dans _run_patterns) + réplique de phase.
@@ -875,12 +937,14 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 			_base_tint = Color(1, 0.4, 0.4)
 			phase_changed.emit(2)
 			_say("phase2")
+			_begin_shift()
 		elif phase == 2 and health < max_health / 3:
 			phase = 3
 			speed *= 1.15
 			_base_tint = Color(1, 0.25, 0.3)
 			phase_changed.emit(3)
 			_say("phase3")
+			_begin_shift()
 	# Phase de DÉSESPOIR (finals) : sous 15 % de PV, dernière ligne droite (patterns denses, garde OFF).
 	if _has_guard() and not _desperate and health > 0 and health < int(max_health * DESPERATE_HP_PCT):
 		_trigger_desperation()
@@ -892,14 +956,94 @@ func take_damage(dmg: int, knockback: Vector2, crit: bool = false) -> void:
 	if world_idx == 5 and health <= 0 and not _second_form:
 		health = max_health
 		_second_form = true
+		phase = 1                # la forme finale rejoue ses 3 phases (avant : bloquée en phase 3)
+		_desperate = false
+		_begin_shift()
 		boss_name = "Le Createur (Forme Finale)"
 		_base_tint = Color(1, 0.4, 1)
 		_boss_scale *= 1.6
 		return
 	if health <= 0:
-		_say("defeat", true)                                                 # dernière réplique (prioritaire)
+		_dead = true
+		if _letterbox != null:
+			GameData.hide_letterbox(_letterbox)
+			_letterbox = null
 		GameData.spawn_shockwave(get_parent(), global_position)              # onde de choc
 		GameData.spawn_dissolve(get_parent(), _sprite, Color(0.85, 0.4, 1.0)) # désagrégation
 		spawn_death_particles(40, 6.0)
 		died.emit(global_position)
 		queue_free()
+
+# ------------------------------------------------------------------ refonte équilibrage (2026-12)
+## Le combat est rythmé par des ÉTATS, pas seulement par une barre de vie :
+##  - transition de phase : 1,6 s d'invulnérabilité + rugissement, puis attaque signature ;
+##  - ouverture : après chaque signature, le boss s'immobilise et encaisse ×1,25 ;
+##  - trempe : au-delà d'un débit de dégâts « normal », l'excédent est fortement réduit — une
+##    combinaison démesurée reste plus rapide qu'un équipement moyen, mais ne tue plus en secondes.
+const SHIFT_DUR := 1.6
+const EXPOSE_DUR := 2.0
+const EXPOSE_MULT := 1.25
+const HIT_CAP_PCT := 0.05         # un coup ne retire jamais plus de 5 % des PV max
+const FIGHT_TARGET := [50.0, 60.0, 75.0, 95.0, 110.0, 70.0, 180.0]   # s (Créateur : par forme)
+const BURST_POOL := 0.06          # réserve (salve d'ouverture) avant que la trempe n'agisse
+const BURST_DR := 0.25            # part de l'excédent réellement subie
+## Rage : proportionnelle à la durée de combat visée (avant : 35 s pour tous -> avec des combats
+## plus longs, tous les boss auraient passé l'essentiel du combat enragés).
+const ENRAGE_BY_WORLD := [80.0, 90.0, 110.0, 130.0, 150.0, 190.0, 220.0]
+var _shift_t := 0.0
+var _expose_t := 0.0
+var _burst := 0.0
+var _immune_txt_cd := 0.0
+
+func enrage_time() -> float:
+	if reflection:
+		return 170.0
+	return ENRAGE_BY_WORLD[clampi(world_idx, 0, ENRAGE_BY_WORLD.size() - 1)]
+
+## Débit (part des PV max par seconde) encaissé SANS réduction : ~1,5 × celui d'un joueur bien équipé
+## du palier -> un jeu normal ne rencontre jamais la trempe, seule une combinaison démesurée la subit.
+func _free_rate() -> float:
+	var t: float = 150.0 if reflection else float(FIGHT_TARGET[clampi(world_idx, 0, FIGHT_TARGET.size() - 1)])
+	return 2.5 / t
+
+## Dégâts réellement subis après plafond par coup et trempe (jamais nuls : aucun blocage possible).
+func _tempered(dmg: int) -> int:
+	var d: float = minf(float(dmg), maxf(1.0, float(max_health) * HIT_CAP_PCT))
+	var pool: float = float(max_health) * BURST_POOL
+	var free: float = maxf(0.0, pool - _burst)
+	var out: float = d if d <= free else free + (d - free) * BURST_DR
+	_burst = minf(pool, _burst + out)
+	return maxi(1, int(round(out)))
+
+func _begin_shift() -> void:
+	if health <= 0:
+		return
+	_shift_t = SHIFT_DUR
+	_expose_t = 0.0
+	_expose_fx(false)
+	_lunge_t = 0.0
+	_set_guard(false)
+	GameData.play_sfx("sfx_boss_roar", -3.0)
+	GameData.spawn_shockwave(get_parent(), global_position)
+	# Second souffle : un soin pour l'équipe à chaque changement de phase (combats plus longs).
+	phase_reward.emit(global_position)
+
+signal phase_reward(pos: Vector2)
+
+func _open_window() -> void:
+	_expose_t = EXPOSE_DUR
+	_expose_fx(true)
+
+## Ouverture visible : « OUVERTURE ! » + halo doré (état uniquement visuel côté client coop).
+func _expose_fx(on: bool) -> void:
+	_exposed_fx = on
+	if on:
+		GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -95),
+			"OPENING!" if _is_en() else "OUVERTURE !", Color(1.0, 0.9, 0.35), 28)
+	if _coop and is_multiplayer_authority() and on:
+		_net_expose.rpc()
+
+var _exposed_fx := false
+@rpc("authority", "unreliable", "call_remote")
+func _net_expose() -> void:
+	_expose_fx(true)

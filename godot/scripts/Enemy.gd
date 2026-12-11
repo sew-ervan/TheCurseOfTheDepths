@@ -48,7 +48,7 @@ var projectile_parent: Node = null
 var home_room: int = -9999
 
 var _base_tint := Color.WHITE
-var _last_hit_attack_id := -1
+var _melee_seen := {}                # attaquant -> dernier coup reçu (anti multi-touche)
 var _hurt_flash := 0.0
 var _squash_t := 0.0                 # pop d'échelle bref quand l'ennemi est touché (feel)
 var _attack_cd := 0.0
@@ -111,33 +111,37 @@ func _configure_type() -> void:
 	# rapide) ; la montée par monde est renforcée plus bas (0,3→0,42/monde).
 	match enemy_type:
 		Type.WALKER:
-			max_health = 55; speed = 70.0; damage = 10; tex_path = "res://assets/textures/walker.png"
+			max_health = 72; speed = 72.0; damage = 10; tex_path = "res://assets/textures/walker.png"
 		Type.CHASER:
-			max_health = 45; speed = 110.0; damage = 15; tex_path = "res://assets/textures/chaser.png"
+			max_health = 58; speed = 112.0; damage = 13; tex_path = "res://assets/textures/chaser.png"
 		Type.SHOOTER:
-			max_health = 38; speed = 50.0; damage = 10; tex_path = "res://assets/textures/shooter.png"
+			max_health = 50; speed = 52.0; damage = 10; tex_path = "res://assets/textures/shooter.png"
 		Type.KAMIKAZE:
-			max_health = 20; speed = 180.0; damage = 40; tex_path = "res://assets/textures/chaser.png"
+			max_health = 26; speed = 180.0; damage = 34; tex_path = "res://assets/textures/chaser.png"
 			_base_tint = Color(1.0, 0.47, 0.47)
 		Type.SLIME:
-			max_health = 85; speed = 40.0; damage = 10; tex_path = "res://assets/textures/chaser.png"; _scale = 2.8
+			max_health = 108; speed = 42.0; damage = 10; tex_path = "res://assets/textures/chaser.png"; _scale = 2.8
 		Type.SMALL_SLIME:
-			max_health = 28; speed = 80.0; damage = 5; tex_path = "res://assets/textures/chaser.png"; _scale = 1.4
+			max_health = 34; speed = 82.0; damage = 6; tex_path = "res://assets/textures/chaser.png"; _scale = 1.4
 		Type.NECROMANCER:
-			max_health = 110; speed = 30.0; damage = 15
+			max_health = 140; speed = 32.0; damage = 14
 			tex_path = _tex_or("res://assets/textures/necromancer.png", "res://assets/textures/shooter.png")
 			_base_tint = Color(0.85, 1.0, 0.85)   # léger (l'anim dessinée porte déjà la couleur toxique)
 		Type.SORCERER:
-			max_health = 65; speed = 60.0; damage = 15
+			max_health = 85; speed = 60.0; damage = 14
 			tex_path = _tex_or("res://assets/textures/sorcerer.png", "res://assets/textures/shooter.png")
 			_base_tint = Color(1.0, 0.92, 0.82)   # léger (l'anim dessinée porte déjà la couleur de feu)
 	# Difficulté + boucle NG+. P5 : la RÉSISTANCE (PV) monte un peu plus vite par monde (0,42) que
 	# les DÉGÂTS (0,3 inchangé) — les monstres tardifs tiennent mieux face à un joueur bien équipé,
 	# sans alourdir les dégâts subis (lié à un autre réglage). difficulty_mult : easy .75 / hard 1.4.
-	var hp_mult := GameData.difficulty_mult() * (1.0 + 0.42 * GameData.loop_count)
-	var dmg_mult := GameData.difficulty_mult() * (1.0 + 0.3 * GameData.loop_count)
+	var hp_mult := GameData.difficulty_mult() * GameData.enemy_hp_curve(GameData.loop_count)
+	var dmg_mult := GameData.difficulty_mult() * GameData.enemy_dmg_curve(GameData.loop_count)
 	max_health = int(max_health * hp_mult)
 	damage = int(damage * dmg_mult)
+	# Effet de salle en cours (RoomFx) : résistance / dégâts / vitesse des ennemis qui y apparaissent.
+	max_health = int(max_health * GameData.rfx.mul("e_hp"))
+	damage = int(round(damage * GameData.rfx.mul("e_dmg")))
+	speed *= GameData.rfx.mul("e_speed")
 	# Événement coop « Fil du rasoir » : ennemis plus dangereux (parité avec le solo +40 %).
 	if dmg_scale != 1.0:
 		damage = maxi(1, int(damage * dmg_scale))
@@ -659,10 +663,14 @@ func contact_dist() -> float:
 
 ## Reçoit un coup de mêlée (via attack_id pour ne compter qu'une fois par swing).
 func try_melee_hit(rect: Rect2, dmg: int, aid: int, kb: Vector2, crit: bool = false) -> bool:
-	if aid == _last_hit_attack_id:
+	# Un coup = UN dégât, mémorisé PAR ATTAQUANT. (Avant : un seul identifiant pour tous -> en coop,
+	# deux joueurs frappant en même temps s'effaçaient mutuellement et CHAQUE image du coup comptait :
+	# ~24 coups au lieu d'un, les boss fondaient.) aid = id_joueur × 100000 + n° de coup.
+	var who: int = aid / 100000
+	if int(_melee_seen.get(who, -1)) == aid:
 		return false
 	if get_bounds().intersects(rect):
-		_last_hit_attack_id = aid
+		_melee_seen[who] = aid
 		take_damage(dmg, kb, crit)
 		return true
 	return false

@@ -117,3 +117,31 @@ func _room_name(world_idx: int, type: int) -> String:
 		RoomType.CURSED: return GameData.L("room_cursed")
 		RoomType.DEVIL_DEAL: return GameData.L("room_devil")
 	return GameData.room_prefix(_rng.randi() % 4) + " " + GameData.biome_name(world_idx)
+
+## Vérifie une carte générée : "" si elle est jouable, sinon la raison. (Salle de départ, boss
+## unique, aucune salle superposée, TOUTES les salles atteignables depuis le départ.)
+func problem(world: Array) -> String:
+	var at := {}
+	var bosses := 0
+	for r in world:
+		var k := Vector2i(int(r.gx), int(r.gy))
+		if at.has(k):
+			return "deux salles superposées en %s" % str(k)
+		at[k] = r
+		if int(r.type) == RoomType.BOSS:
+			bosses += 1
+	if not at.has(Vector2i.ZERO):
+		return "salle de départ (0,0) absente de la carte"
+	if bosses != 1:
+		return "%d salle(s) de boss au lieu d'une" % bosses
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	var dirs := {"north": Vector2i(0, -1), "south": Vector2i(0, 1), "east": Vector2i(1, 0), "west": Vector2i(-1, 0)}
+	while not todo.is_empty():
+		var p: Vector2i = todo.pop_back()
+		for d in dirs:
+			var q: Vector2i = p + dirs[d]
+			if bool(at[p].get(d, false)) and at.has(q) and not seen.has(q):
+				seen[q] = true
+				todo.append(q)
+	return "" if seen.size() == at.size() else "%d salle(s) inaccessible(s)" % (at.size() - seen.size())

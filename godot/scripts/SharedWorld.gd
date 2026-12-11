@@ -69,6 +69,7 @@ signal session_ended
 
 func _ready() -> void:
 	add_to_group("coop_world")
+	preload("res://scripts/coop/CoopLoading.gd").attach(self)   # rien n'est montré tant que le monde n'est pas prêt
 	NetManager.peer_dropped.connect(_on_peer_dropped)
 	if not GameData.combo_milestone.is_connected(_on_combo_milestone):
 		GameData.combo_milestone.connect(_on_combo_milestone)
@@ -405,6 +406,10 @@ func _update_combo_label() -> void:
 
 func _process(delta: float) -> void:
 	_update_hud(delta)
+	if GameData.rfx.tick(delta, _local_player()) and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		for p in get_tree().get_nodes_in_group("players"):
+			if not p.is_downed:
+				boss_hazard(p.global_position, 105.0, 1.1, 8 + 3 * _world_idx, Color(1.0, 0.45, 0.15))
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t <= 0.0 and _toast_label:
@@ -514,6 +519,7 @@ func _on_combo_milestone(n: int) -> void:
 
 # ------------------------------------------------------------------ salles / portes (réseau)
 ## Reconstruit le décor + les portes de la salle (gx,gy) sur TOUS les postes (déterministe).
+var _camp: Node2D
 @rpc("authority", "reliable", "call_local")
 func net_setup_room(gx: int, gy: int) -> void:
 	_grid = Vector2i(gx, gy)
@@ -521,6 +527,8 @@ func net_setup_room(gx: int, gy: int) -> void:
 	if not room.is_empty():
 		room["visited"] = true
 		_room_type = room.get("type", WorldGenerator.RoomType.NORMAL)
+	# Effet de salle : tiré par la graine commune -> même effet au même instant sur tous les postes.
+	GameData.rfx.begin(GameData.rfx.of_room(room))
 	_room_cleared = false
 	_room_populated = false
 	_doors_open = false
@@ -548,6 +556,13 @@ func net_setup_room(gx: int, gy: int) -> void:
 	if _amb:
 		var base := Color(0.7, 0.7, 0.8) if GameData.dark_lighting else Color.WHITE
 		_amb.color = base.darkened(0.45) if _room_type == WorldGenerator.RoomType.CURSED else base
+	# Salle de départ : le même camp qu'en solo (elle était nue, donc prise pour une carte vide).
+	if _camp == null:
+		_camp = preload("res://scripts/fx/StartCamp.gd").new()
+		_camp.position = Vector2(GameData.ROOM_SIZE.x * 0.5, GameData.ROOM_SIZE.y * 0.32)
+		_camp.z_index = -5
+		add_child(_camp)
+	_camp.visible = _room_type == WorldGenerator.RoomType.START
 	_update_room_label()
 	_refresh_minimap()
 	_do_fade_in()
@@ -565,6 +580,9 @@ func _add_door(dir: int) -> void:
 @rpc("authority", "reliable", "call_local")
 func net_open_doors() -> void:
 	_doors_open = true
+	GameData.rfx.end()                # salle nettoyée : effet dissipé partout
+	if not _room_at(_grid).is_empty():
+		_room_at(_grid)["cleared"] = true   # revisite : ni combat ni effet rejoués, carte à jour partout
 	for dir in _doors:
 		if is_instance_valid(_doors[dir].node):
 			_doors[dir].node.modulate = Color(0.4, 1.0, 0.5)   # vert = ouverte
@@ -677,14 +695,13 @@ func _spawn_wave(extra: int, elite_bonus: float) -> void:
 		"horde": extra += 4
 		"elite_pack": force_elite = true; extra += 2
 		"volatile": ev_afx = Enemy.Affix.EXPLOSIVE
-		"glass": dmg_scale = 1.4
 	if ev == "lore":
 		var lid := "world_%d" % _world_idx
 		if not GameData.has_lore(lid): GameData.discover_lore(lid)
 	if ev != "" and GameData.event_label(ev) != "":
 		net_toast.rpc(GameData.event_label(ev))
 	var count := 4 + _n + _world_idx + _depth + extra
-	var hp: float = 0.7 + 0.3 * _n
+	var hp: float = GameData.coop_enemy_hp(_n)
 	# Plus on est nombreux, plus les ennemis spéciaux (élites/affixes) sont fréquents.
 	var elite_chance: float = min(0.06 + 0.03 * _world_idx + 0.04 * GameData.loop_count + 0.03 * (_n - 1) + elite_bonus, 0.5)
 	if GameData.has_ng_mod("elites"):
@@ -705,7 +722,9 @@ func _spawn_wave(extra: int, elite_bonus: float) -> void:
 		_enemy_uid += 1
 
 func _spawn_boss() -> void:
-	var b = $BossSpawner.spawn({"w": _world_idx, "x": GameData.ROOM_SIZE.x * 0.5, "y": 340.0, "hp": 0.5 + 0.5 * _n})
+	var b = $BossSpawner.spawn({"w": _world_idx, "x": GameData.ROOM_SIZE.x * 0.5, "y": 340.0, "hp": GameData.coop_boss_hp(_n)})
+	if b and b.has_signal("phase_reward"):
+		b.phase_reward.connect(func(_p): _team_second_wind())
 	if b and b.has_method("start_intro"):
 		b.call_deferred("start_intro")   # cinématique d'éveil (invulnérable) — pas de cheese
 
@@ -889,6 +908,8 @@ func _physics_process(delta: float) -> void:
 		var consumed := false
 		for e in enemies:
 			if e.get_bounds().has_point(proj.global_position):
+				if not proj.can_hit(e):
+					continue
 				e.take_damage(proj.damage, proj.direction * 200.0, proj.crit)
 				proj.on_hit()
 				consumed = true
@@ -1067,8 +1088,12 @@ func _wait_clients_ready() -> void:
 				missing.append(int(id))
 		if missing.is_empty():
 			break
-		if Time.get_ticks_msec() - t0 > 12000:
-			GameData.launch_step("Coop : clients non prêts après 12 s -> lancement quand même", str(missing))
+		if Time.get_ticks_msec() - t0 > 30000:
+			# Un poste muet après 30 s n'a pas chargé la partie : lancer sans lui le laissait à vie dans
+			# une carte vide (apparitions perdues). On le détache proprement (il revient à son menu).
+			GameData.launch_step("Coop : poste(s) non prêts après 30 s -> déconnectés", str(missing))
+			for id in missing:
+				multiplayer.multiplayer_peer.disconnect_peer(int(id))
 			break
 		await get_tree().create_timer(0.1).timeout
 	_host_started = true
@@ -1114,3 +1139,9 @@ func _boss_phase_of(boss: Node) -> int:
 	var by_hp := 1 + (1 if float(boss.health) < mx * 2.0 / 3.0 else 0) + (1 if float(boss.health) < mx / 3.0 else 0)
 	var ph = boss.get("phase")
 	return maxi(by_hp, int(ph) if ph != null else 1)
+
+## Second souffle d'équipe à chaque changement de phase du boss (hôte).
+func _team_second_wind() -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not p.is_downed:
+			_to_owner(p, "net_heal", [25])

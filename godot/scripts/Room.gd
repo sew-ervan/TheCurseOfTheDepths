@@ -67,6 +67,12 @@ func _ready() -> void:
 	_build_walls()
 	_build_hazards()
 	_build_secrets()
+	if int(room_data.get("type", -1)) == WorldGenerator.RoomType.START:
+		var camp: Node2D = preload("res://scripts/fx/StartCamp.gd").new()
+		camp.position = Vector2(GameData.ROOM_SIZE.x * 0.5, GameData.ROOM_SIZE.y * 0.32)
+		camp.z_index = -5
+		camp.name = "StartCamp"
+		add_child(camp)
 	_spawn_contents()
 	_apply_room_event()
 	_cleared = _count_enemies() == 0
@@ -462,10 +468,7 @@ func _apply_room_event() -> void:
 		"bargain":
 			if _altar.is_empty(): _spawn_devil_altar()
 		"glass":
-			_glass = true
-			for c in get_children():
-				if c.is_in_group("enemies"):
-					c.damage = int(c.damage * 1.4)
+			_glass = true                     # or en plus ; +40 % de dégâts ennemis : cf. RoomFx
 		"volatile":
 			for c in get_children():
 				if c.is_in_group("enemies"):
@@ -541,6 +544,10 @@ func _spawn_boss() -> void:
 		GameData.register_boss_beaten(GameData.current_world(), GameData.boss_no_hit)  # succès boss
 		if not NetManager.active:    # slow-mo cinématique à la chute du boss (solo ; time_scale global)
 			GameData.do_hit_stop(0.25, 0.55))
+	# Second souffle : chaque changement de phase laisse deux soins près du boss (combats plus longs).
+	b.phase_reward.connect(func(p: Vector2):
+		for k in [-1, 1]:
+			_spawn_pickup(p + Vector2(110.0 * k, 90.0), "heal", 20))
 	add_child(b)
 	_boss = b
 
@@ -779,6 +786,7 @@ func _drop_loot(pos: Vector2, is_boss: bool, is_elite: bool = false) -> void:
 func _check_cleared() -> void:
 	if not _cleared and _count_enemies() == 0:
 		_cleared = true
+		GameData.rfx.end()            # salle nettoyée : l'effet (bonus ou malus) se dissipe
 		room_data["cleared"] = true
 		_open_gates()
 		# Récompense d'arène au nettoyage.
@@ -1026,6 +1034,8 @@ func _check_projectile_hits() -> void:
 		if proj.from_player:
 			for c in get_children():
 				if c.is_in_group("enemies") and c.get_bounds().has_point(proj.global_position):
+					if not proj.can_hit(c):
+						continue
 					c.take_damage(proj.damage, proj.direction * 200.0, proj.crit)
 					proj.on_hit()
 					break

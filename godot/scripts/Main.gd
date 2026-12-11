@@ -249,9 +249,45 @@ func _on_achievement_unlocked(id: String) -> void:
 
 # ------------------------------------------------------------------ transitions
 func _clear_current() -> void:
+	GameData.rfx.end()            # aucun effet de salle ne survit à un monde
 	if _current and is_instance_valid(_current):
+		# Retiré de l'arbre TOUT DE SUITE (et pas en fin d'image) : sinon l'ancien monde restait un
+		# instant dans les groupes (joueurs, ennemis, coop_world) et gardait son nom de nœud — le
+		# nouveau monde pouvait alors viser les anciens objets ou perdre ses appels réseau.
+		_current.visible = false
+		if _current.get_parent() != null:
+			_current.get_parent().remove_child(_current)
 		_current.queue_free()
 	_current = null
+
+## Lancement d'un monde SOLO (nouvelle partie, reprise, Reflet) : chemin unique et vérifié. L'état
+## résiduel d'une partie précédente est remis à zéro, puis on contrôle que le monde est allé au bout
+## de son initialisation ; sinon nouvel essai (autre graine), puis retour au menu avec un message.
+func _launch_world(label: String) -> bool:
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	var resume: Dictionary = GameData.pending_run.duplicate(true)
+	for attempt in 3:
+		_clear_current()
+		if attempt > 0:
+			GameData.launch_step("%s : monde incomplet -> essai %d" % [label, attempt + 1])
+			GameData.pending_run = resume.duplicate(true) if attempt == 1 else {}
+			if attempt == 2 or resume.is_empty():
+				GameData.run_seed = hash([GameData.run_seed, attempt])
+		_current = WORLD_SCENE.instantiate()
+		if _current == null:
+			continue
+		_current.name = "World"
+		add_child(_current)
+		if bool(_current.get("ready_ok")):
+			_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo : le monde se fige
+			_current.died.connect(_on_died)
+			_current.completed.connect(_on_completed)
+			GameData.launch_step("%s opérationnel (vérifié)" % label)
+			return true
+	GameData.pending_run = {}
+	_on_world_load_failed("initialisation incomplète (%s)" % label)
+	return false
 
 func _clear_ui() -> void:
 	if _ui and is_instance_valid(_ui):
@@ -259,6 +295,8 @@ func _clear_ui() -> void:
 	_ui = null
 
 func _show_menu() -> void:
+	GameData.nightmare_mode = false    # quitter pendant le Reflet laissait ce drapeau -> partie suivante = arène vide
+	Engine.time_scale = 1.0
 	GameData.dev_end()                 # sortie d'une run de test DEV : méta réelle rechargée
 	_state = State.MENU
 	_nav_reset_root()                  # racine : l'historique de navigation repart de zéro
@@ -414,18 +452,9 @@ func _start_dungeon() -> void:
 	# Run quotidienne = graine du jour (même donjon pour tous, scoré) ; sinon aléatoire.
 	GameData.run_seed = GameData.daily_seed() if GameData.daily_mode else randi()
 	GameData.reset_run_stats()
-	_current = WORLD_SCENE.instantiate()
-	if _current == null:
-		GameData.launch_step("ÉCHEC : monde SOLO non instancié -> retour menu")
-		_show_menu()
-		return
-	add_child(_current)
-	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo : le monde se fige
-	_current.died.connect(_on_died)
-	if _current.has_signal("load_failed"):
-		_current.load_failed.connect(_on_world_load_failed)
-	_current.completed.connect(_on_completed)
-	GameData.launch_step("Donjon SOLO opérationnel (gameplay actif)")
+	GameData.nightmare_mode = false
+	GameData.pending_run = {}
+	_launch_world("Donjon SOLO")
 
 func _resume_run() -> void:
 	_resume_from(GameData.load_run())
@@ -452,13 +481,8 @@ func _resume_from(d: Dictionary) -> void:
 	# #11 : la corruption est propre au MONDE en cours (remise à 0 à chaque nouveau monde, comme
 	# les stats) mais ne doit pas s'effacer en quittant/reprenant ce même monde. Bornée.
 	GameData.curse_taint = clampi(int(d.get("curse_taint", 0)), 0, int(GameData.CURSE_TAINT_FULL))
-	_current = WORLD_SCENE.instantiate()
-	add_child(_current)
-	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (reprise de run)
-	_current.died.connect(_on_died)
-	if _current.has_signal("load_failed"):
-		_current.load_failed.connect(_on_world_load_failed)
-	_current.completed.connect(_on_completed)
+	GameData.nightmare_mode = false
+	_launch_world("Reprise de run")
 
 ## Monde impossible à charger (après nouvelles tentatives) : retour propre au menu + message clair,
 ## jamais une partie bloquée dans une carte vide. Le détail technique est dans le journal de lancement.
@@ -638,13 +662,7 @@ func _start_nightmare() -> void:
 	GameData.run_seed = randi()
 	GameData.reset_run_stats()
 	GameData.play_music("res://assets/sounds/music_boss.ogg", "res://assets/sounds/music_boss.ogg", true, 0.7)  # entrée boss : fondu vif
-	_current = WORLD_SCENE.instantiate()
-	add_child(_current)
-	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # vraie pause solo (affrontement nocturne)
-	_current.died.connect(_on_died)
-	if _current.has_signal("load_failed"):
-		_current.load_failed.connect(_on_world_load_failed)
-	_current.completed.connect(_on_completed)
+	_launch_world("Le Reflet")
 
 ## Fin d'une run quotidienne : calcule le score, l'enregistre s'il bat le record, l'affiche.
 func _end_daily(title: String, bg: Color) -> void:
@@ -1900,6 +1918,8 @@ func _start_coop() -> void:
 	# Route vers le mode choisi par l'hôte (synchronisé) : partagé ou énigmes.
 	var scene := COOP_PUZZLE_SCENE if NetManager.coop_mode == 1 else COOP_SCENE
 	_current = scene.instantiate()
+	if _current != null:
+		_current.name = "CoopSession"     # même chemin de nœud sur tous les postes (RPC, réplication)
 	if _current == null:
 		GameData.launch_step("ÉCHEC : monde COOP non instancié -> retour menu")
 		_end_coop()
