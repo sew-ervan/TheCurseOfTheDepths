@@ -11,15 +11,23 @@ extends CanvasLayer
 
 const Bridge := preload("res://scripts/next/NextBridge.gd")
 const Actor := preload("res://scripts/next/NextActor.gd")
-const FLOOR_SHADER := preload("res://scripts/next/next_floor.gdshader")
 const RoomRender := preload("res://scripts/next/NextRoom.gd")
 const HubRender := preload("res://scripts/next/NextHub.gd")
+const Biome := preload("res://scripts/next/NextBiome.gd")
+const Fx := preload("res://scripts/next/NextFx.gd")
+const SpatialHud := preload("res://scripts/next/NextHud.gd")
+var _hud3d: Control = null
 
 ## Boss disposant d'un modèle 3D (indice de monde) : 0 Roi Gobelin (Phase 0), 1 Roi Liche (Phase 1).
 const BOSS_MODELS := [0, 1, 2, 3, 4, 5, 6]   # + Le Reflet (drapeau « reflection », tout monde)
 
 var main: Node = null
 var _active := false
+var _ok := false               # l'image 3D précédente est allée au bout (cf. _process)
+var _bad_key := 0              # salle que la 3D n'a pas su rendre : elle reste en 2D
+var _first := true             # 1re image de la salle : caméra posée d'emblée sur le héros
+var _shake := 0.0
+var _cam_base := Vector3.ZERO
 var _hidden_world: Node2D = null
 var _hidden_layers: Array = []
 var _container: SubViewportContainer
@@ -106,6 +114,16 @@ func _process(delta: float) -> void:
 		for e in snap.entities:
 			if e.kind == "boss" and (boss_has_model(int(e.get("world", -1))) or bool(e.get("reflection", false))):
 				want = true
+	# Filet de sécurité : si l'image 3D précédente n'est pas allée au bout (erreur de script), on rend
+	# la main à la 2D pour cette salle plutôt que de laisser un écran 3D VIDE sur un monde masqué.
+	if _active and not _ok:
+		_bad_key = _room_id
+		GameData.launch_step("NEXT : rendu 3D interrompu -> salle affichée en 2D")
+		push_warning("NEXT : rendu 3D interrompu, repli 2D")
+		_deactivate()
+	if want and key != 0 and key == _bad_key:
+		want = false
+	_ok = false
 	# Changement de salle : on reconstruit le décor (la salle précédente est libérée).
 	if _active and want and room != null and key != _room_id:
 		_deactivate()
@@ -115,6 +133,7 @@ func _process(delta: float) -> void:
 		_shared_mode = shared_ok
 		_puzzle_mode = puzzle_ok
 		_puzzle_idx = pidx
+		_room_id = key
 		_activate(cur if (hub_ok or shared_ok or puzzle_ok) else w, snap)
 		_room_node = room
 		_room_id = key
@@ -122,7 +141,7 @@ func _process(delta: float) -> void:
 			_room3d = RoomRender.new()
 			_root3d.add_child(_room3d)
 			var lay: Dictionary = Bridge.shared_layout(room) if shared_ok else (Bridge.puzzle_layout(room, pidx) if puzzle_ok else Bridge.room_layout(room))
-			_room3d.build(lay, _biome_color(int(snap.world)))
+			_room3d.build(lay, _biome_color(int(snap.world)), int(snap.world))
 		elif hub_ok:
 			_hub3d = HubRender.new()
 			_root3d.add_child(_hub3d)
@@ -138,6 +157,8 @@ func _process(delta: float) -> void:
 			hp["hero"] = _hero_pos()            # fondu de la porte si elle masque le héros
 			_hub3d.sync_hub(hp, delta)
 		_sync(snap, delta)
+	else:
+		_ok = true
 
 func _activate(w: Node, snap: Dictionary) -> void:
 	_active = true
@@ -159,12 +180,22 @@ func _activate(w: Node, snap: Dictionary) -> void:
 	add_child(_container)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
-	_vp.msaa_3d = Viewport.MSAA_2X if GameData.shaders_enabled and not GameData.is_mobile() else Viewport.MSAA_DISABLED
+	var q := GameData.next_quality
+	_vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
+	if q <= 0:
+		_vp.scaling_3d_scale = 0.75        # basse : moins de pixels 3D, le HUD reste net
+	_vp.positional_shadow_atlas_size = 0 if q <= 0 else 2048
+	_first = true
+	_last_hero = Vector3.INF
+	_lead = Vector3.ZERO
 	_vp.handle_input_locally = false
 	_container.add_child(_vp)
 	_root3d = Node3D.new()
 	_vp.add_child(_root3d)
 	_build_arena(snap.room, int(snap.world))
+	_hud3d = SpatialHud.new()
+	_hud3d.stage = self
+	add_child(_hud3d)
 
 func _deactivate() -> void:
 	_active = false
@@ -178,6 +209,9 @@ func _deactivate() -> void:
 	if _container:
 		_container.queue_free()
 	_container = null
+	if _hud3d:
+		_hud3d.queue_free()
+	_hud3d = null
 	_vp = null
 	_root3d = null
 	_cam = null
@@ -206,26 +240,11 @@ func _biome_color(w: int) -> Color:
 	return cols[clampi(w, 0, cols.size() - 1)]
 
 func _build_arena(room: Rect2, w: int) -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.025, 0.04)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.45, 0.42, 0.5)
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = GameData.shaders_enabled
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.08, 0.06, 0.1)
-	env.fog_density = 0.012
+	var bw := 7 if _hub_mode else clampi(w, 0, 6)
 	var we := WorldEnvironment.new()
-	we.environment = env
+	we.environment = Biome.environment(bw)
 	_root3d.add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(30.0), 0.0)
-	sun.light_energy = 0.55
-	sun.light_color = Color(0.75, 0.75, 0.95)
-	sun.shadow_enabled = not GameData.is_mobile()
-	_root3d.add_child(sun)
+	_root3d.add_child(Biome.sun(bw))
 	var size_m := room.size / Bridge.PX_PER_M
 	var center := Bridge.to_3d(room.get_center())
 	# Sol : dalles procédurales (shader original), teinte du biome.
@@ -233,20 +252,17 @@ func _build_arena(room: Rect2, w: int) -> void:
 	var pm := PlaneMesh.new()
 	pm.size = size_m
 	floor_mi.mesh = pm
-	var sm := ShaderMaterial.new()
-	sm.shader = FLOOR_SHADER
-	sm.set_shader_parameter("stone", _biome_color(w))
-	sm.set_shader_parameter("tiles", size_m / 1.6)
-	floor_mi.material_override = sm
+	floor_mi.material_override = Biome.ground(bw)
 	floor_mi.position = center
 	_root3d.add_child(floor_mi)
 	# Murs + piliers + braseros (lumière chaude vacillante = repères de bord d'arène).
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = _biome_color(w).darkened(0.35)
-	wall_mat.roughness = 0.95
+	_root3d.add_child(Biome.particles(bw, Vector3(size_m.x, 0, size_m.y), center))
+	var wall_mat: Material = Biome.ground(bw, true)
+	var fire_col: Color = Biome.data(bw).fire
 	var h := 2.2
 	for side in (0 if _skip_walls else 4):   # salle réelle : murs à portes construits par NextRoom
 		var horiz := side < 2
+		h = 0.55 if side == 1 else 2.2      # côté caméra : muret bas
 		var bm := BoxMesh.new()
 		bm.size = Vector3(size_m.x + 1.0, h, 0.6) if horiz else Vector3(0.6, h, size_m.y + 1.0)
 		var wm := MeshInstance3D.new()
@@ -266,7 +282,7 @@ func _build_arena(room: Rect2, w: int) -> void:
 			pil.position = p + Vector3(0, 1.3, 0)
 			_root3d.add_child(pil)
 			var fire := OmniLight3D.new()
-			fire.light_color = Color(1.0, 0.6, 0.28)
+			fire.light_color = fire_col
 			fire.light_energy = 1.6
 			fire.omni_range = 9.0
 			fire.position = p + Vector3(0, 2.9, 0)
@@ -277,15 +293,15 @@ func _build_arena(room: Rect2, w: int) -> void:
 			flame.mesh = fm
 			var fmat := StandardMaterial3D.new()
 			fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			fmat.albedo_color = Color(1.0, 0.7, 0.3)
+			fmat.albedo_color = fire_col.lightened(0.3)
 			fmat.emission_enabled = true
-			fmat.emission = Color(1.0, 0.55, 0.2)
+			fmat.emission = fire_col
 			fmat.emission_energy_multiplier = 3.0
 			flame.material_override = fmat
 			flame.position = p + Vector3(0, 2.75, 0)
 			_root3d.add_child(flame)
 	_cam = Camera3D.new()
-	_cam.fov = 48.0
+	_cam.fov = 46.0
 	_cam.far = 120.0
 	_root3d.add_child(_cam)
 	_cam_focus = center
@@ -304,15 +320,22 @@ func _sync(snap: Dictionary, delta: float) -> void:
 		seen[e.key] = true
 		var a = _actors.get(e.key)
 		# Classe changée (statue du hub) : le héros est reconstruit avec la nouvelle tenue/arme.
-		if a != null and is_instance_valid(a) and e.kind == "player" and int(a.get_meta("cls", -1)) != int(e.get("cls", 0)):
+		if a != null and is_instance_valid(a) and e.kind == "player" and int(a.get_meta("cls", -1)) != int(e.get("cls", 0)) * 10 + int(e.get("weapon", 0)):
 			a.queue_free()
 			a = null
 		if a == null or not is_instance_valid(a):
 			a = Actor.create(e)
-			a.set_meta("cls", int(e.get("cls", 0)))
+			a.set_meta("cls", int(e.get("cls", 0)) * 10 + int(e.get("weapon", 0)))
 			a.set_meta("local", bool(e.get("local", false)))
 			_root3d.add_child(a)
 			_actors[e.key] = a
+			if e.kind == "proj":
+				_shooter_strikes(e, snap)
+		if e.kind == "player" and e.get("aim", Vector2.ZERO) != Vector2.ZERO:
+			a._aim = e.aim
+			a._aim_t = 0.15
+		elif e.kind == "enemy" or e.kind == "boss":
+			e["look"] = _nearest_hero(e.pos, snap) - Vector2(e.pos)
 		a.apply(e, delta)
 		if e.kind == "player" and e.get("local", false):
 			player_pos = a.position
@@ -332,48 +355,106 @@ func _sync(snap: Dictionary, delta: float) -> void:
 		if n is OmniLight3D and n.has_meta("flicker"):
 			var ph: float = n.get_meta("flicker")
 			n.light_energy = 1.5 + 0.25 * sin(Time.get_ticks_msec() * 0.011 + ph) + 0.1 * sin(Time.get_ticks_msec() * 0.037 + ph)
-	# Caméra 3/4 : cadre le héros ET le boss (le duel reste lisible), suit en douceur.
-	if player_pos != Vector3.INF:
-		var focus := player_pos
-		var dist := 0.0
-		if boss_pos != Vector3.INF:
-			focus = player_pos.lerp(boss_pos, 0.5)
-			dist = player_pos.distance_to(boss_pos)
-		_cam_focus = _cam_focus.lerp(focus, clampf(delta * 4.0, 0.0, 1.0))
-		# Recul selon la distance ET la taille du boss : une forme géante reste entière à l'écran.
-		var back := 6.5 + clampf(dist * 0.3, 0.0, 5.0) + clampf((boss_h - 3.4) * 1.3, 0.0, 6.0)
-		_cam.position = _cam.position.lerp(_cam_focus + Vector3(0, back * 1.15, back), clampf(delta * 4.0, 0.0, 1.0))
-		_cam.look_at(_cam_focus + Vector3(0, 0.8, -0.8))   # visée un peu au-delà : le haut de l'écran porte le HUD
+	_update_camera(player_pos, boss_pos, boss_h, snap, delta)
+	# Atteint seulement si tout s'est construit et synchronisé (cf. filet de sécurité de _process).
+	if _hud3d:
+		_hud3d.feed(snap, delta)
+	_ok = _cam != null and (_room3d == null or _room3d.built)
 
+## Caméra 3/4 : suit le héros (avec une légère avance dans le sens du déplacement) ; face à un boss,
+## cadre le duel ENTIER (recul selon la distance et la taille du boss). Bornée à la salle pour ne pas
+## montrer le vide, posée d'emblée au changement de salle (aucun balayage), secouée par les impacts.
+func _update_camera(hero: Vector3, boss: Vector3, boss_h: float, snap: Dictionary, delta: float) -> void:
+	if hero == Vector3.INF:
+		return
+	var focus := hero
+	var dist := 0.0
+	if boss != Vector3.INF:
+		dist = hero.distance_to(boss)
+		focus = hero.lerp(boss, 0.36)
+	elif _last_hero != Vector3.INF:
+		var v := (hero - _last_hero) / maxf(delta, 0.001)
+		_lead = _lead.lerp(v.limit_length(6.0) * 0.16, clampf(delta * 2.0, 0.0, 1.0))
+		focus += _lead
+	_last_hero = hero
+	var back := 7.0 + clampf(dist * 0.34, 0.0, 6.0) + (clampf((boss_h - 2.6) * 1.1, 0.0, 6.0) if boss != Vector3.INF else 0.0)
+	if _hub_mode:
+		back = 9.6                 # campement : statues, forge et porte tiennent dans l'image
+	elif boss != Vector3.INF:
+		back += 0.8
+	var r: Rect2 = snap.room
+	var lo := Bridge.to_3d(r.position)
+	var hi := Bridge.to_3d(r.end)
+	var mx := minf(4.2, (hi.x - lo.x) * 0.5)
+	var mz := minf(2.6, (hi.z - lo.z) * 0.5)
+	focus.x = clampf(focus.x, lo.x + mx, hi.x - mx)
+	focus.z = clampf(focus.z, lo.z + mz, hi.z - mz)
+	var k := 1.0 if _first else clampf(delta * 5.0, 0.0, 1.0)
+	_cam_focus = _cam_focus.lerp(focus, k)
+	_cam_base = _cam_base.lerp(_cam_focus + Vector3(0, back * 1.12, back), k)
+	_first = false
+	_shake = maxf(0.0, _shake - delta * 1.6)
+	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.16 * _shake * _shake * (GameData.shake_intensity / 100.0) if GameData.screen_shake else Vector3.ZERO
+	_cam.position = _cam_base + jit
+	_cam.look_at(_cam_focus + Vector3(0, 0.7, -0.7) + jit * 0.5)
+
+var _last_hero := Vector3.INF
+var _lead := Vector3.ZERO
+
+## Zones de danger : disque teinté + contour net AU RAYON EXACT des dégâts + remplissage qui grandit
+## jusqu'au bord à l'instant de l'impact (on lit le temps restant d'un coup d'œil), puis déflagration.
 func _sync_hazards(list: Array) -> void:
 	var seen := {}
 	for h in list:
 		seen[h.key] = true
-		var mi: MeshInstance3D = _hazards.get(h.key)
-		if mi == null or not is_instance_valid(mi):
-			mi = MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = 0.04; cm.radial_segments = 40
-			mi.mesh = cm
-			var m := StandardMaterial3D.new()
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			var c: Color = h.color
-			m.albedo_color = Color(c.r, c.g, c.b, 0.35)
-			mi.material_override = m
-			_root3d.add_child(mi)
-			_hazards[h.key] = mi
+		var n: Node3D = _hazards.get(h.key)
 		var r: float = float(h.radius) / Bridge.PX_PER_M
-		mi.position = Bridge.to_3d(h.pos, 0.03)
-		mi.scale = Vector3(r, 1.0, r)
-		var mat: StandardMaterial3D = mi.material_override
-		# Plus l'impact approche, plus la zone est opaque (même lecture que le télégraphe OG).
-		mat.albedo_color.a = 0.25 + 0.45 * (1.0 - clampf(float(h.left), 0.0, 1.5) / 1.5)
+		if n == null or not is_instance_valid(n):
+			n = Node3D.new()
+			var c: Color = h.color
+			for q in ["disc", "fill"]:
+				var mi := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = 0.02; cm.radial_segments = 40; cm.rings = 1
+				mi.mesh = cm
+				mi.material_override = Fx.glow(c, 0.2, false)
+				mi.name = q
+				mi.position.y = 0.02 if q == "disc" else 0.03
+				n.add_child(mi)
+			var rg := MeshInstance3D.new()
+			var tor := TorusMesh.new()
+			tor.inner_radius = 0.95; tor.outer_radius = 1.0; tor.rings = 48; tor.ring_segments = 6
+			rg.mesh = tor
+			rg.material_override = Fx.glow(c.lightened(0.25), 0.95)
+			rg.name = "edge"
+			n.add_child(rg)
+			n.set_meta("total", maxf(0.2, float(h.left)))
+			_root3d.add_child(n)
+			_hazards[h.key] = n
+		n.position = Bridge.to_3d(h.pos, 0.02)
+		n.set_meta("col", h.color)
+		n.set_meta("r", r)
+		var f := 1.0 - clampf(float(h.left) / float(n.get_meta("total")), 0.0, 1.0)
+		n.set_meta("f", f)
+		n.get_node("disc").scale = Vector3(r, 1, r)
+		n.get_node("edge").scale = Vector3(r, 0.6, r)
+		n.get_node("fill").scale = Vector3(maxf(0.01, r * f), 1, maxf(0.01, r * f))
+		((n.get_node("fill") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.3 * f
+		((n.get_node("edge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.7 + 0.3 * sin(Time.get_ticks_msec() * 0.001 * (8.0 + 22.0 * f))
 	for k in _hazards.keys():
 		if not seen.has(k):
-			if is_instance_valid(_hazards[k]):
-				_hazards[k].queue_free()
+			var n = _hazards[k]
+			if is_instance_valid(n):
+				if float(n.get_meta("f", 0.0)) > 0.7:     # arrivée à terme : impact
+					var rad: float = n.get_meta("r")
+					Fx.ring(_root3d, n.position, n.get_meta("col"), rad, 0.35)
+					Fx.burst(_root3d, n.position + Vector3(0, 0.15, 0), n.get_meta("col"), 14, 5.0, 0.5, 0.1)
+					shake(0.35)
+				n.queue_free()
 			_hazards.erase(k)
+
+func shake(amount: float) -> void:
+	_shake = minf(1.0, _shake + amount)
 
 ## Explosions (kamikazes, boss, coop) : boule de feu 3D qui gonfle et s'éteint en ~0,45 s, à la
 ## position MONDE de l'explosion (remplace l'onde de choc 2D, calculée en coordonnées écran 2D).
@@ -410,6 +491,10 @@ func _sync_blasts() -> void:
 			mi.position = Bridge.to_3d(b.pos, 0.6)
 			_root3d.add_child(mi)
 			_blasts[k] = mi
+			Fx.burst(_root3d, mi.position, fc, 22, 7.0, 0.7, 0.13)
+			Fx.burst(_root3d, mi.position, Color(0.2, 0.18, 0.18), 10, 2.4, 1.1, 0.3)
+			Fx.flash(_root3d, mi.position + Vector3(0, 0.8, 0), fc, 8.0, 0.4)
+			shake(0.6)
 		var f := clampf(age / 0.45, 0.0, 1.0)
 		# rayon réel (px -> m) quand il est connu (bombes, explosifs) ; ancienne taille sinon
 		var rr: float = float(b.get("radius", 0.0)) / Bridge.PX_PER_M
@@ -438,3 +523,29 @@ func _hero_pos() -> Vector3:
 				return a.position
 			any = a.position
 	return any
+
+## Un projectile vient d'apparaître : le personnage le plus proche de son départ joue son tir (aucune
+## donnée réseau nécessaire -> identique chez l'hôte et les clients).
+func _shooter_strikes(pr: Dictionary, snap: Dictionary) -> void:
+	var best = null
+	var bd := 150.0
+	for e in snap.entities:
+		var ok: bool = e.kind == "player" if pr.friendly else (e.kind == "enemy" or e.kind == "boss")
+		if ok and _actors.has(e.key):
+			var d: float = Vector2(e.pos).distance_to(pr.pos)
+			if d < bd:
+				bd = d
+				best = _actors[e.key]
+	if best != null and is_instance_valid(best):
+		best.strike(pr.get("dir", Vector2.ZERO))
+
+func _nearest_hero(pos: Vector2, snap: Dictionary) -> Vector2:
+	var best := pos
+	var bd := INF
+	for e in snap.entities:
+		if e.kind == "player" and not bool(e.get("dead", false)):
+			var d: float = pos.distance_to(e.pos)
+			if d < bd:
+				bd = d
+				best = e.pos
+	return best

@@ -7,7 +7,12 @@ extends Node3D
 ## Lecture seule : la simulation 2D reste la seule vérité (collisions, dégâts, ramassage).
 
 const Bridge := preload("res://scripts/next/NextBridge.gd")
+const Biome := preload("res://scripts/next/NextBiome.gd")
+const Fx := preload("res://scripts/next/NextFx.gd")
 const WALL_H := 2.2
+var built := false                # décor entièrement construit (cf. filet de sécurité de NextStage)
+var _w := 0                       # biome (monde ; 7 = campement)
+var _signs: Array = []            # chevrons flottants au-dessus des portes ouvertes
 
 var _biome := Color(0.42, 0.4, 0.36)
 var _gates: Array = []            # MeshInstance3D (herses) — visibles tant que la salle est fermée
@@ -74,10 +79,23 @@ func _r3(r: Rect2) -> Array:
 	return [Bridge.to_3d(r.get_center()), Vector3(r.size.x, 0, r.size.y) / Bridge.PX_PER_M]
 
 # ------------------------------------------------------------------ construction statique
-func build(lay: Dictionary, biome: Color) -> void:
+func build(lay: Dictionary, biome: Color, w := 0) -> void:
 	_biome = biome
-	var wall_mat := _mat(biome.darkened(0.35), 0.95)
-	var cap_mat := _mat(biome.darkened(0.15), 0.9)
+	_w = w
+	var wall_mat := Biome.ground(w, true)
+	var cap_mat := Biome.stone(w, 1.1)
+	# Emprise de la salle (m) d'après ses murs + milieux des portes -> architecture du biome.
+	var rr := Rect2()
+	for q in lay.walls:
+		rr = q if rr.size == Vector2.ZERO else rr.merge(q)
+	if rr.size == Vector2.ZERO:
+		rr = Rect2(Vector2.ZERO, GameData.ROOM_SIZE)
+	var s_m := Rect2(rr.position / Bridge.PX_PER_M, rr.size / Bridge.PX_PER_M)
+	var gaps: Array = []
+	for dir in lay.doors:
+		var c: Vector2 = (lay.doors[dir] as Rect2).get_center() / Bridge.PX_PER_M
+		gaps.append({"side": dir, "at": c.x if dir in ["north", "south"] else c.y, "pos": c})
+	Biome.decorate(self, w, s_m, gaps, hash([w, int(rr.position.x), lay.pillars.size(), gaps.size()]))
 	var s_line := GameData.ROOM_SIZE.y - 60.0
 	for r in lay.walls:
 		var g = _r3(r)
@@ -86,26 +104,34 @@ func build(lay: Dictionary, biome: Color) -> void:
 		_box_at(self, Vector3(g[1].x, h, g[1].z), wall_mat, g[0] + Vector3(0, h * 0.5, 0))
 		_box_at(self, Vector3(g[1].x + 0.06, 0.12, g[1].z + 0.06), cap_mat, g[0] + Vector3(0, h + 0.06, 0))   # chaperon
 	# Piliers : blocs de pierre (taille de collision exacte), base et chapiteau plus larges.
-	var pil_mat := _mat(biome.lightened(0.05), 0.95)
 	for r in lay.pillars:
 		var g = _r3(r)
 		var pn := Node3D.new()
 		pn.position = g[0]
 		add_child(pn)
-		var pm: StandardMaterial3D = pil_mat.duplicate()
-		var bm: StandardMaterial3D = wall_mat.duplicate()
-		_box_at(pn, Vector3(g[1].x, 1.9, g[1].z), pm, Vector3(0, 0.95, 0))
-		_box_at(pn, Vector3(g[1].x + 0.16, 0.2, g[1].z + 0.16), bm, Vector3(0, 0.1, 0))
-		_box_at(pn, Vector3(g[1].x + 0.12, 0.16, g[1].z + 0.12), bm, Vector3(0, 1.9, 0))
-		_pillars.append({"node": pn, "mats": [pm, bm], "half": g[1] * 0.5})
+		var ms := Biome.pillar(pn, w, g[1], hash([int(r.position.x), int(r.position.y)]))
+		_pillars.append({"node": pn, "mats": ms, "half": g[1] * 0.5})
 	# Portes : herse (fermée tant que la salle n'est pas nettoyée) + seuil vert (franchissable).
 	for dir in lay.doors:
 		var g = _r3(lay.doors[dir])
 		var vertical: bool = dir == "north" or dir == "south"
+		Biome.door_frame(self, w, dir, g[0], g[1].x if vertical else g[1].z)
 		var th := _mesh_at(self, PlaneMesh.new(), _threshold_mat(), g[0] + Vector3(0, 0.02, 0))
 		(th.mesh as PlaneMesh).size = Vector2(g[1].x, g[1].z)
 		th.visible = false
 		_thresholds.append(th)
+		# Chevron lumineux qui indique la sortie (visible seulement porte ouverte).
+		var inward := Vector3(0, 0, 1) if dir == "north" else (Vector3(0, 0, -1) if dir == "south" else (Vector3(1, 0, 0) if dir == "west" else Vector3(-1, 0, 0)))
+		var sg := Node3D.new()
+		sg.position = g[0] + inward * 1.1
+		sg.rotation.y = atan2(-inward.x, -inward.z)
+		add_child(sg)
+		for q in 2:
+			var ch := PrismMesh.new(); ch.size = Vector3(0.75, 0.4, 0.03)
+			_mesh_at(sg, ch, _threshold_mat(), Vector3(0, 0.05, 0.5 * q), Vector3(PI / 2, 0, 0))
+		sg.set_meta("out", -inward)
+		sg.set_meta("base", sg.position)
+		_signs.append(sg)
 		var gate := Node3D.new()
 		var bar_mat := _mat(Color(0.22, 0.2, 0.2), 0.45, 0.8)
 		var span: float = g[1].x if vertical else g[1].z
@@ -130,7 +156,7 @@ func build(lay: Dictionary, biome: Color) -> void:
 		_spike_grid(self, g, steel, 0.0)
 	# Flaques de poison : disque vert translucide luisant + bulles.
 	for p in lay.poison:
-		var pm := _glow(Color(0.3, 0.85, 0.3), 0.8)
+		var pm := _glow(Color(0.2, 0.6, 0.2), 0.35)
 		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		pm.albedo_color.a = 0.55
 		var r: float = float(p.radius) / Bridge.PX_PER_M
@@ -157,12 +183,50 @@ func build(lay: Dictionary, biome: Color) -> void:
 	for r in lay.collapse:
 		var g = _r3(r)
 		_collapse.append(_box_at(self, Vector3(g[1].x * 0.96, 0.06, g[1].z * 0.96), _mat(Color(0.22, 0.2, 0.17), 0.95), g[0] + Vector3(0, 0.03, 0)))
+	if lay.has("camp"):
+		_build_camp(Bridge.to_3d(lay.camp))
 	if lay.has("merchant"):
 		_build_merchant(Bridge.to_3d(lay.merchant))
 	if lay.has("puzzle"):
 		_build_puzzle(lay.puzzle)
 	if lay.has("casino"):
 		_build_casino(Bridge.to_3d(lay.casino))
+	built = true
+
+## CAMP de la salle de départ (mêmes positions que scripts/fx/StartCamp.gd) : feu vivant, tentes, sacs.
+func _build_camp(p: Vector3) -> void:
+	var C := preload("res://scripts/fx/StartCamp.gd")
+	var wood := preload("res://scripts/next/NextKit.gd").mat(Color(0.34, 0.22, 0.12), "wood", 0.9)
+	var hide := preload("res://scripts/next/NextKit.gd").mat(Color(0.5, 0.34, 0.24), "cloth", 1.0)
+	var rug := preload("res://scripts/next/NextKit.gd").mat(Color(0.42, 0.12, 0.12), "cloth", 1.0)
+	_mesh_at(self, _cyl(2.0, 2.0, 0.02, 32), rug, p + Vector3(0, 0.015, 0))
+	var tor := TorusMesh.new(); tor.inner_radius = 1.75; tor.outer_radius = 1.9; tor.rings = 32
+	_mesh_at(self, tor, _mat(Color(0.8, 0.6, 0.28), 0.7), p + Vector3(0, 0.02, 0)).scale = Vector3(1, 0.1, 1)
+	for i in 9:
+		var a := TAU * i / 9.0
+		_mesh_at(self, _sphere(0.17), Biome.stone(_w, 0.8), p + Vector3(cos(a) * 0.65, 0.08, sin(a) * 0.65))
+	for i in 3:
+		_mesh_at(self, _cyl(0.07, 0.09, 1.0, 8), wood, p + Vector3(0, 0.16, 0), Vector3(PI / 2, i * PI / 3.0, 0))
+	for i in 3:
+		var f := _mesh_at(self, _cyl(0.0, 0.24 - i * 0.06, 0.9 - i * 0.2, 8), _glow([Color(1.0, 0.4, 0.1), Color(1.0, 0.62, 0.2), Color(1.0, 0.9, 0.5)][i], 3.2), p + Vector3(0, 0.5 - i * 0.05, 0))
+		f.set_meta("camp_flame", i * 1.7)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.62, 0.28)
+	l.light_energy = 2.4
+	l.omni_range = 8.0
+	l.position = p + Vector3(0, 1.1, 0)
+	add_child(l)
+	for t in C.TENTS:
+		var q: Vector3 = p + Bridge.to_3d(t)
+		var tent := PrismMesh.new(); tent.size = Vector3(2.4, 1.8, 2.0)
+		_mesh_at(self, tent, hide, q + Vector3(0, 0.9, 0))
+		var door := PrismMesh.new(); door.size = Vector3(0.8, 1.2, 0.05)
+		_mesh_at(self, door, _mat(Color(0.05, 0.04, 0.04)), q + Vector3(0, 0.6, 1.0))
+		_mesh_at(self, _cyl(0.05, 0.05, 2.3), wood, q + Vector3(0, 1.8, 0), Vector3(PI / 2, 0, 0))
+	for b in C.PACKS:
+		var q: Vector3 = p + Bridge.to_3d(b)
+		_box_at(self, Vector3(0.7, 0.45, 0.5), wood, q + Vector3(0, 0.22, 0), Vector3(0, q.x, 0))
+		_box_at(self, Vector3(0.74, 0.1, 0.54), _mat(Color(0.8, 0.62, 0.3), 0.4, 0.6), q + Vector3(0, 0.34, 0), Vector3(0, q.x, 0))
 
 # ------------------------------------------------------------------ interactifs (fin de Phase 2)
 ## MARCHAND : étal (comptoir, auvent rayé, lanterne, marchandises) + marchand encapuchonné derrière.
@@ -272,6 +336,19 @@ func _make_portal(c: Vector2) -> Node3D:
 	veil.albedo_color = Color(0.5, 1.0, 0.7, 0.45)
 	var disc := _mesh_at(n, _cyl(1.1, 1.1, 0.02, 32), veil, Vector3(0, 1.4, 0), Vector3(PI / 2, 0, 0))
 	disc.name = "veil"
+	for i in 3:      # spirale intérieure + pierres gravées : le portail se lit de loin
+		var t2 := TorusMesh.new(); t2.inner_radius = 0.78 - 0.25 * i; t2.outer_radius = 0.84 - 0.25 * i; t2.rings = 28
+		_mesh_at(n, t2, _glow(Color(0.5, 1.0, 0.75), 2.0), Vector3(0, 1.4, 0.04 + 0.03 * i), Vector3(PI / 2, 0, 0))
+	for s in [-1.0, 1.0]:
+		_box_at(n, Vector3(0.45, 3.0, 0.5), Biome.stone(_w, 1.1), Vector3(1.55 * s, 1.5, -0.1), Vector3(0, 0, -0.06 * s))
+		_box_at(n, Vector3(0.2, 0.9, 0.04), _glow(Color(0.4, 1.0, 0.55), 2.0), Vector3(1.55 * s, 1.6, 0.17), Vector3(0, 0, -0.06 * s))
+	Fx.aura(n, Color(0.4, 1.0, 0.6), 1.2, 2.6)
+	var pl := OmniLight3D.new()
+	pl.light_color = Color(0.4, 1.0, 0.6)
+	pl.light_energy = 2.2
+	pl.omni_range = 7.0
+	pl.position = Vector3(0, 1.5, 0.6)
+	n.add_child(pl)
 	var floor := _mesh_at(n, _cyl(1.6, 1.6, 0.02, 32), _threshold_mat(), Vector3(0, 0.02, 0))
 	floor.name = "floor"
 	return n
@@ -303,6 +380,13 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 	for th in _thresholds:
 		th.visible = not pr.gates_closed
 		(th.material_override as StandardMaterial3D).albedo_color.a = 0.35 + 0.15 * sin(_t * 3.0)
+	for sg in _signs:
+		sg.visible = not pr.gates_closed
+		sg.position = (sg.get_meta("base") as Vector3) + (sg.get_meta("out") as Vector3) * (0.18 * sin(_t * 4.0))
+	for c in get_children():
+		if c.has_meta("camp_flame"):
+			var cf: float = c.get_meta("camp_flame")
+			c.scale = Vector3(1.0 + 0.14 * sin(_t * 11.0 + cf), 1.0 + 0.3 * sin(_t * 8.0 + cf), 1.0 + 0.14 * cos(_t * 10.0 + cf))
 	# Murs secrets (créés à la volée : un événement « cache » peut en ajouter).
 	for i in pr.secrets.size():
 		if i >= _secrets.size():
@@ -351,7 +435,7 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 func _make_secret(r: Rect2) -> Node3D:
 	var n := Node3D.new()
 	var g = _r3(r)
-	var stone := _mat(Color(0.3, 0.28, 0.24), 0.95)
+	var stone := Biome.stone(_w, 0.85).duplicate() as StandardMaterial3D
 	_box_at(n, Vector3(g[1].x, 1.7, g[1].z), stone, Vector3(0, 0.85, 0))
 	var crack := _mat(Color(0.1, 0.08, 0.07))
 	for i in 3:   # fissures visibles (indice : cassable à la bombe)

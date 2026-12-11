@@ -36,6 +36,8 @@ var boss: Dictionary = {}        # {name, hp, max, phase, enraged} ou {}
 var mates: Array = []            # [{name, hp, max, downed, connected, ping, class}]
 var world_line := ""             # « Monde 1/7 — Caves · Salle »
 
+var column: Control = null       # lignes de texte (objectif…) placées sous le panneau haut-gauche
+
 var _font: Font
 var _t := 0.0
 var _hp_show := -1.0
@@ -70,7 +72,15 @@ func k() -> float:
 
 ## Hauteur occupée par le panneau haut-gauche (pour placer l'objectif juste dessous).
 func panel_height() -> float:
-	return 112.0 * k()
+	# (NEXT : la colonne passe SOUS la barre de boss quand il y en a une)
+	return ((26.0 if boss.is_empty() else 62.0) if _next_layout() else 112.0) * k()
+
+## Mise en page propre au NEXT Mode : la vie descend en bas à gauche (orbe + barre biseautée), le haut
+## de l'écran reste dégagé pour la perspective (le fond de la salle et le boss y sont). Écran étroit
+## ou commandes tactiles (joystick en bas à gauche) : mise en page classique.
+func _next_layout() -> bool:
+	var gd = get_node_or_null("/root/GameData")
+	return gd != null and bool(gd.next_active) and not gd.touch_controls_enabled() and size.x >= 1060.0 * k()
 
 func set_player(d: Dictionary) -> void:
 	p = d
@@ -152,6 +162,8 @@ static func player_state(pl: Node) -> Dictionary:
 # ------------------------------------------------------------------ animation
 func _process(delta: float) -> void:
 	_t += delta
+	if column != null and is_instance_valid(column):
+		column.position.y = 12.0 + panel_height()
 	if not p.is_empty():
 		var hp := float(p.get("hp", 0))
 		_hp_show = lerpf(_hp_show, hp, clampf(delta * 12.0, 0.0, 1.0))
@@ -185,7 +197,10 @@ func _draw() -> void:
 		_font = get_theme_default_font()
 	_draw_room_fx()
 	if not p.is_empty():
-		_draw_player_panel()
+		if _next_layout():
+			_draw_player_next()
+		else:
+			_draw_player_panel()
 		_draw_actions()
 	if not boss.is_empty():
 		_draw_boss()
@@ -322,6 +337,112 @@ func _draw_player_panel() -> void:
 	# Ligne de lieu (discrète)
 	if world_line != "":
 		_text(Vector2(o.x, ry + 31 * s), world_line, int(15 * s), Color(0.78, 0.74, 0.68, 0.9))
+
+## Panneau du héros en NEXT : orbe de sang (niveau = vie, surface qui ondule), barre biseautée
+## « 750 / 1 000 PV », dash segmenté, ressources et effets au-dessus.
+func _draw_player_next() -> void:
+	var s := k()
+	var hp := int(p.get("hp", 0))
+	var mx := maxi(1, int(p.get("max_hp", 1)))
+	var frac := clampf(_hp_show / float(mx), 0.0, 1.0)
+	var danger := float(hp) / float(mx) < 0.25 and hp > 0
+	var r := 50.0 * s
+	var c := Vector2(22 * s + r, size.y - 36 * s - r)
+	if _hurt_t > 0.0:
+		c += Vector2(sin(_t * 70.0), cos(_t * 61.0)) * 4.0 * s * (_hurt_t / 0.3)
+	# --- orbe
+	draw_circle(c + Vector2(0, 4 * s), r + 7 * s, Color(0, 0, 0, 0.45))
+	draw_circle(c, r + 6 * s, Color(0.16, 0.12, 0.1))
+	draw_arc(c, r + 5 * s, 0, TAU, 48, C_FRAME, 2.5 * s, true)
+	draw_circle(c, r, Color(0.06, 0.02, 0.03))
+	var lv := c.y + r - 2.0 * r * frac
+	var blood := C_HP
+	if danger:
+		blood = C_HP.lerp(Color(1.0, 0.25, 0.2), 0.5 + 0.5 * sin(_t * 7.0))
+	if _hurt_t > 0.0:
+		blood = blood.lerp(Color.WHITE, _hurt_t / 0.3 * 0.5)
+	if frac > 0.02:
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var h0 := clampf((lv - c.y) / r, -1.0, 1.0)
+		var a0 := asin(h0)
+		for i in 25:      # bord inférieur de la sphère, de la surface droite à la surface gauche
+			var an := lerpf(a0, PI - a0, i / 24.0)
+			pts.append(c + Vector2(cos(an), sin(an)) * (r - 1.0))
+			cols.append(blood.darkened(0.45 * clampf(sin(an), 0.0, 1.0)))
+		if frac < 0.98:   # surface ondulante, de gauche à droite
+			var hw := sqrt(maxf(0.0, r * r - (lv - c.y) * (lv - c.y)))
+			for i in range(1, 12):
+				var f := i / 12.0
+				pts.append(Vector2(c.x - hw + 2.0 * hw * f, lv + sin(_t * 3.0 + f * 9.0) * 2.5 * s * sin(f * PI)))
+				cols.append(blood.lightened(0.25))
+		if Geometry2D.triangulate_polygon(pts).size() > 0:
+			draw_polygon(pts, cols)
+	draw_arc(c, r * 0.8, PI * 1.12, PI * 1.5, 16, Color(1, 1, 1, 0.28), 5.0 * s, true)      # reflet
+	draw_circle(c + Vector2(-r * 0.38, -r * 0.45), r * 0.1, Color(1, 1, 1, 0.3))
+	if float(p.get("shield_t", 0.0)) > 0.0:
+		draw_arc(c, r + 9 * s, 0, TAU, 48, Color(0.45, 0.75, 1.0, 0.6 + 0.3 * sin(_t * 8.0)), 4.0 * s, true)
+	# corruption : arc violet autour de l'orbe
+	var cu := clampf(float(p.get("curse", 0.0)), 0.0, 1.0)
+	if cu > 0.0:
+		draw_arc(c, r + 5 * s, -PI * 0.5, -PI * 0.5 + TAU * cu, 48, Color(0.7, 0.3, 1.0), 4.0 * s, true)
+	# médaillon de classe
+	var mc := c + Vector2(r * 0.72, r * 0.72)
+	draw_circle(mc, 19 * s, C_FRAME)
+	draw_circle(mc, 17 * s, Color(0.08, 0.06, 0.07))
+	var ct := _class_tex(int(p.get("class", 0)))
+	if ct:
+		draw_texture_rect(ct, Rect2(mc - Vector2(12, 12) * s, Vector2(24, 24) * s), false)
+	# --- barre biseautée
+	var x0 := c.x + r + 26 * s
+	var w := 250.0 * s
+	var h := 28.0 * s
+	var y0 := c.y + r - h - 14 * s
+	_slant(Rect2(x0 - 3 * s, y0 - 3 * s, w + 6 * s, h + 6 * s), 1.0, C_FRAME)
+	_slant(Rect2(x0, y0, w, h), 1.0, Color(0.03, 0.015, 0.02, 0.96))
+	if _hp_chip / float(mx) > frac:
+		_slant(Rect2(x0, y0, w, h), clampf(_hp_chip / float(mx), 0.0, 1.0), Color(C_CHIP.r, C_CHIP.g, C_CHIP.b, 0.75))
+	_slant(Rect2(x0, y0, w, h), frac, blood)
+	_slant(Rect2(x0 + h * 0.5 * 0.6, y0, w - h * 0.3, h * 0.4), frac, Color(C_HP_HI.r, C_HP_HI.g, C_HP_HI.b, 0.4))
+	_text(Vector2(x0, y0 + h * 0.5 + 7 * s), "%s / %s %s" % [_num(hp), _num(mx), _L("hp_short")], int(19 * s), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, w, 5)
+	# --- dash : trois segments
+	if bool(p.get("can_dash", false)):
+		var df := 1.0 - clampf(float(p.get("dash_cd", 0.0)) / float(p.get("dash_max", 1.0)), 0.0, 1.0)
+		for i in 3:
+			var seg := Rect2(x0 + i * 58 * s, y0 + h + 6 * s, 54 * s, 7 * s)
+			_slant(seg, 1.0, Color(0.03, 0.05, 0.07, 0.9))
+			_slant(seg, clampf(df * 3.0 - i, 0.0, 1.0), Color(0.4, 0.85, 1.0) if df >= 1.0 else Color(0.3, 0.5, 0.65))
+	# --- ressources et effets
+	var x := x0 + 4 * s
+	var ry := y0 - 14 * s
+	for key in ["gold", "keys", "bombs", "relics"]:
+		var b: float = float(_bump.get(key, 0.0))
+		_icon(key, Vector2(x + 9 * s, ry - 6 * s), 10.0 * s * (1.0 + b * 1.1))
+		var v := str(int(p.get(key, 0)))
+		_text(Vector2(x + 23 * s, ry), v, int(18 * s), C_TEXT.lerp(C_GOLD, clampf(b / 0.35, 0.0, 1.0)))
+		x += 23 * s + _font.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * s)).x + 15 * s
+	var ex := x0 + 4 * s
+	for fx in _active_effects():
+		var er := Rect2(Vector2(ex, ry - 50 * s), Vector2(24, 24) * s)
+		draw_rect(er.grow(3 * s), Color(0, 0, 0, 0.6))
+		draw_rect(er.grow(3 * s), fx.col, false, 1.5)
+		var t: Texture2D = _stat_tex(fx.icon)
+		if t:
+			draw_texture_rect(t, er, false, fx.col)
+		if fx.has("left"):
+			_text(Vector2(ex, er.end.y), "%d" % ceili(float(fx.left)), int(13 * s), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, er.size.x, 3)
+		ex += 34 * s
+	if world_line != "":
+		_text(Vector2(14 * s, 26 * s), world_line, int(15 * s), Color(0.85, 0.81, 0.74, 0.95))
+
+## Parallélogramme rempli à `f` (barres du HUD NEXT).
+func _slant(r: Rect2, f: float, col: Color) -> void:
+	if f <= 0.005:
+		return
+	var k2 := r.size.y * 0.5
+	var xe := r.position.x + (r.size.x - k2) * f
+	draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + k2, r.position.y), Vector2(xe + k2, r.position.y),
+		Vector2(xe, r.end.y), Vector2(r.position.x, r.end.y)]), col)
 
 func _active_effects() -> Array:
 	var out := []
