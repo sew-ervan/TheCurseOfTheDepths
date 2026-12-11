@@ -1,0 +1,67 @@
+# Équilibrage — refonte du 2026-12-10/11
+
+Valeurs du code et raisons des choix. Les durées sont des **estimations** de `tools/sim_bosshp.gd`
+et `tools/sim_enemyhp.gd` (solo, difficulté Normale, 60 % du temps passé à frapper).
+**Aucune n'a encore été mesurée en partie jouée.**
+
+## Pourquoi les boss mouraient trop vite : cinq causes, pas un manque de PV
+1. Coop : la mêlée touchait **à chaque image** pendant toute l'animation, au lieu d'une fois par coup.
+2. Un projectile perçant retouchait la même cible **à chaque image**.
+3. Œil Multiple : les tirs latéraux infligeaient **100 %** des dégâts (jusqu'à ×7 au contact).
+4. Surcharge, reliques, forge et critiques se **multipliaient** sans rendement décroissant.
+5. Aucune limite de dégâts par coup : un pic de dégâts sautait une phase entière.
+
+Gonfler les PV seuls aurait puni les équipements faibles sans gêner les plus forts. On a donc corrigé
+les causes, borné les pics, **puis** relevé les PV.
+
+## Les sept boss (Normal, boucle 1)
+| Boss | PV avant | PV | Dégâts avant | Dégâts | Durée, équipement courant | Durée, équipement max |
+|---|---|---|---|---|---|---|
+| Roi Gobelin | 650 | **2 400** | 15 | 15 | 46–83 s | 17–23 s |
+| Roi Liche | 1 050 | **4 200** | 20 | 20 | 61–124 s | 20–25 s |
+| Reine Démoniaque | 1 800 | **6 800** | 25 | 25 | 56–117 s | 24–31 s |
+| Roi Golem | 2 800 | **10 000** | 30 | 30 | 72–139 s | 28–42 s |
+| Aetherax | 4 800 | **14 500** | 40 | 38 | 83–169 s | 31–55 s |
+| Le Créateur (2 formes) | 7 200 | **2 × 10 500** | 45 | 43 | 118–228 s | 52–101 s |
+| L'Ombre Primordiale | 11 000 | **27 000** | 50 | 48 | 138–265 s | 56–127 s |
+
+- Les dégâts des trois derniers **baissent** un peu : le combat dure plus longtemps, la marge d'erreur
+  doit suivre.
+- Reflet : 24 000 PV + 9 000 par boucle (avant 6 500 + 3 000).
+- Facile ×0,75 · Difficile ×1,35. Coop, PV de boss : ×1 / 1,8 / 2,6 / 3,4 ; monstres : ×1 / 1,4 / 1,8 / 2,2.
+
+### Pour que la durée ne soit pas du remplissage
+- Un coup ne retire jamais plus de **5 %** des PV max (`HIT_CAP_PCT`).
+- **Trempe** : au-delà du débit prévu pour le combat (après une réserve de 6 %), l'excédent compte pour
+  25 %. Un équipement normal ne la rencontre presque pas.
+- Changement de phase : 1,6 s d'invulnérabilité, puis **2 s d'ouverture à ×1,25**.
+- Six sbires vivants au maximum ; récompense à chaque phase ; rage à 80–220 s selon le boss.
+
+## Le joueur
+| Réglage | Avant | Après | Raison |
+|---|---|---|---|
+| Critique, plafond | 75 % | 60 % | il redevient une chance |
+| Critique, multiplicateur | ×2 | ×1,8 | pic réel sans doubler le débit |
+| Frappe de l'ombre | ×2,6 | ×2,5 | |
+| Surcharge, tir | ×1,5 | ×1,3 | |
+| Tirs latéraux d'Œil Multiple | 100 % | 45 %, 3 exemplaires max | supprime le ×7 |
+| Arme de tir trouvée par une classe de mêlée | 100 % | 75 % | elle frappe déjà en mêlée |
+| Bonus de dégâts cumulés | linéaires | rendement décroissant (`soft_damage`) | la progression reste utile sans exploser |
+| Guerrier / Assassin / Paladin, dégâts | 22 / 21 / 20 | 23 / 24 / 21 | la mêlée perdait le bug qui la portait |
+| Assassin, PV | 58 | 60 | |
+
+## Les monstres (PV et dégâts de base)
+| Monstre | PV | Dégâts |
+|---|---|---|
+| Gobelin | 55 → 72 | 10 |
+| Squelette guerrier | 45 → 58 | 15 → 13 |
+| Squelette archer | 38 → 50 | 10 |
+| Œil kamikaze | 20 → 26 | 40 → 34 |
+| Champignon | 85 → 108 | 10 |
+| Petit champignon | 28 → 34 | 5 → 6 |
+| Nécromancien | 110 → 140 | 15 → 14 |
+| Sorcier | 65 → 85 | 15 → 14 |
+
+Progression par monde : **+55 % de PV et +32 % de dégâts** (`enemy_hp_curve` / `enemy_dmg_curve`), puis
++30 % / +18 % par monde en NG+. Exemple, gobelin : 72 PV au monde 1, 190 au monde 4, 309 au monde 7 ; il tombe en 0,8 s
+puis 1,3 s avec l'équipement attendu.

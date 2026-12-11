@@ -69,7 +69,7 @@ static func environment(w: int) -> Environment:
 	env.background_color = d.sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = d.amb
-	env.ambient_light_energy = 0.62
+	env.ambient_light_energy = 0.95 if w == 4 or w == 6 else 0.62     # biomes très sombres : lisibilité
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = GameData.shaders_enabled
 	env.glow_intensity = 0.7

@@ -72,7 +72,8 @@ func k() -> float:
 
 ## Hauteur occupée par le panneau haut-gauche (pour placer l'objectif juste dessous).
 func panel_height() -> float:
-	return (26.0 if _next_layout() else 112.0) * k()
+	# (NEXT : la colonne passe SOUS la barre de boss quand il y en a une)
+	return ((26.0 if boss.is_empty() else 62.0) if _next_layout() else 112.0) * k()
 
 ## Mise en page propre au NEXT Mode : la vie descend en bas à gauche (orbe + barre biseautée), le haut
 ## de l'écran reste dégagé pour la perspective (le fond de la salle et le boss y sont). Écran étroit

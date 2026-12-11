@@ -182,3 +182,16 @@ d'ajuster précisément).
       boss/portes/télégraphes ; en NEXT : chiffres de dégâts de taille normale.
 - [ ] PB9 : lancer 10 parties (solo + coop) : jamais de monde vide.
 - [ ] Android : APK installé depuis le lien Wi-Fi ; le jeu se lance, commandes tactiles OK, HUD lisible.
+
+## Intervention majeure (2026-12-11) — à jouer
+Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention contraire.
+- [ ] Lancer 5 parties solo de suite, OG puis NEXT : jamais de carte vide, feu de camp visible au départ.
+- [ ] Coop, hôte en OG et client en NEXT (puis l'inverse) : mêmes portes, mêmes monstres, aucune porte invisible.
+- [ ] Battre le Roi Gobelin avec un équipement de début : viser environ une minute, sans ennui.
+- [ ] Passer un palier de phase : « INVULNÉRABLE » puis « VULNÉRABLE ! » au-dessus du boss, rugissement et onde.
+- [ ] Tuer un boss pendant son dialogue : le texte disparaît aussitôt, chez tous les joueurs.
+- [ ] Salle à effet : encart en haut, bord d'écran vert ou rouge, effet ressenti, plus rien en sortant.
+- [ ] Chaque biome : les zones de danger restent plus visibles que le sol.
+- [ ] Bombe posée en NEXT : cercle, explosion, secousse ; un mur fissuré cède.
+- [ ] Qualité 3D Basse : fluide, HUD toujours net.
+- [ ] Mode OG : strictement comme avant (hors équilibrage et effets de salle).

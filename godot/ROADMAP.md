@@ -1,6 +1,6 @@
 # The Curse of the Depths — Roadmap (Godot)
 
-Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12-10 : lot PB1-PB9, HUD, Android)
+Récap de ce qui est **fait**, ce qui **reste**, et les **idées bonus**. (MAJ 2026-12-11 : équilibrage, mondes, NEXT 3D, effets de salle)
 
 ## 📊 État réel (audit 2026-12-10, vérifié dans le code)
 Légende : ✅ terminé (implémenté + vérifié automatiquement) · 🟡 implémenté, **validation EN JEU
@@ -11,7 +11,7 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 |---|---|---|---|---|
 | Jeu OG solo (contenu, boss, forge, hub, sauvegardes) | ✅ | — | — | — |
 | P1 salle bloquée mondes 3+ | 🟡 | haute | jouer mondes 3-7 (nécromancien) | salle franchie sur plusieurs graines, solo + coop |
-| P2 PV/mécaniques boss (garde, désespoir) | 🟡 | très haute | duel des boss 6-7 en jeu | TTK ressenti OK, ouvertures lisibles |
+| P2 PV/mécaniques boss (refonte 2026-12-11, `BALANCE.md`) | 🟡 | très haute | duel des 7 boss en jeu | TTK ressenti OK, ouvertures lisibles |
 | P3 plafonds de stats (+ reliques plafonnées hors tirage) | 🟡 | haute | run complète équipée | aucune stat cassée, courbe exigeante |
 | P4 armes / P5 résistance monstres | 🟡 | moyenne | runs avec chaque arme | ni « one-shot », ni éponges |
 | Diversité attaques boss/ennemis | ✅ | — | — | patterns + signatures + IA (fente/ruée/anneau/invocation) déjà en place |
@@ -19,11 +19,37 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 | Coop robustesse #8 (déconnexions) | ✅ | — | essai optionnel 2 PC | testé réseau réel (`test_coop_drop`) |
 | #11 twist + écran de fin | 🟡 | moyenne | jouer un cycle NG+2 | ressenti validé |
 | Builds Win/Linux | ✅ | — | — | rebuild `c4c4885` vérifié |
-| **NEXT Mode 3D** | 🔨 Phase 0 | moyenne | voir section OG/NEXT | Phase 0 jouée et validée |
+| **NEXT Mode 3D** | 🟡 jouable de bout en bout, finition en cours | haute | voir « Intervention majeure » | run NEXT complète jouée, solo et coop |
 | **Android** | 🟡 APK debug produit | moyenne | installer et jouer sur téléphone | run jouée sur appareil réel |
 | Steam (succès, classements) | ⛔ | — | compte Steamworks + App ID | — |
 | Publication itch.io | ⛔ | — | identifiants butler (user) | — |
 | Mise en vente | ⛔ | — | confirmation des licences tierces (user) | — |
+
+## 🛡️ Intervention majeure (2026-12-10/11) : équilibrage, mondes, NEXT 3D, effets de salle
+✅ codé et vérifié automatiquement · 🟡 **reste à valider en jeu** · 🔨 partiel · ⬜ non commencé.
+Aucun point ci-dessous n'a été validé par une partie jouée.
+
+| Sujet | État | Reste à faire |
+|---|---|---|
+| Rééquilibrage général (joueur, monstres, coop) | 🟡 | jouer une run complète par classe ; valeurs et raisons : `BALANCE.md` |
+| PV des boss : 2 400 / 4 200 / 6 800 / 10 000 / 14 500 / 2×10 500 / 27 000 | 🟡 | chronométrer les sept duels |
+| Progression des monstres par monde (+55 % PV, +32 % dégâts par monde) | 🟡 | ressenti des mondes 4 à 7 |
+| Map vide au lancement (génération vérifiée, 3 essais, synchro coop de la difficulté) | 🟡 | lancer solo et coop plusieurs fois |
+| Dialogues de boss coupés à sa mort (solo, hôte, client) | 🟡 | tuer un boss pendant qu'il parle |
+| Effets de salle : 23 (positifs et négatifs), nom, description, durée, bord coloré, coop | 🟡 | vérifier qu'ils se remarquent en combat |
+| NEXT — 6 héros, 8 monstres, 7 boss modélisés et animés | 🟡 | juger les animations en combat |
+| NEXT — 7 biomes + campement, camp de départ, piliers, horizon | 🟡 | lisibilité de chaque biome |
+| NEXT — portes encadrées, seuils, chevrons, portail lumineux | 🟡 | coop avec un joueur en OG et un en NEXT |
+| NEXT — caméra (cadrage du duel, bornée à la salle, secousses) | 🟡 | confort en combat |
+| NEXT — HUD propre (orbe, barre, barres de vie 3D, flèches hors champ) | 🟡 | lisibilité en combat |
+| NEXT — qualité basse / moyenne / haute, repli 2D si la 3D échoue | 🟡 | essai sur un PC modeste et sur téléphone |
+| NEXT — modèles : formes assemblées par le code, sans sculpture ni texture peinte | 🔨 | de vrais modèles sculptés (CC0) élèveraient encore le rendu |
+| NEXT — animations propres à chaque attaque de boss | 🔨 | aujourd'hui une famille de gestes par boss, pas un geste par attaque |
+| NEXT — réaction du décor aux coups, pluie de débris, eau | ⬜ | |
+| NEXT — niveaux de détail (LOD) par distance | ⬜ | peu utile : salles petites, 60 i/s mesurées ici en 720p |
+
+Outils de contrôle visuel : `tools/shot_next_actors.gd` (planche des modèles), `tools/shot_next_rooms.gd`
+(salle / boss / départ / campement de chaque monde).
 
 ## 🐞 Lot « bugs + HUD + donjon + Android » (2026-12-10) — PB1 à PB9
 Tous **implémentés et vérifiés par tests** ; 🟡 = reste à valider EN JEU (voir `VALIDATION_CHECKLIST.md`).
@@ -49,7 +75,9 @@ croisées) » ; jouable aussi hôte seul.
 INDÉPENDANTE qui LIT la simulation 2D (mêmes règles, même réseau, mêmes sauvegardes). Aucun
 sprite OG n'est remplacé ; aucune conversion massive.
 
-**État réel au 2026-12-10** (avant : RIEN n'existait — aucun nœud 3D, aucun modèle) :
+> Historique. L’état actuel du NEXT est dans « Intervention majeure » plus haut.
+
+**État au 2026-12-10, Phase 0** (avant : RIEN n'existait — aucun nœud 3D, aucun modèle) :
 - ✅ **Sélection OG/NEXT** : Réglages › Vidéo › « Rendu » (`GameData.render_mode`, `settings.cfg`
   [video] render_mode ; clé absente = OG → réglages existants inchangés).
 - ✅ **Pont simulation → rendu** : `scripts/next/NextBridge.gd` — instantané neutre (joueurs,

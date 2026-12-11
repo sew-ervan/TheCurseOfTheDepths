@@ -378,8 +378,8 @@ static func _shadow(a) -> void:
 	a._style = "claw"
 	a._height = 4.4
 	a._hover = true
-	var night: Material = a._mat(Color(0.075, 0.05, 0.12), 0.85, 0.0, true, "cloth")
-	var night2 := a._mat(Color(0.14, 0.07, 0.22), 0.8, 0.0, true, "cloth") as StandardMaterial3D
+	var night: Material = a._mat(Color(0.19, 0.13, 0.29), 0.85, 0.0, true, "cloth")
+	var night2 := a._mat(Color(0.33, 0.17, 0.5), 0.8, 0.0, true, "cloth") as StandardMaterial3D
 	var claw: Material = a._mat(Color(0.5, 0.45, 0.58), 0.3, 0.3, false, "metal")
 	var glow: Material = a._emissive(Color(0.7, 0.2, 1.0), 2.6)
 	var black := StandardMaterial3D.new()
