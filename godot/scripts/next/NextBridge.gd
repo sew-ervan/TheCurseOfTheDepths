@@ -33,6 +33,7 @@ static func sample(world: Node) -> Dictionary:
 			"cls": int(p.get("player_class")),
 			"attacking": bool(p.get("is_attacking")), "dashing": bool(p.get("is_dashing")),
 			"downed": bool(p.get("is_downed")), "item_cd": float(p.get("_active_cd")), "weapon": int(p.get("weapon_type")),
+			"atk_n": int(p.get("attack_id")), "atk_len": float(p.get("_swing_len")), "shot_len": float(p.get("_shot_len")),
 			"can_dash": p.has_method("can_ever_dash") and p.can_ever_dash(),
 			"dash": 1.0 - clampf(float(p.get("_dash_cd")) / maxf(0.1, float(p.get("_dash_max_cd"))), 0.0, 1.0),
 			"aim": p.get("_attack_dir") if bool(p.get("is_attacking")) else Vector2.ZERO,
@@ -83,6 +84,7 @@ static func sample(world: Node) -> Dictionary:
 				"dir": pr.get("direction"), "friendly": bool(pr.get("from_player")),
 				"poison": bool(pr.get("is_poison")),
 				"arrow": bool(pr.get("arrow")), "crit": bool(pr.get("crit")),
+				"wpn": int(pr.get_meta("wpn", 0)),
 				"style": int(pr.get_meta("boss_style", -1)),
 			})
 	var now := Time.get_ticks_msec()

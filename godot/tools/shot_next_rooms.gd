@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captures du NEXT Mode en jeu (non headless). Aucune écriture disque hors PNG (bac à sable dev).
-##   Godot --path . --resolution 1280x720 --script tools/shot_next_rooms.gd -- <dossier> <monde 0-6> <boss|salle|depart|hub>
+##   Godot --path . --resolution 1280x720 --script tools/shot_next_rooms.gd -- <dossier> <monde 0-6> <boss|salle|depart|hub> [arme 1-4]
 func _initialize() -> void:
 	await process_frame
 	var a := OS.get_cmdline_user_args()
@@ -32,6 +32,16 @@ func _initialize() -> void:
 	while Time.get_ticks_msec() - t0 < (6500 if mode == "boss" else 2500):
 		await process_frame
 		n += 1
+	if a.size() > 3:          # arme trouvée (1-4) : tirs en vol + sélecteur d'armes
+		var p = w._player
+		for q in [1, 2, 3, 4]:
+			p.set_weapon_type(q)
+		p.equip_weapon(int(a[3]))
+		var e0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - e0 < 1500:
+			p._invincible_t = 1.0
+			p.shoot(p.global_position + Vector2(300, -60))
+			await process_frame
 	var stage = null
 	for c in main.get_children():
 		if c.get_script() != null and str(c.get_script().resource_path).ends_with("NextStage.gd"):

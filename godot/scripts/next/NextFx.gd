@@ -154,12 +154,27 @@ static func ring(parent: Node, pos: Vector3, col: Color, radius: float, life: fl
 	tw.chain().tween_callback(mi.queue_free)
 
 ## Arc de coupe : secteur de 130° devant le personnage, balayé puis effacé.
-static func slash(parent: Node, pos: Vector3, yaw: float, col: Color, radius: float, mirror := false) -> void:
+## Arc de lame : le fil court le long de l'arc (UV.x) et laisse une traîne qui s'éteint.
+const SLASH_CODE := "shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float p = 0.0;
+void fragment() {
+	float d = p * 1.9 - UV.x;
+	float a = smoothstep(0.0, 0.06, d) * (1.0 - smoothstep(0.12, 0.9, d));
+	float e = smoothstep(0.0, 0.7, UV.y) * (1.0 - smoothstep(0.94, 1.0, UV.y));
+	float edge = smoothstep(0.72, 0.94, UV.y) * (1.0 - smoothstep(0.0, 0.5, d));
+	ALBEDO = mix(tint.rgb, vec3(1.0), edge * 0.75);
+	ALPHA = a * e * 0.85;
+}"
+static var _slash_shader: Shader = null
+
+static func slash(parent: Node, pos: Vector3, yaw: float, col: Color, radius: float, mirror := false, tilt := 0.35) -> void:
 	if not _room_left(parent):
 		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 14
+	var n := 18
 	for i in n:
 		var f0 := float(i) / n
 		var f1 := float(i + 1) / n
@@ -170,22 +185,27 @@ static func slash(parent: Node, pos: Vector3, yaw: float, col: Color, radius: fl
 			a1 = -a1
 		var p0o := Vector3(sin(a0), 0, cos(a0)) * radius
 		var p1o := Vector3(sin(a1), 0, cos(a1)) * radius
-		for q in [[p0o * 0.62, f0 * 0.2], [p0o, f0], [p1o, f1], [p0o * 0.62, f0 * 0.2], [p1o, f1], [p1o * 0.62, f1 * 0.2]]:
-			st.set_color(Color(1, 1, 1, q[1]))
+		var i0 := lerpf(0.82, 0.5, sin(f0 * PI))      # lame effilée aux deux bouts
+		var i1 := lerpf(0.82, 0.5, sin(f1 * PI))
+		for q in [[p0o * i0, f0, 0.0], [p0o, f0, 1.0], [p1o, f1, 1.0], [p0o * i0, f0, 0.0], [p1o, f1, 1.0], [p1o * i1, f1, 0.0]]:
+			st.set_uv(Vector2(q[1], q[2]))
 			st.add_vertex(q[0])
 	var mi := MeshInstance3D.new()
 	mi.add_to_group("next_fx")
 	mi.mesh = st.commit()
-	var m := glow(col, 0.9)
-	m.vertex_color_use_as_albedo = true
+	if _slash_shader == null:
+		_slash_shader = Shader.new()
+		_slash_shader.code = SLASH_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _slash_shader
+	m.set_shader_parameter("tint", col)
 	mi.material_override = m
 	mi.position = pos
-	mi.rotation = Vector3(0.12, yaw, 0.35 if mirror else -0.35)
-	mi.scale = Vector3.ONE * 0.8
+	mi.rotation = Vector3(0.12, yaw, tilt if mirror else -tilt)
 	parent.add_child(mi)
 	var tw := mi.create_tween().set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3.ONE * 1.1, 0.18)
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.2)
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.08, 0.34)
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(mi.queue_free)
 
 ## Éclair lumineux ponctuel (explosions, mort de boss) — désactivé en qualité basse.

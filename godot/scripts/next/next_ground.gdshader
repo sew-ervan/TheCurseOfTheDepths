@@ -10,6 +10,7 @@ uniform float glow = 0.0;
 uniform float relief = 0.05;
 uniform float scale = 1.0;
 uniform bool cheap = false;
+uniform bool carved = false;     // pans sculptés : les joints sont dans le volume, pas dans la peinture
 // Ondes de choc et pas : xy = position (x, z), z = âge (s), w = force.
 uniform vec4 waves[6];
 uniform float wet = 0.0;         // part de flaques (sol seulement)
@@ -80,6 +81,7 @@ void fragment() {
 	vec3 col;
 	if (style == 0 || style == 3) {
 		vec2 c = style == 0 && !wall ? cells(p * 0.75 + n * 0.25) : slabs(p + n * 0.05, wall ? vec2(1.1, 0.5) : vec2(1.5, 1.1));
+		if (carved) c = vec2(1.0, n);
 		joint = smoothstep(0.02, 0.09, c.x);
 		id = c.y;
 		h = joint * 0.7 + n * 0.5;
@@ -91,6 +93,7 @@ void fragment() {
 		}
 	} else if (style == 1) {
 		vec2 c = slabs(p, wall ? vec2(0.9, 0.9) : vec2(2.0, 2.0));
+		if (carved) c = vec2(1.0, n);
 		joint = smoothstep(0.02, 0.06, c.x);
 		id = c.y;
 		float ice = smoothstep(0.48, 0.66, noise(p * 0.5 + 11.0) * 0.8 + n * 0.25);
@@ -123,6 +126,7 @@ void fragment() {
 		metal = 0.2;
 	} else if (style == 5) {
 		vec2 c = slabs(p, wall ? vec2(1.6, 0.8) : vec2(2.0, 2.0));
+		if (carved) c = vec2(1.0, n);
 		float chk = mod(floor(p.x * 0.5) + floor(p.y * 0.5), 2.0);
 		float v = abs(sin(p.x * 1.3 + p.y * 0.7 + fbm(p * 1.1) * 7.0));
 		joint = smoothstep(0.03, 0.05, c.x);
@@ -171,7 +175,7 @@ void fragment() {
 		NORMAL = normalize(abs(det) * NORMAL - g);
 	}
 	float base_ao = wall ? mix(0.55, 1.0, smoothstep(0.0, 0.9, wp.y)) : 1.0;   // pied de mur plus sombre
-	ALBEDO = col * base_ao;
+	ALBEDO = col * base_ao * COLOR.rgb;      // COLOR : peinture des pans sculptés (blanc sinon)
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	EMISSION = col_glow.rgb * vein * glow * (wall ? 1.0 : 0.4);   // sol : discret (les zones de danger priment)

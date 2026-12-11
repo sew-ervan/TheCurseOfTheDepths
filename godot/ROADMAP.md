@@ -45,6 +45,9 @@ Aucun point ci-dessous n'a été validé par une partie jouée.
 | NEXT — qualité basse / moyenne / haute, repli 2D si la 3D échoue | 🟡 | essai sur un PC modeste et sur téléphone |
 | NEXT — modèles sculptés et peints (héros, monstres, boss) | 🟡 | sculptés par un outil maison (`tools/next_sculpt/`, œuvre originale) : formes fondues, plis, éclats de roche, creux ombrés. Style stylisé : pas le niveau d'un sculpteur professionnel |
 | NEXT — un geste propre à chaque attaque de boss | 🟡 | `scripts/next/NextBossMoves.gd` ; annoncé aux clients coop (vérifié à 2 processus) ; lisibilité à juger en combat |
+| NEXT — attaques des héros refaites, rythme ralenti | 🟡 | `scripts/next/NextHeroMoves.gd` : enchaînement de 3 coups par style, geste de tir par arme, UN geste par vrai coup (avant : plusieurs par coup). En NEXT seulement, coups ×1,5 plus longs (Assassin ×1,8, tirs ×1,4) à dégâts par seconde égaux. Les gros coups peuvent davantage toucher le plafond par coup des boss : à surveiller |
+| Armes : un modèle 3D et un tir par arme, choix en pleine run | 🟡 | tromblon, sceptre laser, boomerang, perceur en main gauche ; touche C, molette, 1 à 5, clic du stick droit, bouton tactile, inventaire ; gardées dans la sauvegarde. En solo seulement : le coop n'a jamais distribué d'armes |
+| NEXT — décors sculptés | 🟡 | murs propres à chaque monde, piliers, portes, caisses, rochers, campement ; formes simples en Qualité 3D Basse |
 | NEXT — réaction du décor, débris, flaques, lave, eau | 🟡 | caisses brisées, piliers qui s'effritent, gravats du mur, sol brûlé, flaques ridées (grottes, ruines, camp) |
 | NEXT — niveaux de détail par distance | 🟡 | modèles simplifiés automatiquement, petit décor masqué au loin selon la Qualité 3D |
 

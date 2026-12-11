@@ -1,6 +1,6 @@
 extends SceneTree
 ## Planche-contact des modèles NEXT (non headless) :
-##   Godot --path . --resolution 1280x720 --script tools/shot_next_actors.gd -- <sortie.png> heroes|foes|bosses [instant 0..1 | geste instant]
+##   Godot --path . --resolution 1280x720 --script tools/shot_next_actors.gd -- <sortie.png> heroes|armes|foes|bosses [instant 0..1 | geste instant | coup instant | tir instant]
 func _initialize() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
@@ -39,10 +39,10 @@ func _initialize() -> void:
 	var A = load("res://scripts/next/NextActor.gd")
 	var n := 7 if mode == "bosses" else (8 if mode == "foes" else 6)
 	var gap := 4.6 if mode == "bosses" else 2.0
-	var cols := 4 if mode != "heroes" else 3
+	var cols := 4 if not mode in ["heroes", "armes"] else 3
 	var list := []
 	for i in n:
-		var e := {"kind": {"bosses": "boss", "foes": "enemy", "heroes": "player"}[mode], "key": str(i), "world": i, "type": i, "cls": i,
+		var e := {"kind": {"bosses": "boss", "foes": "enemy", "heroes": "player", "armes": "player"}[mode], "key": str(i), "world": i, "type": i, "cls": i, "weapon": (i % 5) if mode == "armes" else 0,
 			"hp": 1.0, "hpv": 100, "pos": Vector2((i % cols - (cols - 1) / 2.0) * gap, (i / cols) * gap * 1.05) * 64.0, "look": Vector2(0.25, 1)}
 		var a = A.create(e)
 		root.add_child(a)
@@ -50,12 +50,17 @@ func _initialize() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 40
 	root.add_child(cam)
-	cam.position = Vector3(0, gap * 1.9, gap * 3.4) if mode != "heroes" else Vector3(0, 4.2, 6.6)
+	cam.position = Vector3(0, gap * 1.9, gap * 3.4) if not mode in ["heroes", "armes"] else Vector3(0, 4.2, 6.6)
 	cam.look_at(Vector3(0, gap * 0.22, gap * 0.45))
 	cam.current = true
 	for f in 40:
 		for q in list:
-			if args.size() > 3 and f > 25:             # geste de boss : <attaque> <instant>
+			if mode in ["heroes", "armes"] and args.size() > 3 and f > 25:     # coup (0-2) ou « tir » <instant>
+				if f == 26:
+					q[0].hero_act(q[0].HeroMoves.shot(q[0]._style, q[0]._wpn) if args[2] == "tir" else q[0].HeroMoves.melee(q[0]._style, int(args[2])), 1.0)
+				q[0]._act_t = float(args[3])
+				q[0]._act_hit = f > 38
+			elif args.size() > 3 and f > 25:             # geste de boss : <attaque> <instant>
 				q[1]["act"] = args[2]
 				q[1]["act_n"] = 1
 				q[0]._act_n = 1

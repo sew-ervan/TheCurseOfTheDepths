@@ -28,6 +28,32 @@ var _relic_regen_t := 0.0            # relique « Ankh Régénérant » : régé
 enum Weapon { BASIC, SHOTGUN, LASER, BOOMERANG, PIERCER }
 enum ActiveItem { NONE, MEDKIT, SHIELD, OVERDRIVE, BLINK }
 var weapon_type: int = Weapon.BASIC
+var weapons: Array = []          # armes trouvées pendant la run (on en change librement) ; 0 = arme de classe
+var _class_ranged := false       # la classe tire sans arme trouvée (Mage, Rôdeur)
+# Rythme en NEXT : coups plus lents mais plus forts, à dégâts par seconde ÉGAUX (la 3D doit laisser
+# voir le geste). En OG : 1.0 partout, rien ne change.
+const PACE_MELEE := 1.5
+const PACE_ASSASSIN := 1.8
+const PACE_SHOT := 1.4
+var _swing_len := 0.4            # durée du coup / tir en cours (lue par l'animation 3D)
+var _shot_len := 0.5
+var _parry_pad := 0.0            # allongement du coup dû au rythme NEXT : n'allonge PAS la parade
+var _leech_acc := 0.0
+
+func _pace(melee: bool) -> float:
+	if not GameData.next_active:
+		return 1.0
+	if not melee:
+		return PACE_SHOT
+	return PACE_ASSASSIN if player_class == GameData.PlayerClass.ASSASSIN else PACE_MELEE
+
+## Soins « à chaque attaque » : proportionnels au rythme, pour rendre autant de PV par seconde.
+func _leech_heal(amount: float) -> void:
+	_leech_acc += amount
+	var n := int(_leech_acc + 0.001)
+	if n > 0:
+		_leech_acc -= n
+		heal(n)
 var active_item: int = ActiveItem.NONE
 var relics: Array = []           # reliques passives cumulées (effets appliqués à la prise)
 var _active_cd := 0.0
@@ -250,6 +276,10 @@ func _apply_unlocks() -> void:
 		var l := GameData.carried_loadout
 		for r in l.get("relics", []):
 			grant_relic(r, true)   # déjà obtenue : effet rejoué, pas recomptée
+		for w in l.get("weapons", []):
+			if int(w) > 0:
+				set_weapon_type(int(w))
+		equip_weapon(0)
 		if int(l.get("weapon", 0)) != 0:
 			set_weapon_type(int(l.get("weapon", 0)))
 		if int(l.get("item", 0)) != 0:
@@ -312,6 +342,7 @@ func _apply_class_stats() -> void:
 			# Tank sacré : résistant + régén légère, lent, dégâts moyens (plus increvable).
 			max_health = 170; damage = 21.0; speed = 172.0; max_armor = 14; crit_chance = 8
 			has_ranged = false
+	_class_ranged = has_ranged
 	_class_damage = damage        # référence de la courbe de dégâts (GameData.soft_damage)
 	# Bonus permanents du forgeron (méta-progression) + déblocage crit. En coop, ils sont PROPRES
 	# à chaque joueur : on lit les modificateurs TRANSMIS par le pair (via NetManager.peers),
@@ -540,6 +571,16 @@ func _physics_process(delta: float) -> void:
 		shoot(target)
 	if Input.is_action_just_pressed("active_item"):
 		use_active_item()
+	if not weapons.is_empty():           # plusieurs armes : changement à la volée
+		if Input.is_action_just_pressed("weapon_next"):
+			cycle_weapon(1)
+		elif Input.is_action_just_pressed("weapon_prev"):
+			cycle_weapon(-1)
+		else:
+			var wl := weapon_list()
+			for i in mini(5, wl.size()):
+				if Input.is_action_just_pressed("weapon_%d" % (i + 1)):
+					choose_weapon(wl[i])
 
 	# Dégâts au contact des ennemis (coop) : chaque joueur les subit chez lui
 	# (santé propriétaire-autoritaire ; positions des ennemis synchronisées).
@@ -710,20 +751,24 @@ func attack(target: Vector2) -> void:
 	# Rage (Berserker) via class_atk_mult ; crit normal sinon.
 	var shadow: bool = consume_shadow_strike()
 	swing_crit = shadow or roll_crit()
+	var pace := _pace(true)
 	var smult: float = GameData.SHADOW_MULT if shadow else (GameData.CRIT_MULT if swing_crit else 1.0)
 	smult *= class_atk_mult()
 	# Maîtrise/rune d'arme (forgeron) : multiplicateur de dégâts propre au type d'arme.
-	swing_dmg = int(eff_damage() * smult * GameData.weapon_dmg_mult(weapon_type))
+	swing_dmg = int(eff_damage() * smult * pace * GameData.weapon_dmg_mult(weapon_type))
 	# Identité sonore par classe (mêlée lourde / taillade vive) + proc « Frappe de l'ombre ».
 	GameData.play_sfx(_melee_sfx())
 	if shadow:
 		GameData.play_sfx("sfx_shadow", -3.0)
 	if "lifesteal" in relics:            # Amulette Vampirique : soin à chaque coup
-		heal(2)
+		_leech_heal(2.0 * pace)
 	if GameData.weapon_leech(weapon_type) > 0:   # Rune Vampirique : soin par attaque
-		heal(GameData.weapon_leech(weapon_type))
+		_leech_heal(GameData.weapon_leech(weapon_type) * pace)
 	var spd := 0.2 if player_class == GameData.PlayerClass.ASSASSIN else 0.4
 	spd *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd")   # forge + effet de salle
+	_parry_pad = spd * (pace - 1.0)
+	spd *= pace
+	_swing_len = spd
 	_attack_t = spd
 	var dir := (target - global_position).normalized()
 	_attack_dir = dir
@@ -766,11 +811,12 @@ func shoot(target: Vector2) -> void:
 	var dir := (target - global_position).normalized()
 	_muzzle_flash(dir)                    # éclat de départ au canon (feel du tir)
 	GameData.play_sfx(_shoot_sfx(), -4.0) # identité sonore du tir par classe
+	var pace := _pace(false)
 	if GameData.weapon_leech(weapon_type) > 0:   # Rune Vampirique : soin par salve
-		heal(GameData.weapon_leech(weapon_type))
+		_leech_heal(GameData.weapon_leech(weapon_type) * pace)
 	# Maîtrise/rune d'arme (forgeron) : multiplicateur de dégâts propre au type d'arme.
 	var native: bool = player_class == GameData.PlayerClass.MAGE or player_class == GameData.PlayerClass.RANGER
-	var dmg := int(eff_damage() * (1.3 if _overdrive_t > 0.0 else 1.0) * (1.0 if native else GameData.FOUND_WEAPON_MULT) * class_atk_mult() * GameData.weapon_dmg_mult(weapon_type))
+	var dmg := int(pace * eff_damage() * (1.3 if _overdrive_t > 0.0 else 1.0) * (1.0 if native else GameData.FOUND_WEAPON_MULT) * class_atk_mult() * GameData.weapon_dmg_mult(weapon_type))
 	_shot_crit = roll_crit()
 	# Passif MAGE « Canalisation » : chaque 4e projectile est un critique garanti (rythme).
 	if player_class == GameData.PlayerClass.MAGE:
@@ -799,7 +845,8 @@ func shoot(target: Vector2) -> void:
 		cooldown = 0.35
 		if _overdrive_t > 0.0:
 			cooldown *= 0.65
-		cooldown *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd")
+		cooldown *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd") * pace
+		_shot_len = cooldown
 		_shoot_t = cooldown
 		return
 	match weapon_type:
@@ -826,7 +873,8 @@ func shoot(target: Vector2) -> void:
 			_spawn_proj(dir, 400.0, dmg)
 	if _overdrive_t > 0.0:
 		cooldown *= 0.65
-	cooldown *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd")
+	cooldown *= GameData.weapon_cooldown_mult(weapon_type) * GameData.rfx.mul("cd") * pace
+	_shot_len = cooldown
 	_shoot_t = cooldown
 
 ## En solo : spawn local. En coop : demande à l'hôte de spawner (host-autoritaire).
@@ -845,14 +893,42 @@ func _spawn_proj(dir: Vector2, spd: float, dmg: int, bounces: int = 0, piercing 
 	proj.piercing = piercing
 	proj.arrow = arrow
 	proj.crit = _shot_crit
+	proj.set_meta("wpn", weapon_type)     # apparence du tir (jamais lu par la simulation)
 	if projectile_parent:
 		projectile_parent.add_child(proj)
 	else:
 		get_parent().add_child(proj)
 
+## Obtient une arme (coffre, marchand…) et l'équipe. Les armes déjà trouvées restent disponibles.
 func set_weapon_type(t: int) -> void:
+	if t > 0 and not t in weapons:
+		weapons.append(t)
+	equip_weapon(t)
+
+## Équipe une arme POSSÉDÉE (0 = arme de classe). Renvoie faux si elle n'a pas été trouvée.
+func equip_weapon(t: int) -> bool:
+	if t != 0 and not t in weapons:
+		return false
 	weapon_type = t
-	has_ranged = true
+	has_ranged = t > 0 or _class_ranged
+	return true
+
+## Armes disponibles, dans l'ordre : arme de classe puis armes trouvées.
+func weapon_list() -> Array:
+	return [0] + weapons
+
+## Arme suivante / précédente (touche, molette, manette, tactile).
+func cycle_weapon(step: int) -> void:
+	var l := weapon_list()
+	if l.size() < 2:
+		return
+	choose_weapon(l[posmod(l.find(weapon_type) + step, l.size())])
+
+func choose_weapon(t: int) -> void:
+	if t == weapon_type or is_dead or is_downed or not equip_weapon(t):
+		return
+	GameData.play_ui()
+	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -60), GameData.weapon_label(t), Color(1.0, 0.88, 0.5), 26)
 
 func set_active_item(t: int) -> void:
 	active_item = t
@@ -1020,7 +1096,7 @@ func _update_shake(delta: float) -> void:
 func take_damage(dmg: int, knockback: Vector2) -> void:
 	if is_invincible() or is_downed or is_dead:   # un joueur mort/à terre ne subit plus rien
 		return
-	if is_attacking and _attack_t > 0.2:  # parry en plein swing
+	if is_attacking and _attack_t > 0.2 + _parry_pad:  # parry en plein swing
 		GameData.play_sfx("sfx_shield", -6.0)   # cliquetis de parade
 		return
 	if _shield_t > 0.0:                    # bouclier : encaisse un coup

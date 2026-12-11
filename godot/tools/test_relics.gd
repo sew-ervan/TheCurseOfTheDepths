@@ -53,6 +53,7 @@ func _initialize() -> void:
 	get_root().add_child(par)
 	p.projectile_parent = par
 	p.player_class = gd.PlayerClass.MAGE
+	p._class_ranged = true
 	p.has_ranged = true
 	p.set_weapon_type(0)              # BASIC
 	p.crit_chance = 0

@@ -26,6 +26,7 @@ const TEX_ENEMY := preload("res://assets/textures/enemy_proj.png")
 const FLIGHT_FRAMES := [0, 1, 2, 3, 4]
 var _anim_t := 0.0
 var _fi := 0
+var _no_spin := false            # trait orienté (laser, perceur) : ne tournoie pas
 var _base_scale := Vector2.ONE   # échelle de repos de l'orbe (pour la pulsation)
 
 func setup(pos: Vector2, dir: Vector2, spd: float, dmg: int, player_owned: bool) -> void:
@@ -68,6 +69,25 @@ func _ready() -> void:
 				spr.texture = GameData.enemy_bolt_texture()
 				spr.scale = Vector2(0.62, 0.62)
 				spr.modulate = Color(0.55, 1.0, 0.45) if is_poison else Color(1.0, 0.42, 0.34)
+			match int(get_meta("wpn", 0)) if from_player else 0:
+				1:   # tromblon : grenaille incandescente
+					spr.scale = Vector2(0.34, 0.34)
+					if not crit:
+						spr.modulate = Color(1.0, 0.6, 0.25)
+				2:   # sceptre laser : trait fin
+					spr.scale = Vector2(1.5, 0.2)
+					if not crit:
+						spr.modulate = Color(1.0, 0.25, 0.35)
+					_no_spin = true
+				3:   # boomerang
+					spr.scale = Vector2(0.95, 0.4)
+					if not crit:
+						spr.modulate = Color(0.95, 0.75, 0.4)
+				4:   # perceur : lance d'énergie
+					spr.scale = Vector2(1.25, 0.36)
+					if not crit:
+						spr.modulate = Color(0.35, 1.0, 0.8)
+					_no_spin = true
 			_base_scale = spr.scale
 			_spawn_trail(spr.modulate)
 	rotation = direction.angle()
@@ -83,7 +103,8 @@ func _process(delta: float) -> void:
 	if spr == null:
 		return
 	_anim_t += delta
-	spr.rotation += delta * 6.0
+	if not _no_spin:
+		spr.rotation += delta * 6.0
 	var pulse := 1.0 + sin(_anim_t * 11.0) * 0.12
 	spr.scale = _base_scale * pulse
 

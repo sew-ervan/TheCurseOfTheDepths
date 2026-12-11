@@ -133,6 +133,7 @@ static func man(a, o: Dictionary) -> Dictionary:
 			a._arm_r = sh
 			out["hand_r"] = hand
 	a._weapon = out.hand_r
+	a._hand_l = out.hand_l
 	var back: Node3D = a._pivot(torso, Vector3(0, 0.48, -0.2 * w) * s)
 	out["back"] = back
 	return out
@@ -297,8 +298,13 @@ static func bake(a) -> void:
 		for m in groups:
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var mixed: bool = groups[m].any(func(c): return c.mesh is ArrayMesh) and groups[m].any(func(c): return not (c.mesh is ArrayMesh))
 			for c in groups[m]:
-				st.append_from(c.mesh, 0, c.transform)
+				var src: Mesh = _whitened(c.mesh) if mixed else c.mesh
+				if c.mesh is ArrayMesh and voxel <= 0.0:
+					st.append_from(_placed(src, c.transform), 0, Transform3D.IDENTITY)
+				else:
+					st.append_from(src, 0, c.transform)
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, m)
 		for m in groups:
@@ -309,3 +315,132 @@ static func bake(a) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = am
 		n.add_child(mi)
+
+# ------------------------------------------------------------------ décors sculptés
+const ARCH := [Vector2(1, 1), Vector2(1, 0.35), Vector2(1, 0.12), Vector2(0.28, 0.28), Vector2(0.32, 0.1), Vector2(0.1, 0.1)]
+
+## Version SCULPTÉE d'une forme de décor (tools/next_sculpt, gabarits « d: ») : [maillage, base à
+## appliquer avant la rotation], ou [] s'il faut garder la forme simple (qualité basse, pas de gabarit).
+static func deco(mesh: Mesh, m: Material, salt: int) -> Array:
+	if quality() <= 0 or m == null or dump_to != null:
+		return []
+	var kind: String = m.get_meta("grain", "")
+	var s := mesh.get_aabb().size
+	var big := maxf(s.x, maxf(s.y, s.z))
+	var end := "%d:%s" % [posmod(salt, 2), "h" if big > 0.7 and quality() >= 2 else "l"]
+	var name := ""
+	var b := Basis.from_scale(s)
+	if mesh is BoxMesh and kind != "":
+		var ax := [0, 1, 2]          # axes du plus long au plus court
+		ax.sort_custom(func(p, q): return s[p] > s[q])
+		if s[ax[2]] < 0.02 or kind == "skin" or (s[ax[2]] < 0.13 and s[ax[0]] < 1.0 and s[ax[1]] > 0.4):     # tôle, cerclage : franc
+			return []
+		var ra := Vector2(s[ax[1]], s[ax[2]]) / s[ax[0]]
+		var best := 0
+		var bd := INF
+		for i in ARCH.size():
+			var d := absf(log(ra.x / ARCH[i].x)) + absf(log(ra.y / ARCH[i].y))
+			if d < bd:
+				bd = d
+				best = i
+		# Cube ou presque : garder la verticale du monde (planches debout).
+		if best == 0:
+			ax = [1, 0, 2]
+		var cols := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		for q in [[0, ax[1]], [1, ax[0]], [2, ax[2]]]:
+			var v := Vector3.ZERO
+			v[q[1]] = s[q[1]]
+			cols[q[0]] = v
+		b = Basis(cols[0], cols[1], cols[2])
+		if b.determinant() < 0.0:
+			b.z = -b.z
+		name = "box:%s:%d:%s" % [kind, best, end]
+	elif mesh is CylinderMesh:
+		var rt: float = mesh.top_radius
+		var rb: float = mesh.bottom_radius
+		var t := minf(rt, rb) / maxf(0.001, maxf(rt, rb))
+		var slim := s.y / maxf(0.001, s.x) > 1.2
+		if t < 0.35 and (kind == "" or kind == "metal"):
+			if mesh.radial_segments <= 5:
+				name = "crystal:%d" % posmod(salt, 2)
+		elif t < 0.35 and kind == "cloth" and mesh.radial_segments > 5:
+			name = "fir:" + end
+		elif t < 0.35 and kind in ["stone", "wood"]:
+			name = "stal:" + end
+		elif kind == "stone":
+			name = ("col:" if slim else "drum:") + end
+		elif kind == "wood" and slim:
+			name = "log:" + end
+		if name != "" and rt > rb:
+			b = Basis(Vector3.RIGHT, PI) * b
+	elif mesh is SphereMesh:
+		if kind == "stone":
+			name = "rock:" + end
+		elif kind == "cloth":
+			name = "bush:" + end
+	elif mesh is PrismMesh and kind == "cloth":
+		name = "tent:" + end
+	if name == "":
+		return []
+	var out = _sculpted().get("d:" + name)
+	return [] if out == null else [out, b]
+
+## Mur sculpté : pans de ~2,4 m alignés le long d'une boîte (`size`, centrée en `pos`). Renvoie faux
+## si la bibliothèque n'est pas disponible (l'appelant garde alors la boîte simple).
+static func wall(parent: Node3D, w: int, size: Vector3, pos: Vector3, m: Material, side: String) -> bool:
+	if quality() <= 0:
+		return false
+	var low := size.y < 1.0
+	var along_x := side in ["north", "south"]
+	var span := size.x if along_x else size.z
+	var depth := size.z if along_x else size.x
+	var n := maxi(1, roundi(span / 2.4))
+	var yaw := 0.0 if along_x else (PI * 0.5 if side == "west" else -PI * 0.5)
+	var nv := 2 if low else 3
+	var lots := {}
+	for i in n:
+		var va := posmod(hash([i, side, w]), nv)
+		lots.get_or_add(va, []).append(-span * 0.5 + span * (i + 0.5) / n)
+	var style := w if w < 7 else 3
+	for va in lots:
+		var mesh = _sculpted().get("d:wall:%d:%s:%d:%s" % [style, "b" if low else "t", va, "h" if quality() >= 2 else "l"])
+		if mesh == null:
+			return false
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = lots[va].size()
+		var b := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(span / n + 0.02, size.y, depth))
+		for i in lots[va].size():
+			var o: float = lots[va][i]
+			mm.set_instance_transform(i, Transform3D(b, pos + (Vector3(o, 0, 0) if along_x else Vector3(0, 0, o))))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = m
+		parent.add_child(mi)
+	return true
+
+## Gabarit étiré et posé. SurfaceTool.append_from applique aux normales la même échelle qu'aux
+## sommets : sur une forme étirée (linteau, dalle) elles basculaient, d'où des taches noires. Il faut
+## la transposée inverse.
+static func _placed(m: Mesh, t: Transform3D) -> Mesh:
+	var arr := m.surface_get_arrays(0)
+	arr[Mesh.ARRAY_VERTEX] = t * (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	arr[Mesh.ARRAY_NORMAL] = Transform3D(t.basis.inverse().transposed(), Vector3.ZERO) * (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+## Maillage muni de couleurs de sommet (blanc) : un gabarit peint et une forme simple peuvent alors
+## être fusionnés dans la même surface sans noircir la seconde.
+static func _whitened(m: Mesh) -> Mesh:
+	var arr := m.surface_get_arrays(0)
+	if arr[Mesh.ARRAY_COLOR] != null and (arr[Mesh.ARRAY_COLOR] as PackedColorArray).size() > 0:
+		return m
+	var c := PackedColorArray()
+	c.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	c.fill(Color.WHITE)
+	arr[Mesh.ARRAY_COLOR] = c
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out

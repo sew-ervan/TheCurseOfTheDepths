@@ -375,7 +375,7 @@ var boss_no_hit: bool = false       # vrai tant que le joueur n'a pas été touc
 var key_binds: Dictionary = {}
 # Remap manette : action -> index de bouton JOY_BUTTON_* (remplace le défaut pour ces actions).
 var joy_binds: Dictionary = {}
-const REBINDABLE := ["move_up", "move_down", "move_left", "move_right", "dash", "interact", "active_item"]
+const REBINDABLE := ["move_up", "move_down", "move_left", "move_right", "dash", "interact", "active_item", "weapon_next"]
 
 # Graine RNG de la partie (runs variés mais reproductibles).
 var run_seed: int = 0
@@ -413,8 +413,15 @@ func loadout_from_run(d: Dictionary) -> Dictionary:
 	for r in raw:
 		if r is String and r in RELICS and rel.size() < 64:
 			rel.append(r)
+	var wps: Array = []          # armes possédées (absent des sauvegardes antérieures : liste vide)
+	var rw = d.get("player_weapons", [])
+	if rw is Array:
+		for x in rw:
+			if (x is int or x is float) and int(x) >= 1 and int(x) < WEAPON_IDS.size() and not int(x) in wps:
+				wps.append(int(x))
 	return {
 		"relics": rel,
+		"weapons": wps,
 		"bombs": clampi(int(d.get("player_bombs", 0)), 0, 99),
 		"weapon": clampi(int(d.get("player_weapon", 0)), 0, WEAPON_IDS.size() - 1),
 		"item": clampi(int(d.get("player_item", 0)), 0, 4),   # Player.ActiveItem : NONE..BLINK
@@ -3211,6 +3218,11 @@ const STRINGS := {
 	"room_cleared_toast": {"fr": "Salle nettoyée !", "en": "Room cleared!"},
 	"inventory_title": {"fr": "INVENTAIRE", "en": "INVENTORY"},
 	"inv_class": {"fr": "Classe", "en": "Class"},
+	"weapon_next": {"fr": "Changer d'arme", "en": "Switch weapon"},
+	"weapon_hint": {"fr": "%s : changer d'arme", "en": "%s: switch weapon"},
+	"weapon_owned": {"fr": "possédée — équiper", "en": "owned — equip"},
+	"weapon_pick": {"fr": "Choisir l'arme", "en": "Choose weapon"},
+	"touch_btn_weapon_next": {"fr": "Arme", "en": "Weapon"},
 	"inv_weapon": {"fr": "Arme", "en": "Weapon"},
 	"inv_item": {"fr": "Objet actif", "en": "Active item"},
 	"inv_relics": {"fr": "Reliques", "en": "Relics"},
@@ -3698,7 +3710,32 @@ func build_inventory_panel(player: Node, on_close: Callable) -> CanvasLayer:
 	var wpn := weapon_name(player.weapon_type)
 	if wpn == "":
 		wpn = L("inv_basic")
-	right.add_child(_inv_line("%s : %s" % [L("inv_weapon"), wpn], Color(0.9, 0.9, 0.95)))
+	var wline := _inv_line("%s : %s" % [L("inv_weapon"), wpn], Color(0.9, 0.9, 0.95))
+	right.add_child(wline)
+	# Plusieurs armes : un bouton par arme possédée, on équipe d'un clic.
+	if player.has_method("weapon_list") and player.weapon_list().size() > 1:
+		right.add_child(_inv_line(L("weapon_pick") + " :", Color(0.82, 0.7, 0.4)))
+		var wf := HFlowContainer.new()
+		wf.add_theme_constant_override("h_separation", fs(6))
+		wf.add_theme_constant_override("v_separation", fs(6))
+		wf.custom_minimum_size = Vector2(fs(300), 0)
+		var grp := ButtonGroup.new()
+		for w in player.weapon_list():
+			var wb := Button.new()
+			wb.text = weapon_label(w)
+			wb.tooltip_text = weapon_desc(w)
+			wb.toggle_mode = true
+			wb.button_group = grp
+			wb.button_pressed = w == player.weapon_type
+			wb.add_theme_font_size_override("font_size", fs(18))
+			UI.style_button(wb)
+			var wid: int = w
+			wb.pressed.connect(func():
+				if player.equip_weapon(wid):
+					play_ui()
+					wline.text = "%s : %s" % [L("inv_weapon"), weapon_label(wid)])
+			wf.add_child(wb)
+		right.add_child(wf)
 	var itm := item_name(player.active_item)
 	if itm == "":
 		right.add_child(_inv_line("%s : %s" % [L("inv_item"), L("inv_none")], Color(0.6, 0.6, 0.68)))
@@ -4773,6 +4810,15 @@ func _setup_input_map() -> void:
 	_add_key("map",        [KEY_M])
 	_add_key("active_item",[KEY_R])
 	_add_key("pause",      [KEY_ESCAPE])
+	_add_key("weapon_next", [KEY_C])
+	_add_mouse("weapon_next", MOUSE_BUTTON_WHEEL_DOWN)
+	_add_mouse("weapon_prev", MOUSE_BUTTON_WHEEL_UP)
+	for i in 5:                      # 1..5 : arme directe (position physique : marche en AZERTY)
+		var wa := "weapon_%d" % (i + 1)
+		_add_key(wa, [])
+		var we := InputEventKey.new()
+		we.physical_keycode = (KEY_1 + i) as Key
+		InputMap.action_add_event(wa, we)
 	_add_mouse("attack", MOUSE_BUTTON_LEFT)
 	_add_mouse("shoot",  MOUSE_BUTTON_RIGHT)
 	_setup_joypad()
@@ -4792,6 +4838,7 @@ func _setup_joypad() -> void:
 	_add_joy_button("pause", JOY_BUTTON_START)
 	_add_joy_button("inventory", JOY_BUTTON_BACK)
 	_add_joy_button("bomb", JOY_BUTTON_B)
+	_add_joy_button("weapon_next", JOY_BUTTON_RIGHT_STICK)
 	_setup_ui_nav()
 
 ## Garantit la navigation des MENUS à la manette (valider / annuler / directions).
