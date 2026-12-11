@@ -26,14 +26,14 @@ func _initialize() -> void:
 	print("[Rage] PV plein dmg=%d | PV bas dmg=%d -> %s" % [berserk_full[0], berserk_low[0], rage_ok])
 	if not rage_ok: fails += 1
 
-	# 2) Assassin « Frappe de l'ombre » (après dash) : critique garanti + mult 2.6.
+	# 2) Assassin « Frappe de l'ombre » (après dash) : critique garanti + GameData.SHADOW_MULT.
 	p.player_class = gd.PlayerClass.ASSASSIN
 	p.max_health = 70; p.health = 70; p.damage = 20.0
 	p._attack_t = 0.0; p.is_attacking = false
 	p._shadow_ready = true; p._shadow_t = 0.7      # fenêtre ouverte par un dash
 	p.attack(p.global_position + Vector2(100, 0))
-	var shadow_ok: bool = p.swing_crit and p.swing_dmg == int(20.0 * 2.6)
-	print("[Ombre] crit=%s dmg=%d (attendu true / 52) -> %s" % [p.swing_crit, p.swing_dmg, shadow_ok])
+	var shadow_ok: bool = p.swing_crit and p.swing_dmg == int(20.0 * gd.SHADOW_MULT)
+	print("[Ombre] crit=%s dmg=%d (attendu true / %d) -> %s" % [p.swing_crit, p.swing_dmg, int(20.0 * gd.SHADOW_MULT), shadow_ok])
 	if not shadow_ok: fails += 1
 	# La fenêtre est consommée : le coup suivant n'est plus garanti critique.
 	p._attack_t = 0.0; p.is_attacking = false

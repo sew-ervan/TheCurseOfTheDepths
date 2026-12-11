@@ -531,6 +531,7 @@ static func evolve(a, w: int, form: int) -> void:
 				_orbit_ring(a, h * 0.9, 1.4, lava, 9, 0.6)
 	if a._rune:
 		a._rune.scale *= Vector3(1.25, 1.0, 1.25)
+	Kit.bake(a)                    # pièces ajoutées : fusionnées, et sculptées pour la matière solide
 
 static func _crown(a, head: Node3D, m: Material, r: float, n: int, len: float, y: float) -> void:
 	for i in n:

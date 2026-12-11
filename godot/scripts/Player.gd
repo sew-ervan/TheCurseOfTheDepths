@@ -132,6 +132,10 @@ func class_atk_mult() -> float:
 
 ## SFX de mêlée selon la classe (identité : coup lourd d'acier vs taillade vive).
 func _melee_sfx() -> String:
+	match weapon_type:
+		5: return "sfx_reaper"
+		6: return "sfx_quake"
+		9: return "sfx_curse"
 	match player_class:
 		GameData.PlayerClass.ASSASSIN: return "sfx_slash_light"
 		GameData.PlayerClass.KNIGHT, GameData.PlayerClass.PALADIN, GameData.PlayerClass.BERSERKER:
@@ -140,6 +144,9 @@ func _melee_sfx() -> String:
 
 ## SFX de tir selon la classe (sort arcanique / flèche / trait générique).
 func _shoot_sfx() -> String:
+	match weapon_type:
+		7: return "sfx_void"
+		8: return "sfx_star"
 	match player_class:
 		GameData.PlayerClass.MAGE: return "sfx_magic"
 		GameData.PlayerClass.RANGER: return "sfx_arrow"
@@ -714,8 +721,7 @@ func _block_damage(dmg: int, knockback: Vector2) -> int:
 		if bool(sh.get("reflect", false)):
 			_shot_crit = false
 			_spawn_proj(aim_dir, 620.0, mini(dmg * 3, 400), 0, true)
-		GameData.play_sfx("sfx_crit", -2.0)
-		GameData.play_sfx("sfx_shield", 0.0)
+		GameData.play_sfx("sfx_parry", -2.0)
 		GameData.spawn_floating_text(get_parent(), at, GameData.L("shield_perfect"), Color(1.0, 0.9, 0.5), 30)
 		if not _coop and GameData.hit_stop:
 			GameData.do_hit_stop(0.25, 0.07)
@@ -735,10 +741,10 @@ func _block_damage(dmg: int, knockback: Vector2) -> int:
 		block_kind = 3
 		_guard_broken = 2.5
 		blocking = false
-		GameData.play_sfx("hit", 2.0)
+		GameData.play_sfx("sfx_guard_break", -1.0)
 		GameData.spawn_floating_text(get_parent(), at, GameData.L("shield_break"), Color(1.0, 0.4, 0.3), 30)
 	else:
-		GameData.play_sfx("sfx_shield", -3.0)
+		GameData.play_sfx("sfx_block", -3.0)
 	return int(round(dmg * (1.0 - cut)))
 
 ## Bouclier dessiné (OG) : au côté au repos, en avant pendant la garde, éclat à la parade.

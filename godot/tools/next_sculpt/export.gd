@@ -16,6 +16,18 @@ func _initialize() -> void:
 		var made := 0
 		for w in 7:
 			A.create({"kind": "boss", "key": "b", "world": w}).free()
+		# formes transformées (seules les pièces ajoutées sont nouvelles)
+		var Bosses = load("res://scripts/next/NextBosses.gd")
+		for w in [3, 4, 5, 6]:
+			var b = A.create({"kind": "boss", "key": "b", "world": w})
+			for f in range(2, 4 if w >= 5 else 3):
+				Bosses.evolve(b, w, f)
+			b.free()
+		for c in 6:
+			var rf = A.create({"kind": "boss", "key": "b", "reflection": true, "rcls": c})
+			Bosses.evolve(rf, 7, 2)
+			Bosses.evolve(rf, 7, 3)
+			rf.free()
 		for c in 6:
 			for wp in 10:
 				A.create({"kind": "player", "key": "p", "cls": c, "weapon": wp}).free()
