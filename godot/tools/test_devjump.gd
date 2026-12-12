@@ -52,7 +52,7 @@ func _initialize() -> void:
 		var prof_ok: bool = p.relics.size() >= 6 and p.relics.count("damage") >= 2 \
 			and p.relics.has("multishot") and p.relics.has("crit") and p.relics.has("armor")
 		_check("reliques du profil max présentes (%d au total)" % p.relics.size(), prof_ok)
-		_check("forge max en mémoire (dégâts 8)", int(gd.meta_upgrades["damage"]) == 8)
+		_check("forge max = plafond de la boucle testée (NG+2 : 30)", int(gd.meta_upgrades["damage"]) == 30 and gd.upgrade_level("damage") == 30)
 		_check("PV pleins", p.health == p.max_health)
 		# Écritures tentées pendant la run DEV : doivent toutes être no-op.
 		gd.meta_gold += 999
@@ -78,6 +78,7 @@ func _initialize() -> void:
 	await process_frame
 	_check("Reflet : mode nocturne", gd.nightmare_mode)
 	_check("Reflet : au moins NG+1", gd.ngplus_tier() >= 1)
+	_check("profil moyen : moitié du plafond (NG+1 : 10)", int(gd.meta_upgrades["damage"]) == 10)
 	_check("Reflet : salle = BOSS", main._current != null and main._current.dev_current_room_type() == 2)
 	main._show_menu()
 	await process_frame
