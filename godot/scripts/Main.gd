@@ -207,9 +207,10 @@ func _notification(what: int) -> void:
 			if _state == State.PLAYING and not NetManager.active:
 				if not (_ui and is_instance_valid(_ui)):
 					_toggle_pause()
-				if _current and is_instance_valid(_current) and _current.has_method("_save_run"):
-					_current._save_run()
+				_save_now()
 			GameData.save_settings()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			_save_now()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _ui and is_instance_valid(_ui):
 				_nav_back()
@@ -343,8 +344,12 @@ func _show_menu() -> void:
 	# aux actions fréquentes (Reprendre / Jouer) reste au 1er niveau ; le reste est rangé dans
 	# des sous-panneaux Progression et Options.
 	var opts: Array = []
-	if GameData.has_run():
-		opts.append({"text": GameData.L("continue_run"), "cb": _resume_run})
+	# Partie SOLO reprenable : le bouton dit laquelle. La coop se rouvre depuis le salon, jamais d'ici.
+	if GameData.drop_broken_run():
+		_show_toast(GameData.L("run_broken"))
+	var run := GameData.load_run()
+	if not run.is_empty():
+		opts.append({"text": GameData.L("resume_solo") % GameData.run_summary(run), "cb": _resume_run})
 	opts.append({"text": GameData.L("play"), "cb": func(): _nav_goto(_show_cat_play)})
 	opts.append({"text": GameData.L("cat_progress"), "cb": func(): _nav_goto(_show_cat_progress)})
 	opts.append({"text": GameData.L("cat_options"), "cb": func(): _nav_goto(_show_cat_options)})
@@ -446,11 +451,86 @@ func _show_difficulty() -> void:
 	GameData.roll_run_omen()           # présage éventuel pour cette run (variété)
 	_state = State.DIFFICULTY
 	_ui = _make_screen(GameData.L("difficulty"), [
-		{"text": GameData.L("easy"), "cb": func(): _start_hub(GameData.Difficulty.EASY)},
-		{"text": GameData.L("normal"), "cb": func(): _start_hub(GameData.Difficulty.MEDIUM)},
-		{"text": GameData.L("hard"), "cb": func(): _start_hub(GameData.Difficulty.HARD)},
+		{"text": GameData.L("easy"), "cb": func(): _pick_loop(GameData.Difficulty.EASY)},
+		{"text": GameData.L("normal"), "cb": func(): _pick_loop(GameData.Difficulty.MEDIUM)},
+		{"text": GameData.L("hard"), "cb": func(): _pick_loop(GameData.Difficulty.HARD)},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	])
+
+## Après la difficulté : choix de la boucle, seulement si le profil en a débloqué plusieurs.
+func _pick_loop(diff: int) -> void:
+	GameData.difficulty = diff
+	if GameData.unlocked_tier() <= 0:
+		_start_hub(diff)
+		return
+	_nav_goto(_show_loop_choice)
+
+## Choix de la boucle NG+ (nouvelle partie et après la mort) : boucles débloquées, difficulté, bonus.
+var _loop_sel := 0
+func _show_loop_choice() -> void:
+	_loop_sel = clampi(GameData.start_tier, 0, GameData.unlocked_tier())
+	_build_loop_choice(GameData.unlocked_tier(), GameData.max_loop, func(t: int):
+		GameData.set_start_tier(t)
+		_begin_new_run_at_camp())
+
+func _build_loop_choice(top: int, best: int, go: Callable) -> void:
+	_clear_ui()
+	var panel := GameData.build_menu_panel(self, GameData.L("loop_pick"), 11, 860.0)
+	var v: VBoxContainer = panel.body
+	var head := Label.new()
+	head.text = GameData.L("loop_best") % GameData.loop_world_text(best)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_size_override("font_size", GameData.fs(18))
+	head.add_theme_color_override("font_color", UI.AMBER)
+	v.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var info := Label.new()
+	info.name = "Info"
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size = Vector2(0, GameData.fs(150))
+	info.add_theme_font_size_override("font_size", GameData.fs(19))
+	info.add_theme_color_override("font_color", UI.TEXT)
+	var group := ButtonGroup.new()
+	var show_info := func(t: int) -> void:
+		_loop_sel = t
+		info.text = "%s\n%s" % [GameData.tier_name(t), "\n".join(GameData.tier_lines(t))]
+	# Les boucles débloquées, puis la prochaine, verrouillée (elle montre l'objectif).
+	for t in range(0, top + 2):
+		var b := UI.make_button(GameData.tier_name(t), 188, 54, 20)
+		b.toggle_mode = true
+		b.button_group = group
+		if t > top:
+			b.disabled = true
+		else:
+			b.button_pressed = t == _loop_sel
+			if t == _loop_sel:
+				b.add_theme_color_override("font_pressed_color", UI.GOLD_L)
+			b.toggled.connect(func(on: bool):
+				b.add_theme_color_override("font_pressed_color", UI.GOLD_L)
+				if on:
+					show_info.call(t))
+		grid.add_child(b)
+	v.add_child(grid)
+	var lock := Label.new()
+	lock.text = "%s : %s" % [GameData.tier_name(top + 1), GameData.L("loop_locked")]
+	lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lock.add_theme_font_size_override("font_size", GameData.fs(15))
+	lock.add_theme_color_override("font_color", UI.TEXT_DIM)
+	v.add_child(lock)
+	v.add_child(info)
+	show_info.call(_loop_sel)
+	var start := UI.make_button(GameData.L("loop_start"), 360, 54, 24)
+	start.add_theme_color_override("font_color", UI.OK_GREEN)
+	start.pressed.connect(func(): go.call(_loop_sel))
+	v.add_child(start)
+	panel.close.text = GameData.L("back")
+	panel.close.pressed.connect(_nav_back)
+	_ui = panel.layer
+	start.grab_focus()
 
 func _start_hub(diff: int) -> void:
 	GameData.launch_step("Difficulté choisie -> chargement du campement (HUB)", "diff=%d" % diff)
@@ -484,7 +564,6 @@ func _start_dungeon() -> void:
 	DiscordPresence.set_presence(
 		GameData.L("rp_daily") if GameData.daily_mode else GameData.L("rp_solo"),
 		GameData.class_display(GameData.selected_class))
-	GameData.clear_run()          # nouvelle partie : on efface l'ancienne sauvegarde
 	# Run quotidienne = graine du jour (même donjon pour tous, scoré) ; sinon aléatoire.
 	GameData.run_seed = GameData.daily_seed() if GameData.daily_mode else randi()
 	GameData.reset_run_stats()
@@ -509,12 +588,21 @@ func _resume_from(d: Dictionary) -> void:
 	# ré-applique sans recompter ni redonner les reliques de départ). Sauvegarde ancienne
 	# (sans ces clés) -> comportement inchangé.
 	GameData.carried_loadout = GameData.loadout_from_run(d)
+	GameData.restore_run_extras(d)
+	match String(d.get("stage", "world")):
+		"camp":                      # monde vaincu : retour au campement, équipement conservé
+			GameData.pending_run = {}
+			_start_hub(GameData.difficulty)
+			return
+		"reflet":                    # affrontement nocturne : il recommence, équipement conservé
+			GameData.pending_run = {}
+			_start_nightmare()
+			return
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
 	_nav.reset()
 	get_tree().paused = false
-	GameData.reset_run_stats()
 	# #11 : la corruption est propre au MONDE en cours (remise à 0 à chaque nouveau monde, comme
 	# les stats) mais ne doit pas s'effacer en quittant/reprenant ce même monde. Bornée.
 	GameData.curse_taint = clampi(int(d.get("curse_taint", 0)), 0, int(GameData.CURSE_TAINT_FULL))
@@ -547,16 +635,22 @@ func _on_died() -> void:
 		_end_daily(GameData.L("you_died"), Color(0.4, 0.05, 0.05, 0.85))
 		return
 	get_tree().paused = true
-	_ui = _make_screen(GameData.L("you_died"), [
-		{"text": GameData.L("return_camp"), "cb": func(): _begin_new_run_at_camp()},
-		{"text": GameData.L("main_menu"), "cb": _show_menu},
-	], false, Color(0.4, 0.05, 0.05, 0.85), _run_stat_lines())
+	# Page à part entière : « Retour » depuis le choix de la boucle ramène à ce bilan.
+	var lines := _run_stat_lines()
+	var page := func() -> void:
+		var opts: Array = [{"text": "%s (%s)" % [GameData.L("return_camp"), GameData.tier_name(GameData.start_tier)], "cb": func(): _begin_new_run_at_camp()}]
+		if GameData.unlocked_tier() > 0:
+			opts.append({"text": GameData.L("loop_pick"), "cb": func(): _nav_goto(_show_loop_choice)})
+		opts.append({"text": GameData.L("main_menu"), "cb": _show_menu})
+		_ui = _make_screen(GameData.L("you_died"), opts, false, Color(0.4, 0.05, 0.05, 0.85), lines)
+	_nav.reset()
+	_nav_goto(page)
 
 ## Nouvelle run (mort -> campement, ou « Recommencer la run ») : monde 1, sans stuff, nouveau
 ## présage, même difficulté. (Le reset se fait ICI et non à la mort : l'écran de mort et le
 ## score s'appuient encore sur le monde atteint.)
 func _begin_new_run_at_camp() -> void:
-	GameData.start_new_run()
+	GameData.start_new_run(GameData.start_tier)
 	GameData.roll_run_omen()
 	_start_hub(GameData.difficulty)
 
@@ -567,7 +661,6 @@ func _on_completed() -> void:
 	_bank_run()
 	GameData.unlock_achievement("boss_slayer")
 	GameData.check_achievements()
-	GameData.clear_run()          # monde terminé : la reprise repartira du hub
 	GameData.play_sfx("victory")
 	GameData.play_music("res://assets/sounds/victory_music.ogg", "", false)   # jingle (une fois)
 	if GameData.daily_mode:
@@ -576,6 +669,7 @@ func _on_completed() -> void:
 	# --- Le Reflet vaincu : fin de l'affrontement nocturne, on reprend la boucle ---
 	if GameData.nightmare_mode:
 		GameData.nightmare_mode = false
+		_save_stage("camp")
 		get_tree().paused = true
 		_ui = _make_screen(GameData.L("reflet_cleared"), [
 			{"text": GameData.L("continue_next"), "cb": func(): _start_hub(GameData.difficulty)},
@@ -588,6 +682,8 @@ func _on_completed() -> void:
 	# #11 (approfondi) : état du cycle-malédiction AVANT l'incrément (sinon le palier bascule).
 	var was_curse: bool = GameData.is_curse_cycle()
 	GameData.loop_count += 1
+	GameData.register_loop_reached()      # boucle terminée = boucle suivante débloquée, même en quittant ici
+	_save_stage("reflet" if end_of_loop else "camp")
 	if end_of_loop:
 		get_tree().paused = true
 		# Issue finale : en cycle-malédiction, la révélation « LA BOUCLE » remplace l'intro du
@@ -606,6 +702,20 @@ func _on_completed() -> void:
 		{"text": GameData.L("continue_next"), "cb": func(): _start_hub(GameData.difficulty)},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
 	], false, Color(0.1, 0.25, 0.1, 0.85), lines)
+
+## Entre deux mondes : la reprise rouvre le campement (ou le Reflet) avec l'équipement gagné.
+func _save_stage(stage: String) -> void:
+	var d := {"stage": stage, "loop": GameData.loop_count, "difficulty": int(GameData.difficulty),
+		"class": int(GameData.selected_class), "seed": GameData.run_seed}
+	for k in GameData.carried_loadout:
+		d["player_" + k] = GameData.carried_loadout[k]
+	d.merge(GameData.run_extras())
+	GameData.save_run(d)
+
+## Fermeture ou retour au menu en pleine partie solo : on enregistre d'abord.
+func _save_now() -> void:
+	if _state == State.PLAYING and not NetManager.active and _current and is_instance_valid(_current) and _current.has_method("_save_run"):
+		_current._save_run()
 
 ## #11 — Écran de fin DÉDIÉ du cycle-malédiction (« LA BOUCLE ») : mise en scène du héros et de
 ## son reflet, texte révélé ligne à ligne, puis le choix (affronter le Reflet / menu).
@@ -695,7 +805,6 @@ func _start_nightmare() -> void:
 	_clear_ui()
 	_clear_current()
 	get_tree().paused = false
-	GameData.clear_run()
 	GameData.run_seed = randi()
 	GameData.reset_run_stats()
 	GameData.play_music("res://assets/sounds/music_boss.ogg", "res://assets/sounds/music_boss.ogg", true, 0.7)  # entrée boss : fondu vif
@@ -1421,7 +1530,7 @@ func _confirm_restart_run() -> void:
 
 func _confirm_leave_menu() -> void:
 	_ui = _make_screen(GameData.L("confirm_leave"), [
-		{"text": GameData.L("yes"), "cb": func(): get_tree().paused = false; _show_menu()},
+		{"text": GameData.L("yes"), "cb": func(): _save_now(); get_tree().paused = false; _show_menu()},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.82))
 
@@ -1520,7 +1629,7 @@ func _confirm_quit() -> void:
 ## (sans abandonner la run vers le menu principal), le jeu restant en pause.
 func _confirm_quit_pause() -> void:
 	_ui = _make_screen(GameData.L("quit_confirm"), [
-		{"text": GameData.L("quit"), "cb": func(): get_tree().quit()},
+		{"text": GameData.L("quit"), "cb": func(): _save_now(); get_tree().quit()},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.82))
 
@@ -1731,6 +1840,28 @@ func _show_lobby() -> void:
 		ml.text = "%s : %s" % [GameData.L("coop_mode"), mode_txt]
 		ml.add_theme_font_size_override("font_size", 20)
 		v.add_child(ml)
+	# Boucle et monde de départ : réglés par l'hôte, affichés à tous.
+	var loop_txt := "%s : %s" % [GameData.L("loop_lbl"), GameData.loop_world_text(NetManager.start_loop)]
+	if NetManager.is_host:
+		var lrow := HBoxContainer.new()
+		lrow.alignment = BoxContainer.ALIGNMENT_CENTER
+		lrow.add_theme_constant_override("separation", 10)
+		var lb := UI.make_button(loop_txt, 360, 44, 20)
+		lb.pressed.connect(func(): _nav_goto(_show_coop_loop))
+		lrow.add_child(lb)
+		var pt := GameData.load_coop_point()
+		if not pt.is_empty() and int(pt.loop) != NetManager.start_loop:
+			var cb := UI.make_button(GameData.L("coop_continue") % GameData.loop_world_text(int(pt.loop)), 360, 44, 18)
+			cb.pressed.connect(func():
+				NetManager.set_start_loop(int(pt.loop))
+				_show_lobby())
+			lrow.add_child(cb)
+		v.add_child(lrow)
+	else:
+		var ll := Label.new()
+		ll.text = loop_txt
+		ll.add_theme_font_size_override("font_size", 20)
+		v.add_child(ll)
 	# Démarrer (hôte seulement).
 	if NetManager.is_host:
 		var start_btn := Button.new()
@@ -1942,8 +2073,9 @@ func _on_host_left() -> void:
 	_nav_reset_root()
 	get_tree().paused = false
 	_ui = _make_screen(GameData.L("host_left_title"), [
+		{"text": GameData.L("multiplayer"), "cb": func(): _nav_goto(_show_multiplayer)},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
-	], false, Color(0.25, 0.1, 0.1, 0.9))
+	], false, Color(0.25, 0.1, 0.1, 0.9), [GameData.L("host_left_help1"), GameData.L("host_left_help2")])
 
 func _start_coop() -> void:
 	GameData.launch_step("game_started reçu -> initialisation COOP", "mode=%d peers=%d" % [NetManager.coop_mode, NetManager.peers.size()])
@@ -1963,14 +2095,37 @@ func _start_coop() -> void:
 		GameData.launch_step("ÉCHEC : monde COOP non instancié -> retour menu")
 		_end_coop()
 		return
-	_current.session_ended.connect(_end_coop)
+	_current.session_ended.connect(_on_coop_finished)
 	add_child(_current)
 	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # coop : l'arbre n'est jamais figé -> tourne normalement
 	GameData.launch_step("Monde COOP opérationnel (gameplay actif)")
 
+## Quitter la session (menu pause).
 func _end_coop() -> void:
 	NetManager.leave()
 	_show_menu()
+
+## Monde coop terminé (victoire ou défaite) : retour au SALON, connexion gardée. L'hôte y trouve le
+## monde suivant déjà choisi ; sans connexion, retour au menu.
+func _on_coop_finished() -> void:
+	if NetManager.is_host:
+		NetManager.start_loop = int(GameData.load_coop_point().get("loop", 0))
+	if not NetManager.back_to_lobby():
+		_end_coop()
+		return
+	_state = State.LOBBY
+	_clear_ui()
+	_clear_current()
+	get_tree().paused = false
+	_nav.reset(_show_multiplayer)
+	_nav_goto(_show_lobby)
+
+## Salon : l'hôte choisit la boucle du groupe, parmi celles que SON profil a débloquées.
+func _show_coop_loop() -> void:
+	_loop_sel = clampi(NetManager.start_loop / GameData.WORLD_COUNT, 0, GameData.coop_unlocked_tier())
+	_build_loop_choice(GameData.coop_unlocked_tier(), maxi(GameData.max_loop, GameData.coop_max_loop), func(t: int):
+		NetManager.set_start_loop(t * GameData.WORLD_COUNT)
+		_nav_back())
 
 ## Base d'overlay plein écran (fond + VBox centré) pour les écrans construits à la main.
 func _overlay() -> CanvasLayer:

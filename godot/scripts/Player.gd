@@ -295,18 +295,25 @@ func _apply_unlocks() -> void:
 	# fois, au début de la descente. Le joueur est recréé à chaque monde : sans cette garde, elles
 	# étaient redonnées à chaque monde EN PLUS du stuff conservé (qui les contient déjà) -> jusqu'à
 	# +3 reliques gratuites par monde (~21 au monde 7), contraire aux plafonds P3.
-	var continuing: bool = not _coop and not GameData.carried_loadout.is_empty()
+	# Coop : chacun garde SON équipement d'un monde au suivant (appliqué par son propriétaire seulement).
+	var l: Dictionary = GameData.carried_loadout
+	if _coop:
+		l = GameData.coop_loadout if is_multiplayer_authority() else {}
+	var continuing: bool = not l.is_empty()
 	if not continuing:
 		if GameData.is_unlocked("relic"):
 			grant_relic(GameData.random_relic(relics, capped_relics()))
 		# Méta locale = propre à chaque joueur, comme les autres déblocages ; lue sur le client propriétaire.
 		for _i in GameData.forge_extra_relics:
 			grant_relic(GameData.random_relic(relics, capped_relics()))
+		# Boucle NG+ choisie au départ : les mondes précédents n'ont pas été rejoués, on compense.
+		if not GameData.nightmare_mode:
+			for _i in GameData.start_relics():
+				grant_relic(GameData.random_relic(relics, capped_relics()))
 	# « Amulette de renaissance » : une auto-résurrection par run (solo).
 	_revive_ready = GameData.is_unlocked("revive")
-	# Stuff conservé du monde précédent (même run, solo) : reliques, arme, objet, bombes, or.
-	if not _coop and not GameData.carried_loadout.is_empty():
-		var l := GameData.carried_loadout
+	# Stuff conservé du monde précédent (même run) : reliques, arme, objet, bombes, or.
+	if continuing:
 		for r in l.get("relics", []):
 			grant_relic(r, true)   # déjà obtenue : effet rejoué, pas recomptée
 		for w in l.get("weapons", []):
@@ -1216,6 +1223,11 @@ func capped_relics() -> Array:
 ## Reçoit une relique passive : effet appliqué immédiatement (les stats se cumulent).
 ## `restore` = ré-application d'une relique DÉJÀ obtenue (stuff conservé entre mondes, reprise de
 ## run) : effet rejoué, mais ni comptée à nouveau pour le succès « collection », ni SFX.
+## Équipement de la descente, tel qu'il passe au monde suivant (solo et coop).
+func loadout() -> Dictionary:
+	return {"relics": relics.duplicate(), "weapon": weapon_type, "weapons": weapons.duplicate(),
+		"shields": shields.duplicate(), "shield": shield_id, "item": active_item, "bombs": bombs, "gold": gold}
+
 func grant_relic(id: String, restore := false) -> void:
 	relics.append(id)
 	if not restore:

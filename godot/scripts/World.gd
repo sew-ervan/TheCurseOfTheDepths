@@ -48,6 +48,7 @@ func _ready() -> void:
 	else:
 		_gen.legacy_boss = not GameData.pending_run.is_empty() and int(GameData.pending_run.get("gen", 1)) < 2
 		_world = _gen.generate_world(GameData.current_world(), GameData.difficulty, GameData.run_seed)
+	_fresh = GameData.carried_loadout.is_empty() and GameData.pending_run.is_empty()
 	_player = PLAYER_SCENE.instantiate()
 	add_child(_player)
 	_player.health_changed.connect(_on_health_changed)
@@ -79,6 +80,11 @@ func _ready() -> void:
 		_toast("✦ " + GameData.omen_text())
 		if GameData.omen_start_relic() and _player != null:
 			_player.grant_relic(GameData.random_relic(_player.relics, _player.capped_relics()))
+	if GameData.start_relics() > 0 and _fresh and not GameData.nightmare_mode:
+		_toast(GameData.L("loop_bonus_toast") % [GameData.tier_name(GameData.ngplus_tier()), GameData.start_relics()])
+	_entering = true
+	_save_run()                  # présage et reliques de départ compris
+	_entering = false
 	_on_health_changed(_player.health, _player.max_health)
 	if GameData.nightmare_mode:
 		_enter_nightmare()
@@ -89,6 +95,8 @@ func _ready() -> void:
 ## Vrai seulement quand _ready est allé AU BOUT et que le monde est jouable (contrôlé par Main : un
 ## chargement interrompu par une erreur ne laisse plus le joueur dans une carte vide).
 var ready_ok := false
+var _fresh := false              # premier monde d'une descente (ni reprise, ni équipement conservé)
+var _entering := false           # la salle vient d'être chargée : photographie complète
 var _watch_t := 1.0
 ## Garde-fou PERMANENT : si la salle disparaît en cours de partie (changement de salle raté, nœud
 ## libéré), on la recharge aussitôt au lieu de laisser le joueur dans le vide.
@@ -254,10 +262,30 @@ func _apply_run(d: Dictionary) -> void:
 	if w != 0:
 		_player.set_weapon_type(w)
 	_player.set_active_item(d.get("player_item", 0))
-	_load_room(Vector2i(d.get("grid_x", 0), d.get("grid_y", 0)), GameData.ROOM_SIZE * 0.5)
+	_player._revive_ready = _player._revive_ready and str(d.get("player_revive", true)) == "true"   # déjà consommée ?
+	if d.has("player_bombs"):
+		_player.bombs = clampi(int(d["player_bombs"]), 0, 99)
+	if d.has("player_armor"):
+		_player.armor = clampi(int(d["player_armor"]), 0, _player.max_armor)
+	var g := Vector2i(d.get("grid_x", 0), d.get("grid_y", 0))
+	var at: Vector2 = GameData.ROOM_SIZE * 0.5
+	# Position exacte seulement dans une salle DÉJÀ nettoyée (ailleurs les ennemis reviennent à l'entrée).
+	if "%d,%d" % [g.x, g.y] in cleared and d.get("player_pos", null) is Vector2 and (d["player_pos"] as Vector2).is_finite():
+		at = (d["player_pos"] as Vector2).clamp(Vector2(90, 90), GameData.ROOM_SIZE - Vector2(90, 90))
+	_player.health = clampi(int(d.get("player_hp", _player.max_health)), 1, _player.max_health)
+	_load_room(g, at)
 
+## Photographie de la partie. Salle NON nettoyée : on garde l'état pris à son ENTRÉE (elle sera rejouée
+## en entier), avec les PV actuels ; sinon quitter en plein combat rapporterait deux fois le butin.
+var _entry_save: Dictionary = {}
 func _save_run() -> void:
-	if _player == null or not is_instance_valid(_player):
+	if _player == null or not is_instance_valid(_player) or _player.is_dead or _player.health <= 0:
+		return
+	if not _entering and _entry_save.get("at", null) == _grid and not bool(_find_room(_grid).get("cleared", false)):
+		var e := _entry_save.duplicate()
+		e.erase("at")
+		e["player_hp"] = mini(int(e["player_hp"]), _player.health)
+		GameData.save_run(e)
 		return
 	var cleared: Array = []
 	var visited: Array = []
@@ -265,7 +293,9 @@ func _save_run() -> void:
 		var key := "%d,%d" % [r.gx, r.gy]
 		if r.get("cleared", false): cleared.append(key)
 		if r.get("visited", false): visited.append(key)
-	GameData.save_run({
+	var snap := {
+		"stage": "reflet" if GameData.nightmare_mode else "world",
+		"player_armor": _player.armor, "player_pos": _player.position, "player_revive": _player._revive_ready,
 		"loop": GameData.loop_count, "difficulty": int(GameData.difficulty),
 		"class": int(GameData.selected_class), "seed": GameData.run_seed,
 		"gen": 1 if _gen.legacy_boss else 2,      # version de la génération (reprise : même carte)
@@ -277,7 +307,11 @@ func _save_run() -> void:
 		# Stuff de run (avant : perdu à la reprise — reliques et bombes non sauvegardées).
 		"player_relics": _player.relics.duplicate(), "player_bombs": _player.bombs,
 		"curse_taint": GameData.curse_taint,   # #11 : corruption du monde en cours (sinon remise à 0 à la reprise)
-	})
+	}
+	snap.merge(GameData.run_extras())
+	_entry_save = snap.duplicate()
+	_entry_save["at"] = _grid
+	GameData.save_run(snap)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -558,7 +592,9 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 	# le défie (E), pas automatiquement. (cf. dispatch d'interaction "boss_start").
 	_update_objective()
 	_fade_in()
+	_entering = true
 	_save_run()   # auto-sauvegarde à chaque salle (reprise possible)
+	_entering = false
 
 ## GARDE-FOU de démarrage : jamais de partie dans un monde vide. Vérifie que la carte est générée,
 ## qu'une salle est instanciée et que le joueur y est placé. Échec -> diagnostic + nouvelle
@@ -688,15 +724,7 @@ func dev_current_room_type() -> int:
 func capture_loadout() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
-	GameData.carried_loadout = {
-		"relics": _player.relics.duplicate(),
-		"weapon": _player.weapon_type,
-		"weapons": _player.weapons.duplicate(),
-		"shields": _player.shields.duplicate(), "shield": _player.shield_id,
-		"item": _player.active_item,
-		"bombs": _player.bombs,
-		"gold": _player.gold,
-	}
+	GameData.carried_loadout = _player.loadout()
 
 ## Ambiance sombre (la torche est portée par le joueur lui-même, cf. Player).
 ## Réglage « Éclairage » : Sombre (assombri, torche) vs Complet (aucun assombrissement).

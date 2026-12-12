@@ -411,8 +411,9 @@ func clear_loadout() -> void:
 ## monde déjà atteint — mais seulement si l'appli n'avait pas été relancée (loop_count non
 ## sauvegardé = 0 au lancement). Comportement désormais constant : une nouvelle run = monde 1.
 ## (La progression NG+ d'une run se fait par les victoires de monde, inchangée.)
-func start_new_run() -> void:
-	loop_count = 0
+## « tier » : boucle choisie (bornée aux boucles débloquées) ; 0 = monde 1 de la première boucle.
+func start_new_run(tier := 0) -> void:
+	loop_count = clampi(tier, 0, unlocked_tier()) * WORLD_COUNT
 	nightmare_mode = false
 	clear_loadout()
 
@@ -1980,6 +1981,8 @@ func save_meta() -> void:
 	var c := ConfigFile.new()
 	c.set_value("meta", "gold", meta_gold)
 	c.set_value("meta", "max_loop", max_loop)
+	c.set_value("meta", "coop_max_loop", coop_max_loop)
+	c.set_value("meta", "start_tier", start_tier)
 	c.set_value("meta", "tutorial_seen", tutorial_seen)
 	c.set_value("meta", "unlocks", unlocks)
 	c.set_value("meta", "daily_scores", daily_scores)
@@ -2003,6 +2006,8 @@ func load_meta() -> void:
 	if c.load(META_PATH) == OK:
 		meta_gold = maxi(0, int(c.get_value("meta", "gold", 0)))
 		max_loop = maxi(0, int(c.get_value("meta", "max_loop", 0)))
+		coop_max_loop = clampi(int(c.get_value("meta", "coop_max_loop", 0)), 0, 350)
+		start_tier = clampi(int(c.get_value("meta", "start_tier", 0)), 0, unlocked_tier())
 		tutorial_seen = bool(c.get_value("meta", "tutorial_seen", false))
 		# Dictionnaires : si corrompus en un autre type, on repart d'un dict vide
 		# (sinon is_unlocked()/.get() planteraient).
@@ -2086,6 +2091,8 @@ func _meta_config() -> ConfigFile:
 	var c := ConfigFile.new()
 	c.set_value("meta", "gold", meta_gold)
 	c.set_value("meta", "max_loop", max_loop)
+	c.set_value("meta", "coop_max_loop", coop_max_loop)
+	c.set_value("meta", "start_tier", start_tier)
 	c.set_value("meta", "tutorial_seen", tutorial_seen)
 	c.set_value("meta", "unlocks", unlocks)
 	c.set_value("meta", "daily_scores", daily_scores)
@@ -2697,9 +2704,7 @@ func register_world_reached(world_idx: int) -> void:
 	meta_mark("world_%d" % clampi(world_idx, 0, 6))
 	meta_max("max_world", world_idx)
 	# Boucle NG+ atteinte : relève le plafond des statistiques (hors défi du jour et essais DEV).
-	if not daily_mode and not dev_run and not NetManager.active and loop_count > max_loop:
-		max_loop = loop_count
-		save_meta()
+	register_loop_reached()
 	discover_lore("world_%d" % clampi(world_idx, 0, 6))   # fragment de lore du lieu
 	if daily_mode:
 		check_daily_objective()        # objectif du jour « atteindre le monde N »
@@ -3225,6 +3230,23 @@ const STRINGS := {
 	"main_menu": {"fr": "Menu principal", "en": "Main menu"},
 	"pause": {"fr": "PAUSE", "en": "PAUSE"},
 	"you_died": {"fr": "VOUS ÊTES MORT", "en": "YOU DIED"},
+	"loop_pick": {"fr": "Choisir la boucle", "en": "Choose the loop"},
+	"loop_first": {"fr": "Première boucle", "en": "First loop"},
+	"loop_best": {"fr": "Progression maximale : %s", "en": "Furthest progress: %s"},
+	"loop_foes": {"fr": "Ennemis au départ : PV ×%.1f, dégâts ×%.1f", "en": "Foes at the start: HP ×%.1f, damage ×%.1f"},
+	"loop_mods": {"fr": "Modificateurs", "en": "Modifiers"},
+	"loop_none": {"fr": "aucun", "en": "none"},
+	"loop_bonus": {"fr": "Bonus : %d reliques de départ, +%d éclat(s) par boss, équipement rare de boss", "en": "Bonus: %d starting relics, +%d shard(s) per boss, rare boss gear"},
+	"loop_curse": {"fr": "Cycle de la malédiction : le héros est corrompu", "en": "Curse cycle: the hero is corrupted"},
+	"loop_bonus_toast": {"fr": "%s : %d reliques de départ", "en": "%s: %d starting relics"},
+	"loop_locked": {"fr": "verrouillée, terminez la boucle précédente", "en": "locked, finish the previous loop"},
+	"loop_start": {"fr": "Commencer ici", "en": "Start here"},
+	"loop_lbl": {"fr": "Boucle", "en": "Loop"},
+	"resume_solo": {"fr": "Reprendre (solo) : %s", "en": "Resume (solo): %s"},
+	"run_broken": {"fr": "Sauvegarde de partie illisible : mise de côté", "en": "Unreadable run save: set aside"},
+	"coop_continue": {"fr": "Reprendre la descente : %s", "en": "Continue the descent: %s"},
+	"host_left_help1": {"fr": "La session est fermée. Le monde atteint et votre équipement restent enregistrés.", "en": "The session is closed. The world reached and your gear are still saved."},
+	"host_left_help2": {"fr": "L'hôte peut rouvrir un salon et choisir « Reprendre la descente ».", "en": "The host can reopen a lobby and pick \"Continue the descent\"."},
 	"return_camp": {"fr": "Retour au campement", "en": "Back to camp"},
 	"world_cleared": {"fr": "MONDE VAINCU !", "en": "WORLD CLEARED!"},
 	"continue_next": {"fr": "Continuer (monde suivant)", "en": "Continue (next world)"},
@@ -3771,32 +3793,125 @@ func upgrade_label(key: String) -> String:
 	return UPGRADE_DEFS[key]["en" if language == Language.EN else "fr"]
 
 # ------------------------------------------------------------------ sauvegarde de RUN
+const RUN_SAVE := preload("res://scripts/RunSave.gd")
+var last_run_saved: Dictionary = {}      # dernière partie demandée à l'enregistrement (lue par les tests)
 func save_run(d: Dictionary) -> void:
+	last_run_saved = d
 	if dev_run or sandbox:
 		return   # raccourcis de test : ne remplace pas la run réelle reprenable
-	var c := ConfigFile.new()
-	for k in d:
-		c.set_value("run", k, d[k])
-	c.save(RUN_PATH)
+	if not RUN_SAVE.write(RUN_PATH, d):
+		push_warning("Partie en cours non enregistrée (écriture refusée) : la précédente est conservée")
 
 func load_run() -> Dictionary:
-	var c := ConfigFile.new()
-	if c.load(RUN_PATH) != OK or not c.has_section("run"):
-		return {}
-	var d := {}
-	for k in c.get_section_keys("run"):
-		d[k] = c.get_value("run", k)
-	return d
+	return RUN_SAVE.read(RUN_PATH)
 
+## Vrai seulement si une partie est RÉELLEMENT reprenable (un fichier présent mais illisible ne suffit pas).
 func has_run() -> bool:
-	return FileAccess.file_exists(RUN_PATH)
+	return not load_run().is_empty()
+
+## Fichier présent mais irrécupérable : mis de côté une fois pour toutes. Renvoie vrai si c'était le cas.
+func drop_broken_run() -> bool:
+	if sandbox or not RUN_SAVE.exists(RUN_PATH) or has_run():
+		return false
+	RUN_SAVE.quarantine(RUN_PATH)
+	return true
+
+## « Monde 3/7 · NG+1 · Guerrier » : ce que « Reprendre » va rouvrir.
+func run_summary(d: Dictionary) -> String:
+	return "%s · %s" % [loop_world_text(int(d.get("loop", 0))), class_display(int(d.get("class", 0)))]
+func loop_world_text(l: int) -> String:
+	var s := "%s %d/%d" % [L("st_world"), l % WORLD_COUNT + 1, WORLD_COUNT]
+	return s + (" · NG+%d" % (l / WORLD_COUNT) if l >= WORLD_COUNT else "")
+
+## Avancement commun à toutes les étapes de reprise (bilan, présage, défi du jour).
+func run_extras() -> Dictionary:
+	var st := run_stats.duplicate()
+	st["elapsed"] = run_elapsed_sec()
+	st.erase("start_ms")
+	return {"stats": st, "omen": run_omen.duplicate(), "omen_given": omen_relic_given,
+		"daily": today_key() if daily_mode else ""}
+func restore_run_extras(d: Dictionary) -> void:
+	reset_run_stats()
+	var st: Dictionary = d.get("stats", {})
+	for k in ["kills", "elites", "rooms", "gold", "damage", "max_combo"]:
+		if st.get(k, 0) is int or st.get(k, 0) is float:
+			run_stats[k] = maxi(0, int(st.get(k, 0)))
+	if st.get("elapsed", 0) is int:
+		run_stats["start_ms"] = Time.get_ticks_msec() - 1000 * clampi(int(st.get("elapsed", 0)), 0, 360000)
+	run_omen = {}
+	for o in OMENS:                          # seul un présage CONNU est rendu
+		if str(d.get("omen", {}).get("bane", "")) == o["bane"]:
+			run_omen = o
+	omen_relic_given = str(d.get("omen_given", true)) == "true"
+	# Défi du jour : repris comme tel le jour même ; le lendemain il continue en partie ordinaire.
+	daily_mode = str(d.get("daily", "")) == today_key()
+	daily_mods = []
+	if daily_mode:
+		for m in daily_config().get("mods", []):
+			daily_mods.append(String(m))
+
+# ------------------------------------------------------------------ reprise COOP (fichier distinct)
+## Une session réseau ne se « reprend » pas : l'hôte la ROUVRE. On garde donc, sur chaque poste, le
+## monde atteint par le groupe et son propre équipement ; ils resservent au prochain salon.
+const COOP_PATH := "user://coop.cfg"
+var coop_loadout: Dictionary = {}        # équipement du joueur local pour le prochain monde coop
+var coop_save: Dictionary = {}           # {loop, difficulty, mode, + équipement} ou vide
+func save_coop_point(d: Dictionary) -> void:
+	coop_save = d
+	if not (dev_run or sandbox):
+		RUN_SAVE.write(COOP_PATH, d)
+func load_coop_point() -> Dictionary:
+	if coop_save.is_empty() and not sandbox:
+		coop_save = RUN_SAVE.read(COOP_PATH)
+	return coop_save
+func clear_coop_point() -> void:
+	coop_save = {}
+	coop_loadout = {}
+	if not (dev_run or sandbox):
+		RUN_SAVE.clear(COOP_PATH)
+
+# ------------------------------------------------------------------ choix de la boucle (NG+)
+## Une boucle est débloquée quand la précédente a été terminée (les sept mondes) : c'est le record
+## « max_loop » du profil, jamais le choix lui-même, qui fait foi.
+const START_RELICS_PER_TIER := 3         # on commence une boucle haute sans l'équipement des précédentes
+const START_RELICS_MAX := 9
+var start_tier := 0                      # dernière boucle choisie (enregistrée)
+var coop_max_loop := 0                   # monde le plus loin atteint en coop (débloque les boucles COOP)
+func unlocked_tier() -> int:
+	return maxi(0, max_loop / WORLD_COUNT)
+func coop_unlocked_tier() -> int:
+	return maxi(unlocked_tier(), coop_max_loop / WORLD_COUNT)
+func set_start_tier(t: int) -> void:
+	start_tier = clampi(t, 0, unlocked_tier())
+	save_meta()
+func start_relics() -> int:
+	return mini(ngplus_tier() * START_RELICS_PER_TIER, START_RELICS_MAX)
+func register_loop_reached() -> void:
+	if daily_mode or dev_run or NetManager.active:
+		return
+	if loop_count > max_loop:
+		max_loop = loop_count
+		save_meta()
+func tier_name(t: int) -> String:
+	return L("loop_first") if t == 0 else "NG+%d" % t
+## Lignes descriptives d'une boucle, tirées des MÊMES formules que le jeu.
+func tier_lines(t: int) -> Array:
+	var l := t * WORLD_COUNT
+	var out: Array = [L("loop_foes") % [enemy_hp_curve(l), enemy_dmg_curve(l)]]
+	var names: Array = []
+	for i in mini(t, NGPLUS_MODS.size()):
+		names.append(NGPLUS_MODS[i]["en" if language == Language.EN else "fr"])
+	out.append("%s : %s" % [L("loop_mods"), ", ".join(names) if not names.is_empty() else L("loop_none")])
+	if t > 0:
+		out.append(L("loop_bonus") % [mini(t * START_RELICS_PER_TIER, START_RELICS_MAX), t])
+	if t >= 2:
+		out.append(L("loop_curse"))
+	return out
 
 func clear_run() -> void:
 	if dev_run or sandbox:
 		return   # raccourcis de test : n'efface pas la run réelle reprenable
-	var da := DirAccess.open("user://")
-	if da and da.file_exists("run.cfg"):
-		da.remove("run.cfg")
+	RUN_SAVE.clear(RUN_PATH)
 
 # ------------------------------------------------------------------ raccourcis de test (DEV)
 ## Raccourcis de validation en jeu (accès direct monde / boss / NG+ / Reflet) — BUILD DEBUG

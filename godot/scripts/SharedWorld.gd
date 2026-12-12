@@ -1046,8 +1046,26 @@ func _finish_session() -> void:
 	if _ending:
 		return
 	_ending = true
+	_bank_session()
 	await get_tree().create_timer(5.0).timeout
 	session_ended.emit()
+
+## Bilan sur CHAQUE poste : victoire = monde suivant et équipement conservés ; défaite = descente finie.
+func _bank_session() -> void:
+	GameData.coop_loadout = {}
+	if not _won:
+		GameData.clear_coop_point()
+		return
+	var next: int = GameData.loop_count + 1
+	GameData.coop_max_loop = maxi(GameData.coop_max_loop, next)
+	GameData.save_meta()
+	var d := {"stage": "camp", "seed": 0, "loop": next, "difficulty": int(GameData.difficulty), "mode": NetManager.coop_mode}
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.is_multiplayer_authority():
+			var l: Dictionary = p.loadout()
+			for k in l:
+				d["player_" + k] = l[k]
+	GameData.save_coop_point(GameData.RUN_SAVE.sanitize(d))
 
 # ------------------------------------------------------------------ utilitaires réseau
 func _to_owner(node: Node, method: String, arg_array: Array) -> void:

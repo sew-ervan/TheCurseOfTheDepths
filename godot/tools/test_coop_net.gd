@@ -20,7 +20,8 @@ func _initialize() -> void:
 	gd.dev_run = true                       # aucune écriture de sauvegarde
 	# Hôte au monde 6 (Le Créateur, boss final = garde). L'invité part VOLONTAIREMENT d'une autre
 	# progression (monde 1) : le monde doit lui être IMPOSÉ par l'hôte au lancement (anti-désync).
-	gd.loop_count = 5 if _role == "host" else 0
+	gd.loop_count = 0
+	gd.coop_save = {}
 	gd.shaders_enabled = false
 	gd.high_particles = false
 	var main = load("res://scenes/Main.tscn").instantiate()
@@ -28,11 +29,44 @@ func _initialize() -> void:
 	await process_frame
 	if _role == "host":
 		await _run_host(gd, nm)
+		await _next_world(gd, nm, main)
 	else:
 		await _run_client(gd, nm)
+		await _next_world(gd, nm, main)
 	nm.leave()
 	print("[%s] FAILS: %d" % [_role, _fails])
 	quit(1 if _fails > 0 else 0)
+
+# ------------------------------------------------------------------ monde suivant
+## Victoire -> retour au SALON (connexion gardée) -> monde suivant, équipement conservé par chacun.
+func _next_world(gd, nm, main) -> void:
+	var w = get_first_node_in_group("coop_world")
+	if w == null:
+		_check("monde coop encore là avant la victoire", false)
+		return
+	var me = w._players.get_node_or_null(str(get_multiplayer().get_unique_id()))
+	me.grant_relic("damage"); me.grant_relic("armor")
+	var relics: Array = me.relics.duplicate()
+	await _sleep(1.0)
+	if _role == "host":
+		w.net_win.rpc()
+	if not await _wait(func(): return main._state == main.State.LOBBY, 20.0):
+		_check("victoire : retour au salon", false)
+		return
+	await _sleep(1.5)
+	_check("victoire : retour au salon, toujours connectés", nm.active and nm.peers.size() == 2)
+	_check("salon : monde suivant annoncé à tous (%d)" % nm.start_loop, nm.start_loop == 6)
+	_check("salon : chacun doit se remettre prêt", not nm.all_ready())
+	if _role == "host":
+		nm.start_game()
+	w = await _wait_node(func(): return get_first_node_in_group("coop_world"), 10.0)
+	_check("deuxième monde lancé", w != null and gd.loop_count == 6)
+	if w == null:
+		return
+	await _sleep(2.0)
+	me = w._players.get_node_or_null(str(get_multiplayer().get_unique_id()))
+	_check("équipement conservé : %s" % str(me.relics if me != null else []), me != null and me.relics == relics)
+	await _sleep(1.0 if _role == "host" else 0.0)
 
 # ------------------------------------------------------------------ hôte
 func _run_host(_gd, nm) -> void:
@@ -43,6 +77,7 @@ func _run_host(_gd, nm) -> void:
 		return
 	_check("hôte : client connecté", true)
 	nm.coop_mode = 0
+	nm.start_loop = 5                        # monde choisi au salon par l'hôte
 	nm.start_game()
 	var w = await _wait_node(func(): return get_first_node_in_group("coop_world"), 10.0)
 	_check("hôte : monde coop lancé", w != null)
