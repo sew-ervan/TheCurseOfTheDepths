@@ -992,6 +992,16 @@ func apply_vsync() -> void:
 func apply_fps() -> void:
 	Engine.max_fps = FPS_VALUES[clampi(fps_limit_idx, 0, 3)]
 
+## Libère une gerbe à usage unique une fois éteinte. Pas via `finished` : en NEXT le monde 2D est
+## masqué, une particule invisible n'avance plus et ne l'émet jamais (elle restait dans la salle).
+func free_when_done(p: CPUParticles2D) -> void:
+	var t := Timer.new()
+	t.one_shot = true
+	t.autostart = true
+	t.wait_time = p.lifetime * (2.0 - p.explosiveness) + 0.3
+	t.timeout.connect(p.queue_free)
+	p.add_child(t)
+
 ## Multiplicateur de densité de particules (lu à la création des CPUParticles2D).
 func particle_scale() -> float:
 	return 1.0 if high_particles else 0.4
@@ -3853,8 +3863,9 @@ func dev_end() -> void:
 func dev_apply_forge(profile: int) -> void:
 	if not dev_run:
 		return
+	# Plafond de la boucle TESTÉE (upgrade_cap() suivrait la progression réelle si elle est plus avancée).
+	var mx := UPGRADE_STEP * (1 + mini(ngplus_tier(), UPGRADE_TIER_CAP))
 	for k in meta_upgrades:
-		var mx := int(UPGRADE_DEFS[k].get("max", 0))
 		meta_upgrades[k] = 0 if profile <= 0 else (mx if profile >= 2 else int(mx / 2))
 	if profile >= 2:
 		unlocks["crit"] = true

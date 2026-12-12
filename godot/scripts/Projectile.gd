@@ -246,5 +246,5 @@ func _spawn_impact() -> void:
 	p.scale_amount_max = 3.0
 	p.color = col
 	p.z_index = 30
-	p.finished.connect(p.queue_free)
+	GameData.free_when_done(p)
 	parent.call_deferred("add_child", p)

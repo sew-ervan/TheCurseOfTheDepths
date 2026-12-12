@@ -114,7 +114,7 @@ static func _burst(pos: Vector2, amount: int, color: Color, life: float, vmin: f
 	p.color_ramp = grad
 	p.z_index = 41
 	p.emitting = true
-	p.finished.connect(p.queue_free)
+	GameData.free_when_done(p)
 	return p
 
 # ------------------------------------------------------------------ bombe posée

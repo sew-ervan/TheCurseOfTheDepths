@@ -774,5 +774,5 @@ func spawn_death_particles(amount: int = 14, scale: float = 3.0) -> void:
 	p.scale_amount_min = 2.0
 	p.scale_amount_max = scale
 	p.color = _base_tint
-	p.finished.connect(p.queue_free)
+	GameData.free_when_done(p)
 	parent.call_deferred("add_child", p)

@@ -1,6 +1,7 @@
 extends SceneTree
 ## PB4 — bombes : l'animation ne retarde jamais les dégâts, la zone affichée = la hitbox, tout se
-## libère proprement, la couche NEXT reçoit le rayon. Headless, disque verrouillé.
+## libère proprement, la couche NEXT reçoit le rayon. Headless, disque verrouillé. Joué dans les DEUX
+## rendus : en NEXT le monde 2D est masqué et une particule invisible ne signale jamais sa fin.
 var _fails := 0
 func _initialize() -> void:
 	await process_frame
@@ -8,12 +9,21 @@ func _initialize() -> void:
 	var main = load("res://scenes/Main.tscn").instantiate()
 	get_root().add_child(main)
 	await process_frame
+	for mode in [gd.RenderMode.OG, gd.RenderMode.NEXT]:
+		print("--- rendu %s" % ("OG" if mode == gd.RenderMode.OG else "NEXT"))
+		gd.render_mode = mode
+		await _run(gd, main)
+	print("FAILS: %d" % _fails)
+	quit()
+
+func _run(gd, main) -> void:
 	gd.start_new_run()
 	gd.run_omen = {}
 	main._start_dungeon()
 	for f in 4:
 		await process_frame
 	var w = main._current
+	_check("rendu 3D %s" % ("actif" if gd.next_active else "inactif"), gd.next_active == (gd.render_mode == gd.RenderMode.NEXT))
 	var r = w._room
 	for c in r.get_children():
 		if c.is_in_group("enemies"):
@@ -59,10 +69,31 @@ func _initialize() -> void:
 	await create_timer(4.6).timeout
 	var left: int = r.get_child_count() - before
 	_check("effets libérés après l'animation (%d nœuds d'effet -> %d)" % [fx_peak, left], left <= 0)
+	# Mort d'un ennemi et impact d'un tir : mêmes gerbes à usage unique, mêmes exigences.
+	var foe = load("res://scenes/enemies/Enemy.tscn").instantiate()
+	r.add_child(foe)
+	foe.global_position = c0
+	var box := Node2D.new()
+	r.add_child(box)
+	var shot = load("res://scenes/Projectile.tscn").instantiate()
+	box.add_child(shot)
+	shot.global_position = c0
+	var n0 := _one_shots(w)
+	foe.spawn_death_particles()
+	shot._spawn_impact()
+	foe.queue_free()
+	shot.queue_free()
+	await process_frame
+	await process_frame
+	var made := _one_shots(w) - n0
+	await create_timer(1.6).timeout
+	_check("mort et impact : gerbes créées (%d) puis libérées (reste %d)" % [made, _one_shots(w) - n0], made == 2 and _one_shots(w) == n0)
 	main._show_menu()
 	await process_frame
-	print("FAILS: %d" % _fails)
-	quit()
+	await process_frame
+
+func _one_shots(n: Node) -> int:
+	return n.find_children("*", "CPUParticles2D", true, false).filter(func(p): return p.one_shot).size()
 
 func _assert_no_hit(e, frame: int) -> void:
 	if int(e.get_meta("hits", 0)) > 0:

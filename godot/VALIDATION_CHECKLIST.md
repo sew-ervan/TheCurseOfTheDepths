@@ -61,7 +61,7 @@ Lancer **▶ Devant le boss**, équipement **max**, puis **moyen**.
 
 ## P3 — Plafonds de stats
 Équipement **max**, plusieurs classes.
-- [ ] L'Assassin (crit élevé) ne critique pas à chaque coup (plafond 75 %).
+- [ ] L'Assassin (crit élevé) ne critique pas à chaque coup (plafond 60 %).
 - [ ] La vitesse reste contrôlable avec Bottes d'Hermès + forge max (plafond 360).
 - [ ] Au forgeron (vraie partie), une stat au maximum affiche « MAX » et refuse l'achat.
 - [ ] La progression reste exigeante : en équipement **nu**, le monde 5+ est difficile.
