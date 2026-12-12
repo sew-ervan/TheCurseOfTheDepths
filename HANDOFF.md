@@ -1,39 +1,28 @@
 # HANDOFF : relève de session
 
-Mis à jour le **2026-12-12**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
+Mis à jour le **2026-12-13**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
 [`godot/ROADMAP.md`](godot/ROADMAP.md). 🟡 = codé et testé automatiquement, **jamais joué par l'utilisateur**.
 
 ## D. Prochaine étape exacte
 
-### 1. NEXT : particules 2D jamais libérées (bug confirmé, non corrigé)
-- **Constat** : en NEXT, chaque explosion laisse 4 `CPUParticles2D` dans la salle ; 0 en OG. Reproduit avec
-  `tools/check_bombs.gd` en forçant `gd.render_mode` à 1 puis à 0.
-- **Cause** : `NextStage.gd:168` masque le monde 2D. Invisible, une `CPUParticles2D` n'avance plus et n'émet jamais
-  `finished`, or la libération en dépend.
-- **Fichiers** : `godot/scripts/fx/BombFx.gd:117` (fuite mesurée) ; `godot/scripts/Enemy.gd:777` (mort) et
-  `godot/scripts/Projectile.gd:249` (impact) ont le même code, fuite **probable mais pas mesurée**.
-- **À faire** : libérer par une minuterie liée à la durée de vie, ou ne pas créer ces particules quand le rendu 3D est
-  actif. Une seule aide commune aux trois endroits. Ne rien changer à l'aspect en OG. Attention au passage de NEXT à
-  OG en pleine partie.
-- **Tests** : faire tourner `check_bombs.gd` dans les deux rendus (il dépend aujourd'hui du réglage de la machine) et
-  y ajouter la mort d'un ennemi et l'impact d'un tir.
-- **Terminé quand** : `check_bombs`, `check_next`, `check_next_rooms`, `check_combat` et `check_compile` donnent
-  `FAILS: 0`, avec zéro nœud restant en OG **et** en NEXT.
-- **Dépendances** : aucune.
+Aucun bug confirmé n'est ouvert. La suite dépend de l'utilisateur :
 
-### 2. Menu de test F10 : la forge « moyen » et « max » vaut 0 (bug confirmé, non corrigé)
-- **Cause** : `GameData.gd:3857` lit `UPGRADE_DEFS[k]["max"]`, clé disparue quand les plafonds sont devenus
-  `upgrade_cap()` (10 par boucle NG+). Le défaut 0 s'applique.
-- **Effet** : seul l'outil de test est touché, pas le jeu normal. Mais les duels de la checklist joués en équipement
-  « max » le seraient sans forge : **à corriger avant que l'utilisateur ne chronomètre les boss**.
-- **À faire** : calculer le maximum à partir du plafond de la boucle **testée**. Attention : `upgrade_cap()` prend la plus
-  haute valeur entre `loop_count` et `max_loop`, donc une progression réelle plus avancée gonflerait le profil « max »
-  d'un test en première descente. Partir plutôt de `UPGRADE_STEP * (1 + ngplus_tier())`.
-- **Test** : `tools/test_devjump.gd:55` attend encore 8 ; le faire dépendre du plafond. Terminé à `FAILS: 0`.
+### 1. Trancher la version 0.8.0 ou 0.9.0
+Voir « Décision en attente » dans E. Si 0.9.0 est voulu :
+- **Fichiers** : `godot/project.godot` (`config/version`), `godot/export_presets.cfg` (`version/name` et `version/code` de
+  l'APK, `file_version` et `product_version` de Windows). Ce sont les seuls `0.8.0` du jeu.
+- **Piège** : lancé dans le dossier principal, `make_packages.sh` nommerait dès maintenant les archives 0.9.0. Le lancer
+  depuis le worktree tant que ce n'est pas tranché.
+- **Terminé quand** : les deux lignes de rendu mobile sont conservées, builds et archives refaits avec le bon numéro,
+  démarrage vérifié sous Windows et Linux.
 
-### 3. Ensuite
-Corriger `VALIDATION_CHECKLIST.md`, bloc P3 : il annonce 75 % de critique maximum, le code dit 60 (`MAX_CRIT_PCT`).
-Puis attendre les retours de jeu de l'utilisateur.
+### 2. Traiter les retours de jeu
+L'utilisateur joue `godot/VALIDATION_CHECKLIST.md`, d'abord les duels de boss (F10, équipement « max », désormais juste).
+Valeurs dans `BALANCE.md`, constantes dans `GameData.gd` et `Boss.gd`. Une ligne passe en ✅ seulement sur son retour.
+
+### 3. Tâche sans dépendance, si rien d'autre n'est demandé
+Donner un verdict `FAILS: n` à `tools/test_{ach,ai,anim,class}.gd`, qui n'affichent aujourd'hui aucun résultat exploitable.
+Terminé quand chacun échoue si on casse volontairement ce qu'il vérifie.
 
 ## A. État du développement
 
@@ -57,20 +46,23 @@ bout, pas terminé**.
 - Modifiés : `GameData.gd`, `Player.gd`, `Boss.gd`, `World.gd`, `SharedWorld.gd`, `ui/GameHud.gd`, tout le cœur de
   `scripts/next/`, `assets/next/sculpt.res` (577 maillages), `tools/next_sculpt/export.gd`, `tools/sfxgen/main.go`.
 - `9386056` : `packaging/make_packages.sh` (APK, zips sans l'outil `zip`).
-- 2026-12-12 : documentation seule (`CLAUDE.md`, `HANDOFF.md`). Aucun code du jeu modifié.
+- `32b02e4` : `GameData.free_when_done()` libère les gerbes de `BombFx.gd`, `Enemy.gd` et `Projectile.gd` par minuterie
+  (elles restaient en mémoire en NEXT) ; `dev_apply_forge()` suit le plafond de la boucle testée ; `check_bombs.gd` joué
+  dans les deux rendus.
 
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, compilés le 2026-12-11 à 17 h 10 depuis `34a62ab`, version 0.8.0 ; APK
-debug `version/code` 2. Démarrage vérifié sous Windows et Ubuntu, sans interface. Rien n'est publié.
+**Binaires** : `dist/` du dossier principal, compilés le 2026-12-13 à 0 h 03 depuis `32b02e4`, version 0.8.0 ; APK
+debug `version/code` 3. Archives dans `dist/packages/`. Démarrage vérifié sous Windows et Ubuntu, sans interface. Rien n'est publié.
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : les deux ci-dessus. Message sans effet constaté sur le jeu : `HTTPRequest is processing a request` venant de
+**Bugs** : aucun confirmé ouvert. Message sans effet constaté sur le jeu : `HTTPRequest is processing a request` venant de
 `DiscordPresence.gd:105` quand deux envois se suivent.
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
+- Compter sur `CPUParticles2D.finished` pour libérer un effet : jamais émis quand le monde 2D est masqué.
 - Deviner quel tir a touché avec l'instantané de la simulation : le tir en a déjà disparu. On cherche parmi les modèles
   affichés (`NextStage._blame`).
 - `SurfaceTool.append_from` sur un maillage étiré fausse les normales : utiliser `NextKit._placed`.
@@ -80,21 +72,19 @@ debug `version/code` 2. Démarrage vérifié sous Windows et Ubuntu, sans interf
 - `sculpt.js` : manque parfois de mémoire. Relancer, après avoir supprimé l'ancien résultat.
 
 **Hypothèses non vérifiées**
-- Fuite de particules aussi à la mort des ennemis et à l'impact des tirs en NEXT.
 - Gros coups en NEXT bridés par le plafond de dégâts par coup des boss.
 - Curseur en plein écran et avec deux écrans ; manette réelle ; NEXT sur PC modeste.
 
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-13, `32b02e4` : `check_{bombs,compile,next,next_rooms,combat,weapons,boss_forms}`, `test_{devjump,bugpass,launch}`, et à deux processus `test_coop_net`, `check_next_coop`, `test_coop_drop` (quatre scénarios) | `FAILS: 0` |
 | 2026-12-12, `9386056` : `check_{merchant,portal,puzzle_mode,room_fx,world_start}`, `test_{abyss,anticheat,audio,avatar,boss_anim,boss_baked,bosshit,bossmech,bosssig,bugpass,coop_stats,coopevents,curse,curse_ending,death,doors,events,forge,forge_ui,friends_avatar,hub_classswap,launch,menuflow,music_crossfade,nav,pause,portraits,projvisual,relics,roomclear,world_music}` | `FAILS: 0` |
 | idem : `test_{bossdlg,omen,daily_obj}` | verdict positif |
-| idem : `check_bombs` (en NEXT), `test_devjump` | **`FAILS: 1` chacun**, voir D |
 | idem : `test_{ach,ai,anim,class}` | se terminent sans erreur, mais n'affichent aucun verdict |
 | idem : `test_friends` | non concluant : il exige le service Go `server/friends` lancé |
 | 2026-12-11, `34a62ab` : `check_{compile,next,next_anim,next_moves,next_hub,next_rooms,combat,weapons,boss_forms,hud,mobile_ui,transfer,launch_flow}`, `test_{passives,statcaps,coherence}`, et à deux processus `test_coop_net`, `check_next_coop` | `FAILS: 0` |
 | 2026-12-11, `964527b` (avant les derniers sons et maillages) : `check_nav`, `check_cursor`, `check_next_puzzle` | `FAILS: 0` |
-| `test_coop_drop` | réussi le 2026-12-10, **pas relancé depuis** |
 
 **À faire par l'utilisateur** : jouer `godot/VALIDATION_CHECKLIST.md` (aucune run complète jouée depuis la refonte),
 essayer l'APK sur un téléphone, jouer en coop sur deux postes, confirmer les licences tierces (`godot/legal/`).
@@ -120,7 +110,7 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 ## E. État Git
 
 - Branche de travail : `claude/curse-depths-context-resume-554d67`. `main` et `mission-systemes` suivent `origin`.
-- Dernier commit fonctionnel : `34a62ab` ; dernier avant cette relève : `9386056`. Ensuite, documentation seule.
+- Dernier commit fonctionnel : `32b02e4`. Ensuite, documentation seule.
 - Worktree : seuls des `.uid` ne sont pas suivis. Aucun stash, aucun conflit.
 - **Dossier principal, modifications de l'utilisateur à préserver** : environ 80 `.import` modifiés, des `.uid`,
   `godot/tools/_repro_player.gd`, `godot/tools/repro_w4.gd`, et `godot/project.godot`.
