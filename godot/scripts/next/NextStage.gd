@@ -107,7 +107,8 @@ func _process(delta: float) -> void:
 		key = hash([cur.get_instance_id(), pidx])
 	elif next_on and w != null and not NetManager.active:
 		snap = Bridge.sample(w)
-		room = w.get("_room")
+		var cand = w.get("_room")             # non typé : une salle déjà libérée ne s'assigne pas à un Node
+		room = cand if is_instance_valid(cand) else null
 		# Phase 2 : toute salle dont le contenu est ENTIÈREMENT représentable en 3D.
 		room_ok = Bridge.room_supported(room)
 		want = room_ok
