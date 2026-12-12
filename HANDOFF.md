@@ -7,20 +7,11 @@ Mis à jour le **2026-12-13**. État réel uniquement ; règles durables dans [`
 
 Aucun bug confirmé n'est ouvert. La suite dépend de l'utilisateur :
 
-### 1. Trancher la version 0.8.0 ou 0.9.0
-Voir « Décision en attente » dans E. Si 0.9.0 est voulu :
-- **Fichiers** : `godot/project.godot` (`config/version`), `godot/export_presets.cfg` (`version/name` et `version/code` de
-  l'APK, `file_version` et `product_version` de Windows). Ce sont les seuls `0.8.0` du jeu.
-- **Piège** : lancé dans le dossier principal, `make_packages.sh` nommerait dès maintenant les archives 0.9.0. Le lancer
-  depuis le worktree tant que ce n'est pas tranché.
-- **Terminé quand** : les deux lignes de rendu mobile sont conservées, builds et archives refaits avec le bon numéro,
-  démarrage vérifié sous Windows et Linux.
-
-### 2. Traiter les retours de jeu
+### 1. Traiter les retours de jeu
 L'utilisateur joue `godot/VALIDATION_CHECKLIST.md`, d'abord les duels de boss (F10, équipement « max », désormais juste).
 Valeurs dans `BALANCE.md`, constantes dans `GameData.gd` et `Boss.gd`. Une ligne passe en ✅ seulement sur son retour.
 
-### 3. Tâche sans dépendance, si rien d'autre n'est demandé
+### 2. Tâche sans dépendance, si rien d'autre n'est demandé
 Donner un verdict `FAILS: n` à `tools/test_{ach,ai,anim,class}.gd`, qui n'affichent aujourd'hui aucun résultat exploitable.
 Terminé quand chacun échoue si on casse volontairement ce qu'il vérifie.
 
@@ -49,12 +40,13 @@ bout, pas terminé**.
 - `32b02e4` : `GameData.free_when_done()` libère les gerbes de `BombFx.gd`, `Enemy.gd` et `Projectile.gd` par minuterie
   (elles restaient en mémoire en NEXT) ; `dev_apply_forge()` suit le plafond de la boucle testée ; `check_bombs.gd` joué
   dans les deux rendus.
+- `6954db7` : version 0.9.0. `a64e985` : `NextStage.gd` ne lève plus d'erreur quand une salle perdue est rechargée.
 
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, compilés le 2026-12-13 à 0 h 03 depuis `32b02e4`, version 0.8.0 ; APK
-debug `version/code` 3. Archives dans `dist/packages/`. Démarrage vérifié sous Windows et Ubuntu, sans interface. Rien n'est publié.
+**Binaires** : `dist/` du dossier principal, compilés le 2026-12-13 à 0 h 11 depuis `a64e985`, **version 0.9.0** ; APK debug
+`version/code` 4. Archives dans `dist/packages/`. Démarrage vérifié sous Windows et Ubuntu, sans interface. Rien n'est publié.
 
 ## B. Bugs, pistes et tests
 
@@ -78,6 +70,7 @@ debug `version/code` 3. Archives dans `dist/packages/`. Démarrage vérifié sou
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-13, `a64e985` : `check_{compile,launch_flow,next,next_rooms,bombs}` ; `6954db7` : `check_mobile_ui`, `test_launch` | `FAILS: 0` |
 | 2026-12-13, `32b02e4` : `check_{bombs,compile,next,next_rooms,combat,weapons,boss_forms}`, `test_{devjump,bugpass,launch}`, et à deux processus `test_coop_net`, `check_next_coop`, `test_coop_drop` (quatre scénarios) | `FAILS: 0` |
 | 2026-12-12, `9386056` : `check_{merchant,portal,puzzle_mode,room_fx,world_start}`, `test_{abyss,anticheat,audio,avatar,boss_anim,boss_baked,bosshit,bossmech,bosssig,bugpass,coop_stats,coopevents,curse,curse_ending,death,doors,events,forge,forge_ui,friends_avatar,hub_classswap,launch,menuflow,music_crossfade,nav,pause,portraits,projvisual,relics,roomclear,world_music}` | `FAILS: 0` |
 | idem : `test_{bossdlg,omen,daily_obj}` | verdict positif |
@@ -110,11 +103,9 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 ## E. État Git
 
 - Branche de travail : `claude/curse-depths-context-resume-554d67`. `main` et `mission-systemes` suivent `origin`.
-- Dernier commit fonctionnel : `32b02e4`. Ensuite, documentation seule.
+- Dernier commit fonctionnel : `a64e985`. Ensuite, documentation seule.
 - Worktree : seuls des `.uid` ne sont pas suivis. Aucun stash, aucun conflit.
 - **Dossier principal, modifications de l'utilisateur à préserver** : environ 80 `.import` modifiés, des `.uid`,
-  `godot/tools/_repro_player.gd`, `godot/tools/repro_w4.gd`, et `godot/project.godot`.
-- **Décision en attente** : ce `project.godot` non commité passe la version de 0.8.0 à **0.9.0** et retire deux lignes
-  de rendu mobile (`rendering_method.mobile`, `fallback_to_opengl3`), sans doute par un enregistrement de l'éditeur.
-  Les builds actuels sont en 0.8.0. Si 0.9.0 est voulu : le commiter avec `version/name` de l'APK, contrôler les deux
-  lignes, recompiler. D'ici là, une fusion qui touche `project.godot` sera refusée dans le dossier principal.
+  `godot/tools/_repro_player.gd` et `godot/tools/repro_w4.gd`.
+- Changer de version : `config/version` (`project.godot`), puis dans `export_presets.cfg` `file_version`, `product_version`,
+  `version/name` et `version/code`. L'éditeur retire de `project.godot` les réglages égaux aux valeurs par défaut : normal.
