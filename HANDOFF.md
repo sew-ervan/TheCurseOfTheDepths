@@ -5,15 +5,18 @@ Mis à jour le **2026-12-13**. État réel uniquement ; règles durables dans [`
 
 ## D. Prochaine étape exacte
 
-Aucun bug confirmé n'est ouvert. La suite dépend de l'utilisateur :
+Un seul bug confirmé est ouvert, mineur (point 2). La suite dépend de l'utilisateur :
 
 ### 1. Traiter les retours de jeu
 L'utilisateur joue `godot/VALIDATION_CHECKLIST.md`, d'abord les duels de boss (F10, équipement « max », désormais juste).
 Valeurs dans `BALANCE.md`, constantes dans `GameData.gd` et `Boss.gd`. Une ligne passe en ✅ seulement sur son retour.
 
 ### 2. Tâche sans dépendance, si rien d'autre n'est demandé
-Donner un verdict `FAILS: n` à `tools/test_{ach,ai,anim,class}.gd`, qui n'affichent aujourd'hui aucun résultat exploitable.
-Terminé quand chacun échoue si on casse volontairement ce qu'il vérifie.
+Corriger le succès caché `pacifist_room` « Esquive totale » (bug ci-dessous), **après accord de l'utilisateur** sur la condition.
+Les portes n'agissent qu'une fois la salle nettoyée (`Room.gd`, `if _cleared: _check_doors()`) : « sans tuer » est infaisable.
+Proposition : « nettoyer une salle de combat du cycle maudit sans subir de dégât », compteur posé à côté de `flawless_rooms`
+(`World._on_room_cleared`), puis textes et stat dans `tools/achievements/main.go` et `assets/data/achievements.json`.
+Terminé quand entrer dans le cycle maudit ne débloque plus que `secret_curse`, et que `test_ach` donne `FAILS: 0`.
 
 ## A. État du développement
 
@@ -50,7 +53,8 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : aucun confirmé ouvert. Message sans effet constaté sur le jeu : `HTTPRequest is processing a request` venant de
+**Bugs** : le succès caché `pacifist_room` (« Traverser une salle de combat sans tuer ») lit `curse_cycle_seen`, comme
+`secret_curse` : il se débloque dès l'entrée dans le cycle maudit, sans condition. Message sans effet constaté sur le jeu : `HTTPRequest is processing a request` venant de
 `DiscordPresence.gd:105` quand deux envois se suivent.
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
@@ -70,11 +74,11 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-13, tests réécrits : `test_{ach,ai,anim,class}`. 13 sabotages du code du jeu, tous détectés | `FAILS: 0` |
 | 2026-12-13, `a64e985` : `check_{compile,launch_flow,next,next_rooms,bombs}` ; `6954db7` : `check_mobile_ui`, `test_launch` | `FAILS: 0` |
 | 2026-12-13, `32b02e4` : `check_{bombs,compile,next,next_rooms,combat,weapons,boss_forms}`, `test_{devjump,bugpass,launch}`, et à deux processus `test_coop_net`, `check_next_coop`, `test_coop_drop` (quatre scénarios) | `FAILS: 0` |
 | 2026-12-12, `9386056` : `check_{merchant,portal,puzzle_mode,room_fx,world_start}`, `test_{abyss,anticheat,audio,avatar,boss_anim,boss_baked,bosshit,bossmech,bosssig,bugpass,coop_stats,coopevents,curse,curse_ending,death,doors,events,forge,forge_ui,friends_avatar,hub_classswap,launch,menuflow,music_crossfade,nav,pause,portraits,projvisual,relics,roomclear,world_music}` | `FAILS: 0` |
 | idem : `test_{bossdlg,omen,daily_obj}` | verdict positif |
-| idem : `test_{ach,ai,anim,class}` | se terminent sans erreur, mais n'affichent aucun verdict |
 | idem : `test_friends` | non concluant : il exige le service Go `server/friends` lancé |
 | 2026-12-11, `34a62ab` : `check_{compile,next,next_anim,next_moves,next_hub,next_rooms,combat,weapons,boss_forms,hud,mobile_ui,transfer,launch_flow}`, `test_{passives,statcaps,coherence}`, et à deux processus `test_coop_net`, `check_next_coop` | `FAILS: 0` |
 | 2026-12-11, `964527b` (avant les derniers sons et maillages) : `check_nav`, `check_cursor`, `check_next_puzzle` | `FAILS: 0` |
@@ -102,8 +106,8 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 
 ## E. État Git
 
-- Branche de travail : `claude/curse-depths-context-resume-554d67`. `main` et `mission-systemes` suivent `origin`.
-- Dernier commit fonctionnel : `a64e985`. Ensuite, documentation seule.
+- Branche de travail : `claude/curse-depths-resume-926b82`. `main` et `mission-systemes` suivent `origin`.
+- Dernier commit fonctionnel : `a64e985`. Ensuite, tests et documentation seulement.
 - Worktree : seuls des `.uid` ne sont pas suivis. Aucun stash, aucun conflit.
 - **Dossier principal, modifications de l'utilisateur à préserver** : environ 80 `.import` modifiés, des `.uid`,
   `godot/tools/_repro_player.gd` et `godot/tools/repro_w4.gd`.
