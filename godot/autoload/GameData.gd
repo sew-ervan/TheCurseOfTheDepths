@@ -205,6 +205,7 @@ var touch_layout: Dictionary = {}      # id -> Vector2 (position NORMALISÉE 0..
 # État temps réel du pad d'attaque tactile (écrit par TouchControls, lu par Player — local seulement).
 var touch_aim := Vector2.ZERO
 var touch_aim_active := false
+var aim_marker := true               # petit chevron devant le héros : le curseur étant caché en combat
 var touch_attack := false
 var touch_shoot := false
 var touch_live := false               # commandes tactiles affichées (en jeu) -> Player ignore le clic émulé
@@ -387,7 +388,7 @@ var key_binds: Dictionary = {}
 # Remap manette : action -> index de bouton JOY_BUTTON_* (remplace le défaut pour ces actions).
 var joy_binds: Dictionary = {}
 const REBINDABLE := ["move_up", "move_down", "move_left", "move_right",
-	"aim_up", "aim_down", "aim_left", "aim_right", "attack", "shoot", "block",
+	"attack", "shoot", "block",
 	"dash", "interact", "active_item", "bomb", "weapon_next", "inventory"]
 
 # Graine RNG de la partie (runs variés mais reproductibles).
@@ -1888,6 +1889,7 @@ func save_settings() -> void:
 	c.set_value("gameplay", "rumble", rumble_enabled)
 	c.set_value("game", "language", int(language))
 	c.set_value("controls", "binds", key_binds)
+	c.set_value("controls", "aim_marker", aim_marker)
 	c.set_value("controls", "joy_binds", joy_binds)
 	c.set_value("controls", "deadzone", stick_deadzone)
 	c.set_value("controls", "icon_family", gamepad_icon_override)
@@ -1934,10 +1936,14 @@ func load_settings() -> void:
 		text_scale = clampf(float(c.get_value("access", "text_scale", 1.0)), 0.85, 1.4)
 		colorblind = clampi(int(c.get_value("access", "colorblind", 0)), 0, 3)
 		rumble_enabled = bool(c.get_value("gameplay", "rumble", true))
+		aim_marker = bool(c.get_value("controls", "aim_marker", true))
 		fullscreen = (window_mode >= 1)
 		language = Language.EN if int(c.get_value("game", "language", Language.FR)) == 1 else Language.FR
 		var kb = c.get_value("controls", "binds", {})
 		key_binds = kb if kb is Dictionary else {}
+		for action in key_binds.keys():          # anciens réglages : touches de direction des coups, supprimées
+			if not action in REBINDABLE:
+				key_binds.erase(action)
 		for action in key_binds:
 			_apply_bind(action, key_binds[action])
 		var jb = c.get_value("controls", "joy_binds", {})
@@ -3007,15 +3013,9 @@ func current_joy_name(action: String) -> String:
 	return "—"
 
 ## Détection de CONFLIT : renvoie l'action qui utilise déjà cette touche (hors `action`), ou "".
-func _is_dir(a: String) -> bool:
-	return a.begins_with("move_") or a.begins_with("aim_")
-
 func key_conflict(action: String, keycode: int) -> String:
 	for other in InputMap.get_actions():
 		if other == action or String(other).begins_with("ui_"):
-			continue
-		# Se déplacer et orienter ses coups partagent VOLONTAIREMENT leurs touches (ZQSD par défaut).
-		if _is_dir(action) and _is_dir(other) and action.get_slice("_", 1) == String(other).get_slice("_", 1):
 			continue
 		for ev in InputMap.action_get_events(other):
 			if ev is InputEventKey and ev.keycode == keycode:
@@ -3152,10 +3152,8 @@ func prompt_key(action: String) -> String:
 const STRINGS := {
 	"play": {"fr": "Jouer", "en": "Play"},
 	"new_game": {"fr": "Nouvelle partie", "en": "New game"},
-	"aim_up": {"fr": "Coup vers le haut", "en": "Strike up"},
-	"aim_down": {"fr": "Coup vers le bas", "en": "Strike down"},
-	"aim_left": {"fr": "Coup à gauche", "en": "Strike left"},
-	"aim_right": {"fr": "Coup à droite", "en": "Strike right"},
+	"aim_marker": {"fr": "Repère de visée", "en": "Aim marker"},
+	"shield_block": {"fr": "BLOQUÉ", "en": "BLOCKED"},
 	"attack_lbl": {"fr": "Attaquer", "en": "Attack"},
 	"shoot_lbl": {"fr": "Tirer", "en": "Shoot"},
 	"block_lbl": {"fr": "Bouclier (maintenir)", "en": "Shield (hold)"},
@@ -3392,7 +3390,7 @@ const STRINGS := {
 	# --- Tutoriel / onboarding ---
 	"tuto_title": {"fr": "COMMENT JOUER", "en": "HOW TO PLAY"},
 	"tuto_move": {"fr": "Se déplacer : ZQSD / flèches / stick gauche", "en": "Move: WASD / arrows / left stick"},
-	"tuto_attack": {"fr": "Orienter ses coups : ZQSD — Attaquer : J ou clic gauche / RB — Tirer : K ou clic droit / LB — Bouclier : Maj / LT", "en": "Aim your blows: WASD — Attack: J or left click / RB — Shoot: K or right click / LB — Shield: Shift / LT"},
+	"tuto_attack": {"fr": "Viser : souris / stick droit — Attaquer : J ou clic gauche / RB — Tirer : K ou clic droit / LB — Bouclier : Maj / LT", "en": "Aim: mouse / right stick — Attack: J or left click / RB — Shoot: K or right click / LB — Shield: Shift / LT"},
 	"tuto_dash": {"fr": "Esquive : Espace / A — Objet : R / Y", "en": "Dash: Space / A — Item: R / Y"},
 	"tuto_interact": {"fr": "Interagir (coffres, PNJ) : E / X — Bombe : F", "en": "Interact (chests, NPCs): E / X — Bomb: F"},
 	"tuto_goal": {"fr": "But : nettoie les salles, trouve le boss, descends toujours plus bas.", "en": "Goal: clear rooms, find the boss, delve ever deeper."},
@@ -3478,7 +3476,7 @@ const STRINGS := {
 	"codex_progress": {"fr": "Fragments : %d / %d", "en": "Fragments: %d / %d"},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
-	"mouse_binds": {"fr": "La souris ne vise plus : ses clics attaquent et tirent dans la direction des touches.", "en": "The mouse no longer aims: its buttons attack and shoot in your key direction."},
+	"mouse_binds": {"fr": "La souris oriente les coups, les tirs et le bouclier. Clic gauche : attaquer. Clic droit : tirer, ou se protéger sans arme à distance.", "en": "The mouse aims blows, shots and the shield. Left click: attack. Right click: shoot, or block without a ranged weapon."},
 	"reset_controls": {"fr": "Restaurer les défauts", "en": "Restore defaults"},
 	"shop_weapon": {"fr": "Arme : ", "en": "Weapon: "},
 	"shop_item": {"fr": "Objet : ", "en": "Item: "},
@@ -4739,11 +4737,7 @@ func _setup_input_map() -> void:
 	_add_key("move_down",  [KEY_S, KEY_DOWN])
 	_add_key("move_left",  [KEY_Q, KEY_A, KEY_LEFT])
 	_add_key("move_right", [KEY_D, KEY_RIGHT])
-	# Direction des COUPS (la souris ne vise plus) : Z haut, Q gauche, S bas, D droite.
-	_add_key("aim_up",     [KEY_Z, KEY_W])
-	_add_key("aim_down",   [KEY_S])
-	_add_key("aim_left",   [KEY_Q, KEY_A])
-	_add_key("aim_right",  [KEY_D])
+	# La direction des COUPS et du bouclier vient de la souris (Player._update_aim) : aucune touche.
 	_add_key("attack",     [KEY_J])
 	_add_key("shoot",      [KEY_K])
 	_add_key("block",      [KEY_SHIFT, KEY_L])

@@ -73,7 +73,9 @@ var is_attacking := false
 var is_dashing := false
 var attack_id := 0                 # incrémenté à chaque coup (évite les multi-hits)
 var _last_move_dir := Vector2.RIGHT
-var aim_dir := Vector2.RIGHT         # direction des coups (touches / stick), jamais la souris
+var aim_dir := Vector2.RIGHT         # direction des coups et du bouclier : souris, stick droit ou pad tactile
+var aim_point := Vector2.INF         # point visé (souris), en pixels du monde ; INF = direction seule
+var _aim_mark: Polygon2D = null
 var _aim_pad := false                # visée au stick droit en cours
 
 # --- BOUCLIER (équipement) : maintenir « block » ; couvre un arc devant soi, use l'endurance de garde.
@@ -231,6 +233,11 @@ func _ready() -> void:
 	_shield_spr.z_index = 4
 	add_child(_shield_spr)
 	_refresh_shield_sprite()
+	_aim_mark = Polygon2D.new()       # repère de visée (OG) ; la 3D a le sien (NextStage)
+	_aim_mark.polygon = PackedVector2Array([Vector2(9, 0), Vector2(-5, -8), Vector2(-1, 0), Vector2(-5, 8)])
+	_aim_mark.z_index = 5
+	_aim_mark.visible = false
+	add_child(_aim_mark)
 	_net_pos = global_position
 
 ## Familier : flotte autour du joueur ; en solo, frappe l'ennemi le plus proche.
@@ -515,6 +522,11 @@ func _physics_process(delta: float) -> void:
 		if not is_dashing and not is_attacking and not blocking:
 			facing_left = dir.x < 0.0
 	_update_aim(dir)
+	_aim_mark.visible = aim_mark_visible()
+	if _aim_mark.visible:
+		_aim_mark.position = aim_dir * 54.0
+		_aim_mark.rotation = aim_dir.angle()
+		_aim_mark.color = aim_mark_color()
 
 	# --- Dash (Assassin) : 0.3s d'invincibilité, recharge 10s ---
 	if Input.is_action_just_pressed("dash") and can_ever_dash() and _dash_cd <= 0.0 and not is_dashing:
@@ -560,8 +572,8 @@ func _physics_process(delta: float) -> void:
 			_footprint_t = 0.2
 			_spawn_footprint()
 
-	# Les coups partent dans la direction des TOUCHES (ou du stick), lue au moment où ils sont lancés.
-	var target := global_position + aim_dir * 200.0
+	# Les coups partent vers la SOURIS (ou le stick, ou le pad tactile), lue au moment où ils sont lancés.
+	var target := aim_point if aim_point != Vector2.INF else global_position + aim_dir * 200.0
 	var touch_aim: bool = is_multiplayer_authority() and GameData.touch_aim_active
 	var want_attack: bool = Input.is_action_pressed("attack")
 	var want_shoot: bool = Input.is_action_pressed("shoot")
@@ -577,7 +589,7 @@ func _physics_process(delta: float) -> void:
 		attack(target)
 	# Tir : gâchette/bouton, OU au stick droit pour les classes à distance (twin-stick).
 	if (want_shoot or (_aim_pad and has_ranged)) and not blocking:
-		shoot(_aim_assist(target) if touch_aim or _aim_pad else _aim_snap(target))
+		shoot(_aim_assist(target) if touch_aim or aim_point == Vector2.INF else target)
 	if Input.is_action_just_pressed("active_item"):
 		use_active_item()
 	if not weapons.is_empty():           # plusieurs armes : changement à la volée
@@ -612,10 +624,11 @@ func _physics_process(delta: float) -> void:
 		_net_sync.rpc(global_position, facing_left, _frame, is_attacking, attack_id, melee_rect, swing_dmg, swing_crit,
 			_attack_dir if not blocking else aim_dir, shield_id if not blocking else -shield_id, block_n, block_kind, weapon_type)
 
-## Direction des coups : pad tactile > stick droit > touches de direction d'attaque > déplacement ;
-## rien d'enfoncé = la dernière. La souris n'intervient jamais.
+## Direction des coups et du bouclier : pad tactile > manette (stick droit, sinon déplacement) > souris.
+## Au clavier, les touches ne font QUE déplacer : on peut reculer en frappant ou en bloquant devant soi.
 func _update_aim(move: Vector2) -> void:
 	_aim_pad = false
+	aim_point = Vector2.INF
 	var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if GameData.touch_aim_active:
 		var ta: Vector2 = GameData.touch_aim
@@ -623,34 +636,44 @@ func _update_aim(move: Vector2) -> void:
 			var near := _nearest_enemy_pos(520.0)
 			ta = (near - global_position) if near != Vector2.INF else _last_move_dir
 		aim_dir = ta.normalized()
+	elif GameData.touch_live:
+		# Au doigt, la garde n'a pas de pad de visée : le bouclier fait face au danger le plus proche.
+		var foe := _nearest_enemy_pos(420.0) if blocking or Input.is_action_pressed("block") else Vector2.INF
+		if foe != Vector2.INF:
+			aim_dir = (foe - global_position).normalized()
+		elif move.length() > 0.01:
+			aim_dir = move.normalized()
 	elif st.length() > maxf(0.3, GameData.stick_deadzone):
 		aim_dir = st.normalized()
 		_aim_pad = true
-	else:
-		var k := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
-		if k.length() > 0.2:
-			aim_dir = k.normalized()
-		elif move.length() > 0.01:
+	elif GameData.using_gamepad:
+		if move.length() > 0.01 and not blocking:
 			aim_dir = move.normalized()
+	else:
+		var m := mouse_world()
+		if m.distance_to(global_position) > 10.0:   # curseur SUR le héros : on garde la dernière direction
+			aim_point = m
+			aim_dir = (m - global_position).normalized()
 
-## Tir au clavier (8 directions) : un ennemi dans le secteur visé est pris pour cible exacte. Sans
-## cela, toute cible hors des 8 axes serait intouchable. Jamais un ennemi d'un AUTRE secteur.
-func _aim_snap(target: Vector2) -> Vector2:
-	var dir := (target - global_position).normalized()
-	var best := target
-	var best_s := 1e9
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if not is_instance_valid(e):
-			continue
-		var to: Vector2 = e.global_position - global_position
-		var d := to.length()
-		if d < 8.0 or d > 760.0 or absf(dir.angle_to(to)) > deg_to_rad(23.0):
-			continue
-		var s := d * (1.0 + absf(dir.angle_to(to)))
-		if s < best_s:
-			best_s = s
-			best = e.global_position
-	return best
+func aim_mark_visible() -> bool:
+	return GameData.aim_marker and not is_dead and not is_downed and not GameData.touch_live \
+		and (not _coop or is_multiplayer_authority())
+
+func aim_mark_color() -> Color:
+	if _guard_broken > 0.0:
+		return Color(1.0, 0.35, 0.3, 0.75)
+	return Color(0.6, 0.85, 1.0, 0.9) if blocking else Color(1.0, 0.93, 0.75, 0.6)
+
+## Point du monde sous la souris. En NEXT, la 3D projette le curseur sur le sol (caméra inclinée) ;
+## en OG, la caméra 2D suffit.
+func mouse_world() -> Vector2:
+	if GameData.next_active:
+		var st := get_tree().get_first_node_in_group("next_stage")
+		if st != null:
+			var p: Vector2 = st.mouse_to_world()
+			if p != Vector2.INF:
+				return p
+	return get_global_mouse_position()
 
 # ------------------------------------------------------------------ bouclier
 func guard_max() -> float:
@@ -702,17 +725,41 @@ func _update_guard(delta: float, want: bool) -> void:
 			guard = minf(guard_max(), guard + (16.0 + guard_max() * 0.12) * delta)
 	_refresh_shield_sprite()
 
-## Le coup (venant de l'opposé de son recul) est-il arrêté par le bouclier ? Renvoie les dégâts
-## RESTANTS. Une zone au sol, sans direction, ne se bloque pas.
-func _block_damage(dmg: int, knockback: Vector2) -> int:
-	if not blocking or knockback.length() < 1.0 or dmg <= 0:
+## Nature d'un coup reçu, pour le bouclier. HIT_DIRECT : mêlée, contact, projectile (il a une direction).
+## HIT_ZONE : explosion, zone de boss (souvent centrée SOUS le héros). HIT_HEAVY : charge ou coup écrasant.
+enum { HIT_DIRECT, HIT_ZONE, HIT_HEAVY }
+const ZONE_BLOCK := 0.6              # part du blocage conservée contre une zone
+const HEAVY_COST := 1.6              # un coup écrasant use davantage la garde
+const EDGE_ARC := 25.0               # au bord du bouclier : coup à demi paré
+
+## Qualité de la couverture (0 à 1) d'un coup poussant vers `knockback` : 1 de face, 0,5 au bord, 0 de
+## côté et de dos. Une zone qui éclate sous les pieds n'a pas de direction : on s'abrite dessous.
+func block_cover(knockback: Vector2, kind: int, from_center: float = INF) -> float:
+	if kind == HIT_ZONE and (knockback.length() < 1.0 or from_center < 70.0):
+		return 1.0
+	if knockback.length() < 1.0:
+		return 0.0                       # poison, pics, pacte : rien à bloquer
+	var off := rad_to_deg(absf(aim_dir.angle_to(-knockback)))
+	var arc := float(ARS.SHIELDS[shield_id].arc)
+	return 1.0 if off <= arc else (0.5 if off <= arc + EDGE_ARC else 0.0)
+
+## Part des dégâts arrêtée par le bouclier équipé (0 à 0,95).
+func block_power() -> float:
+	var cut := float(ARS.SHIELDS[shield_id].block)
+	return minf(0.95, cut + 0.08) if player_class == GameData.PlayerClass.KNIGHT else cut
+
+## Passe le coup par le bouclier levé. Renvoie les dégâts RESTANTS ; `block_n` avance si le coup a été
+## paré, même en partie. Ordre complet : parade à l'épée, bouclier, relique d'écu, effet de salle, armure, Garde.
+func _block_damage(dmg: int, knockback: Vector2, kind: int, from_center: float) -> int:
+	if not blocking or shield_id == 0 or dmg <= 0:
+		return dmg
+	var cover := block_cover(knockback, kind, from_center)
+	if cover <= 0.0:
 		return dmg
 	var sh: Dictionary = ARS.SHIELDS[shield_id]
-	if absf(aim_dir.angle_to(-knockback)) > deg_to_rad(float(sh.arc)):
-		return dmg
 	block_n += 1
 	var at := global_position + aim_dir * 30.0
-	if _block_t <= PERFECT_WINDOW:
+	if _block_t <= PERFECT_WINDOW and cover >= 1.0 and kind != HIT_ZONE:
 		block_kind = 2
 		_riposte_t = 1.2
 		guard = minf(guard_max(), guard + 12.0)
@@ -728,13 +775,17 @@ func _block_damage(dmg: int, knockback: Vector2) -> int:
 		GameData.rumble(0.2, 0.5, 0.12)
 		return 0
 	block_kind = 1
-	var cut := float(sh.block)
-	if player_class == GameData.PlayerClass.KNIGHT:
-		cut = minf(0.95, cut + 0.08)         # le Guerrier sait tenir un bouclier
-	guard -= dmg * cut
+	var cut := block_power() * cover * (ZONE_BLOCK if kind == HIT_ZONE else 1.0)
+	var left := int(round(dmg * (1.0 - cut)))
+	# La garde s'use de ce qu'elle arrête. Pleine, elle encaisse toujours au moins un coup : sinon, aux
+	# boucles NG+, tout coup de boss la briserait au premier contact.
+	var fresh := guard >= guard_max() * 0.95
+	guard -= (dmg - left) * (HEAVY_COST if kind == HIT_HEAVY else 1.0)
+	if fresh:
+		guard = maxf(guard, 1.0)
 	_guard_wait = 1.0
-	velocity += knockback * 0.35
-	shake(4.0)
+	velocity += knockback * (0.6 if kind == HIT_HEAVY else 0.35)
+	shake(7.0 if kind == HIT_HEAVY else 4.0)
 	GameData.rumble(0.25, 0.3, 0.1)
 	if guard <= 0.0:
 		guard = 0.0
@@ -745,7 +796,8 @@ func _block_damage(dmg: int, knockback: Vector2) -> int:
 		GameData.spawn_floating_text(get_parent(), at, GameData.L("shield_break"), Color(1.0, 0.4, 0.3), 30)
 	else:
 		GameData.play_sfx("sfx_block", -3.0)
-	return int(round(dmg * (1.0 - cut)))
+		GameData.spawn_floating_text(get_parent(), at, "%s -%d" % [GameData.L("shield_block"), dmg - left], Color(0.65, 0.85, 1.0), 24)
+	return left
 
 ## Bouclier dessiné (OG) : au côté au repos, en avant pendant la garde, éclat à la parade.
 func _refresh_shield_sprite() -> void:
@@ -1310,14 +1362,17 @@ func _update_shake(delta: float) -> void:
 	elif _camera.offset != Vector2.ZERO:
 		_camera.offset = Vector2.ZERO
 
-func take_damage(dmg: int, knockback: Vector2) -> void:
+## `kind` : nature du coup (HIT_*). `from_center` : distance au centre de la zone, pour HIT_ZONE.
+func take_damage(dmg: int, knockback: Vector2, kind: int = HIT_DIRECT, from_center: float = INF) -> void:
 	if is_invincible() or is_downed or is_dead:   # un joueur mort/à terre ne subit plus rien
 		return
 	if is_attacking and _attack_t > 0.2 + _parry_pad:  # parry en plein swing
 		GameData.play_sfx("sfx_shield", -6.0)   # cliquetis de parade
 		return
 	var blocked := block_n
-	var left := _block_damage(dmg, knockback)
+	if kind == HIT_DIRECT and dmg >= int(max_health * 0.35):
+		kind = HIT_HEAVY                   # tout coup qui emporte un tiers de la vie pèse sur la garde
+	var left := _block_damage(dmg, knockback, kind, from_center)
 	if block_n != blocked:                 # arrêté (en tout ou partie) par le bouclier tenu
 		_invincible_t = 0.45 if block_kind != 2 else 0.6
 		if left <= 0:
@@ -1412,10 +1467,10 @@ func _from_host() -> bool:
 ## Appelé par l'hôte (rpc_id) sur le propriétaire du joueur à terre pour le relever.
 ## Dégât infligé via le réseau (tir ami résolu par l'hôte) : appliqué chez le propriétaire.
 @rpc("any_peer", "reliable")
-func net_hit(dmg: int, kb: Vector2) -> void:
+func net_hit(dmg: int, kb: Vector2, kind: int = HIT_DIRECT, from_center: float = INF) -> void:
 	if not _from_host():                 # seul l'hôte résout les dégâts réseau
 		return
-	take_damage(clampi(dmg, 0, 500), kb) # borne : anti-valeur absurde (proj forgé)
+	take_damage(clampi(dmg, 0, 500), kb, clampi(kind, HIT_DIRECT, HIT_HEAVY), from_center) # borne : anti-valeur absurde (proj forgé)
 
 ## Soin réseau (repos au nettoyage d'une salle en coop). Piloté par l'hôte ; la valeur
 ## est bornée à max_health par heal() chez le propriétaire.

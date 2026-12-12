@@ -1373,4 +1373,4 @@ func _fx_hazard() -> void:
 	get_tree().create_timer(1.1).timeout.connect(func() -> void:
 		if _player != null and is_instance_valid(_player) and not _player.is_invincible() \
 				and GameData.rfx.active() and _player.global_position.distance_to(pos) <= 105.0:
-			_player.take_damage(dmg, Vector2.ZERO))
+			_player.take_damage(dmg, Vector2.ZERO, _player.HIT_ZONE))

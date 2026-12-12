@@ -395,7 +395,7 @@ func boss_hazard(pos: Vector2, radius: float, delay: float, dmg: int, col: Color
 			if p.has_method("is_invincible") and p.is_invincible():
 				continue
 			if p.global_position.distance_to(pos) <= radius:
-				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0]))
+				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0, p.HIT_ZONE, p.global_position.distance_to(pos)]))
 
 @rpc("authority", "reliable", "call_local")
 func net_boss_hazard(pos: Vector2, radius: float, delay: float, col: Color) -> void:

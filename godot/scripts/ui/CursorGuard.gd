@@ -1,6 +1,6 @@
 extends Node
-## Souris selon le contexte : en jeu, curseur invisible et retenu dans la fenêtre (il ne sert plus à
-## viser) ; visible et libre dès qu'une interface est ouverte, en pause, au menu ou fenêtre inactive.
+## Souris selon le contexte : en jeu, curseur invisible et retenu dans la fenêtre (sa position
+## oriente les coups, cf. Player.mouse_world) ; visible et libre dès qu'une interface est ouverte, en pause, au menu ou fenêtre inactive.
 ## Une interface posée sur une partie NON figée (coop) s'annonce par le groupe « needs_cursor ».
 var main: Node
 var _focused := true
@@ -20,7 +20,7 @@ func in_combat() -> bool:
 	return true
 
 func _process(_d: float) -> void:
-	if GameData.is_mobile() or GameData.touch_live or GameData.dev_run:
+	if GameData.is_mobile() or GameData.touch_live:
 		return
 	var want := Input.MOUSE_MODE_CONFINED_HIDDEN if _focused and in_combat() else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:

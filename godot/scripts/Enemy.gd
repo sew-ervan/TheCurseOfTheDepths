@@ -327,7 +327,7 @@ func _physics_process(delta: float) -> void:
 		_clamp_to_room()
 		_animate(delta)
 		if not _coop and dist < contact_dist() and target.has_method("take_damage"):
-			target.take_damage(damage, _lunge_dir * 320.0)
+			target.take_damage(damage, _lunge_dir * 320.0, target.HIT_HEAVY)
 		if _coop:
 			_enemy_sync.rpc(global_position, health)
 		return
@@ -639,7 +639,7 @@ func _affix_explode() -> void:
 	preload("res://scripts/fx/BombFx.gd").explode(parent, global_position, AFFIX_BLAST_R, "volatile")
 	for p in get_tree().get_nodes_in_group("players"):
 		if p.global_position.distance_to(global_position) < AFFIX_BLAST_R and p.has_method("take_damage") and not p.is_invincible():
-			p.take_damage(int(damage * 1.5), (p.global_position - global_position).normalized() * 300.0)
+			p.take_damage(int(damage * 1.5), (p.global_position - global_position).normalized() * 300.0, p.HIT_ZONE, p.global_position.distance_to(global_position))
 
 func _clamp_to_room() -> void:
 	var m := GameData.WALL_MARGIN

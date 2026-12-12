@@ -50,6 +50,7 @@ var _puzzle_idx := 0
 var _blasts := {}              # explosions récentes (GameData.next_blasts) -> MeshInstance3D
 
 func _ready() -> void:
+	add_to_group("next_stage")
 	layer = -1                 # sous le HUD et les menus ; la 2D du monde est masquée pendant l'activité
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
@@ -395,11 +396,58 @@ func _sync(snap: Dictionary, delta: float) -> void:
 	if _lantern:
 		_lantern.position = player_pos + Vector3(0, 2.2, 0.8) if player_pos != Vector3.INF else Vector3(0, -50, 0)
 		_lantern.light_energy = 0.85 + 0.08 * sin(Time.get_ticks_msec() * 0.006)
+	_sync_aim_mark(player_pos)
 	_sync_critters(delta)
 	# Atteint seulement si tout s'est construit et synchronisé (cf. filet de sécurité de _process).
 	if _hud3d:
 		_hud3d.feed(snap, delta)
 	_ok = _cam != null and (_room3d == null or _room3d.built)
+
+## Repère de visée au sol devant le héros local (le curseur est caché en combat).
+var _aim_mark: MeshInstance3D = null
+func _sync_aim_mark(hero: Vector3) -> void:
+	var p: Node = null
+	for q in get_tree().get_nodes_in_group("players"):
+		if not NetManager.active or q.is_multiplayer_authority():
+			p = q
+	var show_it: bool = p != null and hero != Vector3.INF and not _hub_mode and p.aim_mark_visible()
+	if _aim_mark == null or not is_instance_valid(_aim_mark):
+		if not show_it:
+			return
+		var im := ImmediateMesh.new()
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for v in [Vector3(0.2, 0, 0), Vector3(-0.1, 0, 0.17), Vector3(-0.02, 0, 0), Vector3(0.2, 0, 0), Vector3(-0.02, 0, 0), Vector3(-0.1, 0, -0.17)]:
+			im.surface_add_vertex(v)
+		im.surface_end()
+		_aim_mark = MeshInstance3D.new()
+		_aim_mark.mesh = im
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_aim_mark.material_override = m
+		_aim_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_root3d.add_child(_aim_mark)
+	_aim_mark.visible = show_it
+	if show_it:
+		var d: Vector2 = p.aim_dir
+		_aim_mark.position = hero + Vector3(d.x, 0.07, d.y) * Vector3(0.95, 1, 0.95)
+		_aim_mark.rotation.y = -d.angle()
+		(_aim_mark.material_override as StandardMaterial3D).albedo_color = p.aim_mark_color()
+
+## Point du monde 2D (pixels) sous la souris : le rayon de la caméra coupé à hauteur de poitrine, là où
+## le joueur voit les corps. INF si la 3D n'affiche rien ou si le curseur vise au-dessus de l'horizon.
+const AIM_HEIGHT := 0.8
+func mouse_to_world() -> Vector2:
+	if not _active or _cam == null or not is_instance_valid(_cam) or _container.size.x <= 0.0:
+		return Vector2.INF
+	var m := _container.get_local_mouse_position() * (Vector2(_vp.size) / _container.size)
+	var o := _cam.project_ray_origin(m)
+	var d := _cam.project_ray_normal(m)
+	if d.y > -0.02:
+		return Vector2.INF
+	var p := o + d * ((AIM_HEIGHT - o.y) / d.y)
+	return Vector2(p.x, p.z) * Bridge.PX_PER_M
 
 ## Caméra 3/4 : suit le héros (avec une légère avance dans le sens du déplacement) ; face à un boss,
 ## cadre le duel ENTIER (recul selon la distance et la taille du boss). Bornée à la salle pour ne pas

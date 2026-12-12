@@ -1,12 +1,22 @@
 extends SceneTree
-## Combat : direction au clavier (jamais la souris), bouclier, butin d'équipement, inventaire, curseur.
+## Combat : direction à la souris, bouclier, butin d'équipement, inventaire, curseur.
 var fails := 0
 func ck(l: String, ok: bool) -> void:
 	print("  [%s] %s" % ["OK" if ok else "KO", l])
 	if not ok: fails += 1
 
+## Place la souris à `off` pixels du héros (événement réel : la même lecture qu'en jeu).
+func point_at(p, off: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = p.get_viewport_transform() * (p.global_position + off)
+	e.global_position = e.position
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	get_root().get_node("GameData").using_gamepad = false
+
 func _initialize() -> void:
 	await process_frame
+	get_root().size = Vector2i(1280, 720)   # sans écran la fenêtre fait 64 px : la souris y serait trop grossière
 	var gd = get_root().get_node("GameData")
 	gd.dev_run = true
 	gd.loop_count = 0
@@ -20,25 +30,27 @@ func _initialize() -> void:
 	room.add_child(p)
 	await process_frame
 	# --- direction
-	for q in [["aim_up", Vector2.UP], ["aim_left", Vector2.LEFT], ["aim_down", Vector2.DOWN], ["aim_right", Vector2.RIGHT]]:
-		Input.warp_mouse(Vector2(randf_range(0, 900), randf_range(0, 600)))
+	# La souris oriente le coup, quelles que soient les touches de déplacement enfoncées.
+	for q in [["haut", Vector2.UP, "move_down"], ["gauche", Vector2.LEFT, "move_right"], ["bas", Vector2.DOWN, "move_up"], ["droite", Vector2.RIGHT, "move_left"], ["diagonale", Vector2(1, -1).normalized(), "move_down"]]:
 		p._attack_t = 0.0; p.is_attacking = false
-		Input.action_press(q[0]); Input.action_press("attack")
+		p.position = Vector2(600, 400)
+		point_at(p, q[1] * 150.0)
+		Input.action_press(q[2]); Input.action_press("attack")
 		p._physics_process(0.016)
-		Input.action_release(q[0]); Input.action_release("attack")
-		ck("%s : le coup part bien par là" % q[0], p._attack_dir.is_equal_approx(q[1]) and (p.melee_rect.get_center() - p.global_position).normalized().dot(q[1]) > 0.99)
-	p._attack_t = 0.0
-	Input.action_press("aim_up"); Input.action_press("aim_right"); Input.action_press("attack"); p._physics_process(0.016)
-	Input.action_release("aim_up"); Input.action_release("aim_right"); Input.action_release("attack")
-	ck("diagonale", p._attack_dir.is_equal_approx(Vector2(1, -1).normalized()))
-	p._attack_t = 0.0; p.is_attacking = false
-	Input.action_press("attack"); p._physics_process(0.016); Input.action_release("attack")
-	ck("aucune touche : garde la dernière direction", p._attack_dir.is_equal_approx(Vector2(1, -1).normalized()))
-	ck("aucun conflit de touches déplacement / direction", gd.key_conflict("aim_up", KEY_Z) == "" or gd.key_conflict("aim_up", KEY_Z) == null)
+		Input.action_release(q[2]); Input.action_release("attack")
+		var to: Vector2 = (p.get_global_mouse_position() - p.global_position).normalized()   # le héros a bougé entre-temps
+		ck("souris %s en reculant : le coup part bien par là" % q[0], p._attack_dir.dot(to) > 0.995 and (p.melee_rect.get_center() - p.global_position).normalized().dot(to) > 0.99 and to.dot(q[1]) > 0.98)
+	p.position = Vector2(600, 400)
+	point_at(p, Vector2.RIGHT * 150.0)
+	p._update_aim(Vector2.ZERO)
+	point_at(p, Vector2(2, 0))
+	p._update_aim(Vector2.UP)
+	ck("curseur sur le héros : garde la dernière direction", p.aim_dir.dot(Vector2.RIGHT) > 0.995)
+	ck("plus aucune touche de direction des coups", not InputMap.has_action("aim_up") and not "aim_up" in gd.REBINDABLE)
 	# --- bouclier
 	ck("Guerrier : écu équipé d'office", p.shield_id == 1 and p.shields == [1] and p.guard >= 60.0)
 	p._attack_t = 0.0; p.is_attacking = false
-	p.aim_dir = Vector2.RIGHT
+	point_at(p, Vector2.RIGHT * 150.0)
 	Input.action_press("block"); p._physics_process(0.016)
 	ck("garde levée", p.blocking)
 	p._block_t = 1.0
@@ -51,7 +63,29 @@ func _initialize() -> void:
 	ck("coup dans le dos : plein", h - p.health >= 35)
 	p._invincible_t = 0.0; h = p.health
 	p.take_damage(10, Vector2.ZERO)
-	ck("zone au sol : non blocable", h - p.health >= 8)
+	ck("poison / pics : non blocable", h - p.health >= 8)
+	p.health = p.max_health; p.guard = p.guard_max()
+	ck("bord du bouclier : couverture à moitié", p.block_cover(Vector2.LEFT.rotated(deg_to_rad(85.0)) * 200.0, p.HIT_DIRECT) == 0.5)
+	ck("flanc : aucune couverture", p.block_cover(Vector2.UP * 200.0, p.HIT_DIRECT) == 0.5 and p.block_cover(Vector2.LEFT.rotated(deg_to_rad(110.0)) * 200.0, p.HIT_DIRECT) == 0.0)
+	p._invincible_t = 0.0; h = p.health
+	p.take_damage(40, Vector2.ZERO, p.HIT_ZONE, 0.0)
+	var zone: int = h - p.health
+	ck("zone sous les pieds : amortie (%d sur 40)" % zone, zone > 12 and zone < 30)
+	p.health = p.max_health; p._invincible_t = 0.0; h = p.health
+	p.take_damage(40, Vector2.RIGHT * 200.0, p.HIT_ZONE, 150.0)
+	ck("zone éclatant dans le dos : pleine", h - p.health >= 35)
+	p.health = p.max_health; p.guard = p.guard_max(); p._invincible_t = 0.0; h = p.health
+	p.take_damage(int(p.max_health * 0.6), Vector2.LEFT * 200.0)
+	ck("coup écrasant de boss : réduit, la garde pleine tient une fois", h - p.health < int(p.max_health * 0.3) and p.blocking and p.guard <= 1.5)
+	p.guard = p.guard_max(); p.health = p.max_health
+	var left := []
+	for id in [1, 2, 4]:
+		p.obtain_shield(id); p._block_t = 1.0; p.blocking = true; p.guard = p.guard_max(); p.armor = 0; p.health = p.max_health; p._invincible_t = 0.0; h = p.health
+		p.take_damage(60, Vector2.LEFT * 200.0)
+		left.append(h - p.health)
+	ck("les statistiques du bouclier comptent : %s" % str(left), left[0] > left[1] and left[1] > left[2])
+	p.equip_shield(1); p.shields = [1]; p.guard = p.guard_max(); p.armor = 0; p.health = p.max_health
+	p._physics_process(0.016)
 	p._invincible_t = 0.0; p._block_t = 0.0; h = p.health
 	p.take_damage(40, Vector2.LEFT * 200.0)
 	ck("parade parfaite : zéro dégât + riposte", p.health == h and p._riposte_t > 0.0 and p.block_kind == 2)
