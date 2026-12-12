@@ -46,7 +46,8 @@ NG+ ; plafonds 10, 20, 30 ; inventaire ; navigation des menus ; HUD commun ; APK
 bout, pas terminé**.
 
 **Partiel ou absent** :
-- Coop : les armes de base ne sont pas distribuées ; seules les armes NG+ arrivent, avec la relique d'équipe.
+- Coop : armes et boucliers n'arrivent que par `Player.net_find_gear` (tirage au sort, avec la relique d'équipe) ; pas de
+  coffres d'armes comme en solo.
 - Android : jamais lancé sur un appareil. Pas de signature de production ni d'AAB. NEXT coupé par défaut sur mobile.
 - Steam : guide seulement, pas d'App ID. Boss transformés : parties lumineuses en formes simples, choix voulu.
 
