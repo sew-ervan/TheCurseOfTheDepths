@@ -87,3 +87,8 @@ func _initialize() -> void:
 	im.resize(1280, 720, Image.INTERPOLATE_LANCZOS)
 	im.save_png(out)
 	quit()
+
+func _to_srgb(im: Image) -> void:
+	for y in im.get_height():
+		for x in im.get_width():
+			im.set_pixel(x, y, im.get_pixel(x, y).linear_to_srgb())

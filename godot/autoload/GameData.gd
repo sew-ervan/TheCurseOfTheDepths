@@ -165,7 +165,15 @@ var display_mode: int = 0        # LEGACY (ancien réglage combiné) : migré au
 var vsync: bool = true
 var fps_limit_idx: int = 1       # 0:30  1:60  2:144  3:illimité
 var shaders_enabled: bool = true # effet de glow (WorldEnvironment)
-var high_particles: bool = true  # densité de particules (hautes/basses)
+## Densité de particules 0-3 (GfxProfile.PARTICLES). `high_particles` reste lisible partout : « assez
+## de particules pour l'ambiance » ; l'écrire règle le niveau correspondant (anciens réglages, tests).
+var particle_level: int = 2
+var high_particles: bool:
+	get: return particle_level >= 1
+	set(v): particle_level = 2 if v else 0
+var torch_shadows: int = 1        # OG : 0 sans ombre portée, 1 douces, 2 très douces
+var shot_lights: int = 4          # OG : projectiles lumineux simultanés
+const Gfx := preload("res://scripts/GfxProfile.gd")
 var dark_lighting: bool = true   # ambiance sombre (torche) vs éclairage complet
 var dynamic_lights: bool = true  # torche du joueur (PointLight2D)
 
@@ -192,7 +200,7 @@ const TEXT_SCALES := [0.85, 1.0, 1.2, 1.4]
 # (ailleurs le rendu OG s'affiche). Clé absente = OG -> anciennes sauvegardes de réglages inchangées.
 enum RenderMode { OG, NEXT }
 var render_mode: int = RenderMode.OG
-## Qualité du rendu 3D NEXT : 0 basse (mobile), 1 moyenne, 2 haute.
+## Profil du rendu 3D NEXT : 0 Faible, 1 Moyen, 2 Élevé, 3 Ultra (valeurs : scripts/GfxProfile.gd).
 var next_quality: int = 2
 
 # --- MOBILE (Android) : contrôles tactiles + profil adapté ---
@@ -223,9 +231,7 @@ func touch_controls_enabled() -> bool:
 ## défauts PC (shaders/lumières dynamiques coûteux en énergie, textes trop petits sur 6").
 func apply_mobile_defaults() -> void:
 	text_scale = 1.2
-	shaders_enabled = false
-	high_particles = false
-	dynamic_lights = false
+	apply_recommended_gfx()
 	fps_limit_idx = 1          # 60 i/s (batterie / chauffe)
 	screen_shake = true
 	shake_intensity = 70.0
@@ -492,6 +498,7 @@ func _process(delta: float) -> void:
 		if _combo_t <= 0.0:
 			combo = 0
 	_update_fps_counter()
+	_watch_perf(delta)
 
 
 ## Compteur de FPS optionnel (coin haut-gauche), créé à la demande.
@@ -510,7 +517,7 @@ func _update_fps_counter() -> void:
 		# Coin BAS-gauche : le haut-gauche porte le HUD de jeu (monde, PV, objectif) -> plus de chevauchement.
 		_fps_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_fps_label.offset_left = 12; _fps_label.offset_top = -34
-		_fps_label.offset_right = 160; _fps_label.offset_bottom = -8
+		_fps_label.offset_right = 620; _fps_label.offset_bottom = -8
 		_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_fps_label.add_theme_font_size_override("font_size", 18)
 		_fps_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
@@ -518,7 +525,7 @@ func _update_fps_counter() -> void:
 		_fps_label.add_theme_constant_override("outline_size", 4)
 		_fps_layer.add_child(_fps_label)
 	_fps_layer.visible = true
-	_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	_fps_label.text = perf_line()
 func run_elapsed_sec() -> int:
 	if run_stats.is_empty():
 		return 0
@@ -1006,7 +1013,108 @@ func free_when_done(p: CPUParticles2D) -> void:
 
 ## Multiplicateur de densité de particules (lu à la création des CPUParticles2D).
 func particle_scale() -> float:
-	return 1.0 if high_particles else 0.4
+	if next_active:
+		return float(Gfx.next(next_quality).particles)
+	return Gfx.PARTICLES[clampi(particle_level, 0, 3)]
+
+# ------------------------------------------------------------------ profils graphiques
+## Profil OG en cours, déduit des réglages réels : -1 = « Personnalisé » (un réglage a été changé à
+## la main). Rien n'est enregistré en double, le profil affiché ne peut donc pas mentir.
+func og_profile() -> int:
+	for i in Gfx.OG.size():
+		var same := true
+		for k in Gfx.OG[i]:
+			if get(k) != Gfx.OG[i][k]:
+				same = false
+		if same:
+			return i
+	return -1
+
+func apply_og_profile(i: int) -> void:
+	var d: Dictionary = Gfx.OG[clampi(i, 0, 3)]
+	for k in d:
+		set(k, d[k])
+	apply_live_video()
+
+## Bloom et torche vont ensemble (world_fx) : régler l'un ajuste l'autre, jamais un réglage sans effet.
+func set_shaders(on: bool) -> void:
+	shaders_enabled = on
+	if on:
+		dynamic_lights = true
+	apply_live_video()
+
+func set_dynamic_lights(on: bool) -> void:
+	dynamic_lights = on
+	if not on:
+		shaders_enabled = false
+		torch_shadows = 0
+	apply_live_video()
+
+func set_torch_shadows(v: int) -> void:
+	torch_shadows = clampi(v, 0, 2)
+	if torch_shadows > 0:
+		dynamic_lights = true
+	apply_live_video()
+
+func apply_recommended_gfx() -> Dictionary:
+	var r: Dictionary = Gfx.recommend(is_mobile())
+	apply_og_profile(int(r.og))
+	next_quality = int(r.next)
+	return r
+
+func gfx_name(i: int) -> String:
+	return L(["gfx_low", "gfx_mid", "gfx_high", "gfx_ultra"][i]) if i >= 0 and i <= 3 else L("gfx_custom")
+
+## Ce que le profil active vraiment, en clair (affiché sous le choix).
+func gfx_details(next_mode: bool) -> String:
+	var yes := func(b: bool) -> String: return L("gfx_on") if b else L("gfx_off")
+	if next_mode:
+		var d: Dictionary = Gfx.next(next_quality)
+		var full := Gfx.full_renderer()
+		return L("gfx_d_next") % [int(d.scale * 100), [0, 2, 4, 8][int(d.msaa)], int(d.sun_shadow), yes.call(d.glow),
+			yes.call(d.ssao and full), yes.call(d.volumetric and full), int(d.particles * 100), int(d.far)]
+	return L("gfx_d_og") % [int(Gfx.PARTICLES[particle_level] * 100), yes.call(dynamic_lights),
+		L(["gfx_sh0", "gfx_sh1", "gfx_sh2"][torch_shadows]), yes.call(world_fx()), shot_lights if dynamic_lights else 0]
+
+## Mesures en direct, pour les réglages et le compteur.
+func perf_line() -> String:
+	var fps := maxf(1.0, Engine.get_frames_per_second())
+	return L("gfx_perf") % [int(fps), 1000.0 / fps,
+		int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0)]
+
+## Surveillance : 10 s de jeu nettement sous la cible -> conseil, une fois par profil. On ne change
+## JAMAIS les réglages à la place du joueur. En NEXT déjà au plus bas, on conseille le rendu OG.
+signal perf_advice(text: String)
+const PERF_SPAN := 10.0
+var _perf_t := 0.0
+var _perf_slow := 0.0
+var _perf_told := {}
+func _watch_perf(delta: float) -> void:
+	if get_tree().paused or Engine.time_scale < 0.99 or get_tree().get_first_node_in_group("players") == null:
+		_perf_t = 0.0
+		_perf_slow = 0.0
+		return
+	_perf_t += delta
+	var goal := 30.0 if fps_limit_idx == 0 else 60.0
+	if delta > 1.0 / (goal * 0.7):          # image sous 70 % de la cadence visée
+		_perf_slow += delta
+	if _perf_t < PERF_SPAN:
+		return
+	var bad := _perf_slow > _perf_t * 0.5
+	_perf_t = 0.0
+	_perf_slow = 0.0
+	if not bad:
+		return
+	var prof := next_quality if next_active else og_profile()
+	var key := "%s%d" % [next_active, prof]
+	if _perf_told.has(key):
+		return
+	_perf_told[key] = true
+	if next_active and prof <= 0:
+		perf_advice.emit(L("gfx_advice_og"))
+	elif prof != 0:
+		perf_advice.emit(L("gfx_advice_lower") % gfx_name(maxi(0, prof - 1)))
 
 # ------------------------------------------------------------------ détection manette
 ## Famille de la 1re manette connectée d'après son nom ("" si aucune).
@@ -1251,8 +1359,11 @@ uniform float contrast : hint_range(0.5, 2.0) = 1.06;
 uniform float saturation : hint_range(0.0, 2.0) = 1.12;
 uniform vec3 grade : source_color = vec3(1.0);
 void fragment() {
-	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
-	c = (c - 0.5) * contrast + 0.5;
+	vec3 c = max(texture(screen_tex, SCREEN_UV).rgb, vec3(0.0));
+	// Écran HDR = valeurs LINÉAIRES : le contraste s'applique en valeurs perçues, sinon « moins 0.03 »
+	// écrase tous les tons sombres du donjon et la torche ne se voit presque plus.
+	c = pow(c, vec3(1.0 / 2.2));
+	c = max((c - 0.5) * contrast + 0.5, vec3(0.0));
 	float lum = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(lum), c, saturation);
 	c *= grade;
@@ -1261,7 +1372,7 @@ void fragment() {
 	c *= mix(1.0 - vignette, 1.0, v);
 	float n = fract(sin(dot(SCREEN_UV + vec2(TIME * 0.1), vec2(12.9898, 78.233))) * 43758.5453);
 	c += (n - 0.5) * grain;
-	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+	COLOR = vec4(pow(clamp(c, 0.0, 1.0), vec3(2.2)), 1.0);
 }
 """
 
@@ -1271,13 +1382,14 @@ const FOG_SHADER := """
 shader_type canvas_item;
 uniform vec3 fog_color : source_color = vec3(0.5, 0.55, 0.7);
 uniform float density : hint_range(0.0, 1.0) = 0.16;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Hachage sans sinus : avec sin(), certaines cartes rendaient des cases au bord net dans la brume.
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
-float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; } return v; }
+float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.0 + 17.3; a *= 0.5; } return v; }
 void fragment() {
 	vec2 uv = SCREEN_UV * vec2(2.4, 1.4) + vec2(TIME * 0.018, TIME * 0.009);
 	float f = smoothstep(0.35, 0.95, fbm(uv * 3.0));
@@ -1873,7 +1985,9 @@ func save_settings() -> void:
 	c.set_value("video", "vsync", vsync)
 	c.set_value("video", "fps_limit", fps_limit_idx)
 	c.set_value("video", "shaders", shaders_enabled)
-	c.set_value("video", "high_particles", high_particles)
+	c.set_value("video", "particle_level", particle_level)
+	c.set_value("video", "torch_shadows", torch_shadows)
+	c.set_value("video", "shot_lights", shot_lights)
 	c.set_value("video", "dark_lighting", dark_lighting)
 	c.set_value("video", "dynamic_lights", dynamic_lights)
 	c.set_value("video", "hd_characters", hd_characters)
@@ -1922,9 +2036,15 @@ func load_settings() -> void:
 		vsync = bool(c.get_value("video", "vsync", true))
 		fps_limit_idx = clampi(int(c.get_value("video", "fps_limit", 1)), 0, 3)
 		shaders_enabled = bool(c.get_value("video", "shaders", true))
-		high_particles = bool(c.get_value("video", "high_particles", true))
+		# Ancien réglage à deux positions (hautes / basses) -> niveau équivalent.
+		particle_level = clampi(int(c.get_value("video", "particle_level", 2 if bool(c.get_value("video", "high_particles", true)) else 0)), 0, 3)
+		torch_shadows = clampi(int(c.get_value("video", "torch_shadows", 1)), 0, 2)
+		shot_lights = clampi(int(c.get_value("video", "shot_lights", 4)), 0, 10)
 		dark_lighting = bool(c.get_value("video", "dark_lighting", true))
 		dynamic_lights = bool(c.get_value("video", "dynamic_lights", true))
+		if not dynamic_lights:          # combinaison sans effet (world_fx) : remise en ordre
+			shaders_enabled = false
+			torch_shadows = 0
 		hd_characters = bool(c.get_value("video", "hd_characters", true))
 		screen_shake = bool(c.get_value("gameplay", "screen_shake", true))
 		hit_stop = bool(c.get_value("gameplay", "hit_stop", true))
@@ -1956,7 +2076,7 @@ func load_settings() -> void:
 		gamepad_icon_override = iff if iff in ["auto", "xbox", "ps", "nintendo"] else "auto"
 		apply_deadzone()
 		render_mode = clampi(int(c.get_value("video", "render_mode", RenderMode.OG)), 0, 1)
-		next_quality = clampi(int(c.get_value("video", "next_quality", 0 if is_mobile() else 2)), 0, 2)
+		next_quality = clampi(int(c.get_value("video", "next_quality", 0 if is_mobile() else 2)), 0, 3)
 		touch_mode = clampi(int(c.get_value("touch", "mode", 0)), 0, 2)
 		touch_opacity = clampf(float(c.get_value("touch", "opacity", 0.55)), 0.2, 0.9)
 		touch_scale = clampf(float(c.get_value("touch", "scale", 1.0)), 0.75, 1.5)
@@ -1964,6 +2084,8 @@ func load_settings() -> void:
 		touch_layout = _sanitize_touch_layout(c.get_value("touch", "layout", {}))
 	elif is_mobile():
 		apply_mobile_defaults()
+	elif DisplayServer.get_name() != "headless":
+		apply_recommended_gfx()          # premier lancement : profils adaptés à la carte graphique
 
 ## Disposition tactile lue du disque : seules des positions normalisées valides sont gardées.
 func _sanitize_touch_layout(v) -> Dictionary:
@@ -3211,10 +3333,27 @@ const STRINGS := {
 	"transfer_err_damaged": {"fr": "Code incomplet ou abîmé : recopie-le en entier", "en": "Code incomplete or damaged: copy it again in full"},
 	"transfer_err_locked": {"fr": "Import impossible pendant une partie de test", "en": "Import unavailable during a test run"},
 	"transfer_err_write": {"fr": "Écriture impossible (stockage plein ?)", "en": "Could not write (storage full?)"},
-	"opt_next_quality": {"fr": "Qualité 3D (NEXT)", "en": "3D quality (NEXT)"},
-	"nq_low": {"fr": "Basse", "en": "Low"},
-	"nq_mid": {"fr": "Moyenne", "en": "Medium"},
-	"nq_high": {"fr": "Haute", "en": "High"},
+	"opt_next_quality": {"fr": "Graphismes NEXT (3D)", "en": "NEXT graphics (3D)"},
+	"opt_og_profile": {"fr": "Graphismes OG (2D)", "en": "OG graphics (2D)"},
+	"gfx_low": {"fr": "Faible", "en": "Low"},
+	"gfx_mid": {"fr": "Moyen", "en": "Medium"},
+	"gfx_high": {"fr": "Élevé", "en": "High"},
+	"gfx_ultra": {"fr": "Ultra", "en": "Ultra"},
+	"gfx_custom": {"fr": "Personnalisé", "en": "Custom"},
+	"gfx_on": {"fr": "oui", "en": "on"},
+	"gfx_off": {"fr": "non", "en": "off"},
+	"gfx_sh0": {"fr": "aucune", "en": "none"},
+	"gfx_sh1": {"fr": "douces", "en": "soft"},
+	"gfx_sh2": {"fr": "très douces", "en": "very soft"},
+	"gfx_d_og": {"fr": "Particules %d %% · Torche %s · Ombres %s · Bloom et brume %s · Tirs lumineux %d", "en": "Particles %d%% · Torch %s · Shadows %s · Bloom and fog %s · Glowing shots %d"},
+	"gfx_d_next": {"fr": "Rendu %d %% · Anticrénelage ×%d · Ombres %d px · Halo %s · Occlusion %s · Brume volumétrique %s · Particules %d %% · Vue %d m", "en": "Render %d%% · Antialiasing ×%d · Shadows %d px · Glow %s · Occlusion %s · Volumetric fog %s · Particles %d%% · View %d m"},
+	"gfx_perf": {"fr": "%d i/s · %.1f ms · %d appels de dessin · %d Mo vidéo", "en": "%d FPS · %.1f ms · %d draw calls · %d MB video"},
+	"gfx_auto": {"fr": "Choisir les profils conseillés", "en": "Use recommended profiles"},
+	"gfx_auto_done": {"fr": "Conseillé sur cet appareil : OG %s, NEXT %s", "en": "Recommended on this device: OG %s, NEXT %s"},
+	"gfx_next_hard": {"fr": "Cet appareil risque de mal faire tourner NEXT 3D : le rendu OG 2D est conseillé.", "en": "This device may struggle with NEXT 3D: the OG 2D renderer is recommended."},
+	"gfx_advice_lower": {"fr": "Le jeu ralentit : essaie le profil graphique « %s » (Réglages > Vidéo)", "en": "The game is slowing down: try the \"%s\" graphics profile (Settings > Video)"},
+	"gfx_advice_og": {"fr": "NEXT 3D est trop lourd ici : le rendu OG 2D est conseillé (Réglages > Vidéo)", "en": "NEXT 3D is too heavy here: the OG 2D renderer is recommended (Settings > Video)"},
+	"opt_torch_shadows": {"fr": "Ombres de la torche", "en": "Torch shadows"},
 	"opt_render_mode": {"fr": "Rendu", "en": "Rendering"},
 	"render_og": {"fr": "OG — 2D d'origine", "en": "OG — original 2D"},
 	"render_next": {"fr": "NEXT — 3D", "en": "NEXT — 3D"},
@@ -3564,8 +3703,6 @@ const STRINGS := {
 	"fps_unlimited": {"fr": "Illimité", "en": "Unlimited"},
 	"opt_shaders": {"fr": "Shaders (glow)", "en": "Shaders (glow)"},
 	"opt_particles": {"fr": "Particules", "en": "Particles"},
-	"particles_high": {"fr": "Hautes", "en": "High"},
-	"particles_low": {"fr": "Basses", "en": "Low"},
 	"opt_lighting": {"fr": "Éclairage", "en": "Lighting"},
 	"lighting_dark": {"fr": "Sombre", "en": "Dark"},
 	"lighting_full": {"fr": "Complet", "en": "Full"},

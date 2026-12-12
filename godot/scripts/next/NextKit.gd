@@ -6,9 +6,17 @@ extends RefCounted
 static var _tex := {}
 static var _outline: StandardMaterial3D = null
 
-## Qualité du rendu 3D : 0 basse, 1 moyenne, 2 haute (réglage vidéo « Qualité 3D »).
+## Profil du rendu 3D : 0 Faible, 1 Moyen, 2 Élevé, 3 Ultra (valeurs : GfxProfile.NEXT).
 static func quality() -> int:
 	return int(GameData.next_quality)
+
+static func gfx() -> Dictionary:
+	return GameData.Gfx.next(GameData.next_quality)
+
+## Changement de profil : les matières sont refabriquées à leur nouvelle finesse.
+static func reset_cache() -> void:
+	_tex.clear()
+	_outline = null
 
 ## Grain de matière (niveaux de gris, répétable) : "stone", "cloth", "skin", "metal", "wood".
 static func grain(kind: String) -> Texture2D:
@@ -36,12 +44,17 @@ static func grain(kind: String) -> Texture2D:
 		_:
 			n.frequency = 0.06
 			lo = 0.82
-	var img := n.get_seamless_image(96, 96)
+	# Même motif à toutes les finesses : la fréquence suit la taille, le grain fin s'ajoute en octaves.
+	var px := int(gfx().tex)
+	n.frequency *= 96.0 / px
+	n.fractal_octaves = 4 if px <= 96 else 6
+	var img := n.get_seamless_image(px, px)
+	# lerp(lo, 1, bruit) = blanc fondu à l'opacité lo (d'un bloc : bien plus rapide que pixel par pixel).
+	img.convert(Image.FORMAT_RGBA8)
+	var veil := Image.create_empty(px, px, false, Image.FORMAT_RGBA8)
+	veil.fill(Color(1, 1, 1, lo))
+	img.blend_rect(veil, Rect2i(0, 0, px, px), Vector2i.ZERO)
 	img.convert(Image.FORMAT_RGB8)
-	for y in img.get_height():
-		for x in img.get_width():
-			var v := lerpf(lo, 1.0, img.get_pixel(x, y).r)
-			img.set_pixel(x, y, Color(v, v, v))
 	img.generate_mipmaps()
 	_tex[kind] = ImageTexture.create_from_image(img)
 	return _tex[kind]

@@ -279,13 +279,14 @@ func apply_dynamic_light() -> void:
 		_torch.energy = TORCH_ENERGY
 		_torch.color = Color(1.0, 0.94, 0.82)
 		# Ombres portées dynamiques : la torche projette l'ombre des piliers/murs (occluders).
-		_torch.shadow_enabled = true
 		_torch.shadow_color = Color(0, 0, 0, 0.55)
-		_torch.shadow_filter = Light2D.SHADOW_FILTER_PCF5
 		add_child(_torch)
 	elif not GameData.dynamic_lights and _torch != null:
 		_torch.queue_free()
 		_torch = null
+	if _torch != null:
+		_torch.shadow_enabled = GameData.torch_shadows > 0
+		_torch.shadow_filter = Light2D.SHADOW_FILTER_PCF13 if GameData.torch_shadows >= 2 else Light2D.SHADOW_FILTER_PCF5
 
 ## Déblocages du forgeron appliqués au début d'une descente (perks permanents).
 func _apply_unlocks() -> void:

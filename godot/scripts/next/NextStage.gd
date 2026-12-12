@@ -33,6 +33,7 @@ var _hidden_world: Node2D = null
 var _hidden_layers: Array = []
 var _container: SubViewportContainer
 var _vp: SubViewport
+var _built_q := -1            # profil graphique avec lequel la scène 3D a été construite
 var _root3d: Node3D
 var _cam: Camera3D
 var _actors := {}              # key -> NextActor
@@ -127,6 +128,10 @@ func _process(delta: float) -> void:
 	if want and key != 0 and key == _bad_key:
 		want = false
 	_ok = false
+	# Profil graphique changé en cours de partie : la scène 3D est refaite à l'image suivante.
+	if _active and _built_q != GameData.next_quality:
+		_deactivate()
+		Kit.reset_cache()
 	# Changement de salle : on reconstruit le décor (la salle précédente est libérée).
 	if _active and want and room != null and key != _room_id:
 		_deactivate()
@@ -183,12 +188,16 @@ func _activate(w: Node, snap: Dictionary) -> void:
 	add_child(_container)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
-	var q := GameData.next_quality
-	_vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
-	_vp.mesh_lod_threshold = [5.0, 2.0, 1.0][clampi(q, 0, 2)]      # niveaux de détail des modèles sculptés
-	if q <= 0:
-		_vp.scaling_3d_scale = 0.75        # basse : moins de pixels 3D, le HUD reste net
-	_vp.positional_shadow_atlas_size = 0 if q <= 0 else 2048
+	var g := Kit.gfx()
+	_built_q = GameData.next_quality
+	_vp.msaa_3d = g.msaa
+	_vp.mesh_lod_threshold = g.lod              # niveaux de détail des modèles sculptés
+	_vp.scaling_3d_scale = g.scale              # seule la 3D change de finesse, le HUD reste net
+	_vp.positional_shadow_atlas_size = g.atlas
+	if int(g.sun_shadow) > 0:
+		RenderingServer.directional_shadow_atlas_set_size(g.sun_shadow, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(g.shadow_soft)
+		RenderingServer.positional_soft_shadow_filter_set_quality(g.shadow_soft)
 	_first = true
 	_last_hero = Vector3.INF
 	_lead = Vector3.ZERO
@@ -249,6 +258,9 @@ func _build_arena(room: Rect2, w: int) -> void:
 	var bw := 7 if _hub_mode else clampi(w, 0, 6)
 	var we := WorldEnvironment.new()
 	we.environment = Biome.environment(bw)
+	# Salle embrumée : le voile 2D est masqué en NEXT, c'est la brume 3D qui s'épaissit.
+	if is_instance_valid(_hidden_world) and _hidden_world.get("_fog") != null:
+		we.environment.fog_density *= 2.6
 	_root3d.add_child(we)
 	_root3d.add_child(Biome.sun(bw))
 	var size_m := room.size / Bridge.PX_PER_M
@@ -297,13 +309,15 @@ func _build_arena(room: Rect2, w: int) -> void:
 				pil.mesh = sc[0]
 				pil.basis = sc[1]
 			_root3d.add_child(pil)
-			var fire := OmniLight3D.new()
-			fire.light_color = fire_col
-			fire.light_energy = 1.6
-			fire.omni_range = 9.0
-			fire.position = p + Vector3(0, 2.9, 0)
-			fire.set_meta("flicker", randf() * 10.0)
-			_root3d.add_child(fire)
+			if cx == cz or int(Kit.gfx().fires) >= 4:        # Faible : deux braseros en diagonale éclairent
+				var fire := OmniLight3D.new()
+				fire.light_color = fire_col
+				fire.light_energy = 1.6
+				fire.omni_range = 9.0
+				fire.shadow_enabled = int(Kit.gfx().fire_shadows) > 0
+				fire.position = p + Vector3(0, 2.9, 0)
+				fire.set_meta("flicker", randf() * 10.0)
+				_root3d.add_child(fire)
 			var flame := MeshInstance3D.new()
 			var fm := SphereMesh.new(); fm.radius = 0.16; fm.height = 0.4
 			flame.mesh = fm
@@ -318,7 +332,7 @@ func _build_arena(room: Rect2, w: int) -> void:
 			_root3d.add_child(flame)
 	_make_critters(bw, size_m, center)
 	_lantern = null
-	if GameData.next_quality >= 1:          # halo chaud qui suit le héros : il se détache toujours du décor
+	if Kit.gfx().lantern:          # halo chaud qui suit le héros : il se détache toujours du décor
 		_lantern = OmniLight3D.new()
 		_lantern.light_color = Color(1.0, 0.9, 0.76)
 		_lantern.omni_range = 5.5
@@ -326,7 +340,7 @@ func _build_arena(room: Rect2, w: int) -> void:
 		_root3d.add_child(_lantern)
 	_cam = Camera3D.new()
 	_cam.fov = 46.0
-	_cam.far = 120.0
+	_cam.far = Kit.gfx().far
 	_root3d.add_child(_cam)
 	_cam_focus = center
 	_cam.position = center + Vector3(0, 13.0, 10.5)
@@ -584,9 +598,9 @@ func _blame(e: Dictionary, snap: Dictionary) -> void:
 				e["nature"] = {"dagger": "pierce", "hammer": "holy", "bow": "pierce", "staff": "arcane", "reaper": "soul", "quake": "blunt", "cursed": "curse",
 					"fire": "fire", "pierce": "pierce", "void": "void", "star": "star"}.get(st, "slash")
 
-## Lueur portée par un projectile (5 au plus à la fois, jamais en qualité basse).
+## Lueur portée par un projectile (nombre simultané fixé par le profil graphique).
 func _light_up(a: Node3D, col: Color) -> void:
-	if GameData.next_quality <= 0 or get_tree().get_node_count_in_group("next_plight") >= 5:
+	if get_tree().get_node_count_in_group("next_plight") >= int(Kit.gfx().shot_lights):
 		return
 	var l := OmniLight3D.new()
 	l.add_to_group("next_plight")
@@ -615,7 +629,7 @@ func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
 	var wm := PrismMesh.new()
 	wm.size = Vector3(0.2, 0.26, 0.01)
 	wm.left_to_right = 0.9
-	for i in (6 if GameData.next_quality >= 2 else 4):
+	for i in int(Kit.gfx().critters):
 		var n := Node3D.new()
 		for k in [-1.0, 1.0]:
 			var pv := Node3D.new()

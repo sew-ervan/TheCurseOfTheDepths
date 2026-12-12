@@ -4,9 +4,10 @@ extends SceneTree
 ## mort normale à la dernière forme. Vérifie aussi la métamorphose du modèle 3D.
 var _fails := 0
 class Dummy extends Node2D:
+	var HIT_ZONE := 1
 	var hits := 0
 	func is_invincible() -> bool: return false
-	func take_damage(_d: int, _kb: Vector2) -> void: hits += 1
+	func take_damage(_d: int, _kb: Vector2, _kind := 0, _from := 0.0) -> void: hits += 1
 
 func _initialize() -> void:
 	await process_frame

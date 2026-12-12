@@ -80,7 +80,7 @@ func _ready() -> void:
 	_world = _gen.generate_world(_world_idx, GameData.difficulty, _seed)
 	_build_room_shell()
 	_build_hud()
-	if GameData.shaders_enabled:
+	if GameData.world_fx():
 		_post_layer = GameData.build_post_layer(_world_idx)
 		add_child(_post_layer)
 		_fog_layer = GameData.build_fog_layer(_world_idx)

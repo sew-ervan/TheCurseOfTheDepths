@@ -77,15 +77,24 @@ static func environment(w: int) -> Environment:
 	env.ambient_light_color = d.amb
 	env.ambient_light_energy = 0.95 if w == 4 or w == 6 else 0.62     # biomes très sombres : lisibilité
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = GameData.shaders_enabled
+	var g := Kit.gfx()
+	env.glow_enabled = g.glow
 	env.glow_intensity = 0.7
 	env.fog_enabled = true
 	env.fog_light_color = (d.sky as Color).lerp(d.glow, 0.12)
 	env.fog_density = d.fog
-	if Kit.quality() >= 2 and GameData.shaders_enabled:
-		env.ssao_enabled = true
+	if GameData.Gfx.full_renderer():        # absents du moteur mobile de Godot
+		env.ssao_enabled = g.ssao
 		env.ssao_radius = 0.9
 		env.ssao_intensity = 2.0
+		env.ssil_enabled = g.ssil           # rebond de lumière : les flammes teintent les pierres voisines
+		env.ssil_intensity = 0.8
+		if g.volumetric:                    # brume qui prend la lumière des braseros
+			env.volumetric_fog_enabled = true
+			env.volumetric_fog_density = float(d.fog) * 0.9
+			env.volumetric_fog_albedo = (d.sky as Color).lerp(Color(0.8, 0.8, 0.8), 0.45)
+			env.volumetric_fog_length = 40.0
+			env.volumetric_fog_ambient_inject = 0.15
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.1
@@ -96,8 +105,9 @@ static func sun(w: int) -> DirectionalLight3D:
 	l.rotation = Vector3(deg_to_rad(-58.0), deg_to_rad(28.0), 0.0)
 	l.light_energy = 0.75
 	l.light_color = data(w).sun
-	l.shadow_enabled = Kit.quality() >= 1
-	l.directional_shadow_max_distance = 38.0
+	var g := Kit.gfx()
+	l.shadow_enabled = int(g.sun_shadow) > 0
+	l.directional_shadow_max_distance = maxf(10.0, g.shadow_dist)
 	return l
 
 ## Particules d'ambiance réparties dans tout le volume de la salle.
@@ -158,7 +168,7 @@ class Deco:
 		var big := maxf(sz.x, maxf(sz.y, sz.z))
 		if big < 0.45:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = [13.0, 20.0, 28.0][clampi(Kit.quality(), 0, 2)]
+			mi.visibility_range_end = float(Kit.gfx().small_range)
 			mi.visibility_range_end_margin = 2.0
 		root.add_child(mi)
 		return mi
@@ -211,7 +221,7 @@ static func decorate(parent: Node3D, w: int, r: Rect2, gaps: Array, seed_v: int)
 			if not _near_gap(gaps, side, z):
 				_wall_motif(k, w, Vector3(r.position.x + 0.62 if side == "west" else r.end.x - 0.62, 0, z), PI * 0.5 if side == "west" else -PI * 0.5, rng, i + 1)
 	# Éléments bas éparpillés (contre les murs surtout) + détails au ras du sol.
-	for i in (46 if Kit.quality() > 0 else 20):
+	for i in int(Kit.gfx().decor):
 		var edge := rng.randf() < 0.75
 		var p := Vector3(rng.randf_range(r.position.x + 0.9, r.end.x - 0.9), 0, rng.randf_range(r.position.y + 0.9, r.end.y - 0.9))
 		if edge:

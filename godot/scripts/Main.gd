@@ -140,6 +140,7 @@ func _ready() -> void:
 	GameData.daily_objective_done.connect(func(reward):
 		GameData.play_sfx("sfx_powerup", 0.0)
 		_show_toast(GameData.L("daily_obj_done") % reward))
+	GameData.perf_advice.connect(_show_toast)
 	# Emotes de lobby (locales en solo, diffusées en coop).
 	NetManager.emote_received.connect(_play_lobby_emote)
 	# Fragment de lore découvert → notification.
@@ -2198,6 +2199,8 @@ func _show_settings() -> void:
 				func(): GameData.hit_stop = not GameData.hit_stop))
 			v.add_child(_opt_toggle(GameData.L("opt_footprints"), GameData.footprints,
 				func(): GameData.footprints = not GameData.footprints))
+			v.add_child(_opt_toggle(GameData.L("aim_marker"), GameData.aim_marker,
+				func(): GameData.aim_marker = not GameData.aim_marker))
 			v.add_child(_opt_toggle(GameData.L("opt_rumble"), GameData.rumble_enabled,
 				func(): GameData.rumble_enabled = not GameData.rumble_enabled; GameData.rumble(0.4, 0.6, 0.2)))
 			v.add_child(_slider_row(GameData.L("opt_shake_intensity"), GameData.shake_intensity,
@@ -2236,6 +2239,7 @@ func _show_settings() -> void:
 			v.add_child(_slider_row(GameData.L("opt_brightness"), GameData.brightness,
 				func(val): GameData.brightness = val; GameData.apply_live_video(), "%", 70.0, 130.0))
 		_:   # ---------------- VIDÉO ----------------
+			_gfx_section(v)
 			# Fenêtre / résolution : notions de BUREAU (sur mobile l'écran est natif et plein écran).
 			if not GameData.is_mobile():
 				v.add_child(_opt_dropdown(GameData.L("opt_window_mode"),
@@ -2253,24 +2257,20 @@ func _show_settings() -> void:
 				["30", "60", "144", GameData.L("fps_unlimited")], GameData.fps_limit_idx,
 				func(idx): GameData.fps_limit_idx = idx; GameData.apply_fps()))
 			v.add_child(_opt_toggle(GameData.L("opt_shaders"), GameData.shaders_enabled,
-				func(): GameData.shaders_enabled = not GameData.shaders_enabled; GameData.apply_live_video()))
+				func(): GameData.set_shaders(not GameData.shaders_enabled); call_deferred("_show_settings")))
 			v.add_child(_opt_dropdown(GameData.L("opt_particles"),
-				[GameData.L("particles_high"), GameData.L("particles_low")], (0 if GameData.high_particles else 1),
-				func(idx): GameData.high_particles = (idx == 0)))
+				[GameData.gfx_name(0), GameData.gfx_name(1), GameData.gfx_name(2), GameData.gfx_name(3)], GameData.particle_level,
+				func(idx): GameData.particle_level = idx; call_deferred("_show_settings")))
 			v.add_child(_opt_dropdown(GameData.L("opt_lighting"),
 				[GameData.L("lighting_dark"), GameData.L("lighting_full")], (0 if GameData.dark_lighting else 1),
 				func(idx): GameData.dark_lighting = (idx == 0); GameData.apply_live_video()))
 			v.add_child(_opt_toggle(GameData.L("opt_dynlights"), GameData.dynamic_lights,
-				func(): GameData.dynamic_lights = not GameData.dynamic_lights; GameData.apply_live_video()))
+				func(): GameData.set_dynamic_lights(not GameData.dynamic_lights); call_deferred("_show_settings")))
+			v.add_child(_opt_dropdown(GameData.L("opt_torch_shadows"),
+				[GameData.L("gfx_sh0"), GameData.L("gfx_sh1"), GameData.L("gfx_sh2")], GameData.torch_shadows,
+				func(idx): GameData.set_torch_shadows(idx); call_deferred("_show_settings")))
 			v.add_child(_opt_toggle(GameData.L("opt_hdchars"), GameData.hd_characters,
 				func(): GameData.hd_characters = not GameData.hd_characters))
-			# OG (2D d'origine) / NEXT (rendu 3D complet : campement, salles, boss, coop).
-			v.add_child(_opt_dropdown(GameData.L("opt_render_mode"),
-				[GameData.L("render_og"), GameData.L("render_next")], GameData.render_mode,
-				func(idx): GameData.render_mode = idx))
-			v.add_child(_opt_dropdown(GameData.L("opt_next_quality"),
-				[GameData.L("nq_low"), GameData.L("nq_mid"), GameData.L("nq_high")], GameData.next_quality,
-				func(idx): GameData.next_quality = idx))
 
 	# Accès au Laboratoire (options secrètes) — visible seulement une fois découvert.
 	if Secret.unlocked:
@@ -2282,6 +2282,50 @@ func _show_settings() -> void:
 	_as_back(panel.close)
 	_ui = layer
 	_focus_first(v)
+
+## Haut de l'onglet Vidéo : rendu OG / NEXT, un profil pour CHACUN, ce qu'il active vraiment et les
+## mesures en direct. Les réglages fins (torche, particules…) restent plus bas : y toucher affiche
+## « Personnalisé ».
+func _gfx_section(v: VBoxContainer) -> void:
+	var rec: Dictionary = GameData.Gfx.recommend(GameData.is_mobile())
+	# OG (2D d'origine) / NEXT (rendu 3D complet : campement, salles, boss, coop).
+	v.add_child(_opt_dropdown(GameData.L("opt_render_mode"),
+		[GameData.L("render_og"), GameData.L("render_next")], GameData.render_mode,
+		func(idx): GameData.render_mode = idx; call_deferred("_show_settings")))
+	if not rec.next_ok and GameData.render_mode == GameData.RenderMode.NEXT:
+		v.add_child(_gfx_note(GameData.L("gfx_next_hard"), Color(1.0, 0.7, 0.4)))
+	var names := [GameData.gfx_name(0), GameData.gfx_name(1), GameData.gfx_name(2), GameData.gfx_name(3)]
+	var cur: int = GameData.og_profile()
+	v.add_child(_opt_dropdown(GameData.L("opt_og_profile"), names + ([GameData.gfx_name(-1)] if cur < 0 else []), cur if cur >= 0 else 4,
+		func(idx):
+			if idx < 4:
+				GameData.apply_og_profile(idx)
+			call_deferred("_show_settings")))
+	v.add_child(_gfx_note(GameData.gfx_details(false), Color(0.75, 0.72, 0.68)))
+	v.add_child(_opt_dropdown(GameData.L("opt_next_quality"), names, GameData.next_quality,
+		func(idx): GameData.next_quality = idx; call_deferred("_show_settings")))
+	v.add_child(_gfx_note(GameData.gfx_details(true), Color(0.75, 0.72, 0.68)))
+	v.add_child(_menu_action(GameData.L("gfx_auto"), func():
+		GameData.apply_recommended_gfx()
+		GameData.save_settings()
+		call_deferred("_show_settings")))
+	v.add_child(_gfx_note(GameData.L("gfx_auto_done") % [GameData.gfx_name(rec.og), GameData.gfx_name(rec.next)], Color(0.75, 0.72, 0.68)))
+	var perf := _gfx_note(GameData.perf_line(), Color(0.6, 1.0, 0.6))
+	var tm := Timer.new()
+	tm.wait_time = 0.5
+	tm.autostart = true
+	tm.timeout.connect(func(): perf.text = GameData.perf_line())
+	perf.add_child(tm)
+	v.add_child(perf)
+
+func _gfx_note(text: String, col: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", GameData.fs(15))
+	l.add_theme_color_override("font_color", col)
+	return l
 
 ## Codex : fragments de lore découverts (narration environnementale par la progression).
 func _show_codex() -> void:

@@ -233,6 +233,14 @@ func _setup_enemy_anim() -> void:
 	_sprite.visible = false            # conservé pour la logique, masqué visuellement
 	_eanim_prev = global_position
 
+## Une aura est une lueur, pas une surface : éclairée par la torche, elle virait à l'aplat saturé.
+static var _unlit_mat: CanvasItemMaterial = null
+static func _unlit() -> CanvasItemMaterial:
+	if _unlit_mat == null:
+		_unlit_mat = CanvasItemMaterial.new()
+		_unlit_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	return _unlit_mat
+
 ## Halo coloré derrière l'ennemi pour signaler un affixe (couleur = type d'affixe).
 func _add_affix_aura(col: Color) -> void:
 	var aura := Sprite2D.new()
@@ -241,8 +249,26 @@ func _add_affix_aura(col: Color) -> void:
 	aura.modulate = col
 	aura.z_index = -1
 	aura.show_behind_parent = true
-	aura.scale = Vector2(2.6, 2.6)
+	aura.material = _unlit()
+	if GameData.world_fx():
+		aura.modulate.a *= 0.45          # écran HDR : même opacité, rendu bien plus fort
+	aura.scale = Vector2(1.5, 1.5)
 	add_child(aura)
+	_cast_light(col)
+
+## Profil Ultra : l'ennemi maudit éclaire vraiment le sol et les murs autour de lui (4 lumières au plus).
+func _cast_light(col: Color) -> void:
+	if GameData.next_active or not GameData.dynamic_lights or GameData.shot_lights < 10 or has_node("FoeLight") \
+			or get_tree().get_node_count_in_group("foe_light") >= 4:
+		return
+	var l := PointLight2D.new()
+	l.name = "FoeLight"
+	l.add_to_group("foe_light")
+	l.texture = GameData.light_texture()
+	l.texture_scale = 1.3
+	l.energy = 0.8
+	l.color = Color(col.r, col.g, col.b)
+	add_child(l)
 
 func _add_elite_aura() -> void:
 	# Halo rouge pulsant derrière l'ennemi pour signaler un élite au premier coup d'œil.
@@ -252,8 +278,12 @@ func _add_elite_aura() -> void:
 	aura.modulate = Color(1.0, 0.25, 0.15, 0.55)
 	aura.z_index = -1
 	aura.show_behind_parent = true
-	aura.scale = Vector2(3.0, 3.0)
+	aura.material = _unlit()
+	if GameData.world_fx():
+		aura.modulate.a *= 0.45          # écran HDR : même opacité, rendu bien plus fort
+	aura.scale = Vector2(1.75, 1.75)
 	add_child(aura)
+	_cast_light(Color(1.0, 0.35, 0.2))
 
 func _physics_process(delta: float) -> void:
 	# Client coop : pas d'IA. On interpole vers l'état diffusé par l'hôte.
@@ -466,7 +496,7 @@ func _animate(delta: float) -> void:
 	if elite:
 		var aura := get_node_or_null("EliteAura")
 		if aura:
-			var pulse := 3.0 + 0.4 * sin(Time.get_ticks_msec() / 180.0)
+			var pulse := 1.75 + 0.2 * sin(Time.get_ticks_msec() / 180.0)
 			aura.scale = Vector2(pulse, pulse)
 	_drive_eanim()
 	if _frame_count <= 1:

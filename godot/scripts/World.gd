@@ -789,19 +789,16 @@ func _apply_room_ambient(data: Dictionary) -> void:
 var _fog: CanvasLayer
 func _set_fog(on: bool) -> void:
 	if on and _fog == null:
-		_fog = CanvasLayer.new()
-		_fog.layer = 8
-		_fog.set_meta("fullscreen_fx", true)
-		var rect := ColorRect.new()
-		rect.color = Color(0.72, 0.75, 0.82, 0.0)
-		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_fog.add_child(rect)
+		# Nappes de brume mouvantes, SOUS l'interface (couche 2) : l'ancien voile gris uni passait
+		# par-dessus le HUD et blanchissait tout l'écran. En NEXT, NextStage épaissit la brume 3D.
+		_fog = GameData.build_fog_layer(6 if GameData.nightmare_mode else GameData.current_world())
 		add_child(_fog)
-		# Estompe doucement le voile pour l'installer, puis léger va-et-vient d'ambiance.
-		var tw := rect.create_tween().set_loops()
-		tw.tween_property(rect, "color:a", 0.22, 2.2)
-		tw.tween_property(rect, "color:a", 0.15, 2.2)
+		var mat: ShaderMaterial = (_fog.get_child(0) as ColorRect).material
+		# Fondu en valeurs linéaires quand l'écran est HDR : la même opacité y paraît bien plus forte.
+		var thick := 0.3 if GameData.world_fx() else 0.7
+		mat.set_shader_parameter("density", 0.0)
+		var tw := _fog.create_tween()
+		tw.tween_method(func(v: float): mat.set_shader_parameter("density", v), 0.0, thick, 2.2)
 	elif not on and _fog != null:
 		_fog.queue_free()
 		_fog = null
