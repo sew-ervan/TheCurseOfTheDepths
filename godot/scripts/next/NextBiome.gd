@@ -144,6 +144,9 @@ static func sun(w: int) -> DirectionalLight3D:
 	var g := Kit.gfx()
 	l.shadow_enabled = int(g.sun_shadow) > 0
 	l.directional_shadow_max_distance = maxf(10.0, g.shadow_dist)
+	# Une seule carte : la caméra reste à distance presque fixe, toute la scène tombait dans la même des quatre
+	# cascades par défaut, mais chaque objet était redessiné dans plusieurs d'entre elles.
+	l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	return l
 
 ## Particules d'ambiance réparties dans tout le volume de la salle.

@@ -602,6 +602,29 @@ static func wall(parent: Node3D, w: int, size: Vector3, pos: Vector3, m: Materia
 		parent.add_child(mi)
 	return true
 
+## Pièces identiques (même forme, même matière) posées directement sous `n` : réunies en un seul lot
+## (MultiMesh). Un barreau ou une pointe ne bouge jamais seul, c'est le support qui se déplace.
+static func lots(n: Node3D) -> void:
+	var groups := {}
+	for c in n.get_children():
+		if c is MeshInstance3D and c.visible and c.mesh != null and c.get_child_count() == 0 and c.get_meta_list().is_empty():
+			groups.get_or_add([c.mesh, c.material_override], []).append(c)
+	for k in groups:
+		if groups[k].size() < 3:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = k[0]
+		mm.instance_count = groups[k].size()
+		for i in groups[k].size():
+			mm.set_instance_transform(i, groups[k][i].transform)
+			n.remove_child(groups[k][i])
+			groups[k][i].free()
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = k[1]
+		n.add_child(mi)
+
 ## Gabarit étiré et posé. SurfaceTool.append_from applique aux normales la même échelle qu'aux
 ## sommets : sur une forme étirée (linteau, dalle) elles basculaient, d'où des taches noires. Il faut
 ## la transposée inverse.
