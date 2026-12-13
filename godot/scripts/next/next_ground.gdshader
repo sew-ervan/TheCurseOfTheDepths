@@ -111,8 +111,8 @@ void fragment() {
 			rough = mix(0.95, 0.62, smoothstep(0.45, 0.8, id) * joint);
 		}
 		if (style == 3) {      // mousse : tapis irrégulier, plus dense dans les joints
-			float m = smoothstep(0.5, 0.68, blob(p * 0.45 + 31.0) * 0.8 + n * 0.25 + (1.0 - joint) * 0.12);
-			col = mix(col, vec3(0.13, 0.27, 0.08) * (0.7 + 0.7 * noise(p * 9.0)), m * (wall ? 0.75 : 0.9));
+			float m = smoothstep(wall ? 0.5 : 0.58, wall ? 0.68 : 0.74, blob(p * 0.45 + 31.0) * 0.8 + n * 0.25 + (1.0 - joint) * 0.12);
+			col = mix(col, (wall ? vec3(0.12, 0.22, 0.08) : vec3(0.12, 0.17, 0.07)) * (0.7 + 0.7 * noise(p * 9.0)), m * (wall ? 0.75 : 0.9));
 			h += m * 0.35;
 		}
 	} else if (style == 1) {

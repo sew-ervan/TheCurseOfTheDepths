@@ -556,11 +556,12 @@ func _fire_dir(d: Vector2, spd: float, poison: bool) -> void:
 		# Coop : l'hôte spawn le projectile (répliqué). L'IA ne tourne que sur l'hôte.
 		var cw := get_tree().get_first_node_in_group("coop_world")
 		if cw:
-			cw.spawn_enemy_projectile(global_position, d, spd, damage, poison)
+			cw.spawn_enemy_projectile(global_position, d, spd, damage, poison, 10 + enemy_type)
 		return
 	var proj := PROJECTILE_SCENE.instantiate()
 	proj.setup(global_position, d, spd, damage, false)
 	proj.is_poison = poison
+	proj.set_meta("boss_style", 10 + enemy_type)   # forme du tir en NEXT (10 + type) ; jamais lu par la simulation
 	if projectile_parent:
 		projectile_parent.add_child(proj)
 	else:

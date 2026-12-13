@@ -52,6 +52,15 @@ func _initialize() -> void:
 	var gap := 4.6 if mode == "bosses" else 2.0
 	var cols := 4 if not mode in ["heroes", "armes"] else 3
 	var list := []
+	if mode == "tirs":                      # les tirs hostiles, vus de près : 4 lanceurs puis 7 boss et le Reflet
+		var k := 0
+		for st in [11, 12, 16, 17, 0, 1, 2, 3, 4, 5, 6, 7]:
+			var e := {"kind": "proj", "key": str(st), "style": st, "poison": st == 17, "pos": Vector2((k % 4 - 1.5) * 1.5, (k / 4) * 1.4 - 0.8) * 64.0, "dir": Vector2(1, 0.35).normalized()}
+			var a = A.create(e)
+			root.add_child(a)
+			list.append([a, e])
+			k += 1
+		n = 0
 	for i in n:
 		var e := {"form": form, "kind": {"bosses": "boss", "foes": "enemy", "heroes": "player", "armes": "player"}[mode], "key": str(i), "world": i, "type": i, "cls": i, "weapon": 0 if sh else ((i % 5) + (5 if ng else 0) if mode == "armes" else 0), "shield": i + 1 if sh else 0, "block": guard, "threat": 100.0 if ng else 9999.0,
 			"hp": 1.0, "hpv": 100, "pos": Vector2((i % cols - (cols - 1) / 2.0) * gap, (i / cols) * gap * 1.05) * 64.0, "look": Vector2(0.25, 1)}
@@ -63,6 +72,9 @@ func _initialize() -> void:
 	root.add_child(cam)
 	cam.position = Vector3(0, gap * 1.9, gap * 3.4) if not mode in ["heroes", "armes"] else Vector3(0, 4.2, 6.6)
 	cam.look_at(Vector3(0, gap * 0.22, gap * 0.45))
+	if mode == "tirs":
+		cam.position = Vector3(0, 4.6, 4.4)
+		cam.look_at(Vector3(0, 0.6, 0.6))
 	cam.current = true
 	for f in (40 if form == 1 else 150):
 		for q in list:

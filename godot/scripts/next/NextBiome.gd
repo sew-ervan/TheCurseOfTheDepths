@@ -12,10 +12,10 @@ const DATA := [
 	{"a": Color(0.5, 0.42, 0.32), "b": Color(0.27, 0.22, 0.18), "glow": Color(1.0, 0.6, 0.2), "g": 0.0, "sky": Color(0.05, 0.035, 0.025), "amb": Color(0.55, 0.47, 0.4), "sun": Color(1.0, 0.86, 0.66), "fire": Color(1.0, 0.58, 0.24), "fog": 0.014, "part": "dust", "pc": Color(0.9, 0.75, 0.5)},
 	{"a": Color(0.4, 0.46, 0.58), "b": Color(0.2, 0.24, 0.34), "glow": Color(0.45, 0.85, 1.0), "g": 0.0, "sky": Color(0.03, 0.05, 0.085), "amb": Color(0.42, 0.52, 0.68), "sun": Color(0.7, 0.85, 1.0), "fire": Color(0.4, 0.8, 1.0), "fog": 0.016, "part": "snow", "pc": Color(0.9, 0.97, 1.0)},
 	{"a": Color(0.4, 0.24, 0.2), "b": Color(0.17, 0.09, 0.08), "glow": Color(1.0, 0.36, 0.05), "g": 3.2, "sky": Color(0.1, 0.02, 0.01), "amb": Color(0.62, 0.36, 0.3), "sun": Color(1.0, 0.62, 0.42), "fire": Color(1.0, 0.4, 0.1), "fog": 0.015, "part": "ember", "pc": Color(1.0, 0.5, 0.12)},
-	{"a": Color(0.5, 0.5, 0.42), "b": Color(0.3, 0.31, 0.26), "glow": Color(0.5, 1.0, 0.5), "g": 0.0, "sky": Color(0.03, 0.055, 0.03), "amb": Color(0.48, 0.56, 0.42), "sun": Color(1.0, 0.95, 0.72), "fire": Color(0.85, 0.95, 0.5), "fog": 0.014, "part": "spore", "pc": Color(0.65, 1.0, 0.45)},
+	{"a": Color(0.53, 0.49, 0.41), "b": Color(0.3, 0.28, 0.25), "glow": Color(0.5, 1.0, 0.5), "g": 0.0, "sky": Color(0.03, 0.055, 0.03), "amb": Color(0.46, 0.5, 0.5), "sun": Color(1.0, 0.92, 0.74), "fire": Color(1.0, 0.76, 0.4), "fog": 0.014, "part": "spore", "pc": Color(0.65, 1.0, 0.45)},
 	{"a": Color(0.2, 0.2, 0.42), "b": Color(0.07, 0.06, 0.18), "glow": Color(0.5, 0.55, 1.0), "g": 2.2, "sky": Color(0.015, 0.01, 0.05), "amb": Color(0.45, 0.42, 0.75), "sun": Color(0.75, 0.75, 1.0), "fire": Color(0.5, 0.5, 1.0), "fog": 0.01, "part": "star", "pc": Color(0.8, 0.85, 1.0)},
 	{"a": Color(0.82, 0.78, 0.68), "b": Color(0.5, 0.44, 0.36), "glow": Color(1.0, 0.85, 0.4), "g": 0.0, "sky": Color(0.16, 0.12, 0.07), "amb": Color(0.6, 0.55, 0.46), "sun": Color(1.0, 0.92, 0.7), "fire": Color(1.0, 0.8, 0.35), "fog": 0.01, "part": "mote", "pc": Color(1.0, 0.88, 0.5)},
-	{"a": Color(0.2, 0.14, 0.28), "b": Color(0.055, 0.035, 0.09), "glow": Color(0.65, 0.18, 1.0), "g": 1.7, "sky": Color(0.015, 0.005, 0.025), "amb": Color(0.46, 0.36, 0.62), "sun": Color(0.8, 0.65, 1.0), "fire": Color(0.7, 0.25, 1.0), "fog": 0.02, "part": "ash", "pc": Color(0.6, 0.3, 0.9)},
+	{"a": Color(0.2, 0.19, 0.24), "b": Color(0.07, 0.065, 0.09), "glow": Color(0.65, 0.18, 1.0), "g": 1.7, "sky": Color(0.015, 0.005, 0.025), "amb": Color(0.48, 0.47, 0.58), "sun": Color(0.96, 0.9, 1.0), "fire": Color(0.7, 0.25, 1.0), "fog": 0.02, "part": "ash", "pc": Color(0.6, 0.3, 0.9)},
 	{"a": Color(0.42, 0.38, 0.42), "b": Color(0.25, 0.22, 0.27), "glow": Color(1.0, 0.6, 0.2), "g": 0.0, "sky": Color(0.04, 0.035, 0.06), "amb": Color(0.5, 0.46, 0.52), "sun": Color(0.9, 0.85, 1.0), "fire": Color(1.0, 0.6, 0.28), "fog": 0.012, "part": "dust", "pc": Color(1.0, 0.7, 0.4)},
 ]
 
@@ -103,6 +103,7 @@ static func back_light(w: int) -> DirectionalLight3D:
 
 static func environment(w: int) -> Environment:
 	_cache.clear()
+	Kit.shots.clear()
 	var d := data(w)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -511,7 +512,7 @@ static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
 		3:
 			k.cone(minf(sx, sz) * 0.4, 1.9, m, Vector3(0, 1.2, 0), Vector3.ZERO, 12, minf(sx, sz) * 0.35)
 			k.box(Vector3(sx * 0.95, 0.22, sz * 0.95), m2, Vector3(0.05, 2.15, 0), Vector3(0.05, 0.1, 0.06))
-			var moss := _km(Color(0.2, 0.4, 0.12), "cloth", 1.0)
+			var moss := _km(Color(0.15, 0.23, 0.09), "cloth", 1.0)
 			k.ball(0.4, moss, Vector3(-0.1, 2.24, 0), Vector3(sx * 0.9, 0.3, sz * 0.9))
 			for i in 4:
 				k.ball(0.15, moss, Vector3(sx * 0.3, 1.9 - i * 0.34, sz * 0.36), Vector3(1, 1.2, 0.6))

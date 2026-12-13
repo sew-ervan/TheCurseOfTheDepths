@@ -73,7 +73,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 3. Personnages et ennemis | 🟡 premier passage, défauts restants dans les fiches |
 | 4. Sept boss et boss final | 🟡 premier passage, idem |
 | 5. Environnements, une identité par monde | 🔨 obstacles, pièges et sols repris ; murs et accessoires à reprendre |
-| 6. Éclairages et effets | 🔨 reflets et contre-jour seulement |
+| 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts et sorts de boss à revoir |
 | 7. Animations et sensations | ⬜ |
 | 8. Interface NEXT | ⬜ (seule la notification de succès a été déplacée) |
 | 9. Optimisation et cohérence | 🔨 mémoire faite, appels de dessin à réduire |
@@ -98,13 +98,15 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 5. Un danger au sol est un mécanisme ou une substance, pas un rectangle de couleur.
 
 ### Défauts visibles
-- [ ] Tirs : presque tous des boules lumineuses ; une forme par lanceur.
-- [ ] Monde 4 (Abîme) : encore très vert. Monde 7 (Abysse) : encore monochrome violet, gobelins et sorciers s'y fondent.
+- [x] Tirs : une forme par lanceur (os, flèche d'os, crâne enflammé, comète), vert réservé au poison ; tirs de l'Ombre et du
+  Reflet refaits. `tools/shot_next_actors.gd -- <image> tirs`.
+- [x] Monde 4 : pierre chaude, mousse plus rare et plus terne. Monde 7 : sol ardoise, le violet ne reste que dans les veines.
 - [ ] Monde 2 « Forêt » : le décor NEXT est une crypte gelée. Nom et décor se contredisent, à trancher avec l'OG.
 - [ ] Salles vides au centre : peu d'accessoires, caisses toutes identiques.
 - [ ] Monolithes du monde 7 et piliers du monde 2 : blocs simples, à sculpter davantage.
 - [ ] Anneau doré des élites et titre de salle au centre : à reprendre avec l'interface (étape 8).
-- [ ] Aetherax, formes 2 et 3 : l'orbe central sature au blanc et cache le torse.
+- [x] Aetherax, forme 2 : petite étoile à rayons enchâssée, or au lieu de blanc ; le dragon redevient lisible.
+- [x] Halos : fondus avant leur contour (`next_halo.gdshader`) au lieu de disques à bord net.
 - [ ] Animations : aucune reprise avec les nouveaux modèles (étape 7).
 - [ ] 900 à 1 400 appels de dessin par salle : trop pour un téléphone modeste.
 
@@ -130,7 +132,7 @@ Aucun modèle n'a été remplacé par un autre design.
 | Roi Liche | couronne, orbe, robe | épaules et robe nues | |
 | Reine | cornes, ailes de chauve-souris | visage, cheveux et cuirasse absents | |
 | Golem | blocs de pierre, cœur doré | rien changé : modèle déjà bon | |
-| Aetherax | dragon astral lové, orbe | corps en chapelet de boules | orbe trop blanc |
+| Aetherax | dragon astral lové, orbe | corps en chapelet de boules ; orbe de la forme 2 blanc et cachant le torse | |
 | Créateur | halo, sphères en main, ailes, robe | torse et bras en cylindres | |
 | Ombre | couronne, soleil noir, bras multiples | gueule du torse plate | |
 | Formes évoluées, Reflet | pièces ajoutées et couleur de chaque forme | teinte unique qui effaçait les matières | |

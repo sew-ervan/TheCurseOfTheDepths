@@ -36,7 +36,7 @@ func _initialize() -> void:
 		var st = load("res://scripts/ui/GameHud.gd").player_state(p)
 		ck("HUD : liste des armes", st.weapons.size() == 3)
 		# rythme NEXT : mêmes dégâts par seconde, coups plus longs
-		p.crit_chance = 0
+		p.crit_chance = -100      # annule aussi le bonus de critique de l'arme forgée (progression réelle)
 		for melee in [true, false]:
 			p.equip_weapon(0 if melee else 2)
 			var dps := []; var lens := []
