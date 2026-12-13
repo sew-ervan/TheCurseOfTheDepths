@@ -217,6 +217,7 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Changer de bouclier dans l'inventaire : il change aussi en 3D ; quitter puis reprendre : il est toujours là.
 - [ ] Boss 4 et 5 : seconde forme, vie pleine. Boss 6, 7 et Le Reflet : trois formes. Chacune une seule fois, coop comprise.
 - [ ] NG+ : les plafonds passent à 20, une arme NG+ finit par tomber, jamais dès la première salle.
+- [ ] NEXT : les monstres frappent au moment où leur tir part ; les armes des boss visent la cible ; aucun pied dans le sol.
 - [ ] NEXT : course, recul, esquive, coups reçus, monstres qui surgissent ; caméra confortable (sinon baisser les secousses).
 - [ ] Inventaire plein : tout est atteignable au clavier, à la souris et à la manette.
 

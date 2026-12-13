@@ -596,6 +596,8 @@ func apply(e: Dictionary, delta: float) -> void:
 	_was_attacking = att
 	if _atk > 0.0:
 		_atk += ad * (1.6 if kind == "boss" else 2.0)
+		if kind == "enemy" and e.get("tele", false):      # le tir part à la FIN de la préparation : arme levée jusque-là
+			_atk = minf(_atk, 0.41)
 		if _atk >= 0.5 and not _struck:
 			_struck = true
 			_impact()
@@ -626,6 +628,9 @@ func apply(e: Dictionary, delta: float) -> void:
 
 var _stun_w := 0.0
 var _fall_w := 0.0
+var _robe := false               # jambes sous une robe : petits pas, sinon elles percent le tissu
+var _shield_arm := false         # pavois au bras gauche : ce bras garde, il ne frappe pas
+var _soles: Array = []           # par jambe : talon et pointe, repère du genou (cf. _plant)
 
 ## Déclenche l'animation d'attaque ; `dir` (px) oriente le personnage (visée, tir détecté…).
 func strike(dir: Vector2) -> void:
@@ -758,6 +763,8 @@ func _set_phase(ph: int) -> void:
 	if _rune == null:
 		_rune = _part(self, _torus_flat(1.3, 1.4), _emissive(_aura_col, 1.4), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
 
+const STAFF_TILT := 0.5           # inclinaison du bâton dans la main (NextHeroes._mage, NextFoes, NextBosses)
+
 func _animate_rig(delta: float, dashing := false) -> void:
 	if _body == null:
 		return
@@ -777,6 +784,8 @@ func _animate_rig(delta: float, dashing := false) -> void:
 	for i in _legs.size():
 		var ph := cyc + (0.0 if i % 2 == 0 else PI)
 		_legs[i].rotation = Vector3(-sin(ph) * (0.75 + 0.2 * run) * walk * ml.y, 0, sin(ph) * 0.4 * walk * ml.x)
+		if _robe:
+			_legs[i].rotation *= 0.5
 		if i < _knees.size():
 			_knees[i].rotation.x = (0.12 + 1.15 * maxf(0.0, cos(ph) * (1.0 if ml.y >= -0.2 else -1.0))) * walk + 0.06
 	_body.position.y += absf(cos(cyc)) * (0.06 + 0.04 * run) * walk
@@ -798,15 +807,17 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		_torso.rotation = Vector3(_hunch + sin(_t * 2.2) * 0.02 + 0.1 * walk + (0.12 * run * maxf(0.0, ml.y) if kind == "player" else 0.0) + 0.14 * _weary, sw * (0.16 + 0.12 * run), sin(cyc) * 0.05 * run)
 	if _head:
 		_head.rotation = Vector3(-_hunch * 0.8 + sin(_t * 1.3) * 0.03, sin(_t * 0.9) * 0.14 * (1.0 - walk), 0)
-	if kind == "player":
-		if _weapon:
-			_weapon.rotation.x = 0.0
-		if _hand_l:
-			_hand_l.rotation.x = 0.0
+	if _weapon:
+		_weapon.rotation.x = 0.0
+	if _hand_l:
+		_hand_l.rotation.x = 0.0
 	if _arm_l and _arm_r:
 		var sa := 0.55 + 0.3 * run
-		_arm_l.rotation = Vector3(sw * sa, 0, -0.14 - sin(_t * 2.2) * 0.02)
-		_arm_r.rotation = Vector3(-sw * sa, 0, 0.14 + sin(_t * 2.2) * 0.02)
+		# Un bras chargé (arme, bouclier, arc) accompagne la course sans la battre : l'arme reste tenue.
+		var cl := 0.3 if _shield != null or (_hand_l and _hand_l.get_child_count() > 0) else 1.0
+		var cr := 0.3 if _weapon and _weapon.get_child_count() > 0 else 1.0
+		_arm_l.rotation = Vector3(sw * sa * cl, 0, -0.14 - sin(_t * 2.2) * 0.02)
+		_arm_r.rotation = Vector3(-sw * sa * cr, 0, 0.14 + sin(_t * 2.2) * 0.02)
 		for el in _elbows:
 			el.rotation = Vector3(-0.45 - (0.2 + 0.45 * run) * walk, 0, 0)
 		match _style:     # tenue de repos propre à l'arme
@@ -836,6 +847,7 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		if _arm_l and _shield:
 			_arm_l.rotation.x -= 0.4 * st
 			_elbows[0].rotation.x -= 0.5 * st
+	_staff_upright()
 	if _weary > 0.0 and _head:
 		_head.rotation.x += 0.2 * _weary
 		_body.position.y -= 0.03 * _weary
@@ -897,14 +909,20 @@ func _animate_rig(delta: float, dashing := false) -> void:
 			_arm_r.rotation = _arm_r.rotation.lerp(Vector3(-0.2, 0, 0.1), _stun_w)
 	if _tele_w > 0.0 and kind == "enemy":          # monstre qui prépare son coup : se ramasse, tremble
 		_body.scale *= Vector3(1.0 + 0.1 * _tele_w, 1.0 - 0.12 * _tele_w, 1.0 + 0.1 * _tele_w)
-		_body.rotation.x -= 0.2 * _tele_w
+		_body.rotation.x -= (0.08 if _hop else 0.2) * _tele_w
 		_body.position.x += sin(_t * 70.0) * 0.02 * _tele_w
 	_pose_block()
 	if _dash_w > 0.0:                              # esquive : corps couché dans le sens de la course, étiré
 		var f := clampf(ml.y, -1.0, 1.0)
-		_body.rotation.x += 0.8 * _dash_w * f
-		_body.rotation.z -= 0.7 * _dash_w * ml.x
-		_body.position.y -= 0.14 * _dash_w
+		_body.rotation.x += 0.3 * _dash_w * f
+		_body.rotation.z -= 0.45 * _dash_w * ml.x
+		_body.position.y -= 0.1 * _dash_w
+		if _head:
+			_head.rotation.x -= 0.45 * _dash_w * maxf(0.0, f)         # le regard reste devant
+		for i in mini(2, _legs.size()):                           # grande enjambée au ras du sol
+			_legs[i].rotation.x = lerpf(_legs[i].rotation.x, (-1.15 if i == 0 else 0.75) * (0.5 if _robe else 1.0), _dash_w)
+			if i < _knees.size():
+				_knees[i].rotation.x = lerpf(_knees[i].rotation.x, 0.75 if i == 0 else 0.35, _dash_w)
 		_body.scale *= Vector3(0.94, 0.94, 1.0 + 0.16 * _dash_w)
 		if kind == "player" and _arm_l and _arm_r:
 			_arm_l.rotation = _arm_l.rotation.lerp(Vector3(0.9, 0, -0.5), _dash_w)
@@ -927,6 +945,32 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		if _arm_l and _arm_r and kind != "boss":
 			_arm_l.rotation = _arm_l.rotation.lerp(Vector3(-0.6, 0, -0.9), minf(1.0, hh * 0.6))
 			_arm_r.rotation = _arm_r.rotation.lerp(Vector3(-0.3, 0, 0.9), minf(1.0, hh * 0.6))
+			if _torso:                                        # le buste plie, un pied se rattrape
+				_torso.rotation.x += 0.3 * hh * _hurt_dir.y
+			for i in mini(2, _knees.size()):
+				_legs[i].rotation.x -= (0.65 if i == 0 else -0.15) * hh * _hurt_dir.y * (0.5 if _robe else 1.0)
+				_knees[i].rotation.x += (0.55 if i == 0 else 0.3) * hh
+	_plant()
+
+## Aucun pied sous la dalle : si la pose enfonce une jambe, tout le corps remonte d'autant. Les sauts
+## (pieds au-dessus du sol) restent libres.
+func _plant() -> void:
+	if _knees.is_empty() or _knees.size() != _legs.size() or _fall_w > 0.0:
+		return
+	if _soles.is_empty():
+		for k in _knees:
+			var box := AABB()
+			for mi in k.find_children("*", "MeshInstance3D", true, false):
+				var b: AABB = (k.global_transform.affine_inverse() * mi.global_transform) * mi.mesh.get_aabb() if is_inside_tree() else mi.transform * mi.mesh.get_aabb()
+				box = b if box.size == Vector3.ZERO else box.merge(b)
+			var y := box.position.y + 0.02
+			_soles.append([Vector3(0, y, lerpf(box.position.z, box.end.z, 0.2)), Vector3(0, y, lerpf(box.position.z, box.end.z, 0.85))])
+	var low := 0.0
+	for i in _legs.size():
+		var t: Transform3D = _body.transform * _legs[i].transform * _knees[i].transform
+		for s in _soles[i]:
+			low = minf(low, (t * (s as Vector3)).y)
+	_body.position.y -= low
 
 # ------------------------------------------------------------------ chocs, garde, esquive, foulée
 ## Coup encaissé : sens, violence, impact selon la nature de l'attaque, arrêt sur image.
@@ -1065,21 +1109,33 @@ const ARS := preload("res://scripts/Arsenal.gd")
 func _attack_pose(a: float) -> void:
 	var up := smoothstep(0.0, 0.4, a) * (1.0 - smoothstep(0.42, 0.55, a))     # armement
 	var hit := smoothstep(0.42, 0.55, a) * (1.0 - smoothstep(0.7, 1.0, a))    # frappe
-	if _arm_l == null or _arm_r == null:
-		_body.scale *= 1.0 + 0.2 * up     # créature sans bras : se gonfle puis fonce
-		_body.position.z += 0.35 * hit
+	if _arm_l == null or _arm_r == null:     # créature sans bras : s'écrase en arrière, puis bondit étirée
+		var sq := 0.16 if _hop else 0.14
+		_body.scale *= Vector3(1.0 + 0.6 * sq * up - 0.4 * sq * hit, 1.0 - sq * up + 0.8 * sq * hit, 1.0 + 0.6 * sq * up - 0.4 * sq * hit)
+		_body.rotation.x += (-0.12 if _hop else -0.35) * up + (0.3 if _hop else 0.4) * hit
+		_body.position += Vector3(0, 0.22 * hit if _hop else 0.1 * up, -0.18 * up + 0.45 * hit)
 		return
+	if kind == "enemy" and _knees.size() > 1:      # appuis : se ramasse, puis fente (la course garde la main)
+		var lw := 1.0 - 0.75 * clampf(_speed / 3.2, 0.0, 1.0)
+		var far := _style in ["bow", "staff", "cast"]
+		_legs[0].rotation.x += (-0.3 * up - (0.35 if far else 0.85) * hit) * lw
+		_legs[1].rotation.x += (0.3 * up + (0.3 if far else 0.65) * hit) * lw
+		_knees[0].rotation.x += (0.55 * up + (0.3 if far else 0.7) * hit) * lw
+		_knees[1].rotation.x += (0.6 * up + 0.15 * hit) * lw
+		_body.position.y -= (0.07 * up + (0.04 if far else 0.12) * hit) * lw
 	var er: Node3D = _elbows[1] if _elbows.size() > 1 else null
 	var el: Node3D = _elbows[0] if _elbows.size() > 0 else null
 	var s1 := 1.0 if _combo % 2 == 0 else -1.0       # alterne coup droit / revers
 	match _style:
 		"sword", "club":
 			if _torso:
-				_torso.rotation.y += (0.7 * up - 0.9 * hit) * -s1
-			_arm_r.rotation = Vector3(-1.2 * (up + hit) - 0.7 * up, (1.1 * up - 1.3 * hit) * -s1, 0.4 * (up + hit))
+				_torso.rotation += Vector3(-0.15 * up + 0.3 * hit, (0.7 * up - 0.6 * hit) * -s1, 0)
+			_arm_r.rotation = Vector3(-2.2 * up - 1.4 * hit, (0.9 * up - 0.75 * hit) * -s1, 0.3 * up)
 			if er:
 				er.rotation.x = -0.9 * up - 0.1 * hit
-			_body.position.z += 0.15 * hit
+			if _weapon:                  # poignet : la lame part en arrière, puis s'allonge vers la cible
+				_weapon.rotation.x = 0.2 * up + 1.35 * hit
+			_body.position.z += -0.1 * up + 0.3 * hit
 		"dagger":
 			var arm := _arm_r if s1 > 0.0 else _arm_l
 			var elb := er if s1 > 0.0 else el
@@ -1257,23 +1313,28 @@ func _act_pose() -> void:
 			t1 = float(q[0])
 			k1 = q[1]
 			break
-	var f := smoothstep(0.0, 1.0, (_act_t - t0) / maxf(0.001, t1 - t0))
+	# Le coup ACCÉLÈRE jusqu'à l'impact puis freine ; ailleurs, transitions douces.
+	var f := clampf((_act_t - t0) / maxf(0.001, t1 - t0), 0.0, 1.0)
+	var hit := float(_move.hit)
+	if absf(t1 - hit) < 0.025:
+		f = f * f
+	elif absf(t0 - hit) < 0.025:
+		f = 1.0 - (1.0 - f) * (1.0 - f)
+	else:
+		f = smoothstep(0.0, 1.0, f)
+	var off := 0.15 if _shield_arm and not _move.has("shot") else 1.0      # le bras du pavois reste en garde
 	for pair in [["L", _arm_l], ["R", _arm_r]]:
 		var arm: Node3D = pair[1]
 		if arm != null:
 			var s := _chan(pair[0], k0, k1, f, Vector3.ZERO)
-			arm.rotation = arm.rotation.lerp(s[0], s[1])
+			arm.rotation = arm.rotation.lerp(s[0], float(s[1]) * (off if pair[0] == "L" else 1.0))
 	for i in mini(2, _elbows.size()):
 		var el: Node3D = _elbows[i]
 		var s := _chan("l" if i == 0 else "r", k0, k1, f, 0.0)
-		el.rotation.x = lerpf(el.rotation.x, float(s[0]), float(s[1]))
-	for pair in [["w", _weapon], ["k", _hand_l]]:
-		if pair[1] != null and kind == "player":
-			var s := _chan(pair[0], k0, k1, f, 0.0)
-			pair[1].rotation.x = float(s[0]) * float(s[1])
+		el.rotation.x = lerpf(el.rotation.x, float(s[0]), float(s[1]) * (off if i == 0 else 1.0))
 	for i in mini(2, _legs.size()):              # fente : surtout à l'arrêt (la course garde la main)
 		var s := _chan("E" if i == 0 else "F", k0, k1, f, Vector2.ZERO)
-		var w := float(s[1]) * (1.0 - 0.75 * clampf(_speed / 3.2, 0.0, 1.0))
+		var w := float(s[1]) * (1.0 - 0.75 * clampf(_speed / 3.2, 0.0, 1.0)) * (0.5 if _robe else 1.0)
 		_legs[i].rotation.x = lerpf(_legs[i].rotation.x, (s[0] as Vector2).x, w)
 		if i < _knees.size():
 			_knees[i].rotation.x = lerpf(_knees[i].rotation.x, (s[0] as Vector2).y, w)
@@ -1282,6 +1343,12 @@ func _act_pose() -> void:
 		if nd != null:
 			var s := _chan(pair[0], k0, k1, f, Vector3.ZERO)
 			nd.rotation += (s[0] as Vector3) * float(s[1])
+	if kind == "boss":          # le bras et le buste ont bougé : le bâton se redresse, sauf poignet imposé (w)
+		_staff_upright()
+	for pair in [["w", _weapon], ["k", _hand_l]]:
+		if pair[1] != null:
+			var s := _chan(pair[0], k0, k1, f, 0.0)
+			pair[1].rotation.x = lerpf(pair[1].rotation.x, float(s[0]), float(s[1]))
 	var pv := _chan("P", k0, k1, f, Vector3.ZERO)
 	_body.position += (pv[0] as Vector3) * float(pv[1]) * maxf(1.0, _height * 0.3)
 	var wv := _chan("W", k0, k1, f, 0.0)
@@ -1289,6 +1356,11 @@ func _act_pose() -> void:
 		_wings[i].rotation.y += (-1.0 if i < _wings.size() / 2.0 else 1.0) * -0.7 * float(wv[0]) * float(wv[1])
 	if _move.has("spin"):
 		_body.rotation.y += TAU * float(_move.spin) * smoothstep(0.1, 0.9, _act_t)
+
+## Bâton tenu droit, quoi que fassent le bras et le buste.
+func _staff_upright() -> void:
+	if _style == "staff" and _weapon and _arm_r and _torso and _elbows.size() > 1:
+		_weapon.rotation.x = 0.1 - STAFF_TILT - _body.rotation.x - _torso.rotation.x - _arm_r.rotation.x - _elbows[1].rotation.x
 
 ## [valeur, poids] d'un canal entre deux poses-clés.
 func _chan(k: String, k0: Dictionary, k1: Dictionary, f: float, zero) -> Array:

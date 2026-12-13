@@ -74,7 +74,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 4. Sept boss et boss final | 🟡 premier passage, idem |
 | 5. Environnements, une identité par monde | 🔨 obstacles, pièges et sols repris ; murs et accessoires à reprendre |
 | 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts et sorts de boss à revoir |
-| 7. Animations et sensations | ⬜ |
+| 7. Animations et sensations | 🟡 héros, monstres et boss repris ; à juger manette en main |
 | 8. Interface NEXT | ⬜ (seule la notification de succès a été déplacée) |
 | 9. Optimisation et cohérence | 🔨 mémoire faite, appels de dessin à réduire |
 
@@ -107,8 +107,24 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [ ] Anneau doré des élites et titre de salle au centre : à reprendre avec l'interface (étape 8).
 - [x] Aetherax, forme 2 : petite étoile à rayons enchâssée, or au lieu de blanc ; le dragon redevient lisible.
 - [x] Halos : fondus avant leur contour (`next_halo.gdshader`) au lieu de disques à bord net.
-- [ ] Animations : aucune reprise avec les nouveaux modèles (étape 7).
+- [x] Animations : reprises avec les nouveaux modèles (étape 7, fiche plus bas).
+- [ ] Éclat d'impact (`Fx.pop`) : boule translucide à facettes, bord net, trop grosse sur un coup reçu.
+- [ ] Capes : une seule planche rigide, visible pendant l'esquive et la ruée.
 - [ ] 900 à 1 400 appels de dessin par salle : trop pour un téléphone modeste.
+
+### Animations (étape 7)
+Planches image par image avant et après (`tools/shot_next_motion.gd`) ; règles vérifiées par `tools/check_next_motion.gd`.
+
+| Avant | Cause | Après |
+|---|---|---|
+| Pieds sous le sol pendant les fentes | aucun contact avec le sol | `_plant()` relève le corps dès qu'une semelle passe dessous |
+| Armes et boucliers agités jusqu'au ciel en courant | bras chargé balancé comme un bras libre | balancier réduit, bâton tenu droit |
+| Le monstre frappait 0,2 à 0,4 s avant son tir | geste calé sur le début de la préparation | l'armement est tenu tant que la préparation dure |
+| Pose figée après l'impact | même clé répétée | élan qui se prolonge, puis retour |
+| Jambes du mage à travers la robe | foulée entière sous un tissu rigide | foulée réduite de moitié |
+| Esquive couchée au sol, recul en planche quand on est touché | bascule du corps entier | grande enjambée tête haute ; buste plié et pas en arrière |
+| Bâton de la Liche et trident de la Reine vers le ciel ou dans le dos | gestes écrits sans le poignet | canal `w` : l'arme vise à l'impact, la massue et le trident touchent le sol |
+| Champignon aplati en galette | trois écrasements cumulés | écrasement réduit, silhouette gardée |
 
 ### Fiches
 Captures avant et après comparées à chaque fois (`tools/shot_next_actors.gd`, `GROS_PLAN=1` pour un modèle par case).
