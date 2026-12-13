@@ -511,7 +511,7 @@ static func evolve(a, w: int, form: int) -> void:
 	var tint := [Color(0.35, 0.12, 0.08), Color(1.0, 0.45, 0.1)]          # [chair, lueur]
 	match w:
 		3: tint = [Color(0.16, 0.12, 0.12), Color(1.0, 0.42, 0.08)]
-		4: tint = [Color(0.75, 0.35, 0.6), Color(1.0, 0.8, 0.55)]
+		4: tint = [Color(0.75, 0.35, 0.6), Color(1.0, 0.6, 0.26)]
 		5: tint = [Color(1.0, 0.62, 0.95), Color(1.0, 0.4, 0.9)] if form == 2 else [Color(0.22, 0.08, 0.1), Color(1.0, 0.22, 0.14)]
 		6: tint = [Color(0.12, 0.04, 0.2), Color(0.8, 0.35, 1.0)] if form == 2 else [Color(0.04, 0.01, 0.03), Color(1.0, 0.12, 0.3)]
 		7: tint = [Color(0.4, 0.05, 0.25), Color(1.0, 0.25, 0.6)] if form == 2 else [Color(0.07, 0.01, 0.02), Color(1.0, 0.16, 0.12)]
@@ -522,15 +522,16 @@ static func evolve(a, w: int, form: int) -> void:
 		m.albedo_color = Kit.tinted(m.albedo_color, flesh, 0.6)
 		if lit:
 			m.emission = m.emission.lerp(glowc, 0.8)
-			m.emission_energy_multiplier *= 1.25
+			m.emission_energy_multiplier *= 0.7 if w == 4 else 1.25      # la supernova a déjà dix foyers
 		else:
 			m.emission_enabled = true
 			m.emission = glowc
 			m.emission_energy_multiplier = 0.025)      # plus fort, la lueur noie le modelé
+	a.tint_halos(glowc, 0.6)
 	a._aura_col = glowc
 	if a._aura:
 		a._aura.color = glowc
-	var lava: Material = a._emissive(glowc, 2.6)
+	var lava: Material = a._emissive(glowc, 1.4 if w == 4 else 2.6)      # au-delà, Aetherax sature au blanc
 	var hard: Material = a._mat(flesh.darkened(0.2), 0.4, 0.4, true, "metal")
 	match w:
 		3:     # GOLEM : la carapace éclate, pics de lave dans le dos, poings en fusion, course penchée
@@ -545,8 +546,10 @@ static func evolve(a, w: int, form: int) -> void:
 					a._part(el, a._cyl(0.0, 0.12, 0.5, 5), lava, Vector3(-0.28 + 0.28 * i, -0.9, 0.62), Vector3(PI / 2, 0, 0))
 			_crown(a, a._head, lava, 0.42, 7, 0.55, 0.3)
 		4:     # AETHERAX : supernova — cœur stellaire, quatre ailes de lumière, troisième anneau
-			a._part(t, a._sphere(0.5), lava, Vector3(0, 1.1, 0.35))
-			a._part(t, a._sphere(0.78), a._halo_mat(glowc), Vector3(0, 1.1, 0.35))
+			a._part(t, a._sphere(0.27), lava, Vector3(0, 1.05, 0.42))        # enchâssé : le torse reste visible
+			for i in 8:                  # rayons de l'étoile, dans le plan du torse
+				var an := TAU * i / 8.0
+				a._part(t, a._cyl(0.0, 0.07, 0.42 if i % 2 == 0 else 0.26, 4), lava, Vector3(sin(an) * 0.4, 1.05 + cos(an) * 0.4, 0.42), Vector3(0, 0, -an))
 			for k in [-1.0, 1.0]:
 				for j in 2:
 					_light_wing(a, t, Vector3(0.3 * k, 1.5 - 0.6 * j, -0.3), k, 2.0 - 0.5 * j, lava, 0.35 - 0.6 * j)

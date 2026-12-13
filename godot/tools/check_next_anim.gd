@@ -71,5 +71,17 @@ func _initialize() -> void:
 		var pr = A.create({"kind": "proj", "key": "j", "friendly": true, "wpn": w, "pos": Vector2.ZERO})
 		ck("projectile arme %d" % w, pr._spin.get_child_count() > 0)
 		pr.free()
+	var shapes := {}                 # chaque lanceur a SA forme : nombre de pièces et de triangles distincts
+	for st in [-1, 11, 12, 16, 17, 0, 1, 2, 3, 4, 5, 6, 7]:
+		var pr = A.create({"kind": "proj", "key": "j", "style": st, "poison": st == 17, "pos": Vector2.ZERO})
+		var sig := ""
+		for c in pr._spin.find_children("*", "MeshInstance3D", true, false):
+			sig += "%s|%d" % [c.mesh.get_aabb(), c.mesh.get_surface_count()]
+		ck("tir hostile %d : forme propre" % st, sig != "" and not shapes.has(sig))
+		shapes[sig] = st
+		var twin = A.create({"kind": "proj", "key": "k", "style": st, "poison": st == 17, "pos": Vector2.ZERO})
+		ck("tir hostile %d : forme réutilisée" % st, twin._spin.get_child(0).mesh == pr._spin.get_child(0).mesh and twin._spin.get_child_count() == 1 and twin._spin_axis == pr._spin_axis)
+		twin.free()
+		pr.free()
 	print("FAILS: ", fails)
 	quit()

@@ -5,6 +5,7 @@ extends RefCounted
 
 static var _tex := {}
 static var _outline: StandardMaterial3D = null
+static var shots := {}           # formes de tir fusionnées de la salle (NextActor._projectile)
 
 ## Profil du rendu 3D : 0 Faible, 1 Moyen, 2 Élevé, 3 Ultra (valeurs : GfxProfile.NEXT).
 static func quality() -> int:
