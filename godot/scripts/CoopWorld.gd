@@ -100,6 +100,7 @@ func apply_video_settings() -> void:
 ## MÊMES salles, donc les mêmes noms/contenu. Le boss suit le monde courant.
 func _generate_world() -> void:
 	_world_idx = GameData.current_world()
+	GameData.release_world_art(_world_idx)
 	var seed: int = NetManager.session_seed if NetManager.session_seed != 0 else (_world_idx + 1) * 7919
 	var world := _gen.generate_world(_world_idx, int(GameData.difficulty), seed)
 	_room_names.clear()

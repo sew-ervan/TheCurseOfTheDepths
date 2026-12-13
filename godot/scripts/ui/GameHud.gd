@@ -474,6 +474,9 @@ func _draw_actions() -> void:
 	slots.append({"kind": "bomb", "count": int(p.get("bombs", 0)), "key": str(p.get("key_bomb", "")), "empty": int(p.get("bombs", 0)) <= 0})
 	if bool(p.get("can_dash", false)):
 		slots.append({"kind": "dash", "cd": float(p.get("dash_cd", 0.0)), "max": float(p.get("dash_max", 1.0)), "key": str(p.get("key_dash", ""))})
+	var touch: bool = GameData.touch_controls_enabled()
+	if touch:                          # tactile : recharges et quantités sont déjà sur les boutons mêmes
+		slots = slots.filter(func(d): return d.kind == "weapon")
 	var sz := 54.0 * s
 	var gap := 12.0 * s
 	var total := slots.size() * sz + (slots.size() - 1) * gap
@@ -554,7 +557,19 @@ func _sector(c: Vector2, r: float, frac: float, col: Color) -> void:
 func boss_bar_rect() -> Rect2:
 	var s := k()
 	var avail := size.x - 2.0 * (352.0 * s + 48.0)
-	if avail >= 300.0 * s:
+	if GameData.touch_controls_enabled():
+		# Au doigt, la mini-carte peut être n'importe où en haut : la barre tient entre le cadre du héros et elle.
+		var from := 352.0 * s + 24.0
+		var to := size.x - 24.0
+		for m in get_tree().get_nodes_in_group("minimap"):
+			var r: Rect2 = get_global_transform_with_canvas().affine_inverse() * (m.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, m.size))
+			if m.visible and r.position.y < 70.0 * s and r.position.x > from:
+				to = minf(to, r.position.x - 24.0)
+		if to - from >= 200.0 * s:
+			var wt := minf(to - from, 600.0 * s)
+			return Rect2(Vector2(clampf(size.x * 0.5 - wt * 0.5, from, to - wt), 34.0 * s), Vector2(wt, 16.0 * s))
+	# (tactile : le bas de l'écran appartient aux pouces, la barre reste en haut même courte)
+	if avail >= (200.0 if GameData.touch_controls_enabled() else 300.0) * s:
 		var w := minf(avail, 600.0 * s)
 		return Rect2(Vector2(size.x * 0.5 - w * 0.5, 34.0 * s), Vector2(w, 16.0 * s))
 	var wb := minf(size.x - 60.0 * s, 560.0 * s)
@@ -570,7 +585,7 @@ func _draw_boss() -> void:
 	var h := 16.0 * s
 	var a := _boss_in
 	var top: float = geo.position.y
-	var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, top), Vector2(w, h))
+	var r := geo
 	# nom + ornements
 	var nm := str(boss.get("name", ""))
 	var enr := bool(boss.get("enraged", false))
@@ -578,8 +593,8 @@ func _draw_boss() -> void:
 	_text(Vector2(r.position.x, top - 8 * s), nm, int(20 * s), ncol, HORIZONTAL_ALIGNMENT_CENTER, w, 5)
 	var tw := _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s)).x
 	var ly := top - 15 * s
-	draw_line(Vector2(r.position.x + 10 * s, ly), Vector2(size.x * 0.5 - tw * 0.5 - 12 * s, ly), Color(C_FRAME.r, C_FRAME.g, C_FRAME.b, 0.7 * a), 1.5)
-	draw_line(Vector2(size.x * 0.5 + tw * 0.5 + 12 * s, ly), Vector2(r.end.x - 10 * s, ly), Color(C_FRAME.r, C_FRAME.g, C_FRAME.b, 0.7 * a), 1.5)
+	draw_line(Vector2(r.position.x + 10 * s, ly), Vector2(geo.get_center().x - tw * 0.5 - 12 * s, ly), Color(C_FRAME.r, C_FRAME.g, C_FRAME.b, 0.7 * a), 1.5)
+	draw_line(Vector2(geo.get_center().x + tw * 0.5 + 12 * s, ly), Vector2(r.end.x - 10 * s, ly), Color(C_FRAME.r, C_FRAME.g, C_FRAME.b, 0.7 * a), 1.5)
 	_frame(r.grow(3 * s), Color(_bg().r, _bg().g, _bg().b, _bg().a * a), Color(C_FRAME.r, C_FRAME.g, C_FRAME.b, a))
 	var fill := Color(0.55, 0.06, 0.1).lerp(Color(0.85, 0.18, 0.12), float(_boss_phase - 1) / 2.0)
 	if enr:
@@ -590,7 +605,7 @@ func _draw_boss() -> void:
 	# repères de phase (2/3 et 1/3 des PV)
 	var forms := int(boss.get("forms", 1))
 	for i in (forms if forms > 1 else 0):        # vies restantes du boss : un losange par forme
-		var dc := Vector2(size.x * 0.5 + (i - (forms - 1) * 0.5) * 20.0 * s, r.end.y + 23 * s)
+		var dc := Vector2(geo.get_center().x + (i - (forms - 1) * 0.5) * 20.0 * s, r.end.y + 23 * s)
 		var lost: bool = i < int(boss.get("form", 1)) - 1
 		var dr := 6.0 * s
 		draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -dr), dc + Vector2(dr, 0), dc + Vector2(0, dr), dc + Vector2(-dr, 0)]),

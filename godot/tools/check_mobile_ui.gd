@@ -79,14 +79,19 @@ func _initialize() -> void:
 			await process_frame
 		_check("doigt glissé depuis un bouton (en pause) : la liste défile (%d px)" % sc.scroll_vertical, sc.scroll_vertical > 60)
 		_check("… et le bouton touché ne se déclenche pas (%s)" % str(_hits), _hits.is_empty() and not b0.disabled)
-		var b1: Button = lb[3]
+		# Première entrée entièrement visible après défilement (la liste peut être sur deux colonnes).
+		var at := 0
+		var view := sc.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, sc.size)
+		while at < lb.size() - 1 and not view.encloses(lb[at].get_global_transform_with_canvas() * Rect2(Vector2(6, 0), lb[at].size - Vector2(12, 0))):
+			at += 1
+		var b1: Button = lb[at]
 		var p1: Vector2 = (b1.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, b1.size)).get_center()
 		_mouse(p1, true)
 		await process_frame
 		_mouse(p1, false)
 		for i in 2:
 			await process_frame
-		_check("tap simple : le bouton se déclenche (%s)" % str(_hits), _hits == [3])
+		_check("tap simple : le bouton se déclenche (%s)" % str(_hits), _hits == [at])
 		get_root().get_tree().paused = false
 	main._show_menu()
 	for i in 3:

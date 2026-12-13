@@ -152,6 +152,9 @@ func _ready() -> void:
 	_touch = TOUCH_SCRIPT.new()
 	_touch.main = self
 	add_child(_touch)
+	var back_btn = preload("res://scripts/mobile/BackButton.gd").new()
+	back_btn.main = self
+	add_child(back_btn)
 	# NEXT Mode (rendu 3D, Option A) : couche indépendante, inerte tant que le réglage est sur OG.
 	var next_stage = NEXT_STAGE_SCRIPT.new()
 	next_stage.main = self
@@ -213,17 +216,26 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			_save_now()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _ui and is_instance_valid(_ui):
-				_nav_back()
-			else:
-				# En jeu : exactement comme Échap (ferme l'interface ouverte, sinon ouvre la pause).
-				var ev := InputEventAction.new()
-				ev.action = "pause"
-				ev.pressed = true
-				Input.parse_input_event(ev)
-				var up := InputEventAction.new()
-				up.action = "pause"
-				Input.parse_input_event(up)
+			go_back()
+
+## Retour d'Android et bouton Retour mobile : ferme UNE chose à la fois, la plus au-dessus.
+func go_back() -> void:
+	if _touch and _touch.editing:
+		_touch.close_editor()
+	elif _ui and is_instance_valid(_ui):
+		if _state != State.MENU or not _nav.stack.is_empty():
+			_nav_back()
+		else:
+			_nav_goto(_confirm_quit)       # menu principal : Retour propose de quitter, avec confirmation
+	else:
+		# En jeu : exactement comme Échap (ferme l'interface ouverte, sinon ouvre la pause).
+		var ev := InputEventAction.new()
+		ev.action = "pause"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		var up := InputEventAction.new()
+		up.action = "pause"
+		Input.parse_input_event(up)
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
 ## Notification de déblocage : panneau doré qui descend (slide-in), tient, puis remonte.
@@ -337,6 +349,7 @@ func _show_menu() -> void:
 	_state = State.MENU
 	_nav_reset_root()                  # racine : l'historique de navigation repart de zéro
 	_clear_current()
+	GameData.release_world_art(-1)     # au menu, aucune image de monde n'est utile
 	_clear_lobby_ambience()
 	get_tree().paused = false
 	DiscordPresence.set_presence(GameData.L("rp_menu"))
@@ -1261,7 +1274,7 @@ func _avatar_picker() -> Control:
 	row.add_theme_constant_override("separation", 8)
 	var cur: int = int(Social.avatar) if Social else 0
 	for id in GameData.AVATAR_COUNT:
-		var cell := GameData.build_avatar(GameData.fs(46), GameData.avatar_preset_texture(id), not GameData.avatar_is_character(id))
+		var cell := GameData.build_avatar(maxi(GameData.fs(46), int(GameData.touch_target_px()) if GameData.mobile_ui_active() else 0), GameData.avatar_preset_texture(id), not GameData.avatar_is_character(id))
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
 		cell.tooltip_text = GameData.L("avatar_%d" % id)
 		if id == cur:
@@ -1352,7 +1365,11 @@ func _show_achievements() -> void:
 	v.add_child(title)
 	# liste défilable
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(GameData.fs(900), GameData.fs(540))
+	# Hauteur bornée par l'écran : titre et Retour restent visibles même en texte 140 %.
+	var room := get_viewport().get_visible_rect().size.y - GameData.fs(52) - 40.0
+	if not GameData.mobile_ui_active():
+		room -= GameData.fs(46) + 40.0
+	scroll.custom_minimum_size = Vector2(GameData.fs(900), room if GameData.mobile_ui_active() else minf(GameData.fs(540), room))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", GameData.fs(4))
@@ -1388,8 +1405,10 @@ func _show_achievements() -> void:
 	_style_menu_button(back)
 	back.pressed.connect(_nav_back)
 	v.add_child(back)
+	back.visible = not GameData.mobile_ui_active()      # sur téléphone : Retour fixe en haut à gauche
 	_ui = layer
-	back.grab_focus()
+	if back.visible:
+		back.grab_focus()
 
 ## Une ligne de succès : état (débloqué/verrouillé/caché), nom, progression, titre-récompense.
 func _ach_row(id: String) -> Control:
@@ -1513,6 +1532,7 @@ func _open_pause_menu() -> void:
 			break
 	var hint := Label.new()
 	hint.text = GameData.L("pause_hint") % GameData.prompt_key("pause")
+	hint.visible = not GameData.touch_controls_enabled()      # aucun clavier à rappeler
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", GameData.fs(16))
 	hint.add_theme_color_override("font_color", UI.TEXT_DIM)
@@ -1540,11 +1560,12 @@ func _show_tutorial() -> void:
 	if not GameData.tutorial_seen:
 		GameData.tutorial_seen = true
 		GameData.save_meta()
+	var touch := "_touch" if GameData.touch_controls_enabled() else ""
 	var lines := [
-		GameData.L("tuto_move"),
-		GameData.L("tuto_attack"),
-		GameData.L("tuto_dash"),
-		GameData.L("tuto_interact"),
+		GameData.L("tuto_move" + touch),
+		GameData.L("tuto_attack" + touch),
+		GameData.L("tuto_dash" + touch),
+		GameData.L("tuto_interact" + touch),
 		"",
 		GameData.L("tuto_goal"),
 	]
@@ -1576,7 +1597,13 @@ func _show_credits() -> void:
 		txt = f.get_as_text()
 		f.close()
 	body.text = txt
-	v.add_child(body)
+	# Le texte défile : titre, Licences et Retour restent à l'écran.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(900, get_viewport().get_visible_rect().size.y - 230.0)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	v.add_child(scroll)
 	# Bouton « Licences » (obligation : afficher les licences tierces, dont Godot MIT).
 	var lic_btn := Button.new()
 	lic_btn.text = GameData.L("licenses")
@@ -1589,6 +1616,7 @@ func _show_credits() -> void:
 	back_btn.custom_minimum_size = Vector2(360, 50)
 	back_btn.add_theme_font_size_override("font_size", 24)
 	back_btn.pressed.connect(_nav_back)
+	back_btn.visible = not GameData.mobile_ui_active()
 	v.add_child(back_btn)
 	_ui = layer
 	_focus_first(v)
@@ -1680,6 +1708,7 @@ func _show_join() -> void:
 	back_btn.custom_minimum_size = Vector2(360, 50)
 	back_btn.add_theme_font_size_override("font_size", 24)
 	back_btn.pressed.connect(_nav_back)
+	back_btn.visible = not GameData.mobile_ui_active()
 	v.add_child(back_btn)
 	_ui = layer
 	_focus_first(v)
@@ -2769,21 +2798,28 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 		sl.text = line
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sl.add_theme_font_size_override("font_size", GameData.fs(24))
+		var wide: float = get_viewport().get_visible_rect().size.x - 160.0
+		if sl.get_theme_default_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, GameData.fs(24)).x > wide:
+			sl.custom_minimum_size.x = wide            # trop longue pour l'écran : elle passe à la ligne
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		vbox.add_child(sl)
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 16)
 	vbox.add_child(spacer)
 
-	var list: VBoxContainer = vbox
+	var list: Container = vbox
 	if _scroll:
 		var sc := ScrollContainer.new()
-		sc.custom_minimum_size = Vector2(390, maxf(_avail, float(_bh) * 2.0))
+		sc.custom_minimum_size = Vector2(800, clampf(ceilf(_n / 2.0) * (_bh + _bsep), float(_bh) * 2.0, maxf(_avail, float(_bh) * 2.0)))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		sc.follow_focus = true
 		vbox.add_child(sc)
-		list = VBoxContainer.new()
-		list.add_theme_constant_override("separation", _bsep)
+		# Téléphone : deux colonnes (l'écran est large et bas), tout se voit le plus souvent sans défiler.
+		list = GridContainer.new()
+		list.columns = 2
+		list.add_theme_constant_override("h_separation", _bsep)
+		list.add_theme_constant_override("v_separation", _bsep)
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc.add_child(list)
 	var first_btn: Button = null
@@ -2791,6 +2827,7 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 		var btn := Button.new()
 		btn.text = opt.text
 		btn.custom_minimum_size = Vector2(360, _bh)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _scroll else Control.SIZE_SHRINK_CENTER if not stat_lines.is_empty() else Control.SIZE_FILL
 		btn.add_theme_font_size_override("font_size", GameData.fs(_bfont))
 		btn.pressed.connect(opt.cb)
 		_style_menu_button(btn)

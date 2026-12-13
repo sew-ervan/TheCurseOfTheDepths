@@ -61,5 +61,16 @@ func _initialize() -> void:
 	main._show_settings()
 	await process_frame
 	ok(main._ui != null, "écran des réglages construit")
+	# Images d'un monde : libérées au changement de monde (sinon plus de 200 Mo en fin de descente).
+	for w in 7:
+		gd.release_world_art(w)
+		gd.floor_tile(w); gd.wall_tile(w); gd.gate_bars_texture(true, w)
+		gd.boss_texture(w)
+		if gd.boss_anim_frames(w) == null:
+			gd.boss_baked_frames(w)
+		var mine: Array = gd._tex_cache.keys().filter(func(k): return str(k).begins_with("floor") or str(k).begins_with("gatebars"))
+		ok(gd._boss_frames_cache.size() == 1 and mine.size() == 2, "monde %d : seules ses images restent %s" % [w + 1, str(mine)])
+	gd.release_world_art(-1)
+	ok(gd._boss_frames_cache.is_empty(), "menu : images de boss libérées")
 	print("FAILS: %d" % fails)
 	quit()

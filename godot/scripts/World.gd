@@ -20,6 +20,7 @@ var _toast_label: Label
 var _hud_layer: CanvasLayer
 var _hud: Control                     # (PB8) HUD dessiné commun (scripts/ui/GameHud.gd)
 const GAME_HUD := preload("res://scripts/ui/GameHud.gd")
+const MINI_MAP := preload("res://scripts/ui/MiniMap.gd")
 var _minimap: Control
 var _obj_label: Label
 var _item_label: Label
@@ -38,6 +39,7 @@ var _map_layer: CanvasLayer
 func _ready() -> void:
 	add_to_group("world")          # pour le hot-swap des réglages vidéo
 	_world_start_ms = Time.get_ticks_msec()                   # chrono du monde (succès Sprinteur)
+	GameData.release_world_art(6 if GameData.nightmare_mode else GameData.current_world())
 	GameData.register_class_played(GameData.selected_class)   # succès classes
 	GameData.register_world_reached(GameData.current_world()) # succès progression/exploration
 	if GameData.is_curse_cycle():
@@ -415,12 +417,8 @@ func _build_hud() -> void:
 	_lowhp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lowhp.modulate = Color(1, 1, 1, 0.0)
 	layer.add_child(_lowhp)
-	# Minimap (haut-droite) : reconstruite à chaque changement de salle.
-	_minimap = Control.new()
-	_minimap.anchor_left = 1.0; _minimap.anchor_right = 1.0
-	_minimap.offset_left = -230; _minimap.offset_top = 20
-	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap.visible = GameData.show_minimap     # option Interface : affichage de la mini-carte
+	# Mini-carte : commune au solo et au coop (ui/MiniMap.gd), rafraîchie à chaque changement de salle.
+	_minimap = MINI_MAP.new()
 	layer.add_child(_minimap)
 	# Fondu de transition (par-dessus tout), joué à chaque changement de salle.
 	_fade = ColorRect.new()
@@ -437,22 +435,8 @@ func _build_hud() -> void:
 	fade_layer.add_child(_fade)
 
 func _refresh_minimap() -> void:
-	if _minimap == null:
-		return
-	for c in _minimap.get_children():
-		c.queue_free()
-	if _world.is_empty():
-		return
-	var minx := 999; var miny := 999
-	for r in _world:
-		minx = mini(minx, r.gx); miny = mini(miny, r.gy)
-	var cell := 14.0; var gap := 3.0
-	for r in _world:
-		var rc := ColorRect.new()
-		rc.size = Vector2(cell, cell)
-		rc.position = Vector2((r.gx - minx) * (cell + gap), (r.gy - miny) * (cell + gap))
-		rc.color = _map_color(r)
-		_minimap.add_child(rc)
+	if _minimap:
+		_minimap.refresh(_world, _grid, _map_color)
 
 ## Couleur d'une salle sur la carte/minimap (actuelle / type visité / brouillard).
 func _map_color(r: Dictionary) -> Color:
@@ -478,73 +462,9 @@ func _toggle_map() -> void:
 	if _world.is_empty():
 		return
 	get_tree().paused = true
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	var back := ColorRect.new()
-	back.color = Color(0.04, 0.04, 0.08, 0.94)
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(back)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(center)
-	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.09, 0.14, 0.98)
-	sb.border_color = Color(0.82, 0.66, 0.32)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(GameData.fs(22))
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", GameData.fs(12))
-	panel.add_child(v)
-	var title := Label.new()
-	title.text = GameData.L("map_title")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", GameData.fs(34))
-	title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.55))
-	v.add_child(title)
-	# Grille de salles (brouillard : seules les visitées sont colorées).
-	var minx := 999; var miny := 999; var maxx := -999; var maxy := -999
-	for r in _world:
-		minx = mini(minx, r.gx); miny = mini(miny, r.gy)
-		maxx = maxi(maxx, r.gx); maxy = maxi(maxy, r.gy)
-	var cell := GameData.fs(40); var gap := GameData.fs(8)
-	var grid := Control.new()
-	grid.custom_minimum_size = Vector2((maxx - minx + 1) * (cell + gap), (maxy - miny + 1) * (cell + gap))
-	for r in _world:
-		var rc := ColorRect.new()
-		rc.size = Vector2(cell, cell)
-		rc.position = Vector2((r.gx - minx) * (cell + gap), (r.gy - miny) * (cell + gap))
-		rc.color = _map_color(r)
-		grid.add_child(rc)
-	var holder := CenterContainer.new()
-	holder.custom_minimum_size = Vector2(GameData.fs(560), grid.custom_minimum_size.y)
-	holder.add_child(grid)
-	v.add_child(holder)
-	var legend := Label.new()
-	legend.text = GameData.L("map_legend")
-	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	legend.add_theme_font_size_override("font_size", GameData.fs(15))
-	legend.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
-	v.add_child(legend)
-	var close := Button.new()
-	close.text = GameData.L("close")
-	close.custom_minimum_size = Vector2(GameData.fs(300), GameData.fs(46))
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close.pressed.connect(_toggle_map)
-	var sc := Shortcut.new()
-	var e1 := InputEventAction.new(); e1.action = "map"
-	var e2 := InputEventAction.new(); e2.action = "pause"
-	sc.events = [e1, e2]
-	close.shortcut = sc
-	close.shortcut_in_tooltip = false
-	v.add_child(close)
-	add_child(layer)
-	_map_layer = layer
-	close.grab_focus()
+	_map_layer = MINI_MAP.open_detail(_world, _grid, _map_color, _toggle_map)
+	add_child(_map_layer)
+	_map_layer.get_meta("close_button").grab_focus()
 
 func _find_room(grid: Vector2i) -> Dictionary:
 	for r in _world:
@@ -1334,7 +1254,6 @@ func _open_shop() -> void:
 			it.cost = int(it.cost * 1.25)
 	var panel := GameData.build_menu_panel(self, "", items.size(), 560.0)
 	var layer: CanvasLayer = panel.layer
-	var vbox: VBoxContainer = panel.body
 	var title: Label = panel.title
 	title.text = "%s  —  %s : %d" % [GameData.L("merchant"), GameData.L("gold"), _player.gold]
 	var first_btn: Button = null
@@ -1344,9 +1263,12 @@ func _open_shop() -> void:
 		if int(it.get("wpn", 0)) in _player.weapons:
 			b.text = "%s  (%s)" % [it.label, GameData.L("weapon_owned")]
 		b.tooltip_text = it.get("tip", "")
+		if GameData.touch_controls_enabled() and b.tooltip_text not in ["", it.label]:
+			b.text += "\n" + b.tooltip_text            # au doigt, pas d'infobulle : la description se lit ici
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(0, GameData.fs(48))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", GameData.fs(20))
+		b.add_theme_font_size_override("font_size", GameData.fs(16 if GameData.touch_controls_enabled() else 20))
 		b.focus_mode = Control.FOCUS_ALL
 		b.focus_entered.connect(func(): b.modulate = Color(1.2, 1.2, 1.05); GameData.play_ui())
 		b.focus_exited.connect(func(): b.modulate = Color.WHITE)
@@ -1367,7 +1289,7 @@ func _open_shop() -> void:
 				_toast(GameData.L("bought") + it.label)
 			else:
 				_toast(GameData.L("not_enough")))
-		vbox.add_child(b)
+		panel.grid.add_child(b)
 		if first_btn == null:
 			first_btn = b
 	# (PB5-A) Échap / Start / B ferment la BOUTIQUE (et seulement elle). Sans ce raccourci, la

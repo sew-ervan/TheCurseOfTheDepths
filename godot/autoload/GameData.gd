@@ -210,6 +210,7 @@ var touch_opacity: float = 0.55        # 0.2 → 0.9
 var touch_scale: float = 1.0           # 0.75 → 1.5 (taille des commandes)
 var touch_left_handed: bool = false    # inverse les côtés (joystick à droite)
 var touch_layout: Dictionary = {}      # id -> Vector2 (position NORMALISÉE 0..1, personnalisée)
+var touch_sizes: Dictionary = {}       # id -> facteur propre à une commande (0.6 → 1.8)
 # État temps réel du pad d'attaque tactile (écrit par TouchControls, lu par Player — local seulement).
 var touch_aim := Vector2.ZERO
 var touch_aim_active := false
@@ -752,6 +753,14 @@ func _fit_layer(l) -> void:
 	l.offset = s.position + (s.size - full.size * k) * 0.5
 	if not l.is_in_group("safe_ui"):
 		l.add_to_group("safe_ui")
+	# Les FONDS d'écran, eux, débordent de la zone sûre : sans cela une bande du jeu restait visible
+	# à côté de l'encoche et sous la barre de gestes.
+	for c in l.get_children():
+		if (c is ColorRect or c is TextureRect) and c.anchor_right - c.anchor_left == 1.0 and c.anchor_bottom - c.anchor_top == 1.0:
+			c.offset_left = -full.size.x * 0.2
+			c.offset_right = full.size.x * 0.2
+			c.offset_top = -full.size.y * 0.2
+			c.offset_bottom = full.size.y * 0.2
 
 func refit_safe_ui() -> void:
 	for l in get_tree().get_nodes_in_group("safe_ui"):
@@ -772,6 +781,9 @@ func touch_target_px() -> float:
 func _touch_min(b) -> void:
 	if b == null or not is_instance_valid(b) or not (b is BaseButton):
 		return
+	# Au doigt, pas de survol pour deviner ce qui se touche : tout bouton a un cadre visible.
+	if b is Button and not (b is CheckBox or b is CheckButton) and not b.flat and not b.has_theme_stylebox_override("normal"):
+		UI.style_button(b)
 	# Seuls les boutons PLACÉS PAR UN CONTENEUR (menus, listes) grandissent : un bouton posé à la main
 	# (ancré à un coin) grandirait hors de l'écran et sa position a été choisie exprès.
 	if not (b.get_parent() is Container):
@@ -977,6 +989,13 @@ func apply_video() -> void:
 	apply_fps()
 
 func apply_display_mode() -> void:
+	# Tests et captures (--script) : jamais devant le bureau. Fenêtre hors écran, sans prise de focus.
+	if sandbox:
+		if DisplayServer.get_name() != "headless":
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_position(Vector2i(-8000, -8000))
+		return
 	match window_mode:
 		2:   # Plein écran exclusif
 			fullscreen = true
@@ -2015,6 +2034,7 @@ func save_settings() -> void:
 	c.set_value("touch", "scale", touch_scale)
 	c.set_value("touch", "left_handed", touch_left_handed)
 	c.set_value("touch", "layout", touch_layout)
+	c.set_value("touch", "sizes", touch_sizes)
 	c.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -2082,6 +2102,7 @@ func load_settings() -> void:
 		touch_scale = clampf(float(c.get_value("touch", "scale", 1.0)), 0.75, 1.5)
 		touch_left_handed = bool(c.get_value("touch", "left_handed", false))
 		touch_layout = _sanitize_touch_layout(c.get_value("touch", "layout", {}))
+		touch_sizes = _sanitize_touch_sizes(c.get_value("touch", "sizes", {}))
 	elif is_mobile():
 		apply_mobile_defaults()
 	elif DisplayServer.get_name() != "headless":
@@ -2095,6 +2116,14 @@ func _sanitize_touch_layout(v) -> Dictionary:
 			var p = v[k]
 			if k is String and k.length() <= 24 and p is Vector2:
 				out[k] = Vector2(clampf(p.x, 0.0, 1.0), clampf(p.y, 0.0, 1.0))
+	return out
+
+func _sanitize_touch_sizes(v) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k in v:
+			if k is String and k.length() <= 24 and (v[k] is float or v[k] is int) and is_finite(float(v[k])):
+				out[k] = clampf(float(v[k]), 0.6, 1.8)
 	return out
 
 func save_meta() -> void:
@@ -3270,7 +3299,7 @@ func _button_at(sc: ScrollContainer, p: Vector2) -> BaseButton:
 
 ## Étiquette de touche pour un prompt, adaptée au périphérique actif (ex. « E » ou « X »).
 func prompt_key(action: String) -> String:
-	if touch_live and not using_gamepad:
+	if touch_controls_enabled() and not using_gamepad:
 		# Mobile : on désigne le BOUTON À L'ÉCRAN (pas une touche de clavier inexistante).
 		return L("touch_btn_" + action) if STRINGS.has("touch_btn_" + action) else L("touch_btn_generic")
 	return current_joy_name(action) if using_gamepad else current_key_name(action)
@@ -3311,13 +3340,30 @@ const STRINGS := {
 	"touch_off": {"fr": "Désactivées", "en": "Off"},
 	"opt_touch_left": {"fr": "Mode gaucher (joystick à droite)", "en": "Left-handed (stick on the right)"},
 	"touch_layout": {"fr": "Disposition des commandes tactiles", "en": "Touch controls layout"},
-	"touch_edit_hint": {"fr": "Glisse une commande pour la déplacer", "en": "Drag a control to move it"},
+	"touch_edit_hint": {"fr": "Touche une commande pour la choisir, glisse-la pour la déplacer.", "en": "Tap a control to select it, drag it to move it."},
 	"touch_smaller": {"fr": "Plus petit", "en": "Smaller"},
 	"touch_bigger": {"fr": "Plus grand", "en": "Bigger"},
+	"touch_editor_title": {"fr": "Commandes tactiles", "en": "Touch controls"},
+	"touch_all": {"fr": "Toutes les commandes", "en": "All controls"},
+	"touch_reset_one": {"fr": "Réinitialiser celle-ci", "en": "Reset this one"},
+	"touch_cancel": {"fr": "Annuler", "en": "Cancel"},
+	"touch_clash": {"fr": "Des commandes se chevauchent (en rouge).", "en": "Some controls overlap (in red)."},
+	"tc_stick": {"fr": "Déplacement", "en": "Movement"},
+	"tc_attack": {"fr": "Attaque", "en": "Attack"},
+	"tc_shoot": {"fr": "Tir", "en": "Shoot"},
+	"tc_dash": {"fr": "Esquive", "en": "Dash"},
+	"tc_item": {"fr": "Compétence (objet)", "en": "Skill (item)"},
+	"tc_bomb": {"fr": "Bombe", "en": "Bomb"},
+	"tc_weapon": {"fr": "Changer d'arme", "en": "Switch weapon"},
+	"tc_block": {"fr": "Bouclier", "en": "Shield"},
+	"tc_interact": {"fr": "Interaction", "en": "Interact"},
+	"tc_pause": {"fr": "Pause", "en": "Pause"},
+	"tc_inv": {"fr": "Inventaire", "en": "Inventory"},
+	"tc_minimap": {"fr": "Mini-carte", "en": "Minimap"},
 	"touch_fainter": {"fr": "Plus discret", "en": "Fainter"},
 	"touch_stronger": {"fr": "Plus visible", "en": "Stronger"},
-	"touch_reset": {"fr": "Réinitialiser", "en": "Reset"},
-	"touch_done": {"fr": "Terminé", "en": "Done"},
+	"touch_reset": {"fr": "Tout réinitialiser", "en": "Reset all"},
+	"touch_done": {"fr": "Enregistrer", "en": "Save"},
 	"touch_btn_interact": {"fr": "Action", "en": "Action"},
 	"touch_btn_dash": {"fr": "Esquive", "en": "Dash"},
 	"touch_btn_active_item": {"fr": "Objet", "en": "Item"},
@@ -3550,6 +3596,10 @@ const STRINGS := {
 	"ngplus": {"fr": "NG+", "en": "NG+"},
 	# --- Tutoriel / onboarding ---
 	"tuto_title": {"fr": "COMMENT JOUER", "en": "HOW TO PLAY"},
+	"tuto_move_touch": {"fr": "Se déplacer : pose le pouce à gauche et glisse", "en": "Move: put your thumb on the left and slide"},
+	"tuto_attack_touch": {"fr": "Attaquer : touche l'épée (vise seul l'ennemi proche), glisse pour viser toi-même", "en": "Attack: tap the sword (auto-aims nearby foes), slide to aim yourself"},
+	"tuto_dash_touch": {"fr": "Maintiens l'écu pour parer, les chevrons pour esquiver", "en": "Hold the shield to block, tap the chevrons to dash"},
+	"tuto_interact_touch": {"fr": "Cercle : coffres et personnages. Touche la mini-carte pour l'agrandir.", "en": "Circle: chests and characters. Tap the minimap to enlarge it."},
 	"tuto_move": {"fr": "Se déplacer : ZQSD / flèches / stick gauche", "en": "Move: WASD / arrows / left stick"},
 	"tuto_attack": {"fr": "Viser : souris / stick droit — Attaquer : J ou clic gauche / RB — Tirer : K ou clic droit / LB — Bouclier : Maj / LT", "en": "Aim: mouse / right stick — Attack: J or left click / RB — Shoot: K or right click / LB — Shield: Shift / LT"},
 	"tuto_dash": {"fr": "Esquive : Espace / A — Objet : R / Y", "en": "Dash: Space / A — Item: R / Y"},
@@ -3667,6 +3717,7 @@ const STRINGS := {
 	"puzzle_solved": {"fr": "Relique déverrouillée !", "en": "Relic unlocked!"},
 	"map_title": {"fr": "CARTE DU DONJON", "en": "DUNGEON MAP"},
 	"map_hint": {"fr": "M / Échap pour fermer", "en": "M / Esc to close"},
+	"map_seen": {"fr": "%d / %d salles", "en": "%d / %d rooms"},
 	"map_legend": {"fr": "Actuelle · Boss · Boutique · Trésor · Pacte · Maudite", "en": "Current · Boss · Shop · Treasure · Deal · Cursed"},
 	"coop_victory": {"fr": "VICTOIRE COOPÉRATIVE !", "en": "CO-OP VICTORY!"},
 	"coop_team_keys": {"fr": "Clés d'équipe : ", "en": "Team keys: "},
@@ -3831,22 +3882,39 @@ func build_menu_panel(parent: Node, title_text: String, est_rows: int = 8, panel
 		vh = parent.get_viewport().get_visible_rect().size.y
 	var cap := vh - fs(160)                       # place pour titre + Fermer + marges
 	var est := est_rows * fs(52)
+	if _mobile_ui_on:            # téléphone : panneau large, deux colonnes, boutons à 48 dp
+		var vw := get_viewport().get_visible_rect().size.x
+		# Page de menu : le bouton Retour fixe (haut-gauche) suffit, celui du bas rendrait la liste plus
+		# courte ; on lui garde sa colonne. Par-dessus la partie (marchand) : pleine largeur et « Fermer ».
+		var page := parent.has_method("go_back")
+		panel_w = minf(vw - 420.0 if page else vw * 0.92, 1240.0) / text_scale
+		cap = vh - fs(34 + 60) - fs(40) - (0.0 if page else touch_target_px()) - 30.0
+		est = est_rows * (touch_target_px() + fs(8))
 	scroll.custom_minimum_size = Vector2(fs(panel_w), minf(est, cap))
 	outer.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", fs(8))
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
+	var grid: Container = body
+	if _mobile_ui_on:
+		grid = GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", fs(10))
+		grid.add_theme_constant_override("v_separation", fs(8))
+		body.add_child(grid)
 	var close := Button.new()
 	close.text = L("close")
 	close.custom_minimum_size = Vector2(0, fs(46))
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.add_theme_font_size_override("font_size", fs(22))
 	outer.add_child(close)
+	close.visible = not (_mobile_ui_on and parent.has_method("go_back"))
 	parent.add_child(layer)
 	panel.modulate.a = 0.0                      # apparition en fondu (UI moderne)
 	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
-	return {"layer": layer, "body": body, "title": title, "close": close, "scroll": scroll}
+	return {"layer": layer, "body": body, "title": title, "close": close, "scroll": scroll, "grid": grid}
 
 func weapon_name(idx: int) -> String:
 	match idx:
@@ -4137,6 +4205,30 @@ func add_run_result(run_gold: int, loop: int) -> void:
 # ------------------------------------------------------------------ textures procédurales
 # Générées une fois puis mises en cache (le C++ faisait un sol procédural par tuile).
 var _tex_cache: Dictionary = {}
+
+## Images propres à UN monde (boss animé image par image, sol, murs, herses) : jusqu'à 60 Mo chacun.
+## Gardées à vie, une descente complète retenait plus de 200 Mo de textures. On ne garde donc que le
+## monde `keep` (-1 : aucun, au menu). Ce qui est encore à l'écran reste tenu par son nœud.
+func release_world_art(keep: int) -> void:
+	for k in _boss_frames_cache.keys():
+		if int(str(k).get_slice(":", 1) if ":" in str(k) else str(k)) != keep:
+			_boss_frames_cache.erase(k)
+	var boss_img := boss_tex_name(keep) if keep >= 0 else ""
+	for k: String in _tex_cache.keys():
+		var w := -2                                   # -2 : image commune à tous les mondes
+		if k.begins_with("bframe:"):
+			w = keep if boss_img != "" and boss_img in k else -3
+		elif k == "abyss_boss":
+			w = 6
+		elif k.begins_with("gatebars_") or k.begins_with("thresh_"):
+			w = int(k.get_slice("_", 2))
+		elif (k.begins_with("floor") or k.begins_with("wall")) and "_" in k:
+			w = int(k.get_slice("_", 0).trim_prefix("floor").trim_prefix("wall"))
+		if w != -2 and w != keep:
+			_tex_cache.erase(k)
+	for p: String in _ct_cache.keys():
+		if "/Boss_" in p and (boss_img == "" or not boss_img in p):
+			_ct_cache.erase(p)
 
 func _biome_color(biome: int) -> Color:
 	var cols := [
