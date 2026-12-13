@@ -61,8 +61,9 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, compilés le 2026-12-13 à 0 h 11 depuis `a64e985`, **version 0.9.0** ; APK debug
-`version/code` 4. Archives dans `dist/packages/`. Démarrage vérifié sous Windows et Ubuntu, sans interface. Rien n'est publié.
+**Binaires** : `dist/` du dossier principal, Windows et Android compilés le 2026-12-13 à 11 h 41 depuis `b21c154`, **version 0.9.0** ; APK debug
+`version/code` 5, même signature que le 4. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est publié.
+**Linux et les archives de `dist/packages/` datent encore de `a64e985`** : les refaire avant de les distribuer.
 
 ## B. Bugs, pistes et tests
 
@@ -126,7 +127,7 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 
 - Branche de travail : `claude/curse-depths-resume-926b82`. `main` et `mission-systemes` suivent `origin`.
 - Derniers commits fonctionnels : `5e9e053` (souris, bouclier), `f5073ba` (boucles NG+, reprise), `cfcdba8` (profils), `fbd336a`
-  (mobile), puis le lot NEXT du 2026-12-13. **Les binaires de `dist/` sont antérieurs à tous ces lots.**
+  (mobile), puis le lot NEXT du 2026-12-13. Binaires : voir plus haut.
 - Worktree : seuls des `.uid` ne sont pas suivis. Aucun stash, aucun conflit.
 - **Dossier principal, modifications de l'utilisateur à préserver** : environ 80 `.import` modifiés, des `.uid`,
   `godot/tools/_repro_player.gd` et `godot/tools/repro_w4.gd`.
