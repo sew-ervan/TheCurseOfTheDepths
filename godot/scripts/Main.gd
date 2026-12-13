@@ -238,19 +238,20 @@ func go_back() -> void:
 		Input.parse_input_event(up)
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
-## Notification de déblocage : panneau doré qui descend (slide-in), tient, puis remonte.
+## Notification de déblocage : panneau doré qui entre par la droite, tient, puis ressort.
 ## Son d'obtention + affichage du titre-récompense éventuel.
 func _on_achievement_unlocked(id: String) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	var W := 520.0
+	var view_w := get_viewport().get_visible_rect().size.x
 	var panel := ColorRect.new()
 	panel.color = Color(0.1, 0.09, 0.14, 0.95)
-	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	panel.custom_minimum_size = Vector2(W, 82)
 	panel.size = Vector2(W, 82)
-	panel.position = Vector2(-W * 0.5, -96)          # hors écran (en haut)
+	panel.position = Vector2(view_w + 20.0, 168)     # hors écran, à droite : sous la mini-carte, sans couvrir l'objectif
 	layer.add_child(panel)
 	var accent := ColorRect.new()                    # liseré doré supérieur (identité UI)
 	accent.color = Color(0.95, 0.78, 0.35)
@@ -282,10 +283,10 @@ func _on_achievement_unlocked(id: String) -> void:
 		vb.add_child(tl)
 	add_child(layer)
 	GameData.play_sfx("sfx_powerup", 1.0)            # son d'obtention
-	var tw := layer.create_tween()                   # descend → tient → remonte
-	tw.tween_property(panel, "position:y", 22, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tw := layer.create_tween()                   # entre → tient → ressort
+	tw.tween_property(panel, "position:x", view_w - W - 14.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(3.0)
-	tw.tween_property(panel, "position:y", -110, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(panel, "position:x", view_w + 20.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(layer.queue_free)
 
 # ------------------------------------------------------------------ transitions

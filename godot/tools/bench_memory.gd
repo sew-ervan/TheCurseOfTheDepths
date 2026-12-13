@@ -31,7 +31,7 @@ func _initialize() -> void:
 	for lap in (int(a[4]) if a.size() > 4 else 1):
 		for w in 7:
 			main._dev_cfg["world"] = w
-			main._dev_cfg["class"] = w % 6
+			main._dev_cfg["class"] = 0
 			main._dev_launch(false, false)
 			await run(8)
 			var wo = main._current

@@ -95,11 +95,21 @@ static func _lich(a) -> void:
 		var an := TAU * i / 11.0
 		a._part(a._body, a._prism(Vector3(0.42, 0.7, 0.05)), robe2 if i % 2 == 0 else robe, Vector3(sin(an) * 0.88, -0.05, cos(an) * 0.88), Vector3(PI, an, 0))
 	a._part(a._body, a._box(Vector3(0.36, 1.5, 0.06)), robe2, Vector3(0, 0.75, 0.68), Vector3(-0.38, 0, 0))
+	for i in 12:                                     # plis lourds, galon et runes de givre
+		var an := TAU * (i + 0.5) / 12.0
+		Kit.bone_between(a, a._body, Vector3(sin(an) * 0.9, 0.1, cos(an) * 0.9), Vector3(sin(an) * 0.4, 1.42, cos(an) * 0.4), 0.14, robe)
+	for k in [-1.0, 1.0]:
+		a._part(a._body, a._box(Vector3(0.04, 1.5, 0.05)), iron, Vector3(0.19 * k, 0.75, 0.72), Vector3(-0.38, 0, 0))
+	for i in 4:
+		a._part(a._body, Kit.forged([Vector2(0, 0.1), Vector2(0.06, 0), Vector2(0, -0.1), Vector2(-0.06, 0)], [Vector2(0, 0.04), Vector2(0.02, 0), Vector2(0, -0.04), Vector2(-0.02, 0)], 0.03), frost, Vector3(0, 0.3 + 0.28 * i, 0.9 - 0.113 * i), Vector3(-0.38, 0, 0))
 	Foes.ribs(a, r.torso, bone, 1.75)
 	a._part(r.torso, a._sphere(0.2), frost, Vector3(0, 0.55, 0))
 	a._part(r.torso, a._torus_flat(0.34, 0.46), iron, Vector3(0, 0.02, 0))
 	for k in [-1.0, 1.0]:
 		a._part(r.torso, a._sphere(0.3), iron, Vector3(0.56 * k, 0.88, 0), Vector3.ZERO, Vector3(1.2, 0.7, 1.1))
+		for i in 3:                                  # lames cannelées, liseré de givre
+			a._part(r.torso, a._cyl(0.3 + 0.03 * i, 0.35 + 0.03 * i, 0.11, 16), iron, Vector3((0.58 + 0.035 * i) * k, 0.82 - 0.09 * i, 0), Vector3(0, 0, -0.22 * k), Vector3(1.05, 1, 1))
+		a._part(r.torso, a._torus_flat(0.36, 0.4), frost, Vector3(0.67 * k, 0.61, 0), Vector3(0, 0, -0.22 * k), Vector3(1.05, 0.5, 1))
 		for i in 4:
 			a._part(r.torso, a._cyl(0.0, 0.09, 0.4 + 0.14 * i, 5), ice, Vector3((0.44 + 0.13 * i) * k, 1.1 - 0.04 * i, 0.05 - 0.08 * i), Vector3(0, 0, (-0.25 - 0.25 * i) * k))
 	Kit.cape(a, r.back, robe2, 1.15, 1.9)
@@ -162,14 +172,32 @@ static func _demon(a) -> void:
 		Kit.wing(a, w, wingm, horn, k, 2.1)
 		a._wings.append(w)
 	a._part(r.torso, a._prism(Vector3(0.22, 0.3, 0.06)), fire, Vector3(0, 0.6, 0.33), Vector3(0, 0, PI))
+	for k in [-1.0, 1.0]:                            # cuirasse : liserés d'or, côtes, griffes aux gants
+		Kit.bone_between(a, r.torso, Vector3(0.02 * k, 0.42, 0.34), Vector3(0.36 * k, 0.86, 0.22), 0.035, gold)
+		for i in 3:
+			Kit.bone_between(a, r.torso, Vector3(0.05 * k, 0.4 - 0.1 * i, 0.24 - 0.01 * i), Vector3(0.28 * k, 0.5 - 0.1 * i, 0.12), 0.045, obs)
+	for e in a._elbows:
+		a._part(e, a._cyl(0.17, 0.12, 0.1, 12), gold, Vector3(0, -0.12, 0))
+		Kit.bone_between(a, e, Vector3(0, -0.05, -0.08), Vector3(0, 0.2, -0.3), 0.07, obs)
 	a._part(r.torso, a._cyl(0.36, 0.38, 0.12, 14), gold, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3(1, 1, 0.8))
 	a._head.position.y += 0.06
 	a._part(a._head, a._sphere(0.26), skin, Vector3.ZERO, Vector3.ZERO, Vector3(0.9, 1.1, 1.0))
+	# visage : menton fin, pommettes, nez, arcades, lèvres sombres, oreilles effilées
+	var lips: Material = a._mat(Color(0.2, 0.02, 0.05), 0.5, 0.0, false, "")
+	a._part(a._head, a._sphere(0.13), skin, Vector3(0, -0.2, 0.09), Vector3.ZERO, Vector3(0.95, 0.9, 1.0))
+	Kit.bone_between(a, a._head, Vector3(0, 0.06, 0.24), Vector3(0, -0.045, 0.3), 0.034, skin)
+	a._part(a._head, a._capsule(0.02, 0.12), lips, Vector3(0, -0.13, 0.225), Vector3(0, 0, PI / 2))
+	for k in [-1.0, 1.0]:
+		a._part(a._head, a._sphere(0.07), skin, Vector3(0.14 * k, -0.04, 0.17), Vector3(0, 0, 0.4 * k), Vector3(1.2, 0.7, 0.8))
+		a._part(a._head, a._capsule(0.026, 0.17), skin, Vector3(0.1 * k, 0.115, 0.215), Vector3(0, 0, PI / 2 + 0.42 * k))
+		a._part(a._head, a._cyl(0.0, 0.06, 0.34, 6), skin, Vector3(0.33 * k, 0.07, -0.05), Vector3(0, 0, -1.0 * k), Vector3(1, 1, 0.4))
 	var hair: Material = a._mat(Color(0.07, 0.03, 0.05), 0.7, 0.0, false, "cloth")
 	a._part(a._head, a._sphere(0.28), hair, Vector3(0, 0.06, -0.09))
 	a._part(a._head, a._cyl(0.2, 0.05, 1.0, 10), hair, Vector3(0, -0.36, -0.24), Vector3(0.15, 0, 0))
 	for k in [-1.0, 1.0]:
-		a._part(a._head, a._sphere(0.05), a._eye_mat, Vector3(0.1 * k, 0.05, 0.23))
+		a._part(a._head, a._sphere(0.046), a._eye_mat, Vector3(0.1 * k, 0.045, 0.222), Vector3(0, 0, 0.35 * k), Vector3(1.3, 0.62, 0.6))
+		for i in 3:                                  # longues mèches qui encadrent le visage
+			Kit.bone_between(a, a._head, Vector3((0.2 + 0.02 * i) * k, 0.12 - 0.04 * i, 0.06 - 0.08 * i), Vector3((0.27 + 0.05 * i) * k, -0.55 - 0.1 * i, 0.12 - 0.12 * i), 0.075, hair)
 		Kit.bone_between(a, a._head, Vector3(0.16 * k, 0.18, 0), Vector3(0.5 * k, 0.34, -0.14), 0.12, horn)
 		Kit.bone_between(a, a._head, Vector3(0.48 * k, 0.33, -0.14), Vector3(0.62 * k, 0.72, -0.1), 0.085, horn)
 		Kit.bone_between(a, a._head, Vector3(0.62 * k, 0.7, -0.1), Vector3(0.42 * k, 1.02, 0.1), 0.055, horn)
@@ -259,11 +287,11 @@ static func _aetherax(a) -> void:
 	a._style = "cast"
 	a._height = 3.9
 	a._hover = true
-	var void_m := a._mat(Color(0.42, 0.3, 0.75), 0.3, 0.1, true) as StandardMaterial3D
+	var void_m := a._mat(Color(0.42, 0.3, 0.75), 0.6, 0.1, true) as StandardMaterial3D
 	void_m.emission_enabled = true
 	void_m.emission = Color(0.28, 0.14, 0.6)
 	void_m.emission_energy_multiplier = 0.6
-	var dark: Material = a._mat(Color(0.15, 0.1, 0.32), 0.35, 0.2, true)
+	var dark: Material = a._mat(Color(0.17, 0.12, 0.36), 0.5, 0.3, true, "metal")
 	var star: Material = a._emissive(Color(0.9, 0.92, 1.0), 3.0)
 	var orb: Material = a._emissive(Color(0.35, 0.8, 1.0), 3.2)
 	var shard: Material = a._emissive(Color(0.65, 0.4, 1.0), 1.5)
@@ -273,20 +301,40 @@ static func _aetherax(a) -> void:
 	for i in 16:
 		var an := i * 0.52
 		var rr := 1.0 - 0.035 * i
-		a._part(a._body, a._sphere(0.16 + 0.016 * i), dark if i % 2 == 0 else void_m, Vector3(sin(an) * rr, 0.15 + 0.02 * i, cos(an) * rr))
+		var c := Vector3(sin(an) * rr, 0.15 + 0.02 * i, cos(an) * rr)
+		for j in 2:                                  # corps continu, sans effet de chapelet
+			var an2 := (i + 0.5 * j) * 0.52
+			var r2 := 1.0 - 0.035 * (i + 0.5 * j)
+			a._part(a._body, a._sphere(0.15 + 0.015 * (i + 0.5 * j)), void_m, Vector3(sin(an2) * r2, 0.15 + 0.02 * (i + 0.5 * j), cos(an2) * r2))
+		a._part(a._body, a._cyl(0.1 + 0.012 * i, 0.19 + 0.016 * i, 0.12, 10), dark, c + Vector3(0, 0.085 + 0.009 * i, 0), Vector3(-0.25, an, 0), Vector3(0.95, 1, 1.15))
+		if i % 3 == 1:
+			a._part(a._body, a._cyl(0.0, 0.06, 0.24, 4), shard, c + Vector3(0, 0.24 + 0.014 * i, 0), Vector3(0, an, 0.35))
 	var t: Node3D = a._pivot(a._body, Vector3(0, 0.6, 0))
 	a._torso = t
 	for i in 9:
 		var f := i / 8.0
 		var p := Vector3(sin(f * PI * 1.6) * 0.2, f * 2.1, -0.25 + 0.35 * f)
-		a._part(t, a._sphere(lerpf(0.5, 0.33, f)), void_m if i % 2 == 0 else dark, p, Vector3.ZERO, Vector3(1.1, 0.75, 0.95))
+		a._part(t, a._sphere(lerpf(0.5, 0.31, f)), void_m, p, Vector3.ZERO, Vector3(1.0, 0.85, 0.92))
+		# plaque dorsale en tuile et écaille ventrale
+		a._part(t, a._cyl(lerpf(0.42, 0.25, f), lerpf(0.56, 0.35, f), 0.17, 14), dark, p + Vector3(0, 0.04, -0.075), Vector3(-0.16, 0, 0), Vector3(1.0, 1, 0.9))
+		a._part(t, a._sphere(lerpf(0.3, 0.19, f)), dark, p + Vector3(0, 0, lerpf(0.28, 0.17, f)), Vector3(0.3, 0, 0), Vector3(1.15, 0.5, 0.8))
 		a._part(t, a._cyl(0.0, 0.11, 0.5 - 0.02 * i, 4), shard, p + Vector3(0, 0.1, -lerpf(0.5, 0.34, f)), Vector3(-1.1, 0, 0))
 		if i > 1:
-			a._part(t, a._box(Vector3(lerpf(0.5, 0.3, f), 0.05, 0.06)), orb, p + Vector3(0, 0, lerpf(0.47, 0.3, f)))
+			a._part(t, a._capsule(0.022, lerpf(0.36, 0.22, f)), orb, p + Vector3(0, 0.075, lerpf(0.475, 0.3, f)), Vector3(0, 0, PI / 2))
 	a._head = a._pivot(t, Vector3(-0.2, 2.4, 0.2))
 	a._part(a._head, a._sphere(0.36), void_m, Vector3.ZERO, Vector3.ZERO, Vector3(0.95, 0.8, 1.25))
 	a._part(a._head, a._cyl(0.08, 0.28, 0.5, 8), void_m, Vector3(0, -0.06, 0.42), Vector3(PI / 2, 0, 0))
-	a._part(a._head, a._box(Vector3(0.26, 0.07, 0.4)), dark, Vector3(0, -0.24, 0.34), Vector3(0.25, 0, 0))
+	# gueule de dragon : mufle, mâchoire entrouverte, crocs, arcades, collerette
+	a._part(a._head, a._sphere(0.15), void_m, Vector3(0, -0.03, 0.6), Vector3.ZERO, Vector3(1.15, 0.7, 1.0))
+	a._part(a._head, a._capsule(0.085, 0.6), void_m, Vector3(0, -0.26, 0.34), Vector3(PI / 2 + 0.3, 0, 0), Vector3(1.5, 1, 0.8))
+	a._part(a._head, a._box(Vector3(0.24, 0.07, 0.36)), orb, Vector3(0, -0.165, 0.4), Vector3(0.15, 0, 0))
+	for k in [-1.0, 1.0]:
+		a._part(a._head, a._sphere(0.028), dark, Vector3(0.07 * k, 0.04, 0.7))
+		for i in 4:
+			a._part(a._head, a._cyl(0.028, 0.0, 0.12 + 0.03 * (i % 2), 5), star, Vector3(0.13 * k, -0.17, 0.62 - 0.11 * i))
+		Kit.bone_between(a, a._head, Vector3(0.1 * k, 0.17, 0.42), Vector3(0.3 * k, 0.24, 0.06), 0.085, dark)
+		for i in 3:
+			Kit.bone_between(a, a._head, Vector3(0.25 * k, 0.02 - 0.12 * i, -0.05), Vector3((0.62 - 0.06 * i) * k, 0.12 - 0.22 * i, -0.4), 0.075, dark)
 	for k in [-1.0, 1.0]:
 		a._part(a._head, a._sphere(0.085), a._eye_mat, Vector3(0.21 * k, 0.1, 0.28), Vector3.ZERO, Vector3(0.7, 0.8, 1.4))
 		a._part(a._head, a._sphere(0.05), a._eye_mat, Vector3(0.28 * k, 0.14, 0.08))
@@ -341,11 +389,32 @@ static func _creator(a) -> void:
 		var an := TAU * i / 14.0
 		a._part(a._body, a._capsule(0.09, 1.3), white, Vector3(sin(an) * 0.64, 0.6, cos(an) * 0.64), Vector3(-cos(an) * 0.28, 0, sin(an) * 0.28))
 	a._part(a._body, a._torus_flat(0.72, 0.82), gold, Vector3(0, 0.08, 0))
-	a._part(r.torso, a._box(Vector3(0.3, 1.5, 0.08)), white, Vector3(0.0, 0.42, 0.28), Vector3(0, 0, 0.5))
-	a._part(r.torso, a._cyl(0.2, 0.2, 0.06, 20), halo, Vector3(0, 0.62, 0.36), Vector3(PI / 2, 0, 0))
+	for i in 4:                                      # étole drapée : quatre plis en écharpe
+		Kit.bone_between(a, r.torso, Vector3(-0.3 - 0.08 * i, 1.0 - 0.05 * i, 0.12), Vector3(0.2 - 0.1 * i, 0.5, 0.44), 0.1, white)
+		Kit.bone_between(a, r.torso, Vector3(0.46 - 0.08 * i, 0.04, 0.28), Vector3(0.2 - 0.1 * i, 0.54, 0.44), 0.1, white)
+	for k in [-1.0, 1.0]:                            # statue antique : pectoraux, abdomen, deltoïdes, bracelets
+		a._part(r.torso, a._sphere(0.3), gold, Vector3(0.24 * k, 0.74, 0.26), Vector3(0, 0, 0.15 * k), Vector3(1.0, 0.72, 0.62))
+		for i in 3:
+			a._part(r.torso, a._sphere(0.095), gold, Vector3(0.1 * k, 0.46 - 0.14 * i, 0.31 - 0.03 * i), Vector3.ZERO, Vector3(1.1, 0.75, 0.75))
+	for q in [a._arm_l, a._arm_r]:
+		a._part(q, a._sphere(0.22), gold, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3(1, 1.1, 1))
+		a._part(q, a._sphere(0.16), gold, Vector3(0, -0.28, 0.06), Vector3.ZERO, Vector3(0.95, 1.3, 1))
+		a._part(q, a._torus_flat(0.15, 0.2), white, Vector3(0, -0.2, 0.01))
+	for e in a._elbows:
+		a._part(e, a._cyl(0.18, 0.14, 0.2, 16), white, Vector3(0, -0.22, 0))
+		a._part(e, a._torus_flat(0.14, 0.19), halo, Vector3(0, -0.15, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
+	a._part(r.torso, a._cyl(0.22, 0.6, 0.14, 24), white, Vector3(0, 1.0, 0.03), Vector3(0.06, 0, 0), Vector3(1, 1, 0.76))      # collier large
+	for i in 9:
+		var an := 0.28 * (i - 4)
+		a._part(r.torso, a._cyl(0.02, 0.045, 0.16, 6), gold, Vector3(sin(an) * 0.6, 0.9, cos(an) * 0.49), Vector3(PI - 0.35, an, 0))
+	a._part(r.torso, a._cyl(0.2, 0.2, 0.06, 20), halo, Vector3(0, 0.66, 0.5), Vector3(PI / 2, 0, 0))
 	a._head.position.y += 0.06
 	a._part(a._head, a._sphere(0.32), gold, Vector3.ZERO, Vector3.ZERO, Vector3(0.88, 1.15, 0.95))
-	a._part(a._head, a._box(Vector3(0.03, 0.5, 0.02)), a._eye_mat, Vector3(0, 0.02, 0.3))
+	a._part(a._head, a._box(Vector3(0.022, 0.42, 0.02)), a._eye_mat, Vector3(0, 0.0, 0.312))
+	for k in [-1.0, 1.0]:                            # masque lisse, sans yeux ni bouche : seuls des galbes
+		a._part(a._head, a._sphere(0.14), gold, Vector3(0.11 * k, -0.06, 0.17), Vector3(0, 0, 0.3 * k), Vector3(0.9, 1.3, 0.9))
+		Kit.bone_between(a, a._head, Vector3(0.03 * k, 0.09, 0.3), Vector3(0.25 * k, 0.17, 0.16), 0.045, gold)
+		a._part(a._head, a._torus_flat(0.06, 0.1), white, Vector3(0.28 * k, 0.0, 0.0), Vector3(0, 0, PI / 2))
 	for i in 7:
 		a._part(a._head, a._cyl(0.0, 0.05, 0.34, 5), gold, Vector3(-0.24 + 0.08 * i, 0.4 - 0.02 * absf(i - 3), 0.05), Vector3(0, 0, -0.14 * (i - 3)))
 	var hp: Node3D = a._pivot(a._head, Vector3(0, 0.1, -0.3))
@@ -402,10 +471,10 @@ static func _shadow(a) -> void:
 			Kit.bone_between(a, pv, p, p + d, 0.16 - 0.025 * j, night2)
 			p += d
 	# Torse fendu par une gueule verticale.
-	a._part(r.torso, a._box(Vector3(0.22, 0.95, 0.1)), a._crack_mat, Vector3(0, 0.55, 0.4))
+	a._part(r.torso, a._sphere(0.5), a._crack_mat, Vector3(0, 0.52, 0.3), Vector3.ZERO, Vector3(0.42, 1.15, 0.5))
 	for i in 6:
 		for k in [-1.0, 1.0]:
-			a._part(r.torso, a._cyl(0.0, 0.05, 0.24, 5), claw, Vector3(0.12 * k, 0.2 + 0.15 * i, 0.47), Vector3(0.3, 0, 1.4 * k))
+			a._part(r.torso, a._cyl(0.0, 0.06, 0.34 - 0.05 * absf(i - 2.5), 5), claw, Vector3((0.23 - 0.03 * absf(i - 2.5)) * k, 0.1 + 0.17 * i, 0.46), Vector3(0.3, 0, 1.35 * k))
 	for k in [-1.0, 1.0]:
 		for i in 4:
 			a._part(r.torso, a._cyl(0.0, 0.16, 0.8 - 0.1 * i, 5), night2, Vector3((0.6 + 0.17 * i) * k, 1.15 - 0.1 * i, -0.1), Vector3(-0.3, 0, (-0.35 - 0.25 * i) * k))
@@ -450,14 +519,14 @@ static func evolve(a, w: int, form: int) -> void:
 	var glowc: Color = tint[1]
 	a._recolor(func(m: StandardMaterial3D):
 		var lit := m.emission_enabled and m.emission_energy_multiplier >= 1.0
-		m.albedo_color = m.albedo_color.lerp(flesh, 0.55)
+		m.albedo_color = Kit.tinted(m.albedo_color, flesh, 0.6)
 		if lit:
 			m.emission = m.emission.lerp(glowc, 0.8)
 			m.emission_energy_multiplier *= 1.25
 		else:
 			m.emission_enabled = true
 			m.emission = glowc
-			m.emission_energy_multiplier = 0.12)
+			m.emission_energy_multiplier = 0.025)      # plus fort, la lueur noie le modelé
 	a._aura_col = glowc
 	if a._aura:
 		a._aura.color = glowc

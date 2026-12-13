@@ -84,6 +84,6 @@ func _initialize() -> void:
 	ck("gestes joués sans erreur", true)
 	for w in 7:
 		for k in ["t", "b"]:
-			ck("mur sculpté %d%s" % [w, k], load("res://scripts/next/NextKit.gd")._sculpted().has("d:wall:%d:%s:0:h" % [w, k]))
+			ck("mur sculpté %d%s" % [w, k], load("res://scripts/next/NextKit.gd")._sculpted("wall%d" % w).has("d:wall:%d:%s:0:h" % [w, k]))
 	print("FAILS: ", fails)
 	quit()

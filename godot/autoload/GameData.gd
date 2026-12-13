@@ -3828,14 +3828,20 @@ const STRINGS := {
 # Génération des noms de salles "normales" : préfixe + biome, localisés.
 const BIOMES_FR := ["Caves", "Forêt", "Enfer", "Abîme", "Noyau", "Néant", "Abysse"]
 const BIOMES_EN := ["Caves", "Forest", "Inferno", "Abyss", "Core", "Void", "Nether"]
-const PREFIXES_FR := ["Couloir des", "Ruines de", "Tombe de", "Fosse aux"]
-const PREFIXES_EN := ["Hall of the", "Ruins of", "Tomb of", "Pit of the"]
+const BIOMES_FR_OF := ["des Caves", "de la Forêt", "de l'Enfer", "de l'Abîme", "du Noyau", "du Néant", "de l'Abysse"]      # accord du nom de salle
+const PREFIXES_FR := ["Couloir", "Ruines", "Tombe", "Fosse"]
+const PREFIXES_EN := ["Hall", "Ruins", "Tomb", "Pit"]
 func biome_name(world_idx: int) -> String:
 	var arr := BIOMES_EN if language == Language.EN else BIOMES_FR
 	return arr[clampi(world_idx, 0, arr.size() - 1)]
 func room_prefix(i: int) -> String:
 	var arr := PREFIXES_EN if language == Language.EN else PREFIXES_FR
 	return arr[clampi(i, 0, arr.size() - 1)]
+## Nom complet d'une salle normale (« Couloir de la Forêt », « Hall of the Forest »).
+func room_title(i: int, world_idx: int) -> String:
+	if language == Language.EN:
+		return room_prefix(i) + " of the " + biome_name(world_idx)
+	return room_prefix(i) + " " + BIOMES_FR_OF[clampi(world_idx, 0, BIOMES_FR_OF.size() - 1)]
 
 # Nom localisé d'une arme (index Player.Weapon : 0 basique, 1 shotgun, 2 laser, 3 boomerang).
 ## Construit un panneau de menu standard, DÉFILANT si le contenu dépasse l'écran

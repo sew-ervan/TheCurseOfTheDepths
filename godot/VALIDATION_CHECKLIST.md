@@ -211,7 +211,7 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 
 ## Combat, boss, NG+ et interface (2026-12-11) — à jouer
 - [ ] Progression puis Retour puis Jouer : la partie se lance, rien ne reste affiché par-dessus.
-- [ ] Attaquer en haut, bas, gauche, droite et en diagonale en bougeant la souris : le coup suit le clavier. Idem à la manette.
+- [ ] Attaquer en haut, bas, gauche, droite et en diagonale en se déplaçant dans un autre sens : le coup part vers la souris. À la manette, vers le stick.
 - [ ] Plein écran, deux écrans : le curseur disparaît en combat, revient en pause, inventaire et menu.
 - [ ] Guerrier : Maj lève le bouclier ; coup de face réduit, coup de dos plein ; parade au dernier moment ; garde brisée.
 - [ ] Changer de bouclier dans l'inventaire : il change aussi en 3D ; quitter puis reprendre : il est toujours là.
@@ -219,3 +219,13 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] NG+ : les plafonds passent à 20, une arme NG+ finit par tomber, jamais dès la première salle.
 - [ ] NEXT : course, recul, esquive, coups reçus, monstres qui surgissent ; caméra confortable (sinon baisser les secousses).
 - [ ] Inventaire plein : tout est atteignable au clavier, à la souris et à la manette.
+
+## Chantier du 2026-12-13 — à jouer
+- [ ] Souris : mêlée et tir partent vers le curseur, en OG et en NEXT ; le bouclier levé fait face au curseur et protège.
+- [ ] Profils Faible, Moyen, Élevé, Ultra : différences visibles, fluidité correcte dans les deux rendus.
+- [ ] Mort en NG+ : le choix de la boucle est proposé ; quitter puis « Reprendre » en solo retrouve la partie.
+- [ ] NEXT : héros, monstres et boss fidèles à leur design d'origine, mieux réalisés ; rien ne manque sur un modèle.
+- [ ] NEXT : pointes, dalles fragiles, poison et murs fissurés se reconnaissent du premier coup d'œil.
+- [ ] NEXT : boss transformés (mondes 4 à 7, Reflet) lisibles, couleur propre à chaque forme.
+- [ ] Succès débloqué : la notification arrive à droite, sous la mini-carte, sans gêner.
+- [ ] Téléphone : Retour, éditeur de commandes, mini-carte, une partie entière en OG, puis NEXT (chaleur, mémoire, fluidité).

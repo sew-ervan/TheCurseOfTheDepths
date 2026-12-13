@@ -81,15 +81,24 @@ func _initialize() -> void:
 	_check("piédestal 3D : relique grisée tant que l'énigme est active", r3._pedestal != null and (r3._pedestal.get_node("relic").get_child(0).material_override as StandardMaterial3D).emission_energy_multiplier < 1.0)
 	_check("énigme : 3 dalles en 3D", r3._pads.size() == 3)
 	# La démonstration allume les dalles d'elle-même : on compare la 3D à la simulation, dalle par dalle.
-	var pad_ok := true
-	for f in 40:
+	# À la bascule, la 3D peut lire la simulation juste avant qu'elle change : une image de retard est admise,
+	# deux de suite sont un vrai désaccord.
+	var gap := [0, 0, 0]
+	var worst := 0
+	var flips := 0
+	var prev := [false, false, false]
+	for f in 90:
 		await process_frame
 		for i in 3:
 			var lit_sim: bool = room._pz_pads[i].node.color == room._pz_pads[i].base
 			var lit_3d: bool = (r3._pads[i].material_override as StandardMaterial3D).emission_energy_multiplier > 1.0
-			if lit_sim != lit_3d and f > 0:
-				pad_ok = false
-	_check("énigme : chaque dalle allumée/éteinte comme en simulation (40 images)", pad_ok)
+			gap[i] = gap[i] + 1 if lit_sim != lit_3d and f > 0 else 0
+			worst = maxi(worst, gap[i])
+			if f > 0 and lit_sim != prev[i]:
+				flips += 1
+			prev[i] = lit_sim
+	print("  dalles : %d bascules, désaccord le plus long %d image(s)" % [flips, worst])
+	_check("énigme : chaque dalle allumée/éteinte comme en simulation (90 images, au plus une de retard)", worst <= 1)
 	room._pedestal.used = true
 	room._altar.used = true
 	await process_frame

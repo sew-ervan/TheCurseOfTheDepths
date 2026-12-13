@@ -71,15 +71,19 @@ function sculpt(g, all) {
   for (const p of parts) (p.t !== 'raw' && p.thin > v * 1.05 ? thick : fine).push(p);
   const P = [], N = [], C = [], I = [];
   const k = g.k || v * ({ stone: 0.6, metal: 0.8, wood: 1.4 }[g.kind] || 2.4), rd = v * (g.kind === 'stone' ? 0.15 : 0.35);
+  // Fusion bornée par l'épaisseur de la pièce, gros volumes d'abord : une mèche, un muscle ou un bord de
+  // capuche garde sa forme au lieu de se dissoudre dans le torse ou la tête.
+  thick.sort((a, b) => b.thin - a.thin);
+  for (const p of thick) p.k = g.k !== undefined ? k : Math.min(k, Math.max(p.thin * (g.kind === 'skin' ? 0.3 : 0.5), v * 0.4));
   const solid = all.map(prep).filter(p => p.t !== 'raw');
   const field = (x, y, z, soft) => {
     let d = 1e9;
     for (const p of thick) {
       const far = len(x - p.o[0], y - p.o[1], z - p.o[2]) - p.R; if (far > d + k) continue;
-      const e = sd(p, x, y, z), h = Math.max(k - Math.abs(d - e), 0) / k; d = Math.min(d, e) - (d > 1e8 ? 0 : h * h * k * 0.25);
+      const e = sd(p, x, y, z), q = p.k || 1e-6, h = Math.max(q - Math.abs(d - e), 0) / q; d = Math.min(d, e) - (d > 1e8 ? 0 : h * h * q * 0.25);
     }
     if (g.mod) { const q = g.mod(x, y, z, d - rd); return q + (soft && Math.abs(q) < v * 4 ? relief(g.kind, x, y, z, v) * (g.rel || (g.kind === 'wood' ? 0.25 : 0.28)) : 0); }
-    return d - rd + (soft && Math.abs(d) < v * 4 ? relief(g.kind, x, y, z, v) : 0);
+    return d - rd + (soft && Math.abs(d) < v * 4 ? relief(g.kind, x, y, z, v) * (g.soft || 1) : 0);
   };
   const scene = g.mod ? (x, y, z) => field(x, y, z, false) : (x, y, z) => { let d = 1e9; for (const p of solid) { if (len(x-p.o[0],y-p.o[1],z-p.o[2]) - p.R > d) continue; d = Math.min(d, sd(p, x, y, z)); } return d; };
   if (thick.length) {
@@ -129,7 +133,8 @@ function sculpt(g, all) {
   return { P, N, C, I };
 }
 const by = {}; for (const g of groups) (by[g.pivot] ||= []).push(...g.parts);
-const out = {}; let tris = 0; const t0 = Date.now();
+const out = {}, fams = {}; let tris = 0; const t0 = Date.now();
+for (const g of groups) (fams[g.sig] ||= new Set()).add(g.fam);
 for (const g of groups) { if (out[g.sig]) continue; const m = sculpt(g, by[g.pivot]); if (!m.I.length) continue; tris += m.I.length / 3;
   out[g.sig] = { p: Buffer.from(new Float32Array(m.P).buffer).toString('base64'), n: Buffer.from(new Float32Array(m.N).buffer).toString('base64'), c: Buffer.from(m.C).toString('base64'), i: Buffer.from(new Int32Array(m.I).buffer).toString('base64') }; }
 // ------------------------------------------------------------------ DÉCORS : gabarits réutilisables
@@ -206,8 +211,10 @@ ARCH.forEach(([D, hi, lo], ai) => { for (const kind of ['stone', 'wood', 'metal'
 for (let va = 0; va < 2; va++) for (const [tier, e] of [['h', 1], ['l', 1.9]]) {
   seed = 41 + va * 977;
   // stalagmite : coulures, anneaux de croissance
-  let a = [Cyl(0, 0, 0, .01, .2, 1), Cyl(.07, -.3, .05, .01, .13, .4), Cyl(-.08, -.36, -.04, .01, .11, .28)], o = rnd(0, 9);
-  emit(`stal:${va}:${tier}`, 'stone', .027 * e, [.4, 1, .4], a, (x, y, z, d) => { const an = Math.atan2(z, x); return d + .022 * Math.sin(an * 5 + o + noise(x * 3, y * 3, o) * 5) * clamp(.5 - y, .15, 1) + .008 * Math.sin(y * 26 + noise(x * 6, y * 2, z * 6) * 9) + .06 * fbm(x * 6 + o, y * 4, z * 6); });
+  let a = [], o = rnd(0, 9);      // ressauts : chaque coulée déborde de la suivante, sinon l'aiguille a l'air de fondre
+  const spire = (cx, cz, r, h, n) => { for (let i = 0; i < n; i++) { const t = i / n, q = (i + 1) / n; a.push(Cyl(cx + rnd(-.012, .012), -.5 + h * (t + q) / 2, cz + rnd(-.012, .012), Math.max(.006, r * Math.pow(1 - q, .8) * .86), r * Math.pow(1 - t, .8), h / n + .01)); } };
+  spire(0, 0, .17, 1, 7); spire(.11, .06, .085, .5, 4); spire(-.11, -.05, .075, .36, 3); spire(.02, -.12, .06, .26, 3);
+  emit(`stal:${va}:${tier}`, 'stone', .019 * e, [.4, 1, .4], a, (x, y, z, d) => { const an = Math.atan2(z, x); return d + .009 * Math.sin(an * 7 + o + noise(x * 3, y * 3, o) * 4) * clamp(.5 - y, .15, 1) + .022 * fbm(x * 9 + o, y * 5, z * 9); });
   // colonne cannelée, tambours disjoints, éclats
   const cc = chips(5, .1, .5, .1, .0, .035);
   emit(`col:${va}:${tier}`, 'stone', .023 * e, [.25, 1, .25], [Cyl(0, 0, 0, .115, .125, 1), Cyl(0, -.47, 0, .13, .14, .06), Cyl(0, .47, 0, .14, .125, .06)], (x, y, z, d) => {
@@ -266,5 +273,8 @@ for (let w = 0; w < 7; w++) for (const H of [2.2, .55]) for (let va = 0; va < (H
   if (va === 0 && tier === 'h') console.log('mur', w, H, n);
 }
 console.log(Object.keys(out).length - before, 'gabarits de décor', decoTris, 'triangles', Date.now() - t0, 'ms');
-fs.writeFileSync(process.argv[3], JSON.stringify(out));
+for (const s in out) out[s].f = fams[s] ? [...fams[s]] : [s.startsWith('d:wall:') ? 'wall' + s.split(':')[2] : 'decor'];
+const fd = fs.openSync(process.argv[3], 'w'); let first = true; fs.writeSync(fd, '{');      // par morceaux : une seule chaîne dépasserait la limite de Node
+for (const s in out) { fs.writeSync(fd, (first ? '' : ',\n') + JSON.stringify(s) + ':' + JSON.stringify(out[s])); first = false; }
+fs.writeSync(fd, '}'); fs.closeSync(fd);
 console.log(Object.keys(out).length, 'groupes', tris, 'triangles', Date.now() - t0, 'ms');

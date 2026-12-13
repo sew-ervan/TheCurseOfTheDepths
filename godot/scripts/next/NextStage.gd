@@ -263,6 +263,8 @@ func _build_arena(room: Rect2, w: int) -> void:
 		we.environment.fog_density *= 2.6
 	_root3d.add_child(we)
 	_root3d.add_child(Biome.sun(bw))
+	if Kit.quality() > 0:
+		_root3d.add_child(Biome.back_light(bw))
 	var size_m := room.size / Bridge.PX_PER_M
 	var center := Bridge.to_3d(room.get_center())
 	# Sol : dalles procédurales (shader original), teinte du biome.
@@ -615,6 +617,19 @@ func _light_up(a: Node3D, col: Color) -> void:
 const CRITTER := [Color(0.16, 0.12, 0.12), Color(0.75, 0.95, 1.0), Color(1.0, 0.5, 0.15), Color(0.6, 0.95, 0.5),
 	Color(0.6, 0.65, 1.0), Color(1.0, 0.88, 0.5), Color(0.6, 0.25, 0.9), Color(1.0, 0.75, 0.35)]
 
+## Aile à plat (vers +X, corps en 0), légèrement bombée : l'ancienne était un simple triangle.
+func _wing_mesh(bat: bool) -> ArrayMesh:
+	var rim := [Vector2(0.0, 0.05), Vector2(0.10, 0.11), Vector2(0.20, 0.07), Vector2(0.29, -0.03), Vector2(0.20, -0.02), Vector2(0.15, -0.09), Vector2(0.09, -0.04), Vector2(0.0, -0.07)] if bat \
+		else [Vector2(0.0, 0.03), Vector2(0.07, 0.12), Vector2(0.17, 0.15), Vector2(0.21, 0.08), Vector2(0.13, 0.0), Vector2(0.16, -0.08), Vector2(0.09, -0.13), Vector2(0.0, -0.05)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mid := Vector3(0.09, 0.02, 0.0)
+	for i in rim.size():
+		for v in [mid, Vector3(rim[i].x, 0.0, rim[i].y), Vector3(rim[(i + 1) % rim.size()].x, 0.0, rim[(i + 1) % rim.size()].y)]:
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
 func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
 	_critters.clear()
 	if GameData.next_quality <= 0:
@@ -626,9 +641,12 @@ func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
 		m.emission_enabled = true
 		m.emission = CRITTER[w]
 		m.emission_energy_multiplier = 1.4
-	var wm := PrismMesh.new()
-	wm.size = Vector3(0.2, 0.26, 0.01)
-	wm.left_to_right = 0.9
+	var wm := _wing_mesh(w in [0, 2, 6])       # chauve-souris festonnée, sinon aile de papillon ou d'oiseau
+	var bm := CapsuleMesh.new()
+	bm.radius = 0.022
+	bm.height = 0.15
+	bm.radial_segments = 8
+	bm.rings = 3
 	for i in int(Kit.gfx().critters):
 		var n := Node3D.new()
 		for k in [-1.0, 1.0]:
@@ -637,11 +655,16 @@ func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = wm
 			mi.material_override = m
-			mi.position.x = 0.1
-			mi.rotation.x = -PI / 2
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pv.add_child(mi)
 			n.add_child(pv)
+		var body := MeshInstance3D.new()
+		body.mesh = bm
+		body.material_override = m
+		body.rotation.x = PI / 2
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(body)
+		n.scale = Vector3.ONE * randf_range(0.6, 0.9)
 		_root3d.add_child(n)
 		_critters.append({"n": n, "c": center, "r": size_m * randf_range(0.28, 0.46), "t": randf() * TAU, "s": randf_range(0.18, 0.4) * (1 if i % 2 == 0 else -1), "h": randf_range(1.9, 2.6), "f": 0.0})
 
@@ -675,22 +698,7 @@ func _sync_hazards(list: Array) -> void:
 		if n == null or not is_instance_valid(n):
 			n = Node3D.new()
 			var c: Color = h.color
-			for q in ["disc", "fill"]:
-				var mi := MeshInstance3D.new()
-				var cm := CylinderMesh.new()
-				cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = 0.02; cm.radial_segments = 40; cm.rings = 1
-				mi.mesh = cm
-				mi.material_override = Fx.glow(c, 0.2, false)
-				mi.name = q
-				mi.position.y = 0.02 if q == "disc" else 0.03
-				n.add_child(mi)
-			var rg := MeshInstance3D.new()
-			var tor := TorusMesh.new()
-			tor.inner_radius = 0.95; tor.outer_radius = 1.0; tor.rings = 48; tor.ring_segments = 6
-			rg.mesh = tor
-			rg.material_override = Fx.glow(c.lightened(0.25), 0.95)
-			rg.name = "edge"
-			n.add_child(rg)
+			n.add_child(Fx.ground_mark(0, c, r))
 			n.set_meta("total", maxf(0.2, float(h.left)))
 			_root3d.add_child(n)
 			_hazards[h.key] = n
@@ -699,11 +707,10 @@ func _sync_hazards(list: Array) -> void:
 		n.set_meta("r", r)
 		var f := 1.0 - clampf(float(h.left) / float(n.get_meta("total")), 0.0, 1.0)
 		n.set_meta("f", f)
-		n.get_node("disc").scale = Vector3(r, 1, r)
-		n.get_node("edge").scale = Vector3(r, 0.6, r)
-		n.get_node("fill").scale = Vector3(maxf(0.01, r * f), 1, maxf(0.01, r * f))
-		((n.get_node("fill") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.3 * f
-		((n.get_node("edge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.7 + 0.3 * sin(Time.get_ticks_msec() * 0.001 * (8.0 + 22.0 * f))
+		var mk: MeshInstance3D = n.get_child(0)
+		mk.scale = Vector3(r, 1, r)
+		mk.material_override.set_shader_parameter("fill", f)
+		mk.material_override.set_shader_parameter("px", r)
 	for k in _hazards.keys():
 		if not seen.has(k):
 			var n = _hazards[k]

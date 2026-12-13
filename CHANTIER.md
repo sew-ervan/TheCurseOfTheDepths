@@ -34,10 +34,10 @@ concept d'origine, ou si sa structure empêche de bonnes animations. Même alors
 | 5.2 Mobile : écrans adaptés | 🟡 | `check_touch` (3 formats), captures relues |
 | 5.3 Éditeur de commandes tactiles | 🟡 | `check_touch` |
 | 5.4 Mini-carte permanente | 🟡 | `check_touch` |
-| 5.5 NEXT mobile : mémoire et fluidité | ⬜ | |
+| 5.5 NEXT mobile : mémoire et fluidité | 🟡 sur PC, ⬜ sur téléphone | `tools/bench_memory.gd`, mesures ci-dessous |
 | 5.6 Reprendre la partie (solo) | 🟡 | `test_resume` |
 | 6. Compatibilité globale | 🔨 | tests relancés à chaque lot |
-| 8. NEXT, transformation artistique | ⬜ | étapes ci-dessous |
+| 8. NEXT, transformation artistique | 🔨 étapes 1 à 5 au premier passage | étapes ci-dessous |
 
 ### Mesures des profils (PC, carte graphique puissante, 1280×720, `tools/bench_gfx.gd`)
 
@@ -52,22 +52,85 @@ concept d'origine, ou si sa structure empêche de bonnes animations. Même alors
 En OG, Ultra ne se distingue d'Élevé que par les particules, les ombres adoucies, plus de tirs lumineux et les ennemis
 d'élite qui éclairent le sol : au repos, les mesures sont presque égales.
 
+### Mémoire vidéo (PC, moteur mobile, 2400×1080, profil Moyen, sept mondes à la suite, `tools/bench_memory.gd`)
+
+| | Avant | Cause corrigée | Avec les nouveaux modèles |
+|---|---|---|---|
+| NEXT, monde 7 (pic) | 402 Mo (426) | 268 Mo (291) | **267 Mo (288)** |
+| OG, monde 7 (pic) | 313 Mo | 178 Mo | **178 Mo (180)** |
+
+La baisse vient des images des mondes quittés, enfin libérées. La bibliothèque 3D découpée par famille (un seul boss et un
+seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 39 Mo sur disque) sans hausse. Aucune mesure sur téléphone.
+
 ## NEXT : transformation artistique (lot 8)
+
+**Le chantier n'est pas terminé.** Les étapes 1 à 5 ont eu un premier passage ; 6 à 9 restent à faire.
 
 | Étape | État |
 |---|---|
-| 1. Audit visuel complet (captures de chaque modèle et monde) | ⬜ |
-| 2. Direction artistique | ⬜ |
-| 3. Personnages et ennemis | ⬜ |
-| 4. Sept boss et boss final | ⬜ |
-| 5. Environnements, une identité par monde | ⬜ |
-| 6. Éclairages et effets | ⬜ |
+| 1. Audit visuel complet (captures de chaque modèle et monde) | 🟡 fait, ci-dessous |
+| 2. Direction artistique | 🟡 écrite, ci-dessous |
+| 3. Personnages et ennemis | 🟡 premier passage, défauts restants dans les fiches |
+| 4. Sept boss et boss final | 🟡 premier passage, idem |
+| 5. Environnements, une identité par monde | 🔨 obstacles, pièges et sols repris ; murs et accessoires à reprendre |
+| 6. Éclairages et effets | 🔨 reflets et contre-jour seulement |
 | 7. Animations et sensations | ⬜ |
-| 8. Interface NEXT | ⬜ |
-| 9. Optimisation et cohérence | ⬜ |
+| 8. Interface NEXT | ⬜ (seule la notification de succès a été déplacée) |
+| 9. Optimisation et cohérence | 🔨 mémoire faite, appels de dessin à réduire |
+
+### Audit (état d'avant, 2026-12-13)
+- **Général** : allure de jouet en plastique, contour noir épais, matières sans relief, membres en capsules, mains en
+  moufles, yeux réduits à des points blancs.
+- **Héros** : casque en œuf et tabard plat (guerrier), visage et capuche grossiers (assassin), pas de visage (mage),
+  barbe illisible (berserker), capuche confondue avec les cheveux (rôdeur), marteau et ailettes cubiques (paladin).
+- **Ennemis** : os épais, robes uniformes, champignons et œil lisses.
+- **Boss** : Roi Gobelin et Golem déjà réussis ; Créateur en cylindres, Aetherax en boules ; formes évoluées noyées
+  dans une teinte unique.
+- **Salles** : sol dominant, mondes monochromes où les ennemis se fondent, pièges plats, obstacles informes, tirs identiques.
+
+### Direction artistique
+Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes lisibles de haut, matières distinctes.
+1. La silhouette et les couleurs d'origine priment sur tout détail ajouté.
+2. Chaque matière se reconnaît à son reflet et à son relief (fer, cuir, tissu, os, peau), pas seulement à sa couleur.
+3. Contour fin. Contre-jour de la couleur du monde pour détacher les acteurs du sol.
+4. La lumière vive est réservée au danger et à la magie. Une teinte de boss ne doit jamais effacer ses matières
+   (`NextKit.tinted` garde la clarté de chacune).
+5. Un danger au sol est un mécanisme ou une substance, pas un rectangle de couleur.
 
 ### Défauts visibles
-À remplir par l'audit (étape 1).
+- [ ] Tirs : presque tous des boules lumineuses ; une forme par lanceur.
+- [ ] Monde 4 (Abîme) : encore très vert. Monde 7 (Abysse) : encore monochrome violet, gobelins et sorciers s'y fondent.
+- [ ] Monde 2 « Forêt » : le décor NEXT est une crypte gelée. Nom et décor se contredisent, à trancher avec l'OG.
+- [ ] Salles vides au centre : peu d'accessoires, caisses toutes identiques.
+- [ ] Monolithes du monde 7 et piliers du monde 2 : blocs simples, à sculpter davantage.
+- [ ] Anneau doré des élites et titre de salle au centre : à reprendre avec l'interface (étape 8).
+- [ ] Aetherax, formes 2 et 3 : l'orbe central sature au blanc et cache le torse.
+- [ ] Animations : aucune reprise avec les nouveaux modèles (étape 7).
+- [ ] 900 à 1 400 appels de dessin par salle : trop pour un téléphone modeste.
 
 ### Fiches
-Aucune pour l'instant.
+Captures avant et après comparées à chaque fois (`tools/shot_next_actors.gd`, `GROS_PLAN=1` pour un modèle par case).
+Aucun modèle n'a été remplacé par un autre design.
+
+| Modèle | Traits conservés | Défauts corrigés | Reste à faire |
+|---|---|---|---|
+| Guerrier | heaume à fente, plumet rouge, tabard bleu à croix d'or | casque en œuf, tabard plat, armure sans plaques | |
+| Assassin | capuche et tenue noires, liserés violets, dague | visage et capuche confondus, pas de sangles | yeux peu visibles de haut |
+| Mage | chapeau pointu étoilé, longue barbe, bâton à cristal | pas de visage, robe en cône | plis de la robe |
+| Berserker | casque à cornes, barbe rousse, fourrure, hache | barbe en bloc, muscles absents, tête baissée | |
+| Rôdeur | capuche verte à plume, tunique à pans, arc | cheveux et capuche confondus | |
+| Paladin | armure blanche et or, ailettes, marteau, tabard rouge | ailettes et marteau cubiques | |
+| Gobelin | peau verte, grandes oreilles, casque de fer, hachoir | gilet simple, visage plat | |
+| Squelettes | crâne, casque de cuivre ou capuche, bouclier de bois | os trop épais, côtes en anneaux, pas de mâchoire | |
+| Œil volant | globe, iris orange, ailes rouges | surface lisse | |
+| Champignons | chapeau à pois, rouge ou violet, dents | chapeau et pied lisses | |
+| Nécromancien | robe verte et noire, orbe au crâne, os | robe uniforme | |
+| Sorcier | robe et chapeau violets, bande d'or, orbes roses | robe uniforme | visage très sombre |
+| Roi Gobelin | ventre, couronne, masse à pointes | crânes seulement : modèle déjà bon | |
+| Roi Liche | couronne, orbe, robe | épaules et robe nues | |
+| Reine | cornes, ailes de chauve-souris | visage, cheveux et cuirasse absents | |
+| Golem | blocs de pierre, cœur doré | rien changé : modèle déjà bon | |
+| Aetherax | dragon astral lové, orbe | corps en chapelet de boules | orbe trop blanc |
+| Créateur | halo, sphères en main, ailes, robe | torse et bras en cylindres | |
+| Ombre | couronne, soleil noir, bras multiples | gueule du torse plate | |
+| Formes évoluées, Reflet | pièces ajoutées et couleur de chaque forme | teinte unique qui effaçait les matières | |

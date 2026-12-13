@@ -5,7 +5,20 @@ Mis à jour le **2026-12-13**. État réel uniquement ; règles durables dans [`
 
 ## D. Prochaine étape exacte
 
-Un seul bug confirmé est ouvert, mineur (point 2). La suite dépend de l'utilisateur :
+**Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
+lot 8 (transformation artistique de NEXT) au premier passage des étapes 1 à 5.
+
+### 0. À faire maintenant : NEXT, étapes 6 et 7
+1. **Tirs** (`NextActor.gd`, construction des projectiles, vers la ligne 340) : une forme par lanceur au lieu de boules
+   identiques, à couleur et à portée lisibles égales. Fini quand les tirs de l'archer, du sorcier et du nécromancien se
+   distinguent sur une capture de salle.
+2. **Mondes 4 et 7** (`NextBiome.DATA`, `next_ground.gdshader`) : détacher les ennemis du sol.
+3. **Aetherax, formes 2 et 3** (`NextBosses.evolve`, `w == 4`) : orbe trop blanc.
+4. Puis animations (étape 7), interface NEXT (étape 8), appels de dessin (étape 9).
+Captures : `GROS_PLAN=1` avec `tools/shot_next_actors.gd`, et `tools/shot_next_rooms.gd`, en fenêtre hors écran
+(`--position -8000,-8000`). Fiche avant/après obligatoire dans `CHANTIER.md`.
+
+Le reste dépend de l'utilisateur :
 
 ### 1. Traiter les retours de jeu
 L'utilisateur joue `godot/VALIDATION_CHECKLIST.md`, d'abord les duels de boss (F10, équipement « max », désormais juste).
@@ -38,7 +51,7 @@ bout, pas terminé**.
 - Créés : `Arsenal.gd`, `ui/CursorGuard.gd`, `ui/InventoryPanel.gd`, `ui/ItemIcon.gd`, `tools/check_combat.gd`,
   `check_boss_forms.gd`, `check_next_anim.gd`, `check_cursor.gd`, neuf sons `assets/sounds/sfx_{block,parry,guard_break,reaper,quake,void,star,curse,transform}.wav`.
 - Modifiés : `GameData.gd`, `Player.gd`, `Boss.gd`, `World.gd`, `SharedWorld.gd`, `ui/GameHud.gd`, tout le cœur de
-  `scripts/next/`, `assets/next/sculpt.res` (577 maillages), `tools/next_sculpt/export.gd`, `tools/sfxgen/main.go`.
+  `scripts/next/`, la bibliothèque sculptée (depuis découpée en `assets/next/sculpt_<famille>.res`), `tools/next_sculpt/export.gd`, `tools/sfxgen/main.go`.
 - `9386056` : `packaging/make_packages.sh` (APK, zips sans l'outil `zip`).
 - `32b02e4` : `GameData.free_when_done()` libère les gerbes de `BombFx.gd`, `Enemy.gd` et `Projectile.gd` par minuterie
   (elles restaient en mémoire en NEXT) ; `dev_apply_forge()` suit le plafond de la boucle testée ; `check_bombs.gd` joué
@@ -67,6 +80,9 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 - Très longues commandes en ligne : refusées par le shell Windows. Écrire un script.
 - `sculpt.js` : manque parfois de mémoire. Relancer, après avoir supprimé l'ancien résultat.
 
+- Lancer `check_combat` dans une fenêtre, même hors écran : le vrai curseur remplace la souris simulée et six vérifications
+  échouent à tort. Toujours `--headless` (seuls `check_nav` et `check_cursor` ont besoin d'une fenêtre).
+
 **Hypothèses non vérifiées**
 - Gros coups en NEXT bridés par le plafond de dégâts par coup des boss.
 - Curseur en plein écran et avec deux écrans ; manette réelle ; NEXT sur PC modeste.
@@ -74,6 +90,7 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-13, lot NEXT (modèles, salles) : `check_{compile,next,weapons,next_moves,next_rooms,boss_forms,next_anim,gfx,room_fx,combat,hud,mobile_ui,launch_flow,nav}`, `test_{doors,ach,launch}`, et à deux processus `test_coop_net`, `test_coop_drop`, `check_next_coop`, `check_next_puzzle` | `FAILS: 0` |
 | 2026-12-13, tests réécrits : `test_{ach,ai,anim,class}`. 13 sabotages du code du jeu, tous détectés | `FAILS: 0` |
 | 2026-12-13, `a64e985` : `check_{compile,launch_flow,next,next_rooms,bombs}` ; `6954db7` : `check_mobile_ui`, `test_launch` | `FAILS: 0` |
 | 2026-12-13, `32b02e4` : `check_{bombs,compile,next,next_rooms,combat,weapons,boss_forms}`, `test_{devjump,bugpass,launch}`, et à deux processus `test_coop_net`, `check_next_coop`, `test_coop_drop` (quatre scénarios) | `FAILS: 0` |
@@ -96,7 +113,8 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 
 **Décisions validées, à ne pas rouvrir**
 - NEXT est une couche de rendu au-dessus de la simulation 2D, pas un second jeu.
-- Visée au clavier ou au stick ; la souris ne vise plus. Curseur caché en combat.
+- Visée à la souris (décision du 2026-12-13, remplace la visée au clavier), au stick ou au doigt. Le bouclier fait face à la visée.
+- NEXT : on améliore la réalisation des modèles, jamais leur design (`CHANTIER.md`, règle permanente).
 - Boss : formes multiples dès le monde 4, vie pleine à chaque forme. Boss à trois salles au moins du départ.
 - Plafonds d'amélioration de 10 par boucle. Au-delà du plafond, les niveaux d'une ancienne
   sauvegarde sont ignorés à l'usage, pas effacés.
@@ -107,7 +125,8 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 ## E. État Git
 
 - Branche de travail : `claude/curse-depths-resume-926b82`. `main` et `mission-systemes` suivent `origin`.
-- Dernier commit fonctionnel : `a64e985`. Ensuite, tests et documentation seulement.
+- Derniers commits fonctionnels : `5e9e053` (souris, bouclier), `f5073ba` (boucles NG+, reprise), `cfcdba8` (profils), `fbd336a`
+  (mobile), puis le lot NEXT du 2026-12-13. **Les binaires de `dist/` sont antérieurs à tous ces lots.**
 - Worktree : seuls des `.uid` ne sont pas suivis. Aucun stash, aucun conflit.
 - **Dossier principal, modifications de l'utilisateur à préserver** : environ 80 `.import` modifiés, des `.uid`,
   `godot/tools/_repro_player.gd` et `godot/tools/repro_w4.gd`.
