@@ -974,11 +974,17 @@ func _play_casino() -> void:
 		GameData.spawn_floating_text(self, pos, GameData.L("casino_heal"), Color(0.4, 1, 0.5))
 	_refresh_hud()
 
+var _toast_n := 0
 func _toast(msg: String) -> void:
+	_toast_n += 1
+	var mine := _toast_n
 	_toast_label.text = msg
 	_toast_label.visible = true
+	if _hud:
+		_toast_label.offset_top = _hud.message_top() - _hud.size.y * _toast_label.anchor_top
 	await get_tree().create_timer(2.2).timeout
-	if is_instance_valid(_toast_label):
+	# Seul le message le plus récent s'efface : la minuterie du précédent le coupait en plein affichage.
+	if is_instance_valid(_toast_label) and mine == _toast_n:
 		_toast_label.visible = false
 
 # --- Bannière de dialogue de boss (mise en scène, non bloquante) ---

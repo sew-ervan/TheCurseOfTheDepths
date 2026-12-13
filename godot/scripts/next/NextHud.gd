@@ -4,6 +4,7 @@ extends Control
 ##   - barres de vie au-dessus des monstres blessés et des élites, des alliés en coop (« à terre ») ;
 ##   - anneau au pied du héros : recharge du dash, pulsation rouge quand la vie est basse ;
 ##   - état du boss au-dessus de sa tête (invulnérable pendant une transition, vulnérable après) ;
+##   - textes brefs du monde : garde parfaite, or ramassé, énigme (GameData.next_texts) ;
 ##   - flèches de bord d'écran vers le boss, les alliés et les sorties hors du cadre.
 ## Lecture seule : ne touche jamais la simulation. Vit dans la couche -1, SOUS le HUD et les menus.
 
@@ -71,6 +72,32 @@ func _draw() -> void:
 		for sg in r3._signs:
 			if sg.visible:
 				_pointer(cam, sg.get_meta("base"), Color(0.4, 1.0, 0.55, 0.55), 8.0)
+
+	_texts(cam)
+
+## Textes du monde : montent et s'effacent. Deux textes au même endroit s'empilent au lieu de se couvrir.
+func _texts(cam: Camera3D) -> void:
+	var now := Time.get_ticks_msec()
+	var used: Array[Rect2] = []
+	var list: Array = GameData.next_texts
+	for i in range(list.size() - 1, -1, -1):
+		var q: Dictionary = list[i]
+		var f := float(now - int(q.t)) / float(GameData.NEXT_TEXT_MS)
+		var at := Bridge.to_3d(q.pos, 1.7)
+		if f >= 1.0 or cam.is_position_behind(at):
+			continue
+		var fs := int(clampi(int(q.size), 18, 34) * clampf(GameData.text_scale, 0.85, 1.4))
+		var w := _font.get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var p := cam.unproject_position(at) - Vector2(0, 44.0 * (1.0 - pow(1.0 - f, 2.0)))
+		var r := Rect2(p - Vector2(w * 0.5, fs), Vector2(w, fs * 1.15))
+		for u in used:
+			if r.intersects(u):
+				r.position.y = u.position.y - r.size.y
+		used.append(r)
+		var a := clampf((1.0 - f) / 0.35, 0.0, 1.0)
+		var base := r.position + Vector2(0, fs)
+		draw_string_outline(_font, base, q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.85 * a))
+		draw_string(_font, base, q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(q.color.r, q.color.g, q.color.b, a))
 
 func _life(at: Vector2, e: Dictionary, elite: bool, col: Color) -> void:
 	var w := 66.0 if elite else 46.0

@@ -75,7 +75,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 5. Environnements, une identité par monde | 🔨 obstacles, pièges et sols repris ; murs et accessoires à reprendre |
 | 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts et sorts de boss à revoir |
 | 7. Animations et sensations | 🟡 héros, monstres et boss repris ; à juger manette en main |
-| 8. Interface NEXT | ⬜ (seule la notification de succès a été déplacée) |
+| 8. Interface NEXT | 🟡 élites, nom du lieu, textes du monde ; à juger en jeu |
 | 9. Optimisation et cohérence | 🔨 mémoire faite, appels de dessin à réduire |
 
 ### Audit (état d'avant, 2026-12-13)
@@ -104,7 +104,7 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [ ] Monde 2 « Forêt » : le décor NEXT est une crypte gelée. Nom et décor se contredisent, à trancher avec l'OG.
 - [ ] Salles vides au centre : peu d'accessoires, caisses toutes identiques.
 - [ ] Monolithes du monde 7 et piliers du monde 2 : blocs simples, à sculpter davantage.
-- [ ] Anneau doré des élites et titre de salle au centre : à reprendre avec l'interface (étape 8).
+- [x] Anneau doré des élites et titre de salle au centre (étape 8, détail plus bas).
 - [x] Aetherax, forme 2 : petite étoile à rayons enchâssée, or au lieu de blanc ; le dragon redevient lisible.
 - [x] Halos : fondus avant leur contour (`next_halo.gdshader`) au lieu de disques à bord net.
 - [x] Animations : reprises avec les nouveaux modèles (étape 7, fiche plus bas).
@@ -126,6 +126,17 @@ Planches image par image avant et après (`tools/shot_next_motion.gd`) ; règles
 | Bâton de la Liche et trident de la Reine vers le ciel ou dans le dos | gestes écrits sans le poignet | canal `w` : l'arme vise à l'impact, la massue et le trident touchent le sol |
 | Champignon aplati en galette | trois écrasements cumulés | écrasement réduit, silhouette gardée |
 
+### Interface (étape 8)
+Règles vérifiées par `tools/check_next_ui.gd` ; captures avec `EVENT`, `ATTENTE`, `TEXTES` et `OG` (`tools/shot_next_rooms.gd`).
+
+| Avant | Cause | Après |
+|---|---|---|
+| Anneau d'élite jaune uni, pris pour une zone de danger | tore lumineux à bord net | deux filets d'or usé, des crans, lueur fondue (`next_elite.gdshader`) |
+| Pointes de couronne plantées dans le casque, absentes sur l'œil et le champignon rouge | même position pour toutes les têtes | vraie couronne à bandeau, réglée pour chaque monstre (`NextFoes.CROWN`) |
+| Nom du lieu écrit sur le héros à l'entrée | posé à 40 % de la hauteur | en haut, sous l'objectif et l'encart d'effet, en OG et en NEXT ; affiché aussi en donjon partagé |
+| Parade, garde brisée, or ramassé, énigme : rien en NEXT | textes posés dans la 2D masquée | `GameData.next_texts`, dessinés par `NextHud` ; les chiffres de dégâts ne sont pas doublés |
+| Un message bref coupé trop tôt | la minuterie du précédent l'effaçait | seul le plus récent s'efface |
+
 ### Fiches
 Captures avant et après comparées à chaque fois (`tools/shot_next_actors.gd`, `GROS_PLAN=1` pour un modèle par case).
 Aucun modèle n'a été remplacé par un autre design.
@@ -142,6 +153,7 @@ Aucun modèle n'a été remplacé par un autre design.
 | Squelettes | crâne, casque de cuivre ou capuche, bouclier de bois | os trop épais, côtes en anneaux, pas de mâchoire | |
 | Œil volant | globe, iris orange, ailes rouges | surface lisse | |
 | Champignons | chapeau à pois, rouge ou violet, dents | chapeau et pied lisses | |
+| Élites | couronne de pointes dorées, cercle doré, taille ×1,3 | pointes flottantes ou cachées, cercle plat | |
 | Nécromancien | robe verte et noire, orbe au crâne, os | robe uniforme | |
 | Sorcier | robe et chapeau violets, bande d'or, orbes roses | robe uniforme | visage très sombre |
 | Roi Gobelin | ventre, couronne, masse à pointes | crânes seulement : modèle déjà bon | |

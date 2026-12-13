@@ -6,12 +6,14 @@ Mis à jour le **2026-12-13**. État réel uniquement ; règles durables dans [`
 ## D. Prochaine étape exacte
 
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
-lot 8 (transformation artistique de NEXT) : étapes 1 à 5 au premier passage, étape 7 (animations) codée et testée (🟡).
+lot 8 (transformation artistique de NEXT) : étapes 1 à 5 au premier passage, étapes 7 (animations) et 8 (interface) codées et testées (🟡).
 
-### 0. À faire maintenant : NEXT, étape 8 puis 9
-1. **Interface NEXT** (étape 8) : anneau doré des élites, titre de salle au centre de l'écran.
+### 0. À faire maintenant : NEXT, étape 9 puis les effets
+1. **Appels de dessin** (étape 9) : 900 à 1 500 par salle. Les tirs sont déjà fusionnés et réutilisés (`Kit.shots`).
+   Commencer par compter par famille (décor, acteurs, ombres, effets) dans une même salle avant de fusionner quoi que ce soit.
+   Fini quand une salle du monde 3 passe sous 700 appels sans différence visible.
 2. **Effets** (`NextFx.gd`, `Fx.pop`) : l'éclat d'impact est une boule translucide à facettes ; capes en une seule planche.
-3. **Appels de dessin** (étape 9) : 900 à 1 500 par salle. Les tirs sont déjà fusionnés et réutilisés (`Kit.shots`).
+3. Dalles de lave du monde 3 : carrés orange unis sous les obstacles, à reprendre.
 4. Défauts d'ambiance encore ouverts dans `CHANTIER.md` (monde 2, salles vides, monolithes).
 Mouvements : `tools/shot_next_motion.gd` (une ligne par modèle, huit instants), règles dans `tools/check_next_motion.gd`.
 Captures : `GROS_PLAN=1` avec `tools/shot_next_actors.gd`, et `tools/shot_next_rooms.gd`, en fenêtre hors écran
@@ -60,7 +62,7 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows et Android compilés le 2026-12-13 à 11 h 41 depuis `b21c154` (donc sans les tirs, les mondes et les animations refaits ensuite), **version 0.9.0** ; APK debug
+**Binaires** : `dist/` du dossier principal, Windows et Android compilés le 2026-12-13 à 11 h 41 depuis `b21c154` (donc sans les tirs, les mondes, les animations et l'interface refaits ensuite), **version 0.9.0** ; APK debug
 `version/code` 5, même signature que le 4. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est publié.
 **Linux et les archives de `dist/packages/` datent encore de `a64e985`** : les refaire avant de les distribuer.
 
@@ -90,6 +92,7 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-13, interface : `check_{compile,next_ui,hud,mobile_ui,touch,room_fx,next,next_anim,next_motion,next_moves,next_rooms,next_hub,combat,boss_forms}`, `test_{events,launch}`, et à deux processus `check_next_coop`, `test_coop_net`, `check_next_puzzle` | `FAILS: 0` |
 | 2026-12-13, animations : `check_{compile,next,next_anim,next_moves,next_rooms,next_motion,next_hub,boss_forms,weapons,combat}`, et à deux processus `check_next_coop` | `FAILS: 0` |
 | 2026-12-13, tirs, mondes 4 et 7, halos : `check_{compile,next,next_anim,next_moves,next_rooms,weapons,boss_forms,gfx,room_fx,combat}`, `test_launch`, et à deux processus `check_next_coop`, `test_coop_net`, `test_coop_drop`, `check_next_puzzle` | `FAILS: 0` |
 | 2026-12-13, lot NEXT (modèles, salles) : `check_{compile,next,weapons,next_moves,next_rooms,boss_forms,next_anim,gfx,room_fx,combat,hud,mobile_ui,launch_flow,nav}`, `test_{doors,ach,launch}`, et à deux processus `test_coop_net`, `test_coop_drop`, `check_next_coop`, `check_next_puzzle` | `FAILS: 0` |

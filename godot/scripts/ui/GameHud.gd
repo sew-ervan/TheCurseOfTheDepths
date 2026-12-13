@@ -661,13 +661,43 @@ func _signal(at: Vector2, ping: int, s: float) -> void:
 		draw_rect(Rect2(at + Vector2(i * 5 * s, -hh), Vector2(3.5 * s, hh)), col if i < lv else Color(1, 1, 1, 0.18))
 	_text(at + Vector2(-40 * s, 0), "%d ms" % ping, int(11 * s), Color(col.r, col.g, col.b, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, 36 * s, 2)
 
+## Haut de la pile de messages (message bref, puis nom du lieu) : sous l'encart d'effet et l'objectif.
+func message_top() -> float:
+	var top := size.y * 0.15
+	var gd = get_node_or_null("/root/GameData")
+	if gd != null and gd.rfx.active() and boss.is_empty():
+		top = maxf(top, room_fx_rect().end.y + 6.0)
+	# La ligne d'objectif, en haut à gauche, dépasse souvent le milieu de l'écran.
+	if column != null and is_instance_valid(column):
+		var cs := column.get_combined_minimum_size()
+		if column.position.x + cs.x > size.x * 0.5 - 180.0 * k():
+			top = maxf(top, column.position.y + cs.y + 4.0)
+	return top
+
+## Nom du lieu : en haut, jamais au centre, où il couvrait le héros et les monstres à l'entrée d'une salle.
+func location_rect() -> Rect2:
+	var s := k()
+	var w := _font.get_string_size(_loc_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * s)).x
+	return Rect2(Vector2(size.x * 0.5 - w * 0.5, message_top() + 34.0 * s), Vector2(w, 30.0 * s))
+
 func _draw_location() -> void:
 	var s := k()
 	var a := clampf(_loc_t / 0.6, 0.0, 1.0) * clampf((2.5 - _loc_t) / 0.3, 0.0, 1.0)
-	var y := size.y * 0.4                  # sous l'objectif, au-dessus du héros (centre)
-	_text(Vector2(0, y), _loc_text, int(28 * s), Color(1.0, 0.92, 0.78, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, 6)
-	var w := _font.get_string_size(_loc_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * s)).x
-	draw_line(Vector2(size.x * 0.5 - w * 0.5, y + 10 * s), Vector2(size.x * 0.5 + w * 0.5, y + 10 * s), Color(C_FRAME.r, C_FRAME.g, C_FRAME.b, 0.8 * a), 1.5)
+	var r := location_rect()
+	var y := r.position.y + 23.0 * s
+	# voile fondu sur les côtés : lisible sur la glace comme sur la lave, sans cadre de plus
+	var mid := Color(0, 0, 0, 0.42 * a)
+	var off := Color(0, 0, 0, 0.0)
+	var g := r.grow_individual(70.0 * s, 2.0 * s, 70.0 * s, 4.0 * s)
+	var cx := size.x * 0.5
+	for q in [[g.position.x, cx], [g.end.x, cx]]:
+		draw_polygon(PackedVector2Array([Vector2(q[0], g.position.y), Vector2(q[1], g.position.y), Vector2(q[1], g.end.y), Vector2(q[0], g.end.y)]),
+			PackedColorArray([off, mid, mid, off]))
+	_text(Vector2(0, y), _loc_text, int(24 * s), Color(1.0, 0.92, 0.78, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, 5)
+	var lc := Color(C_FRAME.r, C_FRAME.g, C_FRAME.b, 0.8 * a)
+	for d in [-1.0, 1.0]:                  # filets courts de chaque côté, comme les alertes
+		var x0: float = cx + d * (r.size.x * 0.5 + 12.0 * s)
+		draw_line(Vector2(x0, y - 8.0 * s), Vector2(x0 + d * 36.0 * s, y - 8.0 * s), lc, 1.5)
 
 func _draw_alert() -> void:
 	var s := k()
@@ -784,6 +814,22 @@ func _dash_icon(c: Vector2, r: float, a := 1.0) -> void:
 			Color(col.r, col.g, col.b, a * (0.45 + 0.27 * i)), maxf(2.0, r * 0.2))
 
 # ------------------------------------------------------------------ effet de salle (bonus / malus)
+## Cadre de l'encart d'effet de salle (les messages se rangent dessous).
+func room_fx_rect() -> Rect2:
+	var gd = get_node_or_null("/root/GameData")
+	if gd == null or not gd.rfx.active():
+		return Rect2()
+	var s := k()
+	var en: bool = int(gd.language) == 1
+	var head: String = gd.rfx.title(en)
+	if gd.rfx.left > 0.0:
+		head += "  ·  %d s" % int(ceil(gd.rfx.left))
+	var w := maxf(_font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s)).x,
+		_font.get_string_size(gd.rfx.desc(en), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s)).x) + 58 * s
+	# NEXT : l'objectif court en haut à gauche et peut dépasser le centre -> l'encart passe dessous.
+	var top: float = 74.0 * s if _next_layout() else boss_bar_rect().position.y - 22 * s
+	return Rect2(Vector2(size.x * 0.5 - w * 0.5, top), Vector2(w, 44 * s))
+
 ## Liseré coloré aux bords de l'écran (vert = bénéfique, rouge = néfaste) + encart : icône, nom,
 ## description, temps restant. Dessiné par le HUD -> identique en OG et en NEXT, solo et coop.
 func _draw_room_fx() -> void:
@@ -813,11 +859,7 @@ func _draw_room_fx() -> void:
 		head += "  ·  %d s" % int(ceil(fx.left))
 	var fs1 := int(17 * s)
 	var fs2 := int(13 * s)
-	var w := maxf(_font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x) + 58 * s
-	var geo := boss_bar_rect()
-	# NEXT : l'objectif court en haut à gauche et peut dépasser le centre -> l'encart passe dessous.
-	var top: float = 74.0 * s if _next_layout() else geo.position.y - 22 * s
-	var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, top), Vector2(w, 44 * s))
+	var r := room_fx_rect()
 	_frame(r, _bg(), Color(col.r, col.g, col.b, 0.85), 2.0)
 	# icône : flèche montante (bonus) / descendante (malus) — lisible sans la couleur
 	var c := r.position + Vector2(24 * s, 22 * s)

@@ -1,8 +1,9 @@
 extends RefCounted
 ## MONSTRES du NEXT Mode : un modèle 3D original par type d'ennemi (Enemy.Type), silhouettes
-## distinctes. Les élites portent une couronne de pointes et un anneau doré au sol.
+## distinctes. Les élites portent une couronne d'or à leur taille et un cercle d'or usé au sol.
 
 const Kit := preload("res://scripts/next/NextKit.gd")
+const RING := preload("res://scripts/next/next_elite.gdshader")
 
 static func build(a, t: int, elite := false) -> void:
 	match t:
@@ -15,13 +16,53 @@ static func build(a, t: int, elite := false) -> void:
 		7: _sorcerer(a)
 		_: _goblin(a)
 	if elite:
-		var gold: Material = a._emissive(Color(1.0, 0.75, 0.25), 1.6)
-		a._rune = a._part(a, a._torus_flat(0.55, 0.62), gold, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.1, 1))
-		if a._head != null:
-			for i in 5:
-				var an := TAU * i / 5.0
-				a._part(a._head, a._cyl(0.0, 0.045, 0.2, 5), gold, Vector3(sin(an) * 0.15, 0.26, cos(an) * 0.15))
+		_elite(a, t)
 		a.scale = Vector3.ONE * 1.3
+
+## Marques d'élite. Chaque tête a sa forme (casque, capuche, chapeau, œil) : la couronne est ajustée à
+## chacune, sinon ses pointes se plantent dans le casque ou disparaissent sous le chapeau.
+## [rayon, hauteur, avancée, inclinaison, rayon du cercle au sol]
+const CROWN := [[0.2, 0.2, -0.01, -0.06, 0.62], [0.165, 0.17, -0.02, -0.1, 0.56], [0.165, 0.2, -0.09, -0.25, 0.56],
+	[0.2, 0.31, -0.06, -0.12, 0.6], [0.23, 0.4, -0.02, 0.0, 0.66], [0.135, 0.225, -0.01, 0.0, 0.46],
+	[0.185, 0.19, -0.05, -0.12, 0.64], [0.225, 0.17, -0.02, 0.0, 0.64]]
+
+static func _elite(a, t: int) -> void:
+	var c: Array = CROWN[clampi(t, 0, CROWN.size() - 1)]
+	var on: Node3D = a._head
+	if t == 3:
+		on = a._wings[0].get_parent()                 # l'œil n'a pas de tête : son globe
+	elif t == 4 or t == 5:
+		on = a._head.get_child(0)                     # champignon : le chapeau, qui penche
+	# Or vrai (métal, contour), à peine lumineux pour rester lisible dans une salle sombre.
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(0.95, 0.68, 0.24)
+	gold.metallic = 0.7
+	gold.roughness = 0.35
+	gold.emission_enabled = true
+	gold.emission = Color(0.9, 0.5, 0.12)
+	gold.emission_energy_multiplier = 0.35
+	gold.next_pass = Kit.outline()
+	var gem: Material = a._emissive(Color(1.0, 0.2, 0.15), 1.4)
+	var r: float = c[0]
+	var crown: Node3D = a._pivot(on, Vector3(0, c[1], c[2]))
+	crown.name = "EliteCrown"
+	crown.rotation.x = c[3]
+	a._part(crown, a._cyl(r * 1.04, r, r * 0.34, 20), gold, Vector3.ZERO)
+	a._part(crown, a._torus_flat(r * 0.96, r * 1.12), gold, Vector3(0, -r * 0.17, 0), Vector3.ZERO, Vector3(1, 0.7, 1))
+	for i in 7:                                      # pointes évasées, celle du front plus haute
+		var an := TAU * i / 7.0
+		var h := r * (1.15 if i == 0 else 0.8)
+		a._part(crown, a._cyl(0.0, r * 0.27, h, 4), gold, Vector3(sin(an) * r * 1.02, r * 0.12 + h * 0.5, cos(an) * r * 1.02),
+			Vector3(cos(an) * 0.16, 0, -sin(an) * 0.16))
+	a._part(crown, a._sphere(r * 0.15), gem, Vector3(0, r * 0.02, r * 1.06), Vector3.ZERO, Vector3(1, 1.2, 0.6))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * float(c[4]) * 2.0
+	var m := ShaderMaterial.new()
+	m.shader = RING
+	var ring: MeshInstance3D = a._part(a, plane, m, Vector3(0, 0.03, 0))
+	ring.name = "EliteRing"
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.set_meta("keep", true)                       # matière animée : jamais fusionnée avec le corps
 
 static func _goblin(a) -> void:
 	a._style = "club"

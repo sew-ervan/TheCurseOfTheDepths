@@ -1,6 +1,7 @@
 extends SceneTree
 ## Planche-contact des modèles NEXT (non headless) :
 ##   Godot --path . --resolution 1280x720 --script tools/shot_next_actors.gd -- <sortie.png> heroes|armes|foes|bosses [instant 0..1 | geste instant | coup instant | tir instant]
+## ELITE=1 : monstres en version élite ; GROS_PLAN=1 : un modèle par case.
 func _initialize() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
@@ -62,7 +63,7 @@ func _initialize() -> void:
 			k += 1
 		n = 0
 	for i in n:
-		var e := {"form": form, "kind": {"bosses": "boss", "foes": "enemy", "heroes": "player", "armes": "player"}[mode], "key": str(i), "world": i, "type": i, "cls": i, "weapon": 0 if sh else ((i % 5) + (5 if ng else 0) if mode == "armes" else 0), "shield": i + 1 if sh else 0, "block": guard, "threat": 100.0 if ng else 9999.0,
+		var e := {"form": form, "kind": {"bosses": "boss", "foes": "enemy", "heroes": "player", "armes": "player"}[mode], "key": str(i), "elite": OS.get_environment("ELITE") != "", "world": i, "type": i, "cls": i, "weapon": 0 if sh else ((i % 5) + (5 if ng else 0) if mode == "armes" else 0), "shield": i + 1 if sh else 0, "block": guard, "threat": 100.0 if ng else 9999.0,
 			"hp": 1.0, "hpv": 100, "pos": Vector2((i % cols - (cols - 1) / 2.0) * gap, (i / cols) * gap * 1.05) * 64.0, "look": Vector2(0.25, 1)}
 		var a = A.create(e)
 		root.add_child(a)

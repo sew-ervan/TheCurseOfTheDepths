@@ -475,7 +475,8 @@ func _apply_room_event() -> void:
 					c.affix = Enemy.Affix.EXPLOSIVE
 	# Bannière de feedback (identité de l'événement), au centre-haut de la salle.
 	var lbl := GameData.event_label(ev)
-	if lbl != "":
+	# NEXT : l'encart d'effet du HUD porte déjà ce nom, le répéter au centre couvrirait le héros.
+	if lbl != "" and not (GameData.next_active and GameData.rfx.active()):
 		var s := GameData.ROOM_SIZE
 		GameData.spawn_floating_text(self, Vector2(s.x * 0.5, s.y * 0.4), lbl, GameData.event_color(ev), 32)
 

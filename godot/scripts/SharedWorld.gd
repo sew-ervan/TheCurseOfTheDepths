@@ -296,6 +296,8 @@ func _update_room_label() -> void:
 	var rname: String = room.get("name", "") if not room.is_empty() else ""
 	var wtxt := "%s %d/%d — %s" % [GameData.L("world_lbl"), _world_idx + 1, GameData.WORLD_COUNT, GameData.biome_name(_world_idx)]
 	_info_label.text = "%s   ·   %s" % [wtxt, rname]
+	if _hud and rname != "":
+		_hud.show_location(rname)                  # nom du lieu à l'entrée, comme en solo
 
 # ------------------------------------------------------------------ grille / salles
 func _room_at(g: Vector2i) -> Dictionary:
@@ -462,6 +464,8 @@ func _toast(msg: String) -> void:
 		return
 	_toast_label.text = msg
 	_toast_label.visible = true
+	if _hud:
+		_toast_label.offset_top = _hud.message_top() - _hud.size.y * _toast_label.anchor_top
 	_toast_t = 2.0
 
 ## Inventaire (touche « inventory ») : MÊME écran qu'en solo (GameData.build_inventory_panel).
