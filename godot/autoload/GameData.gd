@@ -1734,6 +1734,8 @@ func spawn_dissolve(parent: Node, src: Sprite2D, tint: Color = Color(1.0, 0.55, 
 ## tomberait au mauvais endroit ; la 3D affiche l'explosion à sa place. Purement visuel.
 var next_active := false
 var next_blasts: Array = []
+## NEXT Mode : textes du monde (garde, or, énigme…). Posés dans la 2D masquée, ils étaient invisibles.
+var next_texts: Array = []
 
 func _note_blast(world_pos: Vector2) -> void:
 	note_blast(world_pos, 0.0, "")
@@ -4431,8 +4433,18 @@ func vignette(max_alpha: float = 0.5) -> Texture2D:
 	return t
 
 ## Texte de combat flottant (port de SFML Room::spawnText) : monte et s'estompe.
+const NEXT_TEXT_MS := 1100
 func spawn_floating_text(parent: Node, pos: Vector2, text: String, color: Color = Color.WHITE, size: int = 22) -> void:
 	if parent == null or not is_instance_valid(parent):
+		return
+	if next_active:
+		# Chiffres de dégâts : déjà affichés par chaque acteur 3D (NextActor._damage_popup).
+		if text.begins_with("+") or not text.trim_suffix(" !").is_valid_int():
+			var now := Time.get_ticks_msec()
+			next_texts = next_texts.filter(func(q): return now - int(q.t) < NEXT_TEXT_MS)
+			if next_texts.size() < 24:
+				next_texts.append({"pos": (parent as Node2D).to_global(pos) if parent is Node2D else pos,
+					"t": now, "text": text, "color": color, "size": size})
 		return
 	var lbl := Label.new()
 	lbl.text = text

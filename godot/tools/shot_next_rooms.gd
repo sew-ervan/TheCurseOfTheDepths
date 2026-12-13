@@ -1,12 +1,14 @@
 extends SceneTree
 ## Captures du NEXT Mode en jeu (non headless). Aucune écriture disque hors PNG (bac à sable dev).
 ##   Godot --path . --resolution 1280x720 --script tools/shot_next_rooms.gd -- <dossier> <monde 0-6> <boss|salle|depart|hub> [arme 1-4]
+## EVENT=elite_pack force l'événement de la salle ; ATTENTE=700 : instant de la capture, en ms après l'entrée.
+## OG=1 : même salle en rendu 2D. TEXTES=1 : textes du monde (parade, or) et message bref affichés.
 func _initialize() -> void:
 	await process_frame
 	var a := OS.get_cmdline_user_args()
 	var gd = get_root().get_node("GameData")
 	gd.dev_run = true
-	gd.render_mode = 1
+	gd.render_mode = 0 if OS.get_environment("OG") != "" else 1
 	get_root().mode = Window.MODE_WINDOWED
 	get_root().size = Vector2i(1280, 720)
 	var main = load("res://scenes/Main.tscn").instantiate()
@@ -25,11 +27,24 @@ func _initialize() -> void:
 	if mode == "salle":
 		for r in w._world:
 			if int(r.type) == 0 and not r.get("cleared", false):
+				if OS.get_environment("EVENT") != "":
+					r["event"] = OS.get_environment("EVENT")
 				w._load_room(Vector2i(r.gx, r.gy), gd.ROOM_SIZE * 0.5)
 				break
 	var t0 := Time.get_ticks_msec()
 	var n := 0
-	while Time.get_ticks_msec() - t0 < (6500 if mode == "boss" else 2500):
+	var wait := 6500 if mode == "boss" else 2500
+	if OS.get_environment("ATTENTE") != "":
+		wait = int(OS.get_environment("ATTENTE"))
+	var said := OS.get_environment("TEXTES") == ""
+	while Time.get_ticks_msec() - t0 < wait:
+		if not said and Time.get_ticks_msec() - t0 > wait - 350:
+			said = true
+			var at: Vector2 = w._player.global_position
+			gd.spawn_floating_text(w, at, gd.L("shield_perfect"), Color(1.0, 0.9, 0.5), 30)
+			gd.spawn_floating_text(w, at, "+5", Color(1.0, 0.85, 0.25))
+			gd.spawn_floating_text(w, at + Vector2(200, 0), "42")
+			w._toast(gd.L("room_dark"))
 		await process_frame
 		n += 1
 	if a.size() > 3:          # arme trouvée (1-4) : tirs en vol + sélecteur d'armes
