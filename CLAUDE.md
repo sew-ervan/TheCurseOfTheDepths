@@ -119,6 +119,8 @@ timeout 70 "$GODOT" --headless --path . --script tools/T.gd -- client > c.log 2>
 
 - Captures, sans `--headless` : `tools/shot_next_actors.gd -- <image> heroes|armes|ng|boucliers|garde|foes|bosses|formes2|formes3`
   et `tools/shot_next_rooms.gd -- <dossier> <monde 0-6> boss|salle|depart|hub`.
+- Mouvements, image par image : `tools/shot_next_motion.gd -- <image> heroes|foes|bosses <geste> [numéros]` (liste en tête du fichier,
+  avec `--fixed-fps 60`) ; `check_next_motion.gd` vérifie pieds au sol, armes tenues et coups calés sur la simulation.
 - Sculpture des modèles : trois étapes décrites en tête de `tools/next_sculpt/export.gd` (`dump`, `node sculpt.js`, `pack`).
   Supprimer l'ancien fichier de maillages avant : Node peut manquer de mémoire et l'ancien serait réemballé sans erreur.
 - Sons : `cd tools/sfxgen && go run . ../../assets/sounds`, puis `--import`.

@@ -200,6 +200,7 @@ static func _assassin(a, weapon := 0) -> void:
 ## MAGE : robe ample à étoiles, grand chapeau pointu plié, barbe blanche, bâton à orbe.
 static func _mage(a) -> void:
 	a._style = "staff"
+	a._robe = true
 	var robe: Material = a._mat(Color(0.18, 0.22, 0.68), 0.9, 0.0, true, "cloth")
 	var robe2: Material = a._mat(Color(0.13, 0.13, 0.42), 0.9, 0.0, true, "cloth")
 	var gold: Material = a._mat(Color(0.95, 0.72, 0.28), 0.4, 0.7, false, "metal")
@@ -484,6 +485,7 @@ static func _paladin(a, weapon := 0, shield := 0) -> void:
 	a._part(r.hand_r, a._cyl(0.0, 0.05, 0.14, 8), gold, Vector3(0, 0, 0.96), fwd)
 	if shield > 0:                    # un vrai bouclier remplace le pavois de cérémonie
 		return
+	a._shield_arm = weapon <= 0       # sinon le pavois est dans le dos
 	var sh: Node3D = _off(a, r, weapon, Vector3(-0.1, 0.06, 0.1), Vector3(0, PI, 0))
 	# pavois en écu : champ bombé, orle doré, soleil aux rayons alternés
 	var so := [Vector2(-0.25, 0.38), Vector2(0, 0.43), Vector2(0.25, 0.38), Vector2(0.26, 0.0), Vector2(0.19, -0.33), Vector2(0, -0.6), Vector2(-0.19, -0.33), Vector2(-0.26, 0.0)]
@@ -658,6 +660,7 @@ static func _shield(a, id: int) -> void:
 		return
 	var n: Node3D = a._pivot(a._elbows[0], Vector3.ZERO)
 	a._shield = n
+	a._shield_arm = true
 	a._shield_id = id
 	n.transform = a.SHIELD_CARRY
 	var col: Color = ARS.SHIELDS[id].col
