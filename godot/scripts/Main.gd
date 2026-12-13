@@ -140,6 +140,7 @@ func _ready() -> void:
 	GameData.daily_objective_done.connect(func(reward):
 		GameData.play_sfx("sfx_powerup", 0.0)
 		_show_toast(GameData.L("daily_obj_done") % reward))
+	GameData.perf_advice.connect(_show_toast)
 	# Emotes de lobby (locales en solo, diffusées en coop).
 	NetManager.emote_received.connect(_play_lobby_emote)
 	# Fragment de lore découvert → notification.
@@ -151,6 +152,9 @@ func _ready() -> void:
 	_touch = TOUCH_SCRIPT.new()
 	_touch.main = self
 	add_child(_touch)
+	var back_btn = preload("res://scripts/mobile/BackButton.gd").new()
+	back_btn.main = self
+	add_child(back_btn)
 	# NEXT Mode (rendu 3D, Option A) : couche indépendante, inerte tant que le réglage est sur OG.
 	var next_stage = NEXT_STAGE_SCRIPT.new()
 	next_stage.main = self
@@ -207,36 +211,47 @@ func _notification(what: int) -> void:
 			if _state == State.PLAYING and not NetManager.active:
 				if not (_ui and is_instance_valid(_ui)):
 					_toggle_pause()
-				if _current and is_instance_valid(_current) and _current.has_method("_save_run"):
-					_current._save_run()
+				_save_now()
 			GameData.save_settings()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			_save_now()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _ui and is_instance_valid(_ui):
-				_nav_back()
-			else:
-				# En jeu : exactement comme Échap (ferme l'interface ouverte, sinon ouvre la pause).
-				var ev := InputEventAction.new()
-				ev.action = "pause"
-				ev.pressed = true
-				Input.parse_input_event(ev)
-				var up := InputEventAction.new()
-				up.action = "pause"
-				Input.parse_input_event(up)
+			go_back()
+
+## Retour d'Android et bouton Retour mobile : ferme UNE chose à la fois, la plus au-dessus.
+func go_back() -> void:
+	if _touch and _touch.editing:
+		_touch.close_editor()
+	elif _ui and is_instance_valid(_ui):
+		if _state != State.MENU or not _nav.stack.is_empty():
+			_nav_back()
+		else:
+			_nav_goto(_confirm_quit)       # menu principal : Retour propose de quitter, avec confirmation
+	else:
+		# En jeu : exactement comme Échap (ferme l'interface ouverte, sinon ouvre la pause).
+		var ev := InputEventAction.new()
+		ev.action = "pause"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		var up := InputEventAction.new()
+		up.action = "pause"
+		Input.parse_input_event(up)
 
 ## Toast de succès (par-dessus tout, même en pause) : bannière qui s'estompe.
-## Notification de déblocage : panneau doré qui descend (slide-in), tient, puis remonte.
+## Notification de déblocage : panneau doré qui entre par la droite, tient, puis ressort.
 ## Son d'obtention + affichage du titre-récompense éventuel.
 func _on_achievement_unlocked(id: String) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	var W := 520.0
+	var view_w := get_viewport().get_visible_rect().size.x
 	var panel := ColorRect.new()
 	panel.color = Color(0.1, 0.09, 0.14, 0.95)
-	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	panel.custom_minimum_size = Vector2(W, 82)
 	panel.size = Vector2(W, 82)
-	panel.position = Vector2(-W * 0.5, -96)          # hors écran (en haut)
+	panel.position = Vector2(view_w + 20.0, 168)     # hors écran, à droite : sous la mini-carte, sans couvrir l'objectif
 	layer.add_child(panel)
 	var accent := ColorRect.new()                    # liseré doré supérieur (identité UI)
 	accent.color = Color(0.95, 0.78, 0.35)
@@ -268,10 +283,10 @@ func _on_achievement_unlocked(id: String) -> void:
 		vb.add_child(tl)
 	add_child(layer)
 	GameData.play_sfx("sfx_powerup", 1.0)            # son d'obtention
-	var tw := layer.create_tween()                   # descend → tient → remonte
-	tw.tween_property(panel, "position:y", 22, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tw := layer.create_tween()                   # entre → tient → ressort
+	tw.tween_property(panel, "position:x", view_w - W - 14.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(3.0)
-	tw.tween_property(panel, "position:y", -110, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(panel, "position:x", view_w + 20.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(layer.queue_free)
 
 # ------------------------------------------------------------------ transitions
@@ -335,6 +350,7 @@ func _show_menu() -> void:
 	_state = State.MENU
 	_nav_reset_root()                  # racine : l'historique de navigation repart de zéro
 	_clear_current()
+	GameData.release_world_art(-1)     # au menu, aucune image de monde n'est utile
 	_clear_lobby_ambience()
 	get_tree().paused = false
 	DiscordPresence.set_presence(GameData.L("rp_menu"))
@@ -343,8 +359,12 @@ func _show_menu() -> void:
 	# aux actions fréquentes (Reprendre / Jouer) reste au 1er niveau ; le reste est rangé dans
 	# des sous-panneaux Progression et Options.
 	var opts: Array = []
-	if GameData.has_run():
-		opts.append({"text": GameData.L("continue_run"), "cb": _resume_run})
+	# Partie SOLO reprenable : le bouton dit laquelle. La coop se rouvre depuis le salon, jamais d'ici.
+	if GameData.drop_broken_run():
+		_show_toast(GameData.L("run_broken"))
+	var run := GameData.load_run()
+	if not run.is_empty():
+		opts.append({"text": GameData.L("resume_solo") % GameData.run_summary(run), "cb": _resume_run})
 	opts.append({"text": GameData.L("play"), "cb": func(): _nav_goto(_show_cat_play)})
 	opts.append({"text": GameData.L("cat_progress"), "cb": func(): _nav_goto(_show_cat_progress)})
 	opts.append({"text": GameData.L("cat_options"), "cb": func(): _nav_goto(_show_cat_options)})
@@ -446,11 +466,86 @@ func _show_difficulty() -> void:
 	GameData.roll_run_omen()           # présage éventuel pour cette run (variété)
 	_state = State.DIFFICULTY
 	_ui = _make_screen(GameData.L("difficulty"), [
-		{"text": GameData.L("easy"), "cb": func(): _start_hub(GameData.Difficulty.EASY)},
-		{"text": GameData.L("normal"), "cb": func(): _start_hub(GameData.Difficulty.MEDIUM)},
-		{"text": GameData.L("hard"), "cb": func(): _start_hub(GameData.Difficulty.HARD)},
+		{"text": GameData.L("easy"), "cb": func(): _pick_loop(GameData.Difficulty.EASY)},
+		{"text": GameData.L("normal"), "cb": func(): _pick_loop(GameData.Difficulty.MEDIUM)},
+		{"text": GameData.L("hard"), "cb": func(): _pick_loop(GameData.Difficulty.HARD)},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	])
+
+## Après la difficulté : choix de la boucle, seulement si le profil en a débloqué plusieurs.
+func _pick_loop(diff: int) -> void:
+	GameData.difficulty = diff
+	if GameData.unlocked_tier() <= 0:
+		_start_hub(diff)
+		return
+	_nav_goto(_show_loop_choice)
+
+## Choix de la boucle NG+ (nouvelle partie et après la mort) : boucles débloquées, difficulté, bonus.
+var _loop_sel := 0
+func _show_loop_choice() -> void:
+	_loop_sel = clampi(GameData.start_tier, 0, GameData.unlocked_tier())
+	_build_loop_choice(GameData.unlocked_tier(), GameData.max_loop, func(t: int):
+		GameData.set_start_tier(t)
+		_begin_new_run_at_camp())
+
+func _build_loop_choice(top: int, best: int, go: Callable) -> void:
+	_clear_ui()
+	var panel := GameData.build_menu_panel(self, GameData.L("loop_pick"), 11, 860.0)
+	var v: VBoxContainer = panel.body
+	var head := Label.new()
+	head.text = GameData.L("loop_best") % GameData.loop_world_text(best)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_size_override("font_size", GameData.fs(18))
+	head.add_theme_color_override("font_color", UI.AMBER)
+	v.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var info := Label.new()
+	info.name = "Info"
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size = Vector2(0, GameData.fs(150))
+	info.add_theme_font_size_override("font_size", GameData.fs(19))
+	info.add_theme_color_override("font_color", UI.TEXT)
+	var group := ButtonGroup.new()
+	var show_info := func(t: int) -> void:
+		_loop_sel = t
+		info.text = "%s\n%s" % [GameData.tier_name(t), "\n".join(GameData.tier_lines(t))]
+	# Les boucles débloquées, puis la prochaine, verrouillée (elle montre l'objectif).
+	for t in range(0, top + 2):
+		var b := UI.make_button(GameData.tier_name(t), 188, 54, 20)
+		b.toggle_mode = true
+		b.button_group = group
+		if t > top:
+			b.disabled = true
+		else:
+			b.button_pressed = t == _loop_sel
+			if t == _loop_sel:
+				b.add_theme_color_override("font_pressed_color", UI.GOLD_L)
+			b.toggled.connect(func(on: bool):
+				b.add_theme_color_override("font_pressed_color", UI.GOLD_L)
+				if on:
+					show_info.call(t))
+		grid.add_child(b)
+	v.add_child(grid)
+	var lock := Label.new()
+	lock.text = "%s : %s" % [GameData.tier_name(top + 1), GameData.L("loop_locked")]
+	lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lock.add_theme_font_size_override("font_size", GameData.fs(15))
+	lock.add_theme_color_override("font_color", UI.TEXT_DIM)
+	v.add_child(lock)
+	v.add_child(info)
+	show_info.call(_loop_sel)
+	var start := UI.make_button(GameData.L("loop_start"), 360, 54, 24)
+	start.add_theme_color_override("font_color", UI.OK_GREEN)
+	start.pressed.connect(func(): go.call(_loop_sel))
+	v.add_child(start)
+	panel.close.text = GameData.L("back")
+	panel.close.pressed.connect(_nav_back)
+	_ui = panel.layer
+	start.grab_focus()
 
 func _start_hub(diff: int) -> void:
 	GameData.launch_step("Difficulté choisie -> chargement du campement (HUB)", "diff=%d" % diff)
@@ -484,7 +579,6 @@ func _start_dungeon() -> void:
 	DiscordPresence.set_presence(
 		GameData.L("rp_daily") if GameData.daily_mode else GameData.L("rp_solo"),
 		GameData.class_display(GameData.selected_class))
-	GameData.clear_run()          # nouvelle partie : on efface l'ancienne sauvegarde
 	# Run quotidienne = graine du jour (même donjon pour tous, scoré) ; sinon aléatoire.
 	GameData.run_seed = GameData.daily_seed() if GameData.daily_mode else randi()
 	GameData.reset_run_stats()
@@ -509,12 +603,21 @@ func _resume_from(d: Dictionary) -> void:
 	# ré-applique sans recompter ni redonner les reliques de départ). Sauvegarde ancienne
 	# (sans ces clés) -> comportement inchangé.
 	GameData.carried_loadout = GameData.loadout_from_run(d)
+	GameData.restore_run_extras(d)
+	match String(d.get("stage", "world")):
+		"camp":                      # monde vaincu : retour au campement, équipement conservé
+			GameData.pending_run = {}
+			_start_hub(GameData.difficulty)
+			return
+		"reflet":                    # affrontement nocturne : il recommence, équipement conservé
+			GameData.pending_run = {}
+			_start_nightmare()
+			return
 	_state = State.PLAYING
 	_clear_ui()
 	_clear_current()
 	_nav.reset()
 	get_tree().paused = false
-	GameData.reset_run_stats()
 	# #11 : la corruption est propre au MONDE en cours (remise à 0 à chaque nouveau monde, comme
 	# les stats) mais ne doit pas s'effacer en quittant/reprenant ce même monde. Bornée.
 	GameData.curse_taint = clampi(int(d.get("curse_taint", 0)), 0, int(GameData.CURSE_TAINT_FULL))
@@ -547,16 +650,22 @@ func _on_died() -> void:
 		_end_daily(GameData.L("you_died"), Color(0.4, 0.05, 0.05, 0.85))
 		return
 	get_tree().paused = true
-	_ui = _make_screen(GameData.L("you_died"), [
-		{"text": GameData.L("return_camp"), "cb": func(): _begin_new_run_at_camp()},
-		{"text": GameData.L("main_menu"), "cb": _show_menu},
-	], false, Color(0.4, 0.05, 0.05, 0.85), _run_stat_lines())
+	# Page à part entière : « Retour » depuis le choix de la boucle ramène à ce bilan.
+	var lines := _run_stat_lines()
+	var page := func() -> void:
+		var opts: Array = [{"text": "%s (%s)" % [GameData.L("return_camp"), GameData.tier_name(GameData.start_tier)], "cb": func(): _begin_new_run_at_camp()}]
+		if GameData.unlocked_tier() > 0:
+			opts.append({"text": GameData.L("loop_pick"), "cb": func(): _nav_goto(_show_loop_choice)})
+		opts.append({"text": GameData.L("main_menu"), "cb": _show_menu})
+		_ui = _make_screen(GameData.L("you_died"), opts, false, Color(0.4, 0.05, 0.05, 0.85), lines)
+	_nav.reset()
+	_nav_goto(page)
 
 ## Nouvelle run (mort -> campement, ou « Recommencer la run ») : monde 1, sans stuff, nouveau
 ## présage, même difficulté. (Le reset se fait ICI et non à la mort : l'écran de mort et le
 ## score s'appuient encore sur le monde atteint.)
 func _begin_new_run_at_camp() -> void:
-	GameData.start_new_run()
+	GameData.start_new_run(GameData.start_tier)
 	GameData.roll_run_omen()
 	_start_hub(GameData.difficulty)
 
@@ -567,7 +676,6 @@ func _on_completed() -> void:
 	_bank_run()
 	GameData.unlock_achievement("boss_slayer")
 	GameData.check_achievements()
-	GameData.clear_run()          # monde terminé : la reprise repartira du hub
 	GameData.play_sfx("victory")
 	GameData.play_music("res://assets/sounds/victory_music.ogg", "", false)   # jingle (une fois)
 	if GameData.daily_mode:
@@ -576,6 +684,7 @@ func _on_completed() -> void:
 	# --- Le Reflet vaincu : fin de l'affrontement nocturne, on reprend la boucle ---
 	if GameData.nightmare_mode:
 		GameData.nightmare_mode = false
+		_save_stage("camp")
 		get_tree().paused = true
 		_ui = _make_screen(GameData.L("reflet_cleared"), [
 			{"text": GameData.L("continue_next"), "cb": func(): _start_hub(GameData.difficulty)},
@@ -588,6 +697,8 @@ func _on_completed() -> void:
 	# #11 (approfondi) : état du cycle-malédiction AVANT l'incrément (sinon le palier bascule).
 	var was_curse: bool = GameData.is_curse_cycle()
 	GameData.loop_count += 1
+	GameData.register_loop_reached()      # boucle terminée = boucle suivante débloquée, même en quittant ici
+	_save_stage("reflet" if end_of_loop else "camp")
 	if end_of_loop:
 		get_tree().paused = true
 		# Issue finale : en cycle-malédiction, la révélation « LA BOUCLE » remplace l'intro du
@@ -606,6 +717,20 @@ func _on_completed() -> void:
 		{"text": GameData.L("continue_next"), "cb": func(): _start_hub(GameData.difficulty)},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
 	], false, Color(0.1, 0.25, 0.1, 0.85), lines)
+
+## Entre deux mondes : la reprise rouvre le campement (ou le Reflet) avec l'équipement gagné.
+func _save_stage(stage: String) -> void:
+	var d := {"stage": stage, "loop": GameData.loop_count, "difficulty": int(GameData.difficulty),
+		"class": int(GameData.selected_class), "seed": GameData.run_seed}
+	for k in GameData.carried_loadout:
+		d["player_" + k] = GameData.carried_loadout[k]
+	d.merge(GameData.run_extras())
+	GameData.save_run(d)
+
+## Fermeture ou retour au menu en pleine partie solo : on enregistre d'abord.
+func _save_now() -> void:
+	if _state == State.PLAYING and not NetManager.active and _current and is_instance_valid(_current) and _current.has_method("_save_run"):
+		_current._save_run()
 
 ## #11 — Écran de fin DÉDIÉ du cycle-malédiction (« LA BOUCLE ») : mise en scène du héros et de
 ## son reflet, texte révélé ligne à ligne, puis le choix (affronter le Reflet / menu).
@@ -695,7 +820,6 @@ func _start_nightmare() -> void:
 	_clear_ui()
 	_clear_current()
 	get_tree().paused = false
-	GameData.clear_run()
 	GameData.run_seed = randi()
 	GameData.reset_run_stats()
 	GameData.play_music("res://assets/sounds/music_boss.ogg", "res://assets/sounds/music_boss.ogg", true, 0.7)  # entrée boss : fondu vif
@@ -1151,7 +1275,7 @@ func _avatar_picker() -> Control:
 	row.add_theme_constant_override("separation", 8)
 	var cur: int = int(Social.avatar) if Social else 0
 	for id in GameData.AVATAR_COUNT:
-		var cell := GameData.build_avatar(GameData.fs(46), GameData.avatar_preset_texture(id), not GameData.avatar_is_character(id))
+		var cell := GameData.build_avatar(maxi(GameData.fs(46), int(GameData.touch_target_px()) if GameData.mobile_ui_active() else 0), GameData.avatar_preset_texture(id), not GameData.avatar_is_character(id))
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
 		cell.tooltip_text = GameData.L("avatar_%d" % id)
 		if id == cur:
@@ -1242,7 +1366,11 @@ func _show_achievements() -> void:
 	v.add_child(title)
 	# liste défilable
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(GameData.fs(900), GameData.fs(540))
+	# Hauteur bornée par l'écran : titre et Retour restent visibles même en texte 140 %.
+	var room := get_viewport().get_visible_rect().size.y - GameData.fs(52) - 40.0
+	if not GameData.mobile_ui_active():
+		room -= GameData.fs(46) + 40.0
+	scroll.custom_minimum_size = Vector2(GameData.fs(900), room if GameData.mobile_ui_active() else minf(GameData.fs(540), room))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", GameData.fs(4))
@@ -1278,8 +1406,10 @@ func _show_achievements() -> void:
 	_style_menu_button(back)
 	back.pressed.connect(_nav_back)
 	v.add_child(back)
+	back.visible = not GameData.mobile_ui_active()      # sur téléphone : Retour fixe en haut à gauche
 	_ui = layer
-	back.grab_focus()
+	if back.visible:
+		back.grab_focus()
 
 ## Une ligne de succès : état (débloqué/verrouillé/caché), nom, progression, titre-récompense.
 func _ach_row(id: String) -> Control:
@@ -1403,6 +1533,7 @@ func _open_pause_menu() -> void:
 			break
 	var hint := Label.new()
 	hint.text = GameData.L("pause_hint") % GameData.prompt_key("pause")
+	hint.visible = not GameData.touch_controls_enabled()      # aucun clavier à rappeler
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", GameData.fs(16))
 	hint.add_theme_color_override("font_color", UI.TEXT_DIM)
@@ -1421,7 +1552,7 @@ func _confirm_restart_run() -> void:
 
 func _confirm_leave_menu() -> void:
 	_ui = _make_screen(GameData.L("confirm_leave"), [
-		{"text": GameData.L("yes"), "cb": func(): get_tree().paused = false; _show_menu()},
+		{"text": GameData.L("yes"), "cb": func(): _save_now(); get_tree().paused = false; _show_menu()},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.82))
 
@@ -1430,11 +1561,12 @@ func _show_tutorial() -> void:
 	if not GameData.tutorial_seen:
 		GameData.tutorial_seen = true
 		GameData.save_meta()
+	var touch := "_touch" if GameData.touch_controls_enabled() else ""
 	var lines := [
-		GameData.L("tuto_move"),
-		GameData.L("tuto_attack"),
-		GameData.L("tuto_dash"),
-		GameData.L("tuto_interact"),
+		GameData.L("tuto_move" + touch),
+		GameData.L("tuto_attack" + touch),
+		GameData.L("tuto_dash" + touch),
+		GameData.L("tuto_interact" + touch),
 		"",
 		GameData.L("tuto_goal"),
 	]
@@ -1466,7 +1598,13 @@ func _show_credits() -> void:
 		txt = f.get_as_text()
 		f.close()
 	body.text = txt
-	v.add_child(body)
+	# Le texte défile : titre, Licences et Retour restent à l'écran.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(900, get_viewport().get_visible_rect().size.y - 230.0)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	v.add_child(scroll)
 	# Bouton « Licences » (obligation : afficher les licences tierces, dont Godot MIT).
 	var lic_btn := Button.new()
 	lic_btn.text = GameData.L("licenses")
@@ -1479,6 +1617,7 @@ func _show_credits() -> void:
 	back_btn.custom_minimum_size = Vector2(360, 50)
 	back_btn.add_theme_font_size_override("font_size", 24)
 	back_btn.pressed.connect(_nav_back)
+	back_btn.visible = not GameData.mobile_ui_active()
 	v.add_child(back_btn)
 	_ui = layer
 	_focus_first(v)
@@ -1520,7 +1659,7 @@ func _confirm_quit() -> void:
 ## (sans abandonner la run vers le menu principal), le jeu restant en pause.
 func _confirm_quit_pause() -> void:
 	_ui = _make_screen(GameData.L("quit_confirm"), [
-		{"text": GameData.L("quit"), "cb": func(): get_tree().quit()},
+		{"text": GameData.L("quit"), "cb": func(): _save_now(); get_tree().quit()},
 		{"text": GameData.L("back"), "cb": _nav_back},
 	], false, Color(0, 0, 0, 0.82))
 
@@ -1570,6 +1709,7 @@ func _show_join() -> void:
 	back_btn.custom_minimum_size = Vector2(360, 50)
 	back_btn.add_theme_font_size_override("font_size", 24)
 	back_btn.pressed.connect(_nav_back)
+	back_btn.visible = not GameData.mobile_ui_active()
 	v.add_child(back_btn)
 	_ui = layer
 	_focus_first(v)
@@ -1731,6 +1871,28 @@ func _show_lobby() -> void:
 		ml.text = "%s : %s" % [GameData.L("coop_mode"), mode_txt]
 		ml.add_theme_font_size_override("font_size", 20)
 		v.add_child(ml)
+	# Boucle et monde de départ : réglés par l'hôte, affichés à tous.
+	var loop_txt := "%s : %s" % [GameData.L("loop_lbl"), GameData.loop_world_text(NetManager.start_loop)]
+	if NetManager.is_host:
+		var lrow := HBoxContainer.new()
+		lrow.alignment = BoxContainer.ALIGNMENT_CENTER
+		lrow.add_theme_constant_override("separation", 10)
+		var lb := UI.make_button(loop_txt, 360, 44, 20)
+		lb.pressed.connect(func(): _nav_goto(_show_coop_loop))
+		lrow.add_child(lb)
+		var pt := GameData.load_coop_point()
+		if not pt.is_empty() and int(pt.loop) != NetManager.start_loop:
+			var cb := UI.make_button(GameData.L("coop_continue") % GameData.loop_world_text(int(pt.loop)), 360, 44, 18)
+			cb.pressed.connect(func():
+				NetManager.set_start_loop(int(pt.loop))
+				_show_lobby())
+			lrow.add_child(cb)
+		v.add_child(lrow)
+	else:
+		var ll := Label.new()
+		ll.text = loop_txt
+		ll.add_theme_font_size_override("font_size", 20)
+		v.add_child(ll)
 	# Démarrer (hôte seulement).
 	if NetManager.is_host:
 		var start_btn := Button.new()
@@ -1942,8 +2104,9 @@ func _on_host_left() -> void:
 	_nav_reset_root()
 	get_tree().paused = false
 	_ui = _make_screen(GameData.L("host_left_title"), [
+		{"text": GameData.L("multiplayer"), "cb": func(): _nav_goto(_show_multiplayer)},
 		{"text": GameData.L("main_menu"), "cb": _show_menu},
-	], false, Color(0.25, 0.1, 0.1, 0.9))
+	], false, Color(0.25, 0.1, 0.1, 0.9), [GameData.L("host_left_help1"), GameData.L("host_left_help2")])
 
 func _start_coop() -> void:
 	GameData.launch_step("game_started reçu -> initialisation COOP", "mode=%d peers=%d" % [NetManager.coop_mode, NetManager.peers.size()])
@@ -1963,14 +2126,37 @@ func _start_coop() -> void:
 		GameData.launch_step("ÉCHEC : monde COOP non instancié -> retour menu")
 		_end_coop()
 		return
-	_current.session_ended.connect(_end_coop)
+	_current.session_ended.connect(_on_coop_finished)
 	add_child(_current)
 	_current.process_mode = Node.PROCESS_MODE_PAUSABLE   # coop : l'arbre n'est jamais figé -> tourne normalement
 	GameData.launch_step("Monde COOP opérationnel (gameplay actif)")
 
+## Quitter la session (menu pause).
 func _end_coop() -> void:
 	NetManager.leave()
 	_show_menu()
+
+## Monde coop terminé (victoire ou défaite) : retour au SALON, connexion gardée. L'hôte y trouve le
+## monde suivant déjà choisi ; sans connexion, retour au menu.
+func _on_coop_finished() -> void:
+	if NetManager.is_host:
+		NetManager.start_loop = int(GameData.load_coop_point().get("loop", 0))
+	if not NetManager.back_to_lobby():
+		_end_coop()
+		return
+	_state = State.LOBBY
+	_clear_ui()
+	_clear_current()
+	get_tree().paused = false
+	_nav.reset(_show_multiplayer)
+	_nav_goto(_show_lobby)
+
+## Salon : l'hôte choisit la boucle du groupe, parmi celles que SON profil a débloquées.
+func _show_coop_loop() -> void:
+	_loop_sel = clampi(NetManager.start_loop / GameData.WORLD_COUNT, 0, GameData.coop_unlocked_tier())
+	_build_loop_choice(GameData.coop_unlocked_tier(), maxi(GameData.max_loop, GameData.coop_max_loop), func(t: int):
+		NetManager.set_start_loop(t * GameData.WORLD_COUNT)
+		_nav_back())
 
 ## Base d'overlay plein écran (fond + VBox centré) pour les écrans construits à la main.
 func _overlay() -> CanvasLayer:
@@ -2043,6 +2229,8 @@ func _show_settings() -> void:
 				func(): GameData.hit_stop = not GameData.hit_stop))
 			v.add_child(_opt_toggle(GameData.L("opt_footprints"), GameData.footprints,
 				func(): GameData.footprints = not GameData.footprints))
+			v.add_child(_opt_toggle(GameData.L("aim_marker"), GameData.aim_marker,
+				func(): GameData.aim_marker = not GameData.aim_marker))
 			v.add_child(_opt_toggle(GameData.L("opt_rumble"), GameData.rumble_enabled,
 				func(): GameData.rumble_enabled = not GameData.rumble_enabled; GameData.rumble(0.4, 0.6, 0.2)))
 			v.add_child(_slider_row(GameData.L("opt_shake_intensity"), GameData.shake_intensity,
@@ -2081,6 +2269,7 @@ func _show_settings() -> void:
 			v.add_child(_slider_row(GameData.L("opt_brightness"), GameData.brightness,
 				func(val): GameData.brightness = val; GameData.apply_live_video(), "%", 70.0, 130.0))
 		_:   # ---------------- VIDÉO ----------------
+			_gfx_section(v)
 			# Fenêtre / résolution : notions de BUREAU (sur mobile l'écran est natif et plein écran).
 			if not GameData.is_mobile():
 				v.add_child(_opt_dropdown(GameData.L("opt_window_mode"),
@@ -2098,24 +2287,20 @@ func _show_settings() -> void:
 				["30", "60", "144", GameData.L("fps_unlimited")], GameData.fps_limit_idx,
 				func(idx): GameData.fps_limit_idx = idx; GameData.apply_fps()))
 			v.add_child(_opt_toggle(GameData.L("opt_shaders"), GameData.shaders_enabled,
-				func(): GameData.shaders_enabled = not GameData.shaders_enabled; GameData.apply_live_video()))
+				func(): GameData.set_shaders(not GameData.shaders_enabled); call_deferred("_show_settings")))
 			v.add_child(_opt_dropdown(GameData.L("opt_particles"),
-				[GameData.L("particles_high"), GameData.L("particles_low")], (0 if GameData.high_particles else 1),
-				func(idx): GameData.high_particles = (idx == 0)))
+				[GameData.gfx_name(0), GameData.gfx_name(1), GameData.gfx_name(2), GameData.gfx_name(3)], GameData.particle_level,
+				func(idx): GameData.particle_level = idx; call_deferred("_show_settings")))
 			v.add_child(_opt_dropdown(GameData.L("opt_lighting"),
 				[GameData.L("lighting_dark"), GameData.L("lighting_full")], (0 if GameData.dark_lighting else 1),
 				func(idx): GameData.dark_lighting = (idx == 0); GameData.apply_live_video()))
 			v.add_child(_opt_toggle(GameData.L("opt_dynlights"), GameData.dynamic_lights,
-				func(): GameData.dynamic_lights = not GameData.dynamic_lights; GameData.apply_live_video()))
+				func(): GameData.set_dynamic_lights(not GameData.dynamic_lights); call_deferred("_show_settings")))
+			v.add_child(_opt_dropdown(GameData.L("opt_torch_shadows"),
+				[GameData.L("gfx_sh0"), GameData.L("gfx_sh1"), GameData.L("gfx_sh2")], GameData.torch_shadows,
+				func(idx): GameData.set_torch_shadows(idx); call_deferred("_show_settings")))
 			v.add_child(_opt_toggle(GameData.L("opt_hdchars"), GameData.hd_characters,
 				func(): GameData.hd_characters = not GameData.hd_characters))
-			# OG (2D d'origine) / NEXT (rendu 3D complet : campement, salles, boss, coop).
-			v.add_child(_opt_dropdown(GameData.L("opt_render_mode"),
-				[GameData.L("render_og"), GameData.L("render_next")], GameData.render_mode,
-				func(idx): GameData.render_mode = idx))
-			v.add_child(_opt_dropdown(GameData.L("opt_next_quality"),
-				[GameData.L("nq_low"), GameData.L("nq_mid"), GameData.L("nq_high")], GameData.next_quality,
-				func(idx): GameData.next_quality = idx))
 
 	# Accès au Laboratoire (options secrètes) — visible seulement une fois découvert.
 	if Secret.unlocked:
@@ -2127,6 +2312,50 @@ func _show_settings() -> void:
 	_as_back(panel.close)
 	_ui = layer
 	_focus_first(v)
+
+## Haut de l'onglet Vidéo : rendu OG / NEXT, un profil pour CHACUN, ce qu'il active vraiment et les
+## mesures en direct. Les réglages fins (torche, particules…) restent plus bas : y toucher affiche
+## « Personnalisé ».
+func _gfx_section(v: VBoxContainer) -> void:
+	var rec: Dictionary = GameData.Gfx.recommend(GameData.is_mobile())
+	# OG (2D d'origine) / NEXT (rendu 3D complet : campement, salles, boss, coop).
+	v.add_child(_opt_dropdown(GameData.L("opt_render_mode"),
+		[GameData.L("render_og"), GameData.L("render_next")], GameData.render_mode,
+		func(idx): GameData.render_mode = idx; call_deferred("_show_settings")))
+	if not rec.next_ok and GameData.render_mode == GameData.RenderMode.NEXT:
+		v.add_child(_gfx_note(GameData.L("gfx_next_hard"), Color(1.0, 0.7, 0.4)))
+	var names := [GameData.gfx_name(0), GameData.gfx_name(1), GameData.gfx_name(2), GameData.gfx_name(3)]
+	var cur: int = GameData.og_profile()
+	v.add_child(_opt_dropdown(GameData.L("opt_og_profile"), names + ([GameData.gfx_name(-1)] if cur < 0 else []), cur if cur >= 0 else 4,
+		func(idx):
+			if idx < 4:
+				GameData.apply_og_profile(idx)
+			call_deferred("_show_settings")))
+	v.add_child(_gfx_note(GameData.gfx_details(false), Color(0.75, 0.72, 0.68)))
+	v.add_child(_opt_dropdown(GameData.L("opt_next_quality"), names, GameData.next_quality,
+		func(idx): GameData.next_quality = idx; call_deferred("_show_settings")))
+	v.add_child(_gfx_note(GameData.gfx_details(true), Color(0.75, 0.72, 0.68)))
+	v.add_child(_menu_action(GameData.L("gfx_auto"), func():
+		GameData.apply_recommended_gfx()
+		GameData.save_settings()
+		call_deferred("_show_settings")))
+	v.add_child(_gfx_note(GameData.L("gfx_auto_done") % [GameData.gfx_name(rec.og), GameData.gfx_name(rec.next)], Color(0.75, 0.72, 0.68)))
+	var perf := _gfx_note(GameData.perf_line(), Color(0.6, 1.0, 0.6))
+	var tm := Timer.new()
+	tm.wait_time = 0.5
+	tm.autostart = true
+	tm.timeout.connect(func(): perf.text = GameData.perf_line())
+	perf.add_child(tm)
+	v.add_child(perf)
+
+func _gfx_note(text: String, col: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", GameData.fs(15))
+	l.add_theme_color_override("font_color", col)
+	return l
 
 ## Codex : fragments de lore découverts (narration environnementale par la progression).
 func _show_codex() -> void:
@@ -2331,7 +2560,6 @@ func _menu_action(label: String, cb: Callable) -> Control:
 const ACTION_LABEL := {
 	"move_up": "up", "move_down": "down", "move_left": "left", "move_right": "right",
 	"dash": "dash_lbl", "interact": "interact_lbl", "active_item": "item_lbl", "weapon_next": "weapon_next",
-	"aim_up": "aim_up", "aim_down": "aim_down", "aim_left": "aim_left", "aim_right": "aim_right",
 	"attack": "attack_lbl", "shoot": "shoot_lbl", "block": "block_lbl", "bomb": "bomb_lbl", "inventory": "inv_lbl",
 }
 var _rebinding := ""            # action en cours de remap CLAVIER
@@ -2571,21 +2799,28 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 		sl.text = line
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sl.add_theme_font_size_override("font_size", GameData.fs(24))
+		var wide: float = get_viewport().get_visible_rect().size.x - 160.0
+		if sl.get_theme_default_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, GameData.fs(24)).x > wide:
+			sl.custom_minimum_size.x = wide            # trop longue pour l'écran : elle passe à la ligne
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		vbox.add_child(sl)
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 16)
 	vbox.add_child(spacer)
 
-	var list: VBoxContainer = vbox
+	var list: Container = vbox
 	if _scroll:
 		var sc := ScrollContainer.new()
-		sc.custom_minimum_size = Vector2(390, maxf(_avail, float(_bh) * 2.0))
+		sc.custom_minimum_size = Vector2(800, clampf(ceilf(_n / 2.0) * (_bh + _bsep), float(_bh) * 2.0, maxf(_avail, float(_bh) * 2.0)))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		sc.follow_focus = true
 		vbox.add_child(sc)
-		list = VBoxContainer.new()
-		list.add_theme_constant_override("separation", _bsep)
+		# Téléphone : deux colonnes (l'écran est large et bas), tout se voit le plus souvent sans défiler.
+		list = GridContainer.new()
+		list.columns = 2
+		list.add_theme_constant_override("h_separation", _bsep)
+		list.add_theme_constant_override("v_separation", _bsep)
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc.add_child(list)
 	var first_btn: Button = null
@@ -2593,6 +2828,7 @@ func _make_screen(title: String, options: Array, is_title := false, bg := Color(
 		var btn := Button.new()
 		btn.text = opt.text
 		btn.custom_minimum_size = Vector2(360, _bh)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _scroll else Control.SIZE_SHRINK_CENTER if not stat_lines.is_empty() else Control.SIZE_FILL
 		btn.add_theme_font_size_override("font_size", GameData.fs(_bfont))
 		btn.pressed.connect(opt.cb)
 		_style_menu_button(btn)

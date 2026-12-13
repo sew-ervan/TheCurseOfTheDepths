@@ -74,6 +74,7 @@ func host_game() -> String:
 		return "Erreur hôte (%d)" % err
 	multiplayer.multiplayer_peer = peer
 	is_host = true
+	start_loop = int(GameData.load_coop_point().get("loop", 0))     # descente interrompue : proposée d'office
 	started = false
 	active = true
 	peers = {1: {"name": _local_name(), "class": GameData.selected_class, "ready": false,
@@ -165,6 +166,7 @@ func _broadcast_peers() -> void:
 	rpc("_sync_peers", peers)
 	rpc("_net_ff", friendly_fire)   # garde l'option tir ami synchro à chaque changement
 	rpc("_net_mode", coop_mode)     # + le mode coop choisi par l'hôte
+	rpc("_net_loop", start_loop)    # + le monde et la boucle de départ, identiques pour tout le groupe
 
 func set_friendly_fire(v: bool) -> void:
 	if not is_host:
@@ -181,6 +183,31 @@ func set_coop_mode(m: int) -> void:
 		return
 	coop_mode = clampi(m, 0, 1)
 	_broadcast_peers()   # rediffuse (peers + ff + mode) -> les clients rafraîchissent le lobby
+
+## Monde de départ du groupe (boucle × 7 + monde), choisi par l'HÔTE parmi ce que SON profil a débloqué.
+var start_loop := 0
+func set_start_loop(l: int) -> void:
+	if not is_host or started:
+		return
+	start_loop = l if l == int(GameData.load_coop_point().get("loop", -1)) \
+		else clampi(l / GameData.WORLD_COUNT, 0, GameData.coop_unlocked_tier()) * GameData.WORLD_COUNT
+	_broadcast_peers()
+
+@rpc("authority", "reliable", "call_local")
+func _net_loop(l: int) -> void:
+	start_loop = clampi(l, 0, GameData.WORLD_COUNT * 50)
+
+## Fin d'un monde coop : le salon reste ouvert, chacun se remet « prêt » pour la suite.
+func back_to_lobby() -> bool:
+	if not active or multiplayer.multiplayer_peer == null \
+			or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return false
+	started = false
+	if is_host:
+		for id in peers:
+			peers[id]["ready"] = false
+		_broadcast_peers()
+	return true
 
 @rpc("authority", "reliable", "call_local")
 func _net_mode(m: int) -> void:
@@ -247,7 +274,7 @@ func start_game() -> void:
 	if started:          # anti double-lancement : une session déjà démarrée ne se relance pas
 		return
 	session_seed = randi()
-	rpc("_do_start", session_seed, GameData.loop_count, int(GameData.difficulty))
+	rpc("_do_start", session_seed, start_loop, int(GameData.difficulty))
 
 ## Le monde (loop_count) est imposé par l'HÔTE : avant, chaque poste générait le donjon depuis SA
 ## propre progression en mémoire -> même graine mais monde/échelle différents = désynchronisation.
@@ -264,6 +291,9 @@ func _do_start(seed: int, loop: int = 0, diff: int = -1) -> void:
 	GameData.run_omen = {}
 	GameData.loop_count = clampi(loop, 0, GameData.WORLD_COUNT * 50)   # borné (donnée réseau)
 	GameData.nightmare_mode = false
+	# Équipement gardé d'un monde coop à l'autre : seulement si CE poste a bien fini le monde précédent.
+	var pt := GameData.load_coop_point()
+	GameData.coop_loadout = GameData.loadout_from_run(pt) if int(pt.get("loop", -1)) == GameData.loop_count else {}
 	started = true
 	game_started.emit()
 

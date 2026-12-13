@@ -866,7 +866,7 @@ func _explode(pos: Vector2, radius: float) -> void:
 			_chests.append({"pos": sw.center, "node": node, "opened": false})
 	# Risque : la bombe blesse aussi le poseur s'il reste trop près.
 	if player.global_position.distance_to(pos) < radius * 0.5 and not player.is_invincible():
-		player.take_damage(20, (player.global_position - pos).normalized() * 300.0)
+		player.take_damage(20, (player.global_position - pos).normalized() * 300.0, player.HIT_ZONE, player.global_position.distance_to(pos))
 
 func _check_spikes(delta: float) -> void:
 	if _spike_cd > 0.0:

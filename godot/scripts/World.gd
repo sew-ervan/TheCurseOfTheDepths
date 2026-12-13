@@ -20,6 +20,7 @@ var _toast_label: Label
 var _hud_layer: CanvasLayer
 var _hud: Control                     # (PB8) HUD dessiné commun (scripts/ui/GameHud.gd)
 const GAME_HUD := preload("res://scripts/ui/GameHud.gd")
+const MINI_MAP := preload("res://scripts/ui/MiniMap.gd")
 var _minimap: Control
 var _obj_label: Label
 var _item_label: Label
@@ -38,6 +39,7 @@ var _map_layer: CanvasLayer
 func _ready() -> void:
 	add_to_group("world")          # pour le hot-swap des réglages vidéo
 	_world_start_ms = Time.get_ticks_msec()                   # chrono du monde (succès Sprinteur)
+	GameData.release_world_art(6 if GameData.nightmare_mode else GameData.current_world())
 	GameData.register_class_played(GameData.selected_class)   # succès classes
 	GameData.register_world_reached(GameData.current_world()) # succès progression/exploration
 	if GameData.is_curse_cycle():
@@ -48,6 +50,7 @@ func _ready() -> void:
 	else:
 		_gen.legacy_boss = not GameData.pending_run.is_empty() and int(GameData.pending_run.get("gen", 1)) < 2
 		_world = _gen.generate_world(GameData.current_world(), GameData.difficulty, GameData.run_seed)
+	_fresh = GameData.carried_loadout.is_empty() and GameData.pending_run.is_empty()
 	_player = PLAYER_SCENE.instantiate()
 	add_child(_player)
 	_player.health_changed.connect(_on_health_changed)
@@ -79,6 +82,11 @@ func _ready() -> void:
 		_toast("✦ " + GameData.omen_text())
 		if GameData.omen_start_relic() and _player != null:
 			_player.grant_relic(GameData.random_relic(_player.relics, _player.capped_relics()))
+	if GameData.start_relics() > 0 and _fresh and not GameData.nightmare_mode:
+		_toast(GameData.L("loop_bonus_toast") % [GameData.tier_name(GameData.ngplus_tier()), GameData.start_relics()])
+	_entering = true
+	_save_run()                  # présage et reliques de départ compris
+	_entering = false
 	_on_health_changed(_player.health, _player.max_health)
 	if GameData.nightmare_mode:
 		_enter_nightmare()
@@ -89,6 +97,8 @@ func _ready() -> void:
 ## Vrai seulement quand _ready est allé AU BOUT et que le monde est jouable (contrôlé par Main : un
 ## chargement interrompu par une erreur ne laisse plus le joueur dans une carte vide).
 var ready_ok := false
+var _fresh := false              # premier monde d'une descente (ni reprise, ni équipement conservé)
+var _entering := false           # la salle vient d'être chargée : photographie complète
 var _watch_t := 1.0
 ## Garde-fou PERMANENT : si la salle disparaît en cours de partie (changement de salle raté, nœud
 ## libéré), on la recharge aussitôt au lieu de laisser le joueur dans le vide.
@@ -254,10 +264,30 @@ func _apply_run(d: Dictionary) -> void:
 	if w != 0:
 		_player.set_weapon_type(w)
 	_player.set_active_item(d.get("player_item", 0))
-	_load_room(Vector2i(d.get("grid_x", 0), d.get("grid_y", 0)), GameData.ROOM_SIZE * 0.5)
+	_player._revive_ready = _player._revive_ready and str(d.get("player_revive", true)) == "true"   # déjà consommée ?
+	if d.has("player_bombs"):
+		_player.bombs = clampi(int(d["player_bombs"]), 0, 99)
+	if d.has("player_armor"):
+		_player.armor = clampi(int(d["player_armor"]), 0, _player.max_armor)
+	var g := Vector2i(d.get("grid_x", 0), d.get("grid_y", 0))
+	var at: Vector2 = GameData.ROOM_SIZE * 0.5
+	# Position exacte seulement dans une salle DÉJÀ nettoyée (ailleurs les ennemis reviennent à l'entrée).
+	if "%d,%d" % [g.x, g.y] in cleared and d.get("player_pos", null) is Vector2 and (d["player_pos"] as Vector2).is_finite():
+		at = (d["player_pos"] as Vector2).clamp(Vector2(90, 90), GameData.ROOM_SIZE - Vector2(90, 90))
+	_player.health = clampi(int(d.get("player_hp", _player.max_health)), 1, _player.max_health)
+	_load_room(g, at)
 
+## Photographie de la partie. Salle NON nettoyée : on garde l'état pris à son ENTRÉE (elle sera rejouée
+## en entier), avec les PV actuels ; sinon quitter en plein combat rapporterait deux fois le butin.
+var _entry_save: Dictionary = {}
 func _save_run() -> void:
-	if _player == null or not is_instance_valid(_player):
+	if _player == null or not is_instance_valid(_player) or _player.is_dead or _player.health <= 0:
+		return
+	if not _entering and _entry_save.get("at", null) == _grid and not bool(_find_room(_grid).get("cleared", false)):
+		var e := _entry_save.duplicate()
+		e.erase("at")
+		e["player_hp"] = mini(int(e["player_hp"]), _player.health)
+		GameData.save_run(e)
 		return
 	var cleared: Array = []
 	var visited: Array = []
@@ -265,7 +295,9 @@ func _save_run() -> void:
 		var key := "%d,%d" % [r.gx, r.gy]
 		if r.get("cleared", false): cleared.append(key)
 		if r.get("visited", false): visited.append(key)
-	GameData.save_run({
+	var snap := {
+		"stage": "reflet" if GameData.nightmare_mode else "world",
+		"player_armor": _player.armor, "player_pos": _player.position, "player_revive": _player._revive_ready,
 		"loop": GameData.loop_count, "difficulty": int(GameData.difficulty),
 		"class": int(GameData.selected_class), "seed": GameData.run_seed,
 		"gen": 1 if _gen.legacy_boss else 2,      # version de la génération (reprise : même carte)
@@ -277,7 +309,11 @@ func _save_run() -> void:
 		# Stuff de run (avant : perdu à la reprise — reliques et bombes non sauvegardées).
 		"player_relics": _player.relics.duplicate(), "player_bombs": _player.bombs,
 		"curse_taint": GameData.curse_taint,   # #11 : corruption du monde en cours (sinon remise à 0 à la reprise)
-	})
+	}
+	snap.merge(GameData.run_extras())
+	_entry_save = snap.duplicate()
+	_entry_save["at"] = _grid
+	GameData.save_run(snap)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -381,12 +417,8 @@ func _build_hud() -> void:
 	_lowhp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lowhp.modulate = Color(1, 1, 1, 0.0)
 	layer.add_child(_lowhp)
-	# Minimap (haut-droite) : reconstruite à chaque changement de salle.
-	_minimap = Control.new()
-	_minimap.anchor_left = 1.0; _minimap.anchor_right = 1.0
-	_minimap.offset_left = -230; _minimap.offset_top = 20
-	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap.visible = GameData.show_minimap     # option Interface : affichage de la mini-carte
+	# Mini-carte : commune au solo et au coop (ui/MiniMap.gd), rafraîchie à chaque changement de salle.
+	_minimap = MINI_MAP.new()
 	layer.add_child(_minimap)
 	# Fondu de transition (par-dessus tout), joué à chaque changement de salle.
 	_fade = ColorRect.new()
@@ -403,22 +435,8 @@ func _build_hud() -> void:
 	fade_layer.add_child(_fade)
 
 func _refresh_minimap() -> void:
-	if _minimap == null:
-		return
-	for c in _minimap.get_children():
-		c.queue_free()
-	if _world.is_empty():
-		return
-	var minx := 999; var miny := 999
-	for r in _world:
-		minx = mini(minx, r.gx); miny = mini(miny, r.gy)
-	var cell := 14.0; var gap := 3.0
-	for r in _world:
-		var rc := ColorRect.new()
-		rc.size = Vector2(cell, cell)
-		rc.position = Vector2((r.gx - minx) * (cell + gap), (r.gy - miny) * (cell + gap))
-		rc.color = _map_color(r)
-		_minimap.add_child(rc)
+	if _minimap:
+		_minimap.refresh(_world, _grid, _map_color)
 
 ## Couleur d'une salle sur la carte/minimap (actuelle / type visité / brouillard).
 func _map_color(r: Dictionary) -> Color:
@@ -444,73 +462,9 @@ func _toggle_map() -> void:
 	if _world.is_empty():
 		return
 	get_tree().paused = true
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	var back := ColorRect.new()
-	back.color = Color(0.04, 0.04, 0.08, 0.94)
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(back)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(center)
-	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.09, 0.14, 0.98)
-	sb.border_color = Color(0.82, 0.66, 0.32)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(GameData.fs(22))
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", GameData.fs(12))
-	panel.add_child(v)
-	var title := Label.new()
-	title.text = GameData.L("map_title")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", GameData.fs(34))
-	title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.55))
-	v.add_child(title)
-	# Grille de salles (brouillard : seules les visitées sont colorées).
-	var minx := 999; var miny := 999; var maxx := -999; var maxy := -999
-	for r in _world:
-		minx = mini(minx, r.gx); miny = mini(miny, r.gy)
-		maxx = maxi(maxx, r.gx); maxy = maxi(maxy, r.gy)
-	var cell := GameData.fs(40); var gap := GameData.fs(8)
-	var grid := Control.new()
-	grid.custom_minimum_size = Vector2((maxx - minx + 1) * (cell + gap), (maxy - miny + 1) * (cell + gap))
-	for r in _world:
-		var rc := ColorRect.new()
-		rc.size = Vector2(cell, cell)
-		rc.position = Vector2((r.gx - minx) * (cell + gap), (r.gy - miny) * (cell + gap))
-		rc.color = _map_color(r)
-		grid.add_child(rc)
-	var holder := CenterContainer.new()
-	holder.custom_minimum_size = Vector2(GameData.fs(560), grid.custom_minimum_size.y)
-	holder.add_child(grid)
-	v.add_child(holder)
-	var legend := Label.new()
-	legend.text = GameData.L("map_legend")
-	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	legend.add_theme_font_size_override("font_size", GameData.fs(15))
-	legend.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
-	v.add_child(legend)
-	var close := Button.new()
-	close.text = GameData.L("close")
-	close.custom_minimum_size = Vector2(GameData.fs(300), GameData.fs(46))
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close.pressed.connect(_toggle_map)
-	var sc := Shortcut.new()
-	var e1 := InputEventAction.new(); e1.action = "map"
-	var e2 := InputEventAction.new(); e2.action = "pause"
-	sc.events = [e1, e2]
-	close.shortcut = sc
-	close.shortcut_in_tooltip = false
-	v.add_child(close)
-	add_child(layer)
-	_map_layer = layer
-	close.grab_focus()
+	_map_layer = MINI_MAP.open_detail(_world, _grid, _map_color, _toggle_map)
+	add_child(_map_layer)
+	_map_layer.get_meta("close_button").grab_focus()
 
 func _find_room(grid: Vector2i) -> Dictionary:
 	for r in _world:
@@ -558,7 +512,9 @@ func _load_room(grid: Vector2i, spawn: Vector2) -> void:
 	# le défie (E), pas automatiquement. (cf. dispatch d'interaction "boss_start").
 	_update_objective()
 	_fade_in()
+	_entering = true
 	_save_run()   # auto-sauvegarde à chaque salle (reprise possible)
+	_entering = false
 
 ## GARDE-FOU de démarrage : jamais de partie dans un monde vide. Vérifie que la carte est générée,
 ## qu'une salle est instanciée et que le joueur y est placé. Échec -> diagnostic + nouvelle
@@ -688,15 +644,7 @@ func dev_current_room_type() -> int:
 func capture_loadout() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
-	GameData.carried_loadout = {
-		"relics": _player.relics.duplicate(),
-		"weapon": _player.weapon_type,
-		"weapons": _player.weapons.duplicate(),
-		"shields": _player.shields.duplicate(), "shield": _player.shield_id,
-		"item": _player.active_item,
-		"bombs": _player.bombs,
-		"gold": _player.gold,
-	}
+	GameData.carried_loadout = _player.loadout()
 
 ## Ambiance sombre (la torche est portée par le joueur lui-même, cf. Player).
 ## Réglage « Éclairage » : Sombre (assombri, torche) vs Complet (aucun assombrissement).
@@ -761,19 +709,16 @@ func _apply_room_ambient(data: Dictionary) -> void:
 var _fog: CanvasLayer
 func _set_fog(on: bool) -> void:
 	if on and _fog == null:
-		_fog = CanvasLayer.new()
-		_fog.layer = 8
-		_fog.set_meta("fullscreen_fx", true)
-		var rect := ColorRect.new()
-		rect.color = Color(0.72, 0.75, 0.82, 0.0)
-		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_fog.add_child(rect)
+		# Nappes de brume mouvantes, SOUS l'interface (couche 2) : l'ancien voile gris uni passait
+		# par-dessus le HUD et blanchissait tout l'écran. En NEXT, NextStage épaissit la brume 3D.
+		_fog = GameData.build_fog_layer(6 if GameData.nightmare_mode else GameData.current_world())
 		add_child(_fog)
-		# Estompe doucement le voile pour l'installer, puis léger va-et-vient d'ambiance.
-		var tw := rect.create_tween().set_loops()
-		tw.tween_property(rect, "color:a", 0.22, 2.2)
-		tw.tween_property(rect, "color:a", 0.15, 2.2)
+		var mat: ShaderMaterial = (_fog.get_child(0) as ColorRect).material
+		# Fondu en valeurs linéaires quand l'écran est HDR : la même opacité y paraît bien plus forte.
+		var thick := 0.3 if GameData.world_fx() else 0.7
+		mat.set_shader_parameter("density", 0.0)
+		var tw := _fog.create_tween()
+		tw.tween_method(func(v: float): mat.set_shader_parameter("density", v), 0.0, thick, 2.2)
 	elif not on and _fog != null:
 		_fog.queue_free()
 		_fog = null
@@ -1309,7 +1254,6 @@ func _open_shop() -> void:
 			it.cost = int(it.cost * 1.25)
 	var panel := GameData.build_menu_panel(self, "", items.size(), 560.0)
 	var layer: CanvasLayer = panel.layer
-	var vbox: VBoxContainer = panel.body
 	var title: Label = panel.title
 	title.text = "%s  —  %s : %d" % [GameData.L("merchant"), GameData.L("gold"), _player.gold]
 	var first_btn: Button = null
@@ -1319,9 +1263,12 @@ func _open_shop() -> void:
 		if int(it.get("wpn", 0)) in _player.weapons:
 			b.text = "%s  (%s)" % [it.label, GameData.L("weapon_owned")]
 		b.tooltip_text = it.get("tip", "")
+		if GameData.touch_controls_enabled() and b.tooltip_text not in ["", it.label]:
+			b.text += "\n" + b.tooltip_text            # au doigt, pas d'infobulle : la description se lit ici
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(0, GameData.fs(48))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", GameData.fs(20))
+		b.add_theme_font_size_override("font_size", GameData.fs(16 if GameData.touch_controls_enabled() else 20))
 		b.focus_mode = Control.FOCUS_ALL
 		b.focus_entered.connect(func(): b.modulate = Color(1.2, 1.2, 1.05); GameData.play_ui())
 		b.focus_exited.connect(func(): b.modulate = Color.WHITE)
@@ -1342,7 +1289,7 @@ func _open_shop() -> void:
 				_toast(GameData.L("bought") + it.label)
 			else:
 				_toast(GameData.L("not_enough")))
-		vbox.add_child(b)
+		panel.grid.add_child(b)
 		if first_btn == null:
 			first_btn = b
 	# (PB5-A) Échap / Start / B ferment la BOUTIQUE (et seulement elle). Sans ce raccourci, la
@@ -1373,4 +1320,4 @@ func _fx_hazard() -> void:
 	get_tree().create_timer(1.1).timeout.connect(func() -> void:
 		if _player != null and is_instance_valid(_player) and not _player.is_invincible() \
 				and GameData.rfx.active() and _player.global_position.distance_to(pos) <= 105.0:
-			_player.take_damage(dmg, Vector2.ZERO))
+			_player.take_damage(dmg, Vector2.ZERO, _player.HIT_ZONE))

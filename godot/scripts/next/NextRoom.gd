@@ -163,19 +163,19 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 		add_child(gate)
 		_gates.append(gate)
 	# Pics fixes : plaque rouille + cônes (dégâts au contact, toujours actifs).
-	var plate := _mat(Color(0.32, 0.18, 0.18), 0.9)
-	var steel := _mat(Color(0.7, 0.7, 0.74), 0.35, 0.8)
+	var plate := _mat(Color(0.15, 0.085, 0.08), 0.9, 0.0, "stone")
+	var steel := _mat(Color(0.78, 0.78, 0.82), 0.35, 0.8, "metal")
 	for r in lay.spikes:
 		var g = _r3(r)
-		_box_at(self, Vector3(g[1].x, 0.05, g[1].z), plate, g[0] + Vector3(0, 0.025, 0))
+		_box_at(self, Vector3(g[1].x, 0.04, g[1].z), plate, g[0] + Vector3(0, 0.02, 0))
+		_trap_frame(g)
 		_spike_grid(self, g, steel, 0.0)
-	# Flaques de poison : disque vert translucide luisant + bulles.
+	# Flaques de poison : surface trouble et vivante (next_danger, mode 1) + bulles en volume.
 	for p in lay.poison:
-		var pm := _glow(Color(0.2, 0.6, 0.2), 0.35)
-		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		pm.albedo_color.a = 0.55
 		var r: float = float(p.radius) / Bridge.PX_PER_M
-		var d := _mesh_at(self, _cyl(r, r, 0.03, 28), pm, Bridge.to_3d(p.center, 0.02))
+		var d := preload("res://scripts/next/NextFx.gd").ground_mark(1, Color(0.32, 0.85, 0.25), r)
+		d.position = Bridge.to_3d(p.center, 0.025)
+		add_child(d)
 		d.set_meta("poison", true)
 		for i in 4:
 			var b := _mesh_at(self, _sphere(0.08), _glow(Color(0.5, 1.0, 0.45), 1.5),
@@ -189,7 +189,8 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 	# Pics rétractables : sortent quand dangereux (rouge), rentrent sinon.
 	for r in lay.mspikes:
 		var g = _r3(r)
-		var pl := _box_at(self, Vector3(g[1].x, 0.05, g[1].z), _mat(Color(0.3, 0.28, 0.25)), g[0] + Vector3(0, 0.025, 0))
+		var pl := _box_at(self, Vector3(g[1].x, 0.05, g[1].z), _mat(Color(0.3, 0.28, 0.25), 0.9, 0.0, "stone"), g[0] + Vector3(0, 0.025, 0))
+		_trap_frame(g)
 		var sp := Node3D.new()
 		add_child(sp)
 		_spike_grid(sp, g, steel, 0.0)
@@ -197,7 +198,7 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 	# Sol qui s'effondre : dalles sombres (fissure -> clignote -> trou).
 	for r in lay.collapse:
 		var g = _r3(r)
-		_collapse.append(_box_at(self, Vector3(g[1].x * 0.96, 0.06, g[1].z * 0.96), _mat(Color(0.22, 0.2, 0.17), 0.95), g[0] + Vector3(0, 0.03, 0)))
+		_collapse.append(_box_at(self, Vector3(g[1].x * 0.96, 0.06, g[1].z * 0.96), _mat(Color(0.22, 0.2, 0.17), 0.95, 0.0, "stone"), g[0] + Vector3(0, 0.03, 0)))
 	if lay.has("camp"):
 		_build_camp(Bridge.to_3d(lay.camp))
 	if lay.has("merchant"):
@@ -376,15 +377,25 @@ func _threshold_mat() -> StandardMaterial3D:
 	m.albedo_color = Color(0.35, 1.0, 0.45, 0.45)
 	return m
 
+## Cadre de fer d'un piège à pointes : la trappe se lit comme un mécanisme scellé dans le dallage.
+func _trap_frame(g: Array) -> void:
+	var iron := _mat(Color(0.34, 0.31, 0.3), 0.5, 0.7, "metal")
+	for k in [-1.0, 1.0]:
+		_box_at(self, Vector3(g[1].x, 0.09, 0.07), iron, g[0] + Vector3(0, 0.045, (g[1].z * 0.5 - 0.035) * k))
+		_box_at(self, Vector3(0.07, 0.09, g[1].z), iron, g[0] + Vector3((g[1].x * 0.5 - 0.035) * k, 0.045, 0))
+
 func _spike_grid(parent: Node3D, g: Array, mat: Material, y: float) -> void:
 	var nx := maxi(2, int(g[1].x / 0.28))
 	var nz := maxi(2, int(g[1].z / 0.28))
-	var cone := _cyl(0.0, 0.07, 0.28, 6)
+	var cone := _cyl(0.0, 0.06, 0.4, 6)
+	var ring := _cyl(0.07, 0.085, 0.07, 8)
+	var rust := _mat(Color(0.42, 0.16, 0.1), 0.8, 0.4, "metal")
 	for ix in nx:
 		for iz in nz:
-			var p: Vector3 = g[0] + Vector3((float(ix) + 0.5) / nx * g[1].x - g[1].x * 0.5, y + 0.14,
+			var p: Vector3 = g[0] + Vector3((float(ix) + 0.5) / nx * g[1].x - g[1].x * 0.5, y + 0.2,
 				(float(iz) + 0.5) / nz * g[1].z - g[1].z * 0.5)
-			_mesh_at(parent, cone, mat, p)
+			_mesh_at(parent, cone, mat, p, Vector3(0.12 * sin(ix * 2.3 + iz), 0, 0.12 * cos(ix + iz * 1.7)))
+			_mesh_at(parent, ring, rust, p + Vector3(0, -0.14, 0))
 
 # ------------------------------------------------------------------ synchronisation dynamique
 func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
@@ -411,7 +422,7 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 		_secrets[i].visible = not pr.secrets[i].broken
 	for ms in _mspikes:
 		var on: bool = pr.mspikes_on
-		ms.spikes.position.y = lerpf(ms.spikes.position.y, 0.0 if on else -0.3, clampf(delta * 14.0, 0.0, 1.0))
+		ms.spikes.position.y = lerpf(ms.spikes.position.y, 0.0 if on else -0.42, clampf(delta * 14.0, 0.0, 1.0))
 		(ms.plate.material_override as StandardMaterial3D).albedo_color = Color(0.75, 0.2, 0.2) if on else Color(0.3, 0.28, 0.25)
 	for i in mini(_collapse.size(), pr.collapse.size()):
 		var mi: MeshInstance3D = _collapse[i]
@@ -514,13 +525,32 @@ func _make_secret(r: Rect2) -> Node3D:
 	var n := Node3D.new()
 	var g = _r3(r)
 	var stone := Biome.stone(_w, 0.85).duplicate() as StandardMaterial3D
-	_box_at(n, Vector3(g[1].x, 1.7, g[1].z), stone, Vector3(0, 0.85, 0))
-	var crack := _mat(Color(0.1, 0.08, 0.07))
-	for i in 3:   # fissures visibles (indice : cassable à la bombe)
-		_box_at(n, Vector3(0.05, 0.6, g[1].z + 0.1), crack, Vector3(-0.4 + 0.4 * i, 0.9, 0), Vector3(0, 0, -0.5 + 0.5 * i))
-		_box_at(n, Vector3(g[1].x + 0.1, 0.5, 0.05), crack, Vector3(0, 0.7 + 0.25 * i, -0.3 + 0.3 * i), Vector3(0.4 * i - 0.4, 0, 0))
+	# Éboulis : deux assises qui ne tombent pas d'aplomb, blocs tombés au pied. L'emprise reste celle du mur.
+	var sx: float = g[1].x
+	var sz: float = g[1].z
+	_box_at(n, Vector3(sx, 0.95, sz), stone, Vector3(0, 0.47, 0))
+	_box_at(n, Vector3(sx * 0.82, 0.62, sz * 0.8), stone, Vector3(-sx * 0.03, 1.2, 0), Vector3(0, 0.22, 0.05))
+	_box_at(n, Vector3(sx * 0.42, 0.34, sz * 0.4), stone, Vector3(sx * 0.14, 1.62, sz * 0.05), Vector3(0.1, 0.7, -0.08))
+	for k in [-1.0, 1.0]:
+		_box_at(n, Vector3(0.34, 0.26, 0.3), stone, Vector3(sx * 0.5 * k, 0.13, sz * 0.38 * k), Vector3(0.1, 0.6 * k, 0.1))
+	# Fissure en éclair, braise au fond (indice : cassable à la bombe).
+	var crack := _mat(Color(0.07, 0.05, 0.05), 0.95, 0.0, "")
+	var ember := _glow(Color(1.0, 0.55, 0.2), 1.3)
+	for face in 2:
+		var pv := Node3D.new()
+		pv.rotation.y = face * PI * 0.5
+		n.add_child(pv)
+		var z := (sz if face == 0 else sx) * 0.5
+		var pts := [Vector2(-0.06, 0.06), Vector2(0.12, 0.3), Vector2(-0.1, 0.5), Vector2(0.06, 0.72), Vector2(-0.04, 0.92), Vector2(0.3, 0.46), Vector2(-0.3, 0.68)]
+		for s in [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [2, 6]]:
+			var p0: Vector2 = pts[s[0]]
+			var p1: Vector2 = pts[s[1]]
+			var c := (p0 + p1) * 0.5
+			var rot := Vector3(0, 0, -(p1 - p0).angle_to(Vector2.UP) + PI)
+			_box_at(pv, Vector3(0.065, p0.distance_to(p1) + 0.04, 0.05), crack, Vector3(c.x, c.y, z + 0.01), rot)
+			_box_at(pv, Vector3(0.018, p0.distance_to(p1), 0.06), ember, Vector3(c.x, c.y, z + 0.012), rot)
 	n.position = g[0]
-	_pillars.append({"node": n, "mats": [stone, crack], "half": g[1] * 0.5})   # fondu comme un pilier
+	_pillars.append({"node": n, "mats": [stone, crack, ember], "half": g[1] * 0.5})   # fondu comme un pilier
 	add_child(n)
 	return n
 

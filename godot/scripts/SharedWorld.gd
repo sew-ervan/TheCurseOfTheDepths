@@ -60,7 +60,9 @@ var _lowhp: TextureRect
 var _lowhp_t := 0.0
 var _hurt_flash_t := 0.0
 var _last_local_hp := -1
+const MINI_MAP := preload("res://scripts/ui/MiniMap.gd")
 var _minimap: Control
+var _map_layer: CanvasLayer = null
 var _inventory_layer: CanvasLayer
 var _post_layer: CanvasLayer          # couche de post-traitement (shaders)
 var _fog_layer: CanvasLayer           # couche de brume volumétrique (shaders)
@@ -74,13 +76,14 @@ func _ready() -> void:
 	if not GameData.combo_milestone.is_connected(_on_combo_milestone):
 		GameData.combo_milestone.connect(_on_combo_milestone)
 	_world_idx = GameData.current_world()
+	GameData.release_world_art(_world_idx)
 	_n = maxi(1, NetManager.peers.size())
 	_seed = NetManager.session_seed if NetManager.session_seed != 0 else (_world_idx + 1) * 7919
 	# Génération IDENTIQUE sur tous les postes (même graine) → même donjon explorable.
 	_world = _gen.generate_world(_world_idx, GameData.difficulty, _seed)
 	_build_room_shell()
 	_build_hud()
-	if GameData.shaders_enabled:
+	if GameData.world_fx():
 		_post_layer = GameData.build_post_layer(_world_idx)
 		add_child(_post_layer)
 		_fog_layer = GameData.build_fog_layer(_world_idx)
@@ -255,11 +258,8 @@ func _build_hud() -> void:
 	_toast_label.add_theme_color_override("font_color", Color(0.8, 1, 0.8))
 	_toast_label.visible = false
 	layer.add_child(_toast_label)
-	# Minimap SPATIALE (haut-droite) : la vraie grille du donjon, brouillard sur l'inexploré.
-	_minimap = Control.new()
-	_minimap.anchor_left = 1.0; _minimap.anchor_right = 1.0
-	_minimap.offset_left = -230; _minimap.offset_top = 20
-	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Mini-carte : la vraie grille du donjon, brouillard sur l'inexploré (ui/MiniMap.gd).
+	_minimap = MINI_MAP.new()
 	layer.add_child(_minimap)
 	_refresh_minimap()
 	# Vignette rouge « PV bas » (pulsante) + flash de dégât, par-dessus le HUD.
@@ -376,22 +376,20 @@ func _map_color(r: Dictionary) -> Color:
 	return Color(0.18, 0.18, 0.22)
 
 func _refresh_minimap() -> void:
-	if _minimap == null:
+	if _minimap:
+		_minimap.refresh(_world, _grid, _map_color)
+
+## Carte détaillée en coop : même écran qu'en solo, sans figer la partie (session réseau).
+func _toggle_map() -> void:
+	if _map_layer and is_instance_valid(_map_layer):
+		_map_layer.queue_free()
+		_map_layer = null
 		return
-	for c in _minimap.get_children():
-		c.queue_free()
 	if _world.is_empty():
 		return
-	var minx := 999; var miny := 999
-	for r in _world:
-		minx = mini(minx, r.gx); miny = mini(miny, r.gy)
-	var cell := 14.0; var gap := 3.0
-	for r in _world:
-		var rc := ColorRect.new()
-		rc.size = Vector2(cell, cell)
-		rc.position = Vector2((r.gx - minx) * (cell + gap), (r.gy - miny) * (cell + gap))
-		rc.color = _map_color(r)
-		_minimap.add_child(rc)
+	_map_layer = MINI_MAP.open_detail(_world, _grid, _map_color, _toggle_map)
+	add_child(_map_layer)
+	_map_layer.get_meta("close_button").grab_focus()
 
 func _update_combo_label() -> void:
 	if _combo_label == null:
@@ -471,6 +469,9 @@ func _toast(msg: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("inventory"):
 		_toggle_inventory()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("map"):
+		_toggle_map()
 		get_viewport().set_input_as_handled()
 
 func _toggle_inventory() -> void:
@@ -852,7 +853,7 @@ func boss_hazard(pos: Vector2, radius: float, delay: float, dmg: int, col: Color
 			if p.has_method("is_invincible") and p.is_invincible():
 				continue
 			if p.global_position.distance_to(pos) <= radius:
-				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0]))
+				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0, p.HIT_ZONE, p.global_position.distance_to(pos)]))
 
 @rpc("authority", "reliable", "call_local")
 func net_boss_hazard(pos: Vector2, radius: float, delay: float, col: Color) -> void:
@@ -867,7 +868,7 @@ func explosion_hit(pos: Vector2, radius: float, dmg: int) -> void:
 		if p.is_downed:
 			continue
 		if p.global_position.distance_to(pos) < radius:
-			_to_owner(p, "net_hit", [dmg, (p.global_position - pos).normalized() * 300.0])
+			_to_owner(p, "net_hit", [dmg, (p.global_position - pos).normalized() * 300.0, p.HIT_ZONE, p.global_position.distance_to(pos)])
 	net_explosion_fx.rpc(pos, radius)
 
 @rpc("authority", "reliable", "call_local")
@@ -1046,8 +1047,26 @@ func _finish_session() -> void:
 	if _ending:
 		return
 	_ending = true
+	_bank_session()
 	await get_tree().create_timer(5.0).timeout
 	session_ended.emit()
+
+## Bilan sur CHAQUE poste : victoire = monde suivant et équipement conservés ; défaite = descente finie.
+func _bank_session() -> void:
+	GameData.coop_loadout = {}
+	if not _won:
+		GameData.clear_coop_point()
+		return
+	var next: int = GameData.loop_count + 1
+	GameData.coop_max_loop = maxi(GameData.coop_max_loop, next)
+	GameData.save_meta()
+	var d := {"stage": "camp", "seed": 0, "loop": next, "difficulty": int(GameData.difficulty), "mode": NetManager.coop_mode}
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.is_multiplayer_authority():
+			var l: Dictionary = p.loadout()
+			for k in l:
+				d["player_" + k] = l[k]
+	GameData.save_coop_point(GameData.RUN_SAVE.sanitize(d))
 
 # ------------------------------------------------------------------ utilitaires réseau
 func _to_owner(node: Node, method: String, arg_array: Array) -> void:

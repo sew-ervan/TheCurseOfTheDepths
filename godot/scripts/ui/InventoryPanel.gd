@@ -150,6 +150,7 @@ func _build() -> void:
 	var hint := _label(_t("Flèches / stick : choisir   ·   Entrée / A : équiper   ·   LB / RB ou Page : catégorie", "Arrows / stick: select   ·   Enter / A: equip   ·   LB / RB or Page: category"), 14, Color(0.6, 0.6, 0.7))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.clip_text = true
+	hint.visible = not GameData.touch_controls_enabled()
 	v.add_child(hint)
 	resized.connect(_layout)
 	show_tab("all")

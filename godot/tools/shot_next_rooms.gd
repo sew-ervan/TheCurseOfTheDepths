@@ -51,3 +51,8 @@ func _initialize() -> void:
 	im.resize(960, 540, Image.INTERPOLATE_LANCZOS)
 	im.save_png("%s/nx_%s_%s.png" % [a[0], mode, a[1]])
 	quit()
+
+func _to_srgb(im: Image) -> void:
+	for y in im.get_height():
+		for x in im.get_width():
+			im.set_pixel(x, y, im.get_pixel(x, y).linear_to_srgb())

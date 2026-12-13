@@ -25,6 +25,16 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 | Publication itch.io | ⛔ | — | identifiants butler (user) | — |
 | Mise en vente | ⛔ | — | confirmation des licences tierces (user) | — |
 
+## 🎨 Chantier du 2026-12-13 : combat, graphismes, NG+, mobile, refonte de NEXT
+Détail, mesures, fiches et défauts restants : [`../CHANTIER.md`](../CHANTIER.md).
+- 🟡 Attaque et tir vers la souris, OG et NEXT ; bouclier qui protège vraiment.
+- 🟡 Profils graphiques Faible, Moyen, Élevé, Ultra, mesurés dans les deux rendus.
+- 🟡 Choix de la boucle NG+ après la mort ; reprise de partie solo.
+- 🟡 Mobile : Retour, écrans adaptés, éditeur de commandes, mini-carte. Jamais essayé sur un téléphone.
+- 🟡 Mémoire vidéo de NEXT sur PC : 402 → 267 Mo après sept mondes.
+- 🔨 Transformation artistique de NEXT : héros, ennemis, boss, obstacles et pièges refaits en réalisation, designs
+  d'origine conservés. Restent tirs, mondes 4 et 7, animations, interface et appels de dessin. **Non terminé.**
+
 ## 🛡️ Intervention majeure (2026-12-10/11) : équilibrage, mondes, NEXT 3D, effets de salle
 ✅ codé et vérifié automatiquement · 🟡 **reste à valider en jeu** · 🔨 partiel · ⬜ non commencé.
 Aucun point ci-dessous n'a été validé par une partie jouée.
@@ -61,7 +71,7 @@ Outils de contrôle visuel : `tools/shot_next_actors.gd` (planche des modèles),
 |---|---|---|
 | Lancement de partie (Jouer ouvrait Progression) | 🟡 | cause : la page Progression n'était pas libérée et restait sous le jeu ; corrigé |
 | Retour des menus : un seul historique | 🟡 | une fenêtre se ferme avant la page ; jamais de sortie de run par erreur |
-| Attaque dirigée au clavier (ZQSD, J / K, stick) | 🟡 | la souris ne vise plus ; OG et NEXT ; touches réglables. Vérifié avec de vraies touches injectées ; aucune manette essayée |
+| Attaque dirigée au clavier (ZQSD, J / K, stick) | 🟡 | remplacée le 2026-12-13 par la visée à la souris ; OG et NEXT ; touches réglables. Vérifié avec de vraies touches injectées ; aucune manette essayée |
 | Curseur caché et retenu pendant le combat | 🟡 | vérifié fenêtré ; plein écran et deux écrans à essayer |
 | Bouclier (six modèles, Guerrier équipé d'office) | 🟡 | garde, parade parfaite, garde brisée ; Maj / gâchette gauche ; butin, forge (« Garde »), inventaire, sauvegarde, coop |
 | Formes de boss : 2 aux mondes 4 et 5, 3 aux mondes 6, 7 et Le Reflet | 🟡 | vie pleine, taille réelle, nouvelles attaques. Durée des duels à chronométrer |

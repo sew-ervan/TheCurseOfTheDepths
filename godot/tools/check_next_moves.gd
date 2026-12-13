@@ -36,7 +36,7 @@ func _initialize() -> void:
 		var a = A.create(e)
 		root.add_child(a)
 		for mi in a.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh != null and mi.mesh.resource_path.begins_with("res://assets/next/sculpt.res"):
+			if mi.mesh != null and mi.mesh.resource_path.begins_with("res://assets/next/sculpt_"):
 				sculpted += 1
 		a.apply(e, 0.016)
 		for act in ["spread", "ring", "charge", "dash", "summon", "sig"]:

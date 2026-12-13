@@ -42,7 +42,7 @@ func _initialize() -> void:
 		print("groupes : ", Kit.dump_to.size())
 	else:
 		var src: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a[1]))
-		var lib = load("res://scripts/next/NextSculpt.gd").new()
+		var libs := {}          # une bibliothèque par famille (NextKit._sculpted)
 		for sig in src:
 			var q: Dictionary = src[sig]
 			var arr := []
@@ -64,6 +64,12 @@ func _initialize() -> void:
 			var im := ImporterMesh.new()
 			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
 			im.generate_lods(25.0, 60.0, [])       # niveaux de détail : choisis par Godot selon la distance
-			lib.meshes[sig] = im.get_mesh()
-		print("enregistré : ", ResourceSaver.save(lib, "res://assets/next/sculpt.res", ResourceSaver.FLAG_COMPRESS), " · ", lib.meshes.size(), " maillages")
+			var done := im.get_mesh()
+			for fam in q.f:
+				if not libs.has(fam):
+					libs[fam] = load("res://scripts/next/NextSculpt.gd").new()
+				libs[fam].meshes[sig] = done
+		for fam in libs:
+			var path := "res://assets/next/sculpt_%s.res" % fam
+			print(fam, " : ", error_string(ResourceSaver.save(libs[fam], path, ResourceSaver.FLAG_COMPRESS)), " · ", libs[fam].meshes.size(), " maillages")
 	quit()

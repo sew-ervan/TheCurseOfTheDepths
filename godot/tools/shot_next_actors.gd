@@ -30,6 +30,8 @@ func _initialize() -> void:
 	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
+	load("res://scripts/next/NextBiome.gd").reflect(env, Color(0.12, 0.12, 0.16), Color(1.0, 0.93, 0.82), Color(1.0, 0.6, 0.3))
+	root.add_child(load("res://scripts/next/NextBiome.gd").back_light(0))
 	var we := WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)
@@ -83,7 +85,41 @@ func _initialize() -> void:
 				q[0]._struck = true
 			q[0].apply(q[1], 0.016)
 		await process_frame
+	if OS.get_environment("GROS_PLAN") != "":            # chaque modèle seul, de près, en mosaïque
+		await _sheet(cam, list, out)
+		quit()
+		return
 	var im := get_root().get_texture().get_image()
 	im.resize(1280, 720, Image.INTERPOLATE_LANCZOS)
 	im.save_png(out)
 	quit()
+
+func _to_srgb(im: Image) -> void:
+	for y in im.get_height():
+		for x in im.get_width():
+			im.set_pixel(x, y, im.get_pixel(x, y).linear_to_srgb())
+
+## Planche de contrôle avant/après : un acteur par case, cadré à sa taille, les autres cachés.
+func _sheet(cam: Camera3D, acts: Array, out: String) -> void:
+	var cell := Vector2i(480, 540)
+	var cols := mini(acts.size(), 4)
+	var sheet := Image.create(cell.x * cols, cell.y * ceili(acts.size() / float(cols)), false, Image.FORMAT_RGB8)
+	cam.fov = 30
+	for f in 150:                                         # laisse retomber les effets de transformation
+		await process_frame
+	for i in acts.size():
+		for q in acts:
+			q[0].visible = q == acts[i]
+		var h: float = maxf(acts[i][0]._height * acts[i][0].scale.y, 1.2)
+		var at: Vector3 = acts[i][0].global_position + Vector3(0, h * 0.52, 0)
+		cam.global_position = at + Vector3(0, h * 1.1, h * 2.5)
+		cam.look_at(at)
+		for f in 6:
+			await process_frame
+		var im := get_root().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		var w := im.get_height() * cell.x / cell.y
+		im = im.get_region(Rect2i((im.get_width() - w) / 2, 0, w, im.get_height()))
+		im.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(im, Rect2i(Vector2i.ZERO, cell), Vector2i(i % cols, i / cols) * cell)
+	sheet.save_png(out)

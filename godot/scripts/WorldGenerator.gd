@@ -180,7 +180,7 @@ func _room_name(world_idx: int, type: int) -> String:
 		RoomType.CHALLENGE: return GameData.L("room_challenge")
 		RoomType.CURSED: return GameData.L("room_cursed")
 		RoomType.DEVIL_DEAL: return GameData.L("room_devil")
-	return GameData.room_prefix(_rng.randi() % 4) + " " + GameData.biome_name(world_idx)
+	return GameData.room_title(_rng.randi() % 4, world_idx)
 
 ## Vérifie une carte générée : "" si elle est jouable, sinon la raison. (Salle de départ, boss
 ## unique, aucune salle superposée, TOUTES les salles atteignables depuis le départ.)

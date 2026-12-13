@@ -71,3 +71,5 @@ puis 1,3 s avec l'équipement attendu.
   10 000 + 3 600 par boucle, ×3. Ces valeurs remplacent celles données plus haut pour ces boss.
 - Améliorations permanentes : plafond 10 × (boucle atteinte + 1). Monstres en NG+ : +45 % PV et +24 % dégâts par boucle.
 - Aucune de ces valeurs n'a encore été éprouvée en jeu.
+- Reliques de départ en NG+ : 3 par palier choisi, 9 au plus (`GameData.start_relics`), pour partir directement dans une
+  boucle élevée sans équipement ridicule. Jamais éprouvé en jeu.

@@ -103,6 +103,8 @@ static func create(snap_ent: Dictionary) -> Node3D:
 	var a = load("res://scripts/next/NextActor.gd").new()
 	a.kind = snap_ent.kind
 	a.key = snap_ent.key
+	if a.kind != "proj":
+		a.set_meta("fam", Kit.family(a.kind, 7 if bool(snap_ent.get("reflection", false)) else int(snap_ent.get("world", 0))))
 	match a.kind:
 		"boss":
 			if bool(snap_ent.get("reflection", false)):
@@ -188,13 +190,13 @@ func _build_reflection(cls: int) -> void:
 		# Énergie d'émission = 1.0 PAR DÉFAUT même émission coupée : seule une pièce réellement
 		# lumineuse (yeux, orbe, lame) garde une lueur forte.
 		var glow := m.emission_enabled and m.emission_energy_multiplier >= 1.0
-		m.albedo_color = m.albedo_color.lerp(Color(0.2, 0.08, 0.3), 0.65)
+		m.albedo_color = Kit.tinted(m.albedo_color, Color(0.2, 0.08, 0.3), 0.65)
 		m.emission_enabled = true
 		if glow:
 			m.emission = Color(0.75, 0.3, 1.0)
 		else:
 			m.emission = Color(0.3, 0.08, 0.45)
-			m.emission_energy_multiplier = 0.4)
+			m.emission_energy_multiplier = 0.16)
 	_rune = _part(self, _torus_flat(0.62, 0.68), _emissive(Color(0.7, 0.25, 1.0), 1.4),
 		Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
 	scale = Vector3.ONE * 1.8
@@ -486,7 +488,7 @@ func apply(e: Dictionary, delta: float) -> void:
 	for i in _mats.size():
 		var c: Color = (_base_cols[i] as Color).lerp(Color(0.85, 0.22, 0.18), _desp_w * 0.4)
 		if _tele_w > 0.0:
-			c = c.lerp(Color(1.0, 0.75, 0.2), _tele_w * (0.35 + 0.2 * sin(_t * 30.0)))
+			c = c.lerp(Color(1.7, 1.25, 0.4), _tele_w * (0.35 + 0.2 * sin(_t * 30.0)))
 		if immune:
 			c = c.lerp(_aura_col, 0.45 + 0.25 * sin(_t * 22.0))
 		elif exposed:

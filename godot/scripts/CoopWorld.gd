@@ -100,6 +100,7 @@ func apply_video_settings() -> void:
 ## MÊMES salles, donc les mêmes noms/contenu. Le boss suit le monde courant.
 func _generate_world() -> void:
 	_world_idx = GameData.current_world()
+	GameData.release_world_art(_world_idx)
 	var seed: int = NetManager.session_seed if NetManager.session_seed != 0 else (_world_idx + 1) * 7919
 	var world := _gen.generate_world(_world_idx, int(GameData.difficulty), seed)
 	_room_names.clear()
@@ -395,7 +396,7 @@ func boss_hazard(pos: Vector2, radius: float, delay: float, dmg: int, col: Color
 			if p.has_method("is_invincible") and p.is_invincible():
 				continue
 			if p.global_position.distance_to(pos) <= radius:
-				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0]))
+				_to_owner(p, "net_hit", [dmgc, (p.global_position - pos).normalized() * 320.0, p.HIT_ZONE, p.global_position.distance_to(pos)]))
 
 @rpc("authority", "reliable", "call_local")
 func net_boss_hazard(pos: Vector2, radius: float, delay: float, col: Color) -> void:
@@ -718,8 +719,26 @@ func _finish_session() -> void:
 	if _ending:
 		return
 	_ending = true
+	_bank_session()
 	await get_tree().create_timer(5.0).timeout
 	session_ended.emit()
+
+## Bilan sur CHAQUE poste : victoire = monde suivant et équipement conservés ; défaite = descente finie.
+func _bank_session() -> void:
+	GameData.coop_loadout = {}
+	if not _won:
+		GameData.clear_coop_point()
+		return
+	var next: int = GameData.loop_count + 1
+	GameData.coop_max_loop = maxi(GameData.coop_max_loop, next)
+	GameData.save_meta()
+	var d := {"stage": "camp", "seed": 0, "loop": next, "difficulty": int(GameData.difficulty), "mode": NetManager.coop_mode}
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.is_multiplayer_authority():
+			var l: Dictionary = p.loadout()
+			for k in l:
+				d["player_" + k] = l[k]
+	GameData.save_coop_point(GameData.RUN_SAVE.sanitize(d))
 
 # --- Climax : salle de boss commune ---
 @rpc("authority", "reliable", "call_local")

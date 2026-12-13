@@ -33,11 +33,24 @@ vec2 hash2(vec2 p) {
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
+	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);     // raccord du second ordre : aucune case visible au relief
 	return mix(mix(hash2(i).x, hash2(i + vec2(1, 0)).x, f.x), mix(hash2(i + vec2(0, 1)).x, hash2(i + vec2(1, 1)).x, f.x), f.y);
 }
 float fbm(vec2 p) {
 	return noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.28 + noise(p * 4.3 + 19.0) * 0.17;
+}
+// Grandes taches naturelles (mousse, glace, flaques) : bruit déformé par lui-même et tourné entre octaves,
+// sinon la grille du bruit se lit en carrés sur le sol.
+float blob(vec2 p) {
+	p += 0.9 * vec2(noise(p * 1.4 + 3.7), noise(p * 1.4 + 17.1));
+	const mat2 R = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	float v = noise(p) * 0.5;
+	p = R * p * 2.03;
+	v += noise(p) * 0.28;
+	p = R * p * 2.11;
+	v += noise(p) * 0.15;
+	p = R * p * 2.3;
+	return v + noise(p) * 0.07;
 }
 // Pavage irrégulier : x = distance au joint, y = identifiant de dalle.
 vec2 cells(vec2 p) {
@@ -86,8 +99,19 @@ void fragment() {
 		id = c.y;
 		h = joint * 0.7 + n * 0.5;
 		col = mix(col_b.rgb, col_a.rgb, 0.35 + 0.4 * id + 0.35 * n) * mix(0.35, 1.0, joint);
+		if (!cheap) {          // arêtes polies par les pas, fissures et gravillons
+			col *= 1.0 + 0.35 * (smoothstep(0.05, 0.10, c.x) - smoothstep(0.10, 0.20, c.x)) * (0.4 + n);
+			float cr = abs(noise(p * 1.1 + id * 40.0) - 0.5) + 0.02 * noise(p * 14.0);
+			float crack = (1.0 - smoothstep(0.004, 0.022, cr)) * step(0.45, id);
+			col *= 1.0 - 0.5 * crack;
+			h -= 0.35 * crack;
+			float grit = smoothstep(0.80, 0.9, noise(p * 13.0));
+			col = mix(col, col_a.rgb * 1.15, grit * 0.35);
+			h += grit * 0.12;
+			rough = mix(0.95, 0.62, smoothstep(0.45, 0.8, id) * joint);
+		}
 		if (style == 3) {      // mousse : tapis irrégulier, plus dense dans les joints
-			float m = smoothstep(0.5, 0.68, noise(p * 0.45 + 31.0) * 0.75 + n * 0.3 + (1.0 - joint) * 0.12);
+			float m = smoothstep(0.5, 0.68, blob(p * 0.45 + 31.0) * 0.8 + n * 0.25 + (1.0 - joint) * 0.12);
 			col = mix(col, vec3(0.13, 0.27, 0.08) * (0.7 + 0.7 * noise(p * 9.0)), m * (wall ? 0.75 : 0.9));
 			h += m * 0.35;
 		}
@@ -96,7 +120,7 @@ void fragment() {
 		if (carved) c = vec2(1.0, n);
 		joint = smoothstep(0.02, 0.06, c.x);
 		id = c.y;
-		float ice = smoothstep(0.48, 0.66, noise(p * 0.5 + 11.0) * 0.8 + n * 0.25);
+		float ice = smoothstep(0.48, 0.66, blob(p * 0.5 + 11.0) * 0.9 + n * 0.12);
 		vec2 k = cells(p * 1.3 + 3.0);
 		col = mix(col_b.rgb, col_a.rgb, 0.3 + 0.45 * id + 0.3 * n) * mix(0.4, 1.0, joint);
 		col = mix(col, vec3(0.55, 0.78, 0.92) * (0.75 + 0.35 * n), ice * 0.8);
@@ -155,7 +179,7 @@ void fragment() {
 			ring += band * min(1.0, waves[i].w * 1.4) * (0.65 + 0.35 * sin((r - front) * 14.0));
 		}
 		if (wet > 0.0) {    // flaques : sombres, lisses, vivantes
-			float mask = smoothstep(1.0 - wet, 1.0 - wet + 0.05, noise(wp.xz * 0.38 + 5.0) * 0.8 + noise(wp.xz * 1.3) * 0.2);
+			float mask = smoothstep(1.0 - wet, 1.0 - wet + 0.05, blob(wp.xz * 0.38 + 5.0));
 			float rip = sin(wp.x * 7.0 + TIME * 1.7) * sin(wp.z * 6.0 - TIME * 1.3) * 0.05 + ring * 0.9;
 			col = mix(col, col * vec3(0.32, 0.42, 0.45) + vec3(0.01, 0.03, 0.035) + ring * 0.25, mask);
 			rough = mix(rough, 0.07, mask);

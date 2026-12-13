@@ -95,6 +95,23 @@ static func glow(col: Color, a := 1.0, additive := true) -> StandardMaterial3D:
 	m.albedo_color = Color(col.r, col.g, col.b, a)
 	return m
 
+## Marque au sol (disque de rayon 1 à mettre à l'échelle) : 0 zone de danger, 1 flaque toxique.
+static func ground_mark(mode: int, col: Color, r: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	mi.mesh = pm
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/next/next_danger.gdshader")
+	m.set_shader_parameter("mode", mode)
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("px", r)
+	mi.material_override = m
+	mi.scale = Vector3(r, 1, r)
+	mi.position.y = 0.03
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
 static func _cube() -> Mesh:
 	if _box_mesh == null:
 		_box_mesh = BoxMesh.new()

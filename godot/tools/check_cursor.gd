@@ -1,5 +1,5 @@
 extends SceneTree
-## Curseur et visée au clavier, dans le VRAI jeu (non headless).
+## Curseur et visée à la souris (OG puis NEXT), dans le VRAI jeu (non headless).
 var fails := 0
 func ck(l: String, ok: bool) -> void:
 	print("  [%s] %s" % ["OK" if ok else "KO", l])
@@ -10,6 +10,13 @@ func key(k: int, down: bool) -> void:
 	e.keycode = k
 	e.pressed = down
 	Input.parse_input_event(e)
+## Position du héros à l'écran (hauteur de poitrine en NEXT, comme la visée).
+func screen_of(p) -> Vector2:
+	var st = get_first_node_in_group("next_stage")
+	if get_root().get_node("GameData").next_active and st != null and st._cam != null:
+		return st._cam.unproject_position(Vector3(p.global_position.x / 64.0, st.AIM_HEIGHT, p.global_position.y / 64.0)) * (st._container.size / Vector2(st._vp.size))
+	return p.get_global_transform_with_canvas().origin
+
 func _initialize() -> void:
 	await process_frame
 	var gd = get_root().get_node("GameData")
@@ -26,21 +33,21 @@ func _initialize() -> void:
 	var w = m._current
 	ck("combat : curseur caché et confiné (focus %s)" % get_root().has_focus(), Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN)
 	var p = w._player
-	var hits := []
-	for q in [["aim_up", Vector2.UP], ["aim_left", Vector2.LEFT], ["aim_down", Vector2.DOWN], ["aim_right", Vector2.RIGHT]]:
-		for ev in InputMap.action_get_events(q[0]):
-			if ev is InputEventKey:
-				var k: int = ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
-				p._attack_t = 0.0
-				key(k, true)
-				key(KEY_J, true)
-				await create_timer(0.1).timeout
-				hits.append(p._attack_dir.is_equal_approx(q[1]))
-				key(k, false)
-				key(KEY_J, false)
-				await create_timer(0.15).timeout
-				break
-	ck("touches réelles : 4 directions %s" % str(hits), hits == [true, true, true, true])
+	for mode in [gd.RenderMode.OG, gd.RenderMode.NEXT]:
+		gd.render_mode = mode
+		await create_timer(1.2).timeout
+		var hits := []
+		for d in [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]:
+			get_root().warp_mouse(screen_of(p) + d * 160.0)
+			p._attack_t = 0.0
+			await create_timer(0.12).timeout
+			key(KEY_J, true)
+			await create_timer(0.1).timeout
+			hits.append(p._attack_dir.dot(d) > 0.97)
+			key(KEY_J, false)
+			await create_timer(0.15).timeout
+		ck("vraie souris, %s (3D active %s) : 4 directions %s" % [["OG", "NEXT"][mode], gd.next_active, str(hits)], hits == [true, true, true, true])
+	await create_timer(1.0).timeout      # fin du dernier coup (plus long en NEXT) : la garde attend
 	key(KEY_SHIFT, true)
 	await create_timer(0.15).timeout
 	ck("Maj : garde levée", p.blocking)

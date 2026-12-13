@@ -33,6 +33,7 @@ var _hidden_world: Node2D = null
 var _hidden_layers: Array = []
 var _container: SubViewportContainer
 var _vp: SubViewport
+var _built_q := -1            # profil graphique avec lequel la scène 3D a été construite
 var _root3d: Node3D
 var _cam: Camera3D
 var _actors := {}              # key -> NextActor
@@ -50,6 +51,7 @@ var _puzzle_idx := 0
 var _blasts := {}              # explosions récentes (GameData.next_blasts) -> MeshInstance3D
 
 func _ready() -> void:
+	add_to_group("next_stage")
 	layer = -1                 # sous le HUD et les menus ; la 2D du monde est masquée pendant l'activité
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
@@ -126,6 +128,10 @@ func _process(delta: float) -> void:
 	if want and key != 0 and key == _bad_key:
 		want = false
 	_ok = false
+	# Profil graphique changé en cours de partie : la scène 3D est refaite à l'image suivante.
+	if _active and _built_q != GameData.next_quality:
+		_deactivate()
+		Kit.reset_cache()
 	# Changement de salle : on reconstruit le décor (la salle précédente est libérée).
 	if _active and want and room != null and key != _room_id:
 		_deactivate()
@@ -182,12 +188,16 @@ func _activate(w: Node, snap: Dictionary) -> void:
 	add_child(_container)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
-	var q := GameData.next_quality
-	_vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
-	_vp.mesh_lod_threshold = [5.0, 2.0, 1.0][clampi(q, 0, 2)]      # niveaux de détail des modèles sculptés
-	if q <= 0:
-		_vp.scaling_3d_scale = 0.75        # basse : moins de pixels 3D, le HUD reste net
-	_vp.positional_shadow_atlas_size = 0 if q <= 0 else 2048
+	var g := Kit.gfx()
+	_built_q = GameData.next_quality
+	_vp.msaa_3d = g.msaa
+	_vp.mesh_lod_threshold = g.lod              # niveaux de détail des modèles sculptés
+	_vp.scaling_3d_scale = g.scale              # seule la 3D change de finesse, le HUD reste net
+	_vp.positional_shadow_atlas_size = g.atlas
+	if int(g.sun_shadow) > 0:
+		RenderingServer.directional_shadow_atlas_set_size(g.sun_shadow, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(g.shadow_soft)
+		RenderingServer.positional_soft_shadow_filter_set_quality(g.shadow_soft)
 	_first = true
 	_last_hero = Vector3.INF
 	_lead = Vector3.ZERO
@@ -248,8 +258,13 @@ func _build_arena(room: Rect2, w: int) -> void:
 	var bw := 7 if _hub_mode else clampi(w, 0, 6)
 	var we := WorldEnvironment.new()
 	we.environment = Biome.environment(bw)
+	# Salle embrumée : le voile 2D est masqué en NEXT, c'est la brume 3D qui s'épaissit.
+	if is_instance_valid(_hidden_world) and _hidden_world.get("_fog") != null:
+		we.environment.fog_density *= 2.6
 	_root3d.add_child(we)
 	_root3d.add_child(Biome.sun(bw))
+	if Kit.quality() > 0:
+		_root3d.add_child(Biome.back_light(bw))
 	var size_m := room.size / Bridge.PX_PER_M
 	var center := Bridge.to_3d(room.get_center())
 	# Sol : dalles procédurales (shader original), teinte du biome.
@@ -296,13 +311,15 @@ func _build_arena(room: Rect2, w: int) -> void:
 				pil.mesh = sc[0]
 				pil.basis = sc[1]
 			_root3d.add_child(pil)
-			var fire := OmniLight3D.new()
-			fire.light_color = fire_col
-			fire.light_energy = 1.6
-			fire.omni_range = 9.0
-			fire.position = p + Vector3(0, 2.9, 0)
-			fire.set_meta("flicker", randf() * 10.0)
-			_root3d.add_child(fire)
+			if cx == cz or int(Kit.gfx().fires) >= 4:        # Faible : deux braseros en diagonale éclairent
+				var fire := OmniLight3D.new()
+				fire.light_color = fire_col
+				fire.light_energy = 1.6
+				fire.omni_range = 9.0
+				fire.shadow_enabled = int(Kit.gfx().fire_shadows) > 0
+				fire.position = p + Vector3(0, 2.9, 0)
+				fire.set_meta("flicker", randf() * 10.0)
+				_root3d.add_child(fire)
 			var flame := MeshInstance3D.new()
 			var fm := SphereMesh.new(); fm.radius = 0.16; fm.height = 0.4
 			flame.mesh = fm
@@ -317,7 +334,7 @@ func _build_arena(room: Rect2, w: int) -> void:
 			_root3d.add_child(flame)
 	_make_critters(bw, size_m, center)
 	_lantern = null
-	if GameData.next_quality >= 1:          # halo chaud qui suit le héros : il se détache toujours du décor
+	if Kit.gfx().lantern:          # halo chaud qui suit le héros : il se détache toujours du décor
 		_lantern = OmniLight3D.new()
 		_lantern.light_color = Color(1.0, 0.9, 0.76)
 		_lantern.omni_range = 5.5
@@ -325,7 +342,7 @@ func _build_arena(room: Rect2, w: int) -> void:
 		_root3d.add_child(_lantern)
 	_cam = Camera3D.new()
 	_cam.fov = 46.0
-	_cam.far = 120.0
+	_cam.far = Kit.gfx().far
 	_root3d.add_child(_cam)
 	_cam_focus = center
 	_cam.position = center + Vector3(0, 13.0, 10.5)
@@ -395,11 +412,58 @@ func _sync(snap: Dictionary, delta: float) -> void:
 	if _lantern:
 		_lantern.position = player_pos + Vector3(0, 2.2, 0.8) if player_pos != Vector3.INF else Vector3(0, -50, 0)
 		_lantern.light_energy = 0.85 + 0.08 * sin(Time.get_ticks_msec() * 0.006)
+	_sync_aim_mark(player_pos)
 	_sync_critters(delta)
 	# Atteint seulement si tout s'est construit et synchronisé (cf. filet de sécurité de _process).
 	if _hud3d:
 		_hud3d.feed(snap, delta)
 	_ok = _cam != null and (_room3d == null or _room3d.built)
+
+## Repère de visée au sol devant le héros local (le curseur est caché en combat).
+var _aim_mark: MeshInstance3D = null
+func _sync_aim_mark(hero: Vector3) -> void:
+	var p: Node = null
+	for q in get_tree().get_nodes_in_group("players"):
+		if not NetManager.active or q.is_multiplayer_authority():
+			p = q
+	var show_it: bool = p != null and hero != Vector3.INF and not _hub_mode and p.aim_mark_visible()
+	if _aim_mark == null or not is_instance_valid(_aim_mark):
+		if not show_it:
+			return
+		var im := ImmediateMesh.new()
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for v in [Vector3(0.2, 0, 0), Vector3(-0.1, 0, 0.17), Vector3(-0.02, 0, 0), Vector3(0.2, 0, 0), Vector3(-0.02, 0, 0), Vector3(-0.1, 0, -0.17)]:
+			im.surface_add_vertex(v)
+		im.surface_end()
+		_aim_mark = MeshInstance3D.new()
+		_aim_mark.mesh = im
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_aim_mark.material_override = m
+		_aim_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_root3d.add_child(_aim_mark)
+	_aim_mark.visible = show_it
+	if show_it:
+		var d: Vector2 = p.aim_dir
+		_aim_mark.position = hero + Vector3(d.x, 0.07, d.y) * Vector3(0.95, 1, 0.95)
+		_aim_mark.rotation.y = -d.angle()
+		(_aim_mark.material_override as StandardMaterial3D).albedo_color = p.aim_mark_color()
+
+## Point du monde 2D (pixels) sous la souris : le rayon de la caméra coupé à hauteur de poitrine, là où
+## le joueur voit les corps. INF si la 3D n'affiche rien ou si le curseur vise au-dessus de l'horizon.
+const AIM_HEIGHT := 0.8
+func mouse_to_world() -> Vector2:
+	if not _active or _cam == null or not is_instance_valid(_cam) or _container.size.x <= 0.0:
+		return Vector2.INF
+	var m := _container.get_local_mouse_position() * (Vector2(_vp.size) / _container.size)
+	var o := _cam.project_ray_origin(m)
+	var d := _cam.project_ray_normal(m)
+	if d.y > -0.02:
+		return Vector2.INF
+	var p := o + d * ((AIM_HEIGHT - o.y) / d.y)
+	return Vector2(p.x, p.z) * Bridge.PX_PER_M
 
 ## Caméra 3/4 : suit le héros (avec une légère avance dans le sens du déplacement) ; face à un boss,
 ## cadre le duel ENTIER (recul selon la distance et la taille du boss). Bornée à la salle pour ne pas
@@ -536,9 +600,9 @@ func _blame(e: Dictionary, snap: Dictionary) -> void:
 				e["nature"] = {"dagger": "pierce", "hammer": "holy", "bow": "pierce", "staff": "arcane", "reaper": "soul", "quake": "blunt", "cursed": "curse",
 					"fire": "fire", "pierce": "pierce", "void": "void", "star": "star"}.get(st, "slash")
 
-## Lueur portée par un projectile (5 au plus à la fois, jamais en qualité basse).
+## Lueur portée par un projectile (nombre simultané fixé par le profil graphique).
 func _light_up(a: Node3D, col: Color) -> void:
-	if GameData.next_quality <= 0 or get_tree().get_node_count_in_group("next_plight") >= 5:
+	if get_tree().get_node_count_in_group("next_plight") >= int(Kit.gfx().shot_lights):
 		return
 	var l := OmniLight3D.new()
 	l.add_to_group("next_plight")
@@ -553,6 +617,19 @@ func _light_up(a: Node3D, col: Color) -> void:
 const CRITTER := [Color(0.16, 0.12, 0.12), Color(0.75, 0.95, 1.0), Color(1.0, 0.5, 0.15), Color(0.6, 0.95, 0.5),
 	Color(0.6, 0.65, 1.0), Color(1.0, 0.88, 0.5), Color(0.6, 0.25, 0.9), Color(1.0, 0.75, 0.35)]
 
+## Aile à plat (vers +X, corps en 0), légèrement bombée : l'ancienne était un simple triangle.
+func _wing_mesh(bat: bool) -> ArrayMesh:
+	var rim := [Vector2(0.0, 0.05), Vector2(0.10, 0.11), Vector2(0.20, 0.07), Vector2(0.29, -0.03), Vector2(0.20, -0.02), Vector2(0.15, -0.09), Vector2(0.09, -0.04), Vector2(0.0, -0.07)] if bat \
+		else [Vector2(0.0, 0.03), Vector2(0.07, 0.12), Vector2(0.17, 0.15), Vector2(0.21, 0.08), Vector2(0.13, 0.0), Vector2(0.16, -0.08), Vector2(0.09, -0.13), Vector2(0.0, -0.05)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mid := Vector3(0.09, 0.02, 0.0)
+	for i in rim.size():
+		for v in [mid, Vector3(rim[i].x, 0.0, rim[i].y), Vector3(rim[(i + 1) % rim.size()].x, 0.0, rim[(i + 1) % rim.size()].y)]:
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
 func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
 	_critters.clear()
 	if GameData.next_quality <= 0:
@@ -564,10 +641,13 @@ func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
 		m.emission_enabled = true
 		m.emission = CRITTER[w]
 		m.emission_energy_multiplier = 1.4
-	var wm := PrismMesh.new()
-	wm.size = Vector3(0.2, 0.26, 0.01)
-	wm.left_to_right = 0.9
-	for i in (6 if GameData.next_quality >= 2 else 4):
+	var wm := _wing_mesh(w in [0, 2, 6])       # chauve-souris festonnée, sinon aile de papillon ou d'oiseau
+	var bm := CapsuleMesh.new()
+	bm.radius = 0.022
+	bm.height = 0.15
+	bm.radial_segments = 8
+	bm.rings = 3
+	for i in int(Kit.gfx().critters):
 		var n := Node3D.new()
 		for k in [-1.0, 1.0]:
 			var pv := Node3D.new()
@@ -575,11 +655,16 @@ func _make_critters(w: int, size_m: Vector2, center: Vector3) -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = wm
 			mi.material_override = m
-			mi.position.x = 0.1
-			mi.rotation.x = -PI / 2
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pv.add_child(mi)
 			n.add_child(pv)
+		var body := MeshInstance3D.new()
+		body.mesh = bm
+		body.material_override = m
+		body.rotation.x = PI / 2
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(body)
+		n.scale = Vector3.ONE * randf_range(0.6, 0.9)
 		_root3d.add_child(n)
 		_critters.append({"n": n, "c": center, "r": size_m * randf_range(0.28, 0.46), "t": randf() * TAU, "s": randf_range(0.18, 0.4) * (1 if i % 2 == 0 else -1), "h": randf_range(1.9, 2.6), "f": 0.0})
 
@@ -613,22 +698,7 @@ func _sync_hazards(list: Array) -> void:
 		if n == null or not is_instance_valid(n):
 			n = Node3D.new()
 			var c: Color = h.color
-			for q in ["disc", "fill"]:
-				var mi := MeshInstance3D.new()
-				var cm := CylinderMesh.new()
-				cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = 0.02; cm.radial_segments = 40; cm.rings = 1
-				mi.mesh = cm
-				mi.material_override = Fx.glow(c, 0.2, false)
-				mi.name = q
-				mi.position.y = 0.02 if q == "disc" else 0.03
-				n.add_child(mi)
-			var rg := MeshInstance3D.new()
-			var tor := TorusMesh.new()
-			tor.inner_radius = 0.95; tor.outer_radius = 1.0; tor.rings = 48; tor.ring_segments = 6
-			rg.mesh = tor
-			rg.material_override = Fx.glow(c.lightened(0.25), 0.95)
-			rg.name = "edge"
-			n.add_child(rg)
+			n.add_child(Fx.ground_mark(0, c, r))
 			n.set_meta("total", maxf(0.2, float(h.left)))
 			_root3d.add_child(n)
 			_hazards[h.key] = n
@@ -637,11 +707,10 @@ func _sync_hazards(list: Array) -> void:
 		n.set_meta("r", r)
 		var f := 1.0 - clampf(float(h.left) / float(n.get_meta("total")), 0.0, 1.0)
 		n.set_meta("f", f)
-		n.get_node("disc").scale = Vector3(r, 1, r)
-		n.get_node("edge").scale = Vector3(r, 0.6, r)
-		n.get_node("fill").scale = Vector3(maxf(0.01, r * f), 1, maxf(0.01, r * f))
-		((n.get_node("fill") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.3 * f
-		((n.get_node("edge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.7 + 0.3 * sin(Time.get_ticks_msec() * 0.001 * (8.0 + 22.0 * f))
+		var mk: MeshInstance3D = n.get_child(0)
+		mk.scale = Vector3(r, 1, r)
+		mk.material_override.set_shader_parameter("fill", f)
+		mk.material_override.set_shader_parameter("px", r)
 	for k in _hazards.keys():
 		if not seen.has(k):
 			var n = _hazards[k]

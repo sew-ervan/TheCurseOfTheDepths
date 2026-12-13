@@ -3,9 +3,10 @@ extends SceneTree
 ## au joueur présent dans le rayon (et pas hors du rayon) après le délai, puis que chaque
 ## boss déclenche sa mécanique distinctive sans erreur (solo).
 class Dummy extends Node2D:
+	var HIT_ZONE := 1
 	var hits := 0
 	func is_invincible() -> bool: return false
-	func take_damage(_d: int, _kb: Vector2) -> void: hits += 1
+	func take_damage(_d: int, _kb: Vector2, _kind := 0, _from := 0.0) -> void: hits += 1
 
 func _initialize() -> void:
 	var fails := 0

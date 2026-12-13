@@ -12,7 +12,7 @@ const DATA := [
 	{"a": Color(0.5, 0.42, 0.32), "b": Color(0.27, 0.22, 0.18), "glow": Color(1.0, 0.6, 0.2), "g": 0.0, "sky": Color(0.05, 0.035, 0.025), "amb": Color(0.55, 0.47, 0.4), "sun": Color(1.0, 0.86, 0.66), "fire": Color(1.0, 0.58, 0.24), "fog": 0.014, "part": "dust", "pc": Color(0.9, 0.75, 0.5)},
 	{"a": Color(0.4, 0.46, 0.58), "b": Color(0.2, 0.24, 0.34), "glow": Color(0.45, 0.85, 1.0), "g": 0.0, "sky": Color(0.03, 0.05, 0.085), "amb": Color(0.42, 0.52, 0.68), "sun": Color(0.7, 0.85, 1.0), "fire": Color(0.4, 0.8, 1.0), "fog": 0.016, "part": "snow", "pc": Color(0.9, 0.97, 1.0)},
 	{"a": Color(0.4, 0.24, 0.2), "b": Color(0.17, 0.09, 0.08), "glow": Color(1.0, 0.36, 0.05), "g": 3.2, "sky": Color(0.1, 0.02, 0.01), "amb": Color(0.62, 0.36, 0.3), "sun": Color(1.0, 0.62, 0.42), "fire": Color(1.0, 0.4, 0.1), "fog": 0.015, "part": "ember", "pc": Color(1.0, 0.5, 0.12)},
-	{"a": Color(0.5, 0.5, 0.42), "b": Color(0.3, 0.31, 0.26), "glow": Color(0.5, 1.0, 0.5), "g": 0.0, "sky": Color(0.03, 0.055, 0.03), "amb": Color(0.48, 0.56, 0.42), "sun": Color(0.95, 1.0, 0.75), "fire": Color(0.55, 1.0, 0.45), "fog": 0.014, "part": "spore", "pc": Color(0.65, 1.0, 0.45)},
+	{"a": Color(0.5, 0.5, 0.42), "b": Color(0.3, 0.31, 0.26), "glow": Color(0.5, 1.0, 0.5), "g": 0.0, "sky": Color(0.03, 0.055, 0.03), "amb": Color(0.48, 0.56, 0.42), "sun": Color(1.0, 0.95, 0.72), "fire": Color(0.85, 0.95, 0.5), "fog": 0.014, "part": "spore", "pc": Color(0.65, 1.0, 0.45)},
 	{"a": Color(0.2, 0.2, 0.42), "b": Color(0.07, 0.06, 0.18), "glow": Color(0.5, 0.55, 1.0), "g": 2.2, "sky": Color(0.015, 0.01, 0.05), "amb": Color(0.45, 0.42, 0.75), "sun": Color(0.75, 0.75, 1.0), "fire": Color(0.5, 0.5, 1.0), "fog": 0.01, "part": "star", "pc": Color(0.8, 0.85, 1.0)},
 	{"a": Color(0.82, 0.78, 0.68), "b": Color(0.5, 0.44, 0.36), "glow": Color(1.0, 0.85, 0.4), "g": 0.0, "sky": Color(0.16, 0.12, 0.07), "amb": Color(0.6, 0.55, 0.46), "sun": Color(1.0, 0.92, 0.7), "fire": Color(1.0, 0.8, 0.35), "fog": 0.01, "part": "mote", "pc": Color(1.0, 0.88, 0.5)},
 	{"a": Color(0.2, 0.14, 0.28), "b": Color(0.055, 0.035, 0.09), "glow": Color(0.65, 0.18, 1.0), "g": 1.7, "sky": Color(0.015, 0.005, 0.025), "amb": Color(0.46, 0.36, 0.62), "sun": Color(0.8, 0.65, 1.0), "fire": Color(0.7, 0.25, 1.0), "fog": 0.02, "part": "ash", "pc": Color(0.6, 0.3, 0.9)},
@@ -67,6 +67,40 @@ static func glow_mat(col: Color, e := 2.0) -> StandardMaterial3D:
 	return m
 
 # ------------------------------------------------------------------ lumière et atmosphère
+## Ce que les métaux et les surfaces lisses REFLÈTENT : voûte sombre, nappe claire au zénith, foyers chauds
+## à l'horizon. Sans lui, armures et lames ne renvoyaient qu'un aplat gris. Jamais affiché comme fond.
+static func reflect(env: Environment, sky: Color, light: Color, fire: Color) -> void:
+	if Kit.quality() <= 0:
+		return
+	var im := Image.create_empty(64, 32, false, Image.FORMAT_RGBH)
+	for y in 32:
+		var v := y / 31.0                                  # 0 zénith, 1 nadir
+		for x in 64:
+			var u := x / 64.0
+			var c := sky.lerp(light, 0.10 + 0.22 * (1.0 - v)) * (1.0 if v < 0.5 else 0.6)
+			var top := exp(-pow((v - 0.20) * 7.0, 2.0)) * pow(maxf(0.0, cos((u - 0.3) * TAU)), 3.0)
+			var rim := exp(-pow((v - 0.42) * 12.0, 2.0)) * pow(maxf(0.0, cos((u - 0.8) * TAU)), 6.0)
+			var glow := exp(-pow((v - 0.52) * 14.0, 2.0)) * pow(absf(sin(u * TAU * 2.0)), 8.0)
+			im.set_pixel(x, y, c + light * (2.2 * top + 1.3 * rim) + fire * 0.9 * glow)
+	var pm := PanoramaSkyMaterial.new()
+	pm.panorama = ImageTexture.create_from_image(im)
+	var s := Sky.new()
+	s.sky_material = pm
+	s.process_mode = Sky.PROCESS_MODE_QUALITY
+	s.radiance_size = Sky.RADIANCE_SIZE_64 if Kit.quality() == 1 else Sky.RADIANCE_SIZE_128
+	env.sky = s
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+
+## Contre-jour froid, venu du fond de la salle : il ourle têtes et épaules et les décolle du sol.
+static func back_light(w: int) -> DirectionalLight3D:
+	var l := DirectionalLight3D.new()
+	l.rotation = Vector3(deg_to_rad(-32.0), deg_to_rad(190.0), 0.0)
+	l.light_energy = 0.38
+	l.light_color = (data(w).sky as Color).lerp(Color(0.62, 0.78, 1.0), 0.75)
+	l.light_specular = 1.4
+	l.shadow_enabled = false
+	return l
+
 static func environment(w: int) -> Environment:
 	_cache.clear()
 	var d := data(w)
@@ -75,17 +109,27 @@ static func environment(w: int) -> Environment:
 	env.background_color = d.sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = d.amb
-	env.ambient_light_energy = 0.95 if w == 4 or w == 6 else 0.62     # biomes très sombres : lisibilité
+	env.ambient_light_energy = 0.85 if w == 4 or w == 6 else 0.5     # biomes très sombres : lisibilité
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = GameData.shaders_enabled
+	reflect(env, d.sky, d.sun, d.fire)
+	var g := Kit.gfx()
+	env.glow_enabled = g.glow
 	env.glow_intensity = 0.7
 	env.fog_enabled = true
 	env.fog_light_color = (d.sky as Color).lerp(d.glow, 0.12)
 	env.fog_density = d.fog
-	if Kit.quality() >= 2 and GameData.shaders_enabled:
-		env.ssao_enabled = true
+	if GameData.Gfx.full_renderer():        # absents du moteur mobile de Godot
+		env.ssao_enabled = g.ssao
 		env.ssao_radius = 0.9
 		env.ssao_intensity = 2.0
+		env.ssil_enabled = g.ssil           # rebond de lumière : les flammes teintent les pierres voisines
+		env.ssil_intensity = 0.8
+		if g.volumetric:                    # brume qui prend la lumière des braseros
+			env.volumetric_fog_enabled = true
+			env.volumetric_fog_density = float(d.fog) * 0.9
+			env.volumetric_fog_albedo = (d.sky as Color).lerp(Color(0.8, 0.8, 0.8), 0.45)
+			env.volumetric_fog_length = 40.0
+			env.volumetric_fog_ambient_inject = 0.15
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.1
@@ -94,10 +138,11 @@ static func environment(w: int) -> Environment:
 static func sun(w: int) -> DirectionalLight3D:
 	var l := DirectionalLight3D.new()
 	l.rotation = Vector3(deg_to_rad(-58.0), deg_to_rad(28.0), 0.0)
-	l.light_energy = 0.75
+	l.light_energy = 1.05
 	l.light_color = data(w).sun
-	l.shadow_enabled = Kit.quality() >= 1
-	l.directional_shadow_max_distance = 38.0
+	var g := Kit.gfx()
+	l.shadow_enabled = int(g.sun_shadow) > 0
+	l.directional_shadow_max_distance = maxf(10.0, g.shadow_dist)
 	return l
 
 ## Particules d'ambiance réparties dans tout le volume de la salle.
@@ -158,7 +203,7 @@ class Deco:
 		var big := maxf(sz.x, maxf(sz.y, sz.z))
 		if big < 0.45:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = [13.0, 20.0, 28.0][clampi(Kit.quality(), 0, 2)]
+			mi.visibility_range_end = float(Kit.gfx().small_range)
 			mi.visibility_range_end_margin = 2.0
 		root.add_child(mi)
 		return mi
@@ -211,7 +256,7 @@ static func decorate(parent: Node3D, w: int, r: Rect2, gaps: Array, seed_v: int)
 			if not _near_gap(gaps, side, z):
 				_wall_motif(k, w, Vector3(r.position.x + 0.62 if side == "west" else r.end.x - 0.62, 0, z), PI * 0.5 if side == "west" else -PI * 0.5, rng, i + 1)
 	# Éléments bas éparpillés (contre les murs surtout) + détails au ras du sol.
-	for i in (46 if Kit.quality() > 0 else 20):
+	for i in int(Kit.gfx().decor):
 		var edge := rng.randf() < 0.75
 		var p := Vector3(rng.randf_range(r.position.x + 0.9, r.end.x - 0.9), 0, rng.randf_range(r.position.y + 0.9, r.end.y - 0.9))
 		if edge:
@@ -440,7 +485,10 @@ static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
 	var m2 := stone(w, 1.1 if w in [4, 6] else 0.7)
 	var sx := size.x
 	var sz := size.z
-	k.box(Vector3(sx, 0.35, sz), m2, Vector3(0, 0.175, 0))
+	if w == 0:      # grotte : la pierre sort du sol, pas d'un socle taillé
+		k.ball(0.5, m2, Vector3(0, 0.1, 0), Vector3(sx * 1.12, 0.75, sz * 1.12))
+	else:
+		k.box(Vector3(sx, 0.35, sz), m2, Vector3(0, 0.175, 0))
 	match w:
 		0:
 			for i in 5:
@@ -475,8 +523,15 @@ static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
 		5:
 			var gold := _km(Color(0.95, 0.74, 0.3), "metal", 0.3, 0.7)
 			k.cone(minf(sx, sz) * 0.38, 2.0, m, Vector3(0, 1.3, 0), Vector3.ZERO, 16, minf(sx, sz) * 0.34)
-			for y in [0.42, 2.3]:
-				k.box(Vector3(sx * 0.96, 0.18, sz * 0.96), gold, Vector3(0, y, 0))
+			# Chapiteau : corbeille dorée évasée, tailloir de pierre, filets et rosace (au lieu d'une dalle d'or nue).
+			var r := minf(sx, sz)
+			k.box(Vector3(sx * 0.9, 0.08, sz * 0.9), gold, Vector3(0, 0.39, 0))
+			k.cone(r * 0.34, 0.26, gold, Vector3(0, 2.14, 0), Vector3.ZERO, 16, r * 0.46)
+			k.box(Vector3(sx * 0.98, 0.05, sz * 0.98), gold, Vector3(0, 2.28, 0))
+			k.box(Vector3(sx, 0.16, sz), m, Vector3(0, 2.38, 0))
+			k.box(Vector3(sx * 0.62, 0.03, sz * 0.62), gold, Vector3(0, 2.47, 0))
+			k.box(Vector3(sx * 0.5, 0.04, sz * 0.5), m2, Vector3(0, 2.475, 0))
+			k.cone(r * 0.12, 0.08, gold, Vector3(0, 2.52, 0), Vector3.ZERO, 8, r * 0.06)
 		6:
 			var rune := glow_mat(Color(0.65, 0.2, 1.0), 2.0)
 			k.box(Vector3(sx * 0.8, 2.3, sz * 0.8), m, Vector3(0, 1.3, 0), Vector3(0, 0.08, 0.05))

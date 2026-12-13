@@ -165,7 +165,15 @@ var display_mode: int = 0        # LEGACY (ancien réglage combiné) : migré au
 var vsync: bool = true
 var fps_limit_idx: int = 1       # 0:30  1:60  2:144  3:illimité
 var shaders_enabled: bool = true # effet de glow (WorldEnvironment)
-var high_particles: bool = true  # densité de particules (hautes/basses)
+## Densité de particules 0-3 (GfxProfile.PARTICLES). `high_particles` reste lisible partout : « assez
+## de particules pour l'ambiance » ; l'écrire règle le niveau correspondant (anciens réglages, tests).
+var particle_level: int = 2
+var high_particles: bool:
+	get: return particle_level >= 1
+	set(v): particle_level = 2 if v else 0
+var torch_shadows: int = 1        # OG : 0 sans ombre portée, 1 douces, 2 très douces
+var shot_lights: int = 4          # OG : projectiles lumineux simultanés
+const Gfx := preload("res://scripts/GfxProfile.gd")
 var dark_lighting: bool = true   # ambiance sombre (torche) vs éclairage complet
 var dynamic_lights: bool = true  # torche du joueur (PointLight2D)
 
@@ -192,7 +200,7 @@ const TEXT_SCALES := [0.85, 1.0, 1.2, 1.4]
 # (ailleurs le rendu OG s'affiche). Clé absente = OG -> anciennes sauvegardes de réglages inchangées.
 enum RenderMode { OG, NEXT }
 var render_mode: int = RenderMode.OG
-## Qualité du rendu 3D NEXT : 0 basse (mobile), 1 moyenne, 2 haute.
+## Profil du rendu 3D NEXT : 0 Faible, 1 Moyen, 2 Élevé, 3 Ultra (valeurs : scripts/GfxProfile.gd).
 var next_quality: int = 2
 
 # --- MOBILE (Android) : contrôles tactiles + profil adapté ---
@@ -202,9 +210,11 @@ var touch_opacity: float = 0.55        # 0.2 → 0.9
 var touch_scale: float = 1.0           # 0.75 → 1.5 (taille des commandes)
 var touch_left_handed: bool = false    # inverse les côtés (joystick à droite)
 var touch_layout: Dictionary = {}      # id -> Vector2 (position NORMALISÉE 0..1, personnalisée)
+var touch_sizes: Dictionary = {}       # id -> facteur propre à une commande (0.6 → 1.8)
 # État temps réel du pad d'attaque tactile (écrit par TouchControls, lu par Player — local seulement).
 var touch_aim := Vector2.ZERO
 var touch_aim_active := false
+var aim_marker := true               # petit chevron devant le héros : le curseur étant caché en combat
 var touch_attack := false
 var touch_shoot := false
 var touch_live := false               # commandes tactiles affichées (en jeu) -> Player ignore le clic émulé
@@ -222,9 +232,7 @@ func touch_controls_enabled() -> bool:
 ## défauts PC (shaders/lumières dynamiques coûteux en énergie, textes trop petits sur 6").
 func apply_mobile_defaults() -> void:
 	text_scale = 1.2
-	shaders_enabled = false
-	high_particles = false
-	dynamic_lights = false
+	apply_recommended_gfx()
 	fps_limit_idx = 1          # 60 i/s (batterie / chauffe)
 	screen_shake = true
 	shake_intensity = 70.0
@@ -387,7 +395,7 @@ var key_binds: Dictionary = {}
 # Remap manette : action -> index de bouton JOY_BUTTON_* (remplace le défaut pour ces actions).
 var joy_binds: Dictionary = {}
 const REBINDABLE := ["move_up", "move_down", "move_left", "move_right",
-	"aim_up", "aim_down", "aim_left", "aim_right", "attack", "shoot", "block",
+	"attack", "shoot", "block",
 	"dash", "interact", "active_item", "bomb", "weapon_next", "inventory"]
 
 # Graine RNG de la partie (runs variés mais reproductibles).
@@ -410,8 +418,9 @@ func clear_loadout() -> void:
 ## monde déjà atteint — mais seulement si l'appli n'avait pas été relancée (loop_count non
 ## sauvegardé = 0 au lancement). Comportement désormais constant : une nouvelle run = monde 1.
 ## (La progression NG+ d'une run se fait par les victoires de monde, inchangée.)
-func start_new_run() -> void:
-	loop_count = 0
+## « tier » : boucle choisie (bornée aux boucles débloquées) ; 0 = monde 1 de la première boucle.
+func start_new_run(tier := 0) -> void:
+	loop_count = clampi(tier, 0, unlocked_tier()) * WORLD_COUNT
 	nightmare_mode = false
 	clear_loadout()
 
@@ -490,6 +499,7 @@ func _process(delta: float) -> void:
 		if _combo_t <= 0.0:
 			combo = 0
 	_update_fps_counter()
+	_watch_perf(delta)
 
 
 ## Compteur de FPS optionnel (coin haut-gauche), créé à la demande.
@@ -508,7 +518,7 @@ func _update_fps_counter() -> void:
 		# Coin BAS-gauche : le haut-gauche porte le HUD de jeu (monde, PV, objectif) -> plus de chevauchement.
 		_fps_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_fps_label.offset_left = 12; _fps_label.offset_top = -34
-		_fps_label.offset_right = 160; _fps_label.offset_bottom = -8
+		_fps_label.offset_right = 620; _fps_label.offset_bottom = -8
 		_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_fps_label.add_theme_font_size_override("font_size", 18)
 		_fps_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
@@ -516,7 +526,7 @@ func _update_fps_counter() -> void:
 		_fps_label.add_theme_constant_override("outline_size", 4)
 		_fps_layer.add_child(_fps_label)
 	_fps_layer.visible = true
-	_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	_fps_label.text = perf_line()
 func run_elapsed_sec() -> int:
 	if run_stats.is_empty():
 		return 0
@@ -743,6 +753,14 @@ func _fit_layer(l) -> void:
 	l.offset = s.position + (s.size - full.size * k) * 0.5
 	if not l.is_in_group("safe_ui"):
 		l.add_to_group("safe_ui")
+	# Les FONDS d'écran, eux, débordent de la zone sûre : sans cela une bande du jeu restait visible
+	# à côté de l'encoche et sous la barre de gestes.
+	for c in l.get_children():
+		if (c is ColorRect or c is TextureRect) and c.anchor_right - c.anchor_left == 1.0 and c.anchor_bottom - c.anchor_top == 1.0:
+			c.offset_left = -full.size.x * 0.2
+			c.offset_right = full.size.x * 0.2
+			c.offset_top = -full.size.y * 0.2
+			c.offset_bottom = full.size.y * 0.2
 
 func refit_safe_ui() -> void:
 	for l in get_tree().get_nodes_in_group("safe_ui"):
@@ -763,6 +781,9 @@ func touch_target_px() -> float:
 func _touch_min(b) -> void:
 	if b == null or not is_instance_valid(b) or not (b is BaseButton):
 		return
+	# Au doigt, pas de survol pour deviner ce qui se touche : tout bouton a un cadre visible.
+	if b is Button and not (b is CheckBox or b is CheckButton) and not b.flat and not b.has_theme_stylebox_override("normal"):
+		UI.style_button(b)
 	# Seuls les boutons PLACÉS PAR UN CONTENEUR (menus, listes) grandissent : un bouton posé à la main
 	# (ancré à un coin) grandirait hors de l'écran et sa position a été choisie exprès.
 	if not (b.get_parent() is Container):
@@ -968,6 +989,13 @@ func apply_video() -> void:
 	apply_fps()
 
 func apply_display_mode() -> void:
+	# Tests et captures (--script) : jamais devant le bureau. Fenêtre hors écran, sans prise de focus.
+	if sandbox:
+		if DisplayServer.get_name() != "headless":
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_position(Vector2i(-8000, -8000))
+		return
 	match window_mode:
 		2:   # Plein écran exclusif
 			fullscreen = true
@@ -1004,7 +1032,108 @@ func free_when_done(p: CPUParticles2D) -> void:
 
 ## Multiplicateur de densité de particules (lu à la création des CPUParticles2D).
 func particle_scale() -> float:
-	return 1.0 if high_particles else 0.4
+	if next_active:
+		return float(Gfx.next(next_quality).particles)
+	return Gfx.PARTICLES[clampi(particle_level, 0, 3)]
+
+# ------------------------------------------------------------------ profils graphiques
+## Profil OG en cours, déduit des réglages réels : -1 = « Personnalisé » (un réglage a été changé à
+## la main). Rien n'est enregistré en double, le profil affiché ne peut donc pas mentir.
+func og_profile() -> int:
+	for i in Gfx.OG.size():
+		var same := true
+		for k in Gfx.OG[i]:
+			if get(k) != Gfx.OG[i][k]:
+				same = false
+		if same:
+			return i
+	return -1
+
+func apply_og_profile(i: int) -> void:
+	var d: Dictionary = Gfx.OG[clampi(i, 0, 3)]
+	for k in d:
+		set(k, d[k])
+	apply_live_video()
+
+## Bloom et torche vont ensemble (world_fx) : régler l'un ajuste l'autre, jamais un réglage sans effet.
+func set_shaders(on: bool) -> void:
+	shaders_enabled = on
+	if on:
+		dynamic_lights = true
+	apply_live_video()
+
+func set_dynamic_lights(on: bool) -> void:
+	dynamic_lights = on
+	if not on:
+		shaders_enabled = false
+		torch_shadows = 0
+	apply_live_video()
+
+func set_torch_shadows(v: int) -> void:
+	torch_shadows = clampi(v, 0, 2)
+	if torch_shadows > 0:
+		dynamic_lights = true
+	apply_live_video()
+
+func apply_recommended_gfx() -> Dictionary:
+	var r: Dictionary = Gfx.recommend(is_mobile())
+	apply_og_profile(int(r.og))
+	next_quality = int(r.next)
+	return r
+
+func gfx_name(i: int) -> String:
+	return L(["gfx_low", "gfx_mid", "gfx_high", "gfx_ultra"][i]) if i >= 0 and i <= 3 else L("gfx_custom")
+
+## Ce que le profil active vraiment, en clair (affiché sous le choix).
+func gfx_details(next_mode: bool) -> String:
+	var yes := func(b: bool) -> String: return L("gfx_on") if b else L("gfx_off")
+	if next_mode:
+		var d: Dictionary = Gfx.next(next_quality)
+		var full := Gfx.full_renderer()
+		return L("gfx_d_next") % [int(d.scale * 100), [0, 2, 4, 8][int(d.msaa)], int(d.sun_shadow), yes.call(d.glow),
+			yes.call(d.ssao and full), yes.call(d.volumetric and full), int(d.particles * 100), int(d.far)]
+	return L("gfx_d_og") % [int(Gfx.PARTICLES[particle_level] * 100), yes.call(dynamic_lights),
+		L(["gfx_sh0", "gfx_sh1", "gfx_sh2"][torch_shadows]), yes.call(world_fx()), shot_lights if dynamic_lights else 0]
+
+## Mesures en direct, pour les réglages et le compteur.
+func perf_line() -> String:
+	var fps := maxf(1.0, Engine.get_frames_per_second())
+	return L("gfx_perf") % [int(fps), 1000.0 / fps,
+		int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0)]
+
+## Surveillance : 10 s de jeu nettement sous la cible -> conseil, une fois par profil. On ne change
+## JAMAIS les réglages à la place du joueur. En NEXT déjà au plus bas, on conseille le rendu OG.
+signal perf_advice(text: String)
+const PERF_SPAN := 10.0
+var _perf_t := 0.0
+var _perf_slow := 0.0
+var _perf_told := {}
+func _watch_perf(delta: float) -> void:
+	if get_tree().paused or Engine.time_scale < 0.99 or get_tree().get_first_node_in_group("players") == null:
+		_perf_t = 0.0
+		_perf_slow = 0.0
+		return
+	_perf_t += delta
+	var goal := 30.0 if fps_limit_idx == 0 else 60.0
+	if delta > 1.0 / (goal * 0.7):          # image sous 70 % de la cadence visée
+		_perf_slow += delta
+	if _perf_t < PERF_SPAN:
+		return
+	var bad := _perf_slow > _perf_t * 0.5
+	_perf_t = 0.0
+	_perf_slow = 0.0
+	if not bad:
+		return
+	var prof := next_quality if next_active else og_profile()
+	var key := "%s%d" % [next_active, prof]
+	if _perf_told.has(key):
+		return
+	_perf_told[key] = true
+	if next_active and prof <= 0:
+		perf_advice.emit(L("gfx_advice_og"))
+	elif prof != 0:
+		perf_advice.emit(L("gfx_advice_lower") % gfx_name(maxi(0, prof - 1)))
 
 # ------------------------------------------------------------------ détection manette
 ## Famille de la 1re manette connectée d'après son nom ("" si aucune).
@@ -1249,8 +1378,11 @@ uniform float contrast : hint_range(0.5, 2.0) = 1.06;
 uniform float saturation : hint_range(0.0, 2.0) = 1.12;
 uniform vec3 grade : source_color = vec3(1.0);
 void fragment() {
-	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
-	c = (c - 0.5) * contrast + 0.5;
+	vec3 c = max(texture(screen_tex, SCREEN_UV).rgb, vec3(0.0));
+	// Écran HDR = valeurs LINÉAIRES : le contraste s'applique en valeurs perçues, sinon « moins 0.03 »
+	// écrase tous les tons sombres du donjon et la torche ne se voit presque plus.
+	c = pow(c, vec3(1.0 / 2.2));
+	c = max((c - 0.5) * contrast + 0.5, vec3(0.0));
 	float lum = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(lum), c, saturation);
 	c *= grade;
@@ -1259,7 +1391,7 @@ void fragment() {
 	c *= mix(1.0 - vignette, 1.0, v);
 	float n = fract(sin(dot(SCREEN_UV + vec2(TIME * 0.1), vec2(12.9898, 78.233))) * 43758.5453);
 	c += (n - 0.5) * grain;
-	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+	COLOR = vec4(pow(clamp(c, 0.0, 1.0), vec3(2.2)), 1.0);
 }
 """
 
@@ -1269,13 +1401,14 @@ const FOG_SHADER := """
 shader_type canvas_item;
 uniform vec3 fog_color : source_color = vec3(0.5, 0.55, 0.7);
 uniform float density : hint_range(0.0, 1.0) = 0.16;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Hachage sans sinus : avec sin(), certaines cartes rendaient des cases au bord net dans la brume.
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
-float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; } return v; }
+float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.0 + 17.3; a *= 0.5; } return v; }
 void fragment() {
 	vec2 uv = SCREEN_UV * vec2(2.4, 1.4) + vec2(TIME * 0.018, TIME * 0.009);
 	float f = smoothstep(0.35, 0.95, fbm(uv * 3.0));
@@ -1871,7 +2004,9 @@ func save_settings() -> void:
 	c.set_value("video", "vsync", vsync)
 	c.set_value("video", "fps_limit", fps_limit_idx)
 	c.set_value("video", "shaders", shaders_enabled)
-	c.set_value("video", "high_particles", high_particles)
+	c.set_value("video", "particle_level", particle_level)
+	c.set_value("video", "torch_shadows", torch_shadows)
+	c.set_value("video", "shot_lights", shot_lights)
 	c.set_value("video", "dark_lighting", dark_lighting)
 	c.set_value("video", "dynamic_lights", dynamic_lights)
 	c.set_value("video", "hd_characters", hd_characters)
@@ -1888,6 +2023,7 @@ func save_settings() -> void:
 	c.set_value("gameplay", "rumble", rumble_enabled)
 	c.set_value("game", "language", int(language))
 	c.set_value("controls", "binds", key_binds)
+	c.set_value("controls", "aim_marker", aim_marker)
 	c.set_value("controls", "joy_binds", joy_binds)
 	c.set_value("controls", "deadzone", stick_deadzone)
 	c.set_value("controls", "icon_family", gamepad_icon_override)
@@ -1898,6 +2034,7 @@ func save_settings() -> void:
 	c.set_value("touch", "scale", touch_scale)
 	c.set_value("touch", "left_handed", touch_left_handed)
 	c.set_value("touch", "layout", touch_layout)
+	c.set_value("touch", "sizes", touch_sizes)
 	c.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -1919,9 +2056,15 @@ func load_settings() -> void:
 		vsync = bool(c.get_value("video", "vsync", true))
 		fps_limit_idx = clampi(int(c.get_value("video", "fps_limit", 1)), 0, 3)
 		shaders_enabled = bool(c.get_value("video", "shaders", true))
-		high_particles = bool(c.get_value("video", "high_particles", true))
+		# Ancien réglage à deux positions (hautes / basses) -> niveau équivalent.
+		particle_level = clampi(int(c.get_value("video", "particle_level", 2 if bool(c.get_value("video", "high_particles", true)) else 0)), 0, 3)
+		torch_shadows = clampi(int(c.get_value("video", "torch_shadows", 1)), 0, 2)
+		shot_lights = clampi(int(c.get_value("video", "shot_lights", 4)), 0, 10)
 		dark_lighting = bool(c.get_value("video", "dark_lighting", true))
 		dynamic_lights = bool(c.get_value("video", "dynamic_lights", true))
+		if not dynamic_lights:          # combinaison sans effet (world_fx) : remise en ordre
+			shaders_enabled = false
+			torch_shadows = 0
 		hd_characters = bool(c.get_value("video", "hd_characters", true))
 		screen_shake = bool(c.get_value("gameplay", "screen_shake", true))
 		hit_stop = bool(c.get_value("gameplay", "hit_stop", true))
@@ -1934,10 +2077,14 @@ func load_settings() -> void:
 		text_scale = clampf(float(c.get_value("access", "text_scale", 1.0)), 0.85, 1.4)
 		colorblind = clampi(int(c.get_value("access", "colorblind", 0)), 0, 3)
 		rumble_enabled = bool(c.get_value("gameplay", "rumble", true))
+		aim_marker = bool(c.get_value("controls", "aim_marker", true))
 		fullscreen = (window_mode >= 1)
 		language = Language.EN if int(c.get_value("game", "language", Language.FR)) == 1 else Language.FR
 		var kb = c.get_value("controls", "binds", {})
 		key_binds = kb if kb is Dictionary else {}
+		for action in key_binds.keys():          # anciens réglages : touches de direction des coups, supprimées
+			if not action in REBINDABLE:
+				key_binds.erase(action)
 		for action in key_binds:
 			_apply_bind(action, key_binds[action])
 		var jb = c.get_value("controls", "joy_binds", {})
@@ -1949,14 +2096,17 @@ func load_settings() -> void:
 		gamepad_icon_override = iff if iff in ["auto", "xbox", "ps", "nintendo"] else "auto"
 		apply_deadzone()
 		render_mode = clampi(int(c.get_value("video", "render_mode", RenderMode.OG)), 0, 1)
-		next_quality = clampi(int(c.get_value("video", "next_quality", 0 if is_mobile() else 2)), 0, 2)
+		next_quality = clampi(int(c.get_value("video", "next_quality", 0 if is_mobile() else 2)), 0, 3)
 		touch_mode = clampi(int(c.get_value("touch", "mode", 0)), 0, 2)
 		touch_opacity = clampf(float(c.get_value("touch", "opacity", 0.55)), 0.2, 0.9)
 		touch_scale = clampf(float(c.get_value("touch", "scale", 1.0)), 0.75, 1.5)
 		touch_left_handed = bool(c.get_value("touch", "left_handed", false))
 		touch_layout = _sanitize_touch_layout(c.get_value("touch", "layout", {}))
+		touch_sizes = _sanitize_touch_sizes(c.get_value("touch", "sizes", {}))
 	elif is_mobile():
 		apply_mobile_defaults()
+	elif DisplayServer.get_name() != "headless":
+		apply_recommended_gfx()          # premier lancement : profils adaptés à la carte graphique
 
 ## Disposition tactile lue du disque : seules des positions normalisées valides sont gardées.
 func _sanitize_touch_layout(v) -> Dictionary:
@@ -1968,12 +2118,22 @@ func _sanitize_touch_layout(v) -> Dictionary:
 				out[k] = Vector2(clampf(p.x, 0.0, 1.0), clampf(p.y, 0.0, 1.0))
 	return out
 
+func _sanitize_touch_sizes(v) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k in v:
+			if k is String and k.length() <= 24 and (v[k] is float or v[k] is int) and is_finite(float(v[k])):
+				out[k] = clampf(float(v[k]), 0.6, 1.8)
+	return out
+
 func save_meta() -> void:
 	if dev_run or sandbox:
 		return   # raccourcis de test : la méta réelle n'est JAMAIS réécrite (cf. dev_begin)
 	var c := ConfigFile.new()
 	c.set_value("meta", "gold", meta_gold)
 	c.set_value("meta", "max_loop", max_loop)
+	c.set_value("meta", "coop_max_loop", coop_max_loop)
+	c.set_value("meta", "start_tier", start_tier)
 	c.set_value("meta", "tutorial_seen", tutorial_seen)
 	c.set_value("meta", "unlocks", unlocks)
 	c.set_value("meta", "daily_scores", daily_scores)
@@ -1997,6 +2157,8 @@ func load_meta() -> void:
 	if c.load(META_PATH) == OK:
 		meta_gold = maxi(0, int(c.get_value("meta", "gold", 0)))
 		max_loop = maxi(0, int(c.get_value("meta", "max_loop", 0)))
+		coop_max_loop = clampi(int(c.get_value("meta", "coop_max_loop", 0)), 0, 350)
+		start_tier = clampi(int(c.get_value("meta", "start_tier", 0)), 0, unlocked_tier())
 		tutorial_seen = bool(c.get_value("meta", "tutorial_seen", false))
 		# Dictionnaires : si corrompus en un autre type, on repart d'un dict vide
 		# (sinon is_unlocked()/.get() planteraient).
@@ -2080,6 +2242,8 @@ func _meta_config() -> ConfigFile:
 	var c := ConfigFile.new()
 	c.set_value("meta", "gold", meta_gold)
 	c.set_value("meta", "max_loop", max_loop)
+	c.set_value("meta", "coop_max_loop", coop_max_loop)
+	c.set_value("meta", "start_tier", start_tier)
 	c.set_value("meta", "tutorial_seen", tutorial_seen)
 	c.set_value("meta", "unlocks", unlocks)
 	c.set_value("meta", "daily_scores", daily_scores)
@@ -2691,9 +2855,7 @@ func register_world_reached(world_idx: int) -> void:
 	meta_mark("world_%d" % clampi(world_idx, 0, 6))
 	meta_max("max_world", world_idx)
 	# Boucle NG+ atteinte : relève le plafond des statistiques (hors défi du jour et essais DEV).
-	if not daily_mode and not dev_run and not NetManager.active and loop_count > max_loop:
-		max_loop = loop_count
-		save_meta()
+	register_loop_reached()
 	discover_lore("world_%d" % clampi(world_idx, 0, 6))   # fragment de lore du lieu
 	if daily_mode:
 		check_daily_objective()        # objectif du jour « atteindre le monde N »
@@ -3007,15 +3169,9 @@ func current_joy_name(action: String) -> String:
 	return "—"
 
 ## Détection de CONFLIT : renvoie l'action qui utilise déjà cette touche (hors `action`), ou "".
-func _is_dir(a: String) -> bool:
-	return a.begins_with("move_") or a.begins_with("aim_")
-
 func key_conflict(action: String, keycode: int) -> String:
 	for other in InputMap.get_actions():
 		if other == action or String(other).begins_with("ui_"):
-			continue
-		# Se déplacer et orienter ses coups partagent VOLONTAIREMENT leurs touches (ZQSD par défaut).
-		if _is_dir(action) and _is_dir(other) and action.get_slice("_", 1) == String(other).get_slice("_", 1):
 			continue
 		for ev in InputMap.action_get_events(other):
 			if ev is InputEventKey and ev.keycode == keycode:
@@ -3143,7 +3299,7 @@ func _button_at(sc: ScrollContainer, p: Vector2) -> BaseButton:
 
 ## Étiquette de touche pour un prompt, adaptée au périphérique actif (ex. « E » ou « X »).
 func prompt_key(action: String) -> String:
-	if touch_live and not using_gamepad:
+	if touch_controls_enabled() and not using_gamepad:
 		# Mobile : on désigne le BOUTON À L'ÉCRAN (pas une touche de clavier inexistante).
 		return L("touch_btn_" + action) if STRINGS.has("touch_btn_" + action) else L("touch_btn_generic")
 	return current_joy_name(action) if using_gamepad else current_key_name(action)
@@ -3152,10 +3308,8 @@ func prompt_key(action: String) -> String:
 const STRINGS := {
 	"play": {"fr": "Jouer", "en": "Play"},
 	"new_game": {"fr": "Nouvelle partie", "en": "New game"},
-	"aim_up": {"fr": "Coup vers le haut", "en": "Strike up"},
-	"aim_down": {"fr": "Coup vers le bas", "en": "Strike down"},
-	"aim_left": {"fr": "Coup à gauche", "en": "Strike left"},
-	"aim_right": {"fr": "Coup à droite", "en": "Strike right"},
+	"aim_marker": {"fr": "Repère de visée", "en": "Aim marker"},
+	"shield_block": {"fr": "BLOQUÉ", "en": "BLOCKED"},
 	"attack_lbl": {"fr": "Attaquer", "en": "Attack"},
 	"shoot_lbl": {"fr": "Tirer", "en": "Shoot"},
 	"block_lbl": {"fr": "Bouclier (maintenir)", "en": "Shield (hold)"},
@@ -3186,13 +3340,30 @@ const STRINGS := {
 	"touch_off": {"fr": "Désactivées", "en": "Off"},
 	"opt_touch_left": {"fr": "Mode gaucher (joystick à droite)", "en": "Left-handed (stick on the right)"},
 	"touch_layout": {"fr": "Disposition des commandes tactiles", "en": "Touch controls layout"},
-	"touch_edit_hint": {"fr": "Glisse une commande pour la déplacer", "en": "Drag a control to move it"},
+	"touch_edit_hint": {"fr": "Touche une commande pour la choisir, glisse-la pour la déplacer.", "en": "Tap a control to select it, drag it to move it."},
 	"touch_smaller": {"fr": "Plus petit", "en": "Smaller"},
 	"touch_bigger": {"fr": "Plus grand", "en": "Bigger"},
+	"touch_editor_title": {"fr": "Commandes tactiles", "en": "Touch controls"},
+	"touch_all": {"fr": "Toutes les commandes", "en": "All controls"},
+	"touch_reset_one": {"fr": "Réinitialiser celle-ci", "en": "Reset this one"},
+	"touch_cancel": {"fr": "Annuler", "en": "Cancel"},
+	"touch_clash": {"fr": "Des commandes se chevauchent (en rouge).", "en": "Some controls overlap (in red)."},
+	"tc_stick": {"fr": "Déplacement", "en": "Movement"},
+	"tc_attack": {"fr": "Attaque", "en": "Attack"},
+	"tc_shoot": {"fr": "Tir", "en": "Shoot"},
+	"tc_dash": {"fr": "Esquive", "en": "Dash"},
+	"tc_item": {"fr": "Compétence (objet)", "en": "Skill (item)"},
+	"tc_bomb": {"fr": "Bombe", "en": "Bomb"},
+	"tc_weapon": {"fr": "Changer d'arme", "en": "Switch weapon"},
+	"tc_block": {"fr": "Bouclier", "en": "Shield"},
+	"tc_interact": {"fr": "Interaction", "en": "Interact"},
+	"tc_pause": {"fr": "Pause", "en": "Pause"},
+	"tc_inv": {"fr": "Inventaire", "en": "Inventory"},
+	"tc_minimap": {"fr": "Mini-carte", "en": "Minimap"},
 	"touch_fainter": {"fr": "Plus discret", "en": "Fainter"},
 	"touch_stronger": {"fr": "Plus visible", "en": "Stronger"},
-	"touch_reset": {"fr": "Réinitialiser", "en": "Reset"},
-	"touch_done": {"fr": "Terminé", "en": "Done"},
+	"touch_reset": {"fr": "Tout réinitialiser", "en": "Reset all"},
+	"touch_done": {"fr": "Enregistrer", "en": "Save"},
 	"touch_btn_interact": {"fr": "Action", "en": "Action"},
 	"touch_btn_dash": {"fr": "Esquive", "en": "Dash"},
 	"touch_btn_active_item": {"fr": "Objet", "en": "Item"},
@@ -3208,10 +3379,27 @@ const STRINGS := {
 	"transfer_err_damaged": {"fr": "Code incomplet ou abîmé : recopie-le en entier", "en": "Code incomplete or damaged: copy it again in full"},
 	"transfer_err_locked": {"fr": "Import impossible pendant une partie de test", "en": "Import unavailable during a test run"},
 	"transfer_err_write": {"fr": "Écriture impossible (stockage plein ?)", "en": "Could not write (storage full?)"},
-	"opt_next_quality": {"fr": "Qualité 3D (NEXT)", "en": "3D quality (NEXT)"},
-	"nq_low": {"fr": "Basse", "en": "Low"},
-	"nq_mid": {"fr": "Moyenne", "en": "Medium"},
-	"nq_high": {"fr": "Haute", "en": "High"},
+	"opt_next_quality": {"fr": "Graphismes NEXT (3D)", "en": "NEXT graphics (3D)"},
+	"opt_og_profile": {"fr": "Graphismes OG (2D)", "en": "OG graphics (2D)"},
+	"gfx_low": {"fr": "Faible", "en": "Low"},
+	"gfx_mid": {"fr": "Moyen", "en": "Medium"},
+	"gfx_high": {"fr": "Élevé", "en": "High"},
+	"gfx_ultra": {"fr": "Ultra", "en": "Ultra"},
+	"gfx_custom": {"fr": "Personnalisé", "en": "Custom"},
+	"gfx_on": {"fr": "oui", "en": "on"},
+	"gfx_off": {"fr": "non", "en": "off"},
+	"gfx_sh0": {"fr": "aucune", "en": "none"},
+	"gfx_sh1": {"fr": "douces", "en": "soft"},
+	"gfx_sh2": {"fr": "très douces", "en": "very soft"},
+	"gfx_d_og": {"fr": "Particules %d %% · Torche %s · Ombres %s · Bloom et brume %s · Tirs lumineux %d", "en": "Particles %d%% · Torch %s · Shadows %s · Bloom and fog %s · Glowing shots %d"},
+	"gfx_d_next": {"fr": "Rendu %d %% · Anticrénelage ×%d · Ombres %d px · Halo %s · Occlusion %s · Brume volumétrique %s · Particules %d %% · Vue %d m", "en": "Render %d%% · Antialiasing ×%d · Shadows %d px · Glow %s · Occlusion %s · Volumetric fog %s · Particles %d%% · View %d m"},
+	"gfx_perf": {"fr": "%d i/s · %.1f ms · %d appels de dessin · %d Mo vidéo", "en": "%d FPS · %.1f ms · %d draw calls · %d MB video"},
+	"gfx_auto": {"fr": "Choisir les profils conseillés", "en": "Use recommended profiles"},
+	"gfx_auto_done": {"fr": "Conseillé sur cet appareil : OG %s, NEXT %s", "en": "Recommended on this device: OG %s, NEXT %s"},
+	"gfx_next_hard": {"fr": "Cet appareil risque de mal faire tourner NEXT 3D : le rendu OG 2D est conseillé.", "en": "This device may struggle with NEXT 3D: the OG 2D renderer is recommended."},
+	"gfx_advice_lower": {"fr": "Le jeu ralentit : essaie le profil graphique « %s » (Réglages > Vidéo)", "en": "The game is slowing down: try the \"%s\" graphics profile (Settings > Video)"},
+	"gfx_advice_og": {"fr": "NEXT 3D est trop lourd ici : le rendu OG 2D est conseillé (Réglages > Vidéo)", "en": "NEXT 3D is too heavy here: the OG 2D renderer is recommended (Settings > Video)"},
+	"opt_torch_shadows": {"fr": "Ombres de la torche", "en": "Torch shadows"},
 	"opt_render_mode": {"fr": "Rendu", "en": "Rendering"},
 	"render_og": {"fr": "OG — 2D d'origine", "en": "OG — original 2D"},
 	"render_next": {"fr": "NEXT — 3D", "en": "NEXT — 3D"},
@@ -3227,6 +3415,23 @@ const STRINGS := {
 	"main_menu": {"fr": "Menu principal", "en": "Main menu"},
 	"pause": {"fr": "PAUSE", "en": "PAUSE"},
 	"you_died": {"fr": "VOUS ÊTES MORT", "en": "YOU DIED"},
+	"loop_pick": {"fr": "Choisir la boucle", "en": "Choose the loop"},
+	"loop_first": {"fr": "Première boucle", "en": "First loop"},
+	"loop_best": {"fr": "Progression maximale : %s", "en": "Furthest progress: %s"},
+	"loop_foes": {"fr": "Ennemis au départ : PV ×%.1f, dégâts ×%.1f", "en": "Foes at the start: HP ×%.1f, damage ×%.1f"},
+	"loop_mods": {"fr": "Modificateurs", "en": "Modifiers"},
+	"loop_none": {"fr": "aucun", "en": "none"},
+	"loop_bonus": {"fr": "Bonus : %d reliques de départ, +%d éclat(s) par boss, équipement rare de boss", "en": "Bonus: %d starting relics, +%d shard(s) per boss, rare boss gear"},
+	"loop_curse": {"fr": "Cycle de la malédiction : le héros est corrompu", "en": "Curse cycle: the hero is corrupted"},
+	"loop_bonus_toast": {"fr": "%s : %d reliques de départ", "en": "%s: %d starting relics"},
+	"loop_locked": {"fr": "verrouillée, terminez la boucle précédente", "en": "locked, finish the previous loop"},
+	"loop_start": {"fr": "Commencer ici", "en": "Start here"},
+	"loop_lbl": {"fr": "Boucle", "en": "Loop"},
+	"resume_solo": {"fr": "Reprendre (solo) : %s", "en": "Resume (solo): %s"},
+	"run_broken": {"fr": "Sauvegarde de partie illisible : mise de côté", "en": "Unreadable run save: set aside"},
+	"coop_continue": {"fr": "Reprendre la descente : %s", "en": "Continue the descent: %s"},
+	"host_left_help1": {"fr": "La session est fermée. Le monde atteint et votre équipement restent enregistrés.", "en": "The session is closed. The world reached and your gear are still saved."},
+	"host_left_help2": {"fr": "L'hôte peut rouvrir un salon et choisir « Reprendre la descente ».", "en": "The host can reopen a lobby and pick \"Continue the descent\"."},
 	"return_camp": {"fr": "Retour au campement", "en": "Back to camp"},
 	"world_cleared": {"fr": "MONDE VAINCU !", "en": "WORLD CLEARED!"},
 	"continue_next": {"fr": "Continuer (monde suivant)", "en": "Continue (next world)"},
@@ -3391,8 +3596,12 @@ const STRINGS := {
 	"ngplus": {"fr": "NG+", "en": "NG+"},
 	# --- Tutoriel / onboarding ---
 	"tuto_title": {"fr": "COMMENT JOUER", "en": "HOW TO PLAY"},
+	"tuto_move_touch": {"fr": "Se déplacer : pose le pouce à gauche et glisse", "en": "Move: put your thumb on the left and slide"},
+	"tuto_attack_touch": {"fr": "Attaquer : touche l'épée (vise seul l'ennemi proche), glisse pour viser toi-même", "en": "Attack: tap the sword (auto-aims nearby foes), slide to aim yourself"},
+	"tuto_dash_touch": {"fr": "Maintiens l'écu pour parer, les chevrons pour esquiver", "en": "Hold the shield to block, tap the chevrons to dash"},
+	"tuto_interact_touch": {"fr": "Cercle : coffres et personnages. Touche la mini-carte pour l'agrandir.", "en": "Circle: chests and characters. Tap the minimap to enlarge it."},
 	"tuto_move": {"fr": "Se déplacer : ZQSD / flèches / stick gauche", "en": "Move: WASD / arrows / left stick"},
-	"tuto_attack": {"fr": "Orienter ses coups : ZQSD — Attaquer : J ou clic gauche / RB — Tirer : K ou clic droit / LB — Bouclier : Maj / LT", "en": "Aim your blows: WASD — Attack: J or left click / RB — Shoot: K or right click / LB — Shield: Shift / LT"},
+	"tuto_attack": {"fr": "Viser : souris / stick droit — Attaquer : J ou clic gauche / RB — Tirer : K ou clic droit / LB — Bouclier : Maj / LT", "en": "Aim: mouse / right stick — Attack: J or left click / RB — Shoot: K or right click / LB — Shield: Shift / LT"},
 	"tuto_dash": {"fr": "Esquive : Espace / A — Objet : R / Y", "en": "Dash: Space / A — Item: R / Y"},
 	"tuto_interact": {"fr": "Interagir (coffres, PNJ) : E / X — Bombe : F", "en": "Interact (chests, NPCs): E / X — Bomb: F"},
 	"tuto_goal": {"fr": "But : nettoie les salles, trouve le boss, descends toujours plus bas.", "en": "Goal: clear rooms, find the boss, delve ever deeper."},
@@ -3478,7 +3687,7 @@ const STRINGS := {
 	"codex_progress": {"fr": "Fragments : %d / %d", "en": "Fragments: %d / %d"},
 	"pad_connected": {"fr": "Manette : %s", "en": "Gamepad: %s"},
 	"pad_none": {"fr": "Aucune manette connectée — clavier & souris", "en": "No gamepad connected — keyboard & mouse"},
-	"mouse_binds": {"fr": "La souris ne vise plus : ses clics attaquent et tirent dans la direction des touches.", "en": "The mouse no longer aims: its buttons attack and shoot in your key direction."},
+	"mouse_binds": {"fr": "La souris oriente les coups, les tirs et le bouclier. Clic gauche : attaquer. Clic droit : tirer, ou se protéger sans arme à distance.", "en": "The mouse aims blows, shots and the shield. Left click: attack. Right click: shoot, or block without a ranged weapon."},
 	"reset_controls": {"fr": "Restaurer les défauts", "en": "Restore defaults"},
 	"shop_weapon": {"fr": "Arme : ", "en": "Weapon: "},
 	"shop_item": {"fr": "Objet : ", "en": "Item: "},
@@ -3508,6 +3717,7 @@ const STRINGS := {
 	"puzzle_solved": {"fr": "Relique déverrouillée !", "en": "Relic unlocked!"},
 	"map_title": {"fr": "CARTE DU DONJON", "en": "DUNGEON MAP"},
 	"map_hint": {"fr": "M / Échap pour fermer", "en": "M / Esc to close"},
+	"map_seen": {"fr": "%d / %d salles", "en": "%d / %d rooms"},
 	"map_legend": {"fr": "Actuelle · Boss · Boutique · Trésor · Pacte · Maudite", "en": "Current · Boss · Shop · Treasure · Deal · Cursed"},
 	"coop_victory": {"fr": "VICTOIRE COOPÉRATIVE !", "en": "CO-OP VICTORY!"},
 	"coop_team_keys": {"fr": "Clés d'équipe : ", "en": "Team keys: "},
@@ -3544,8 +3754,6 @@ const STRINGS := {
 	"fps_unlimited": {"fr": "Illimité", "en": "Unlimited"},
 	"opt_shaders": {"fr": "Shaders (glow)", "en": "Shaders (glow)"},
 	"opt_particles": {"fr": "Particules", "en": "Particles"},
-	"particles_high": {"fr": "Hautes", "en": "High"},
-	"particles_low": {"fr": "Basses", "en": "Low"},
 	"opt_lighting": {"fr": "Éclairage", "en": "Lighting"},
 	"lighting_dark": {"fr": "Sombre", "en": "Dark"},
 	"lighting_full": {"fr": "Complet", "en": "Full"},
@@ -3620,14 +3828,20 @@ const STRINGS := {
 # Génération des noms de salles "normales" : préfixe + biome, localisés.
 const BIOMES_FR := ["Caves", "Forêt", "Enfer", "Abîme", "Noyau", "Néant", "Abysse"]
 const BIOMES_EN := ["Caves", "Forest", "Inferno", "Abyss", "Core", "Void", "Nether"]
-const PREFIXES_FR := ["Couloir des", "Ruines de", "Tombe de", "Fosse aux"]
-const PREFIXES_EN := ["Hall of the", "Ruins of", "Tomb of", "Pit of the"]
+const BIOMES_FR_OF := ["des Caves", "de la Forêt", "de l'Enfer", "de l'Abîme", "du Noyau", "du Néant", "de l'Abysse"]      # accord du nom de salle
+const PREFIXES_FR := ["Couloir", "Ruines", "Tombe", "Fosse"]
+const PREFIXES_EN := ["Hall", "Ruins", "Tomb", "Pit"]
 func biome_name(world_idx: int) -> String:
 	var arr := BIOMES_EN if language == Language.EN else BIOMES_FR
 	return arr[clampi(world_idx, 0, arr.size() - 1)]
 func room_prefix(i: int) -> String:
 	var arr := PREFIXES_EN if language == Language.EN else PREFIXES_FR
 	return arr[clampi(i, 0, arr.size() - 1)]
+## Nom complet d'une salle normale (« Couloir de la Forêt », « Hall of the Forest »).
+func room_title(i: int, world_idx: int) -> String:
+	if language == Language.EN:
+		return room_prefix(i) + " of the " + biome_name(world_idx)
+	return room_prefix(i) + " " + BIOMES_FR_OF[clampi(world_idx, 0, BIOMES_FR_OF.size() - 1)]
 
 # Nom localisé d'une arme (index Player.Weapon : 0 basique, 1 shotgun, 2 laser, 3 boomerang).
 ## Construit un panneau de menu standard, DÉFILANT si le contenu dépasse l'écran
@@ -3674,22 +3888,39 @@ func build_menu_panel(parent: Node, title_text: String, est_rows: int = 8, panel
 		vh = parent.get_viewport().get_visible_rect().size.y
 	var cap := vh - fs(160)                       # place pour titre + Fermer + marges
 	var est := est_rows * fs(52)
+	if _mobile_ui_on:            # téléphone : panneau large, deux colonnes, boutons à 48 dp
+		var vw := get_viewport().get_visible_rect().size.x
+		# Page de menu : le bouton Retour fixe (haut-gauche) suffit, celui du bas rendrait la liste plus
+		# courte ; on lui garde sa colonne. Par-dessus la partie (marchand) : pleine largeur et « Fermer ».
+		var page := parent.has_method("go_back")
+		panel_w = minf(vw - 420.0 if page else vw * 0.92, 1240.0) / text_scale
+		cap = vh - fs(34 + 60) - fs(40) - (0.0 if page else touch_target_px()) - 30.0
+		est = est_rows * (touch_target_px() + fs(8))
 	scroll.custom_minimum_size = Vector2(fs(panel_w), minf(est, cap))
 	outer.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", fs(8))
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
+	var grid: Container = body
+	if _mobile_ui_on:
+		grid = GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", fs(10))
+		grid.add_theme_constant_override("v_separation", fs(8))
+		body.add_child(grid)
 	var close := Button.new()
 	close.text = L("close")
 	close.custom_minimum_size = Vector2(0, fs(46))
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.add_theme_font_size_override("font_size", fs(22))
 	outer.add_child(close)
+	close.visible = not (_mobile_ui_on and parent.has_method("go_back"))
 	parent.add_child(layer)
 	panel.modulate.a = 0.0                      # apparition en fondu (UI moderne)
 	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
-	return {"layer": layer, "body": body, "title": title, "close": close, "scroll": scroll}
+	return {"layer": layer, "body": body, "title": title, "close": close, "scroll": scroll, "grid": grid}
 
 func weapon_name(idx: int) -> String:
 	match idx:
@@ -3773,32 +4004,125 @@ func upgrade_label(key: String) -> String:
 	return UPGRADE_DEFS[key]["en" if language == Language.EN else "fr"]
 
 # ------------------------------------------------------------------ sauvegarde de RUN
+const RUN_SAVE := preload("res://scripts/RunSave.gd")
+var last_run_saved: Dictionary = {}      # dernière partie demandée à l'enregistrement (lue par les tests)
 func save_run(d: Dictionary) -> void:
+	last_run_saved = d
 	if dev_run or sandbox:
 		return   # raccourcis de test : ne remplace pas la run réelle reprenable
-	var c := ConfigFile.new()
-	for k in d:
-		c.set_value("run", k, d[k])
-	c.save(RUN_PATH)
+	if not RUN_SAVE.write(RUN_PATH, d):
+		push_warning("Partie en cours non enregistrée (écriture refusée) : la précédente est conservée")
 
 func load_run() -> Dictionary:
-	var c := ConfigFile.new()
-	if c.load(RUN_PATH) != OK or not c.has_section("run"):
-		return {}
-	var d := {}
-	for k in c.get_section_keys("run"):
-		d[k] = c.get_value("run", k)
-	return d
+	return RUN_SAVE.read(RUN_PATH)
 
+## Vrai seulement si une partie est RÉELLEMENT reprenable (un fichier présent mais illisible ne suffit pas).
 func has_run() -> bool:
-	return FileAccess.file_exists(RUN_PATH)
+	return not load_run().is_empty()
+
+## Fichier présent mais irrécupérable : mis de côté une fois pour toutes. Renvoie vrai si c'était le cas.
+func drop_broken_run() -> bool:
+	if sandbox or not RUN_SAVE.exists(RUN_PATH) or has_run():
+		return false
+	RUN_SAVE.quarantine(RUN_PATH)
+	return true
+
+## « Monde 3/7 · NG+1 · Guerrier » : ce que « Reprendre » va rouvrir.
+func run_summary(d: Dictionary) -> String:
+	return "%s · %s" % [loop_world_text(int(d.get("loop", 0))), class_display(int(d.get("class", 0)))]
+func loop_world_text(l: int) -> String:
+	var s := "%s %d/%d" % [L("st_world"), l % WORLD_COUNT + 1, WORLD_COUNT]
+	return s + (" · NG+%d" % (l / WORLD_COUNT) if l >= WORLD_COUNT else "")
+
+## Avancement commun à toutes les étapes de reprise (bilan, présage, défi du jour).
+func run_extras() -> Dictionary:
+	var st := run_stats.duplicate()
+	st["elapsed"] = run_elapsed_sec()
+	st.erase("start_ms")
+	return {"stats": st, "omen": run_omen.duplicate(), "omen_given": omen_relic_given,
+		"daily": today_key() if daily_mode else ""}
+func restore_run_extras(d: Dictionary) -> void:
+	reset_run_stats()
+	var st: Dictionary = d.get("stats", {})
+	for k in ["kills", "elites", "rooms", "gold", "damage", "max_combo"]:
+		if st.get(k, 0) is int or st.get(k, 0) is float:
+			run_stats[k] = maxi(0, int(st.get(k, 0)))
+	if st.get("elapsed", 0) is int:
+		run_stats["start_ms"] = Time.get_ticks_msec() - 1000 * clampi(int(st.get("elapsed", 0)), 0, 360000)
+	run_omen = {}
+	for o in OMENS:                          # seul un présage CONNU est rendu
+		if str(d.get("omen", {}).get("bane", "")) == o["bane"]:
+			run_omen = o
+	omen_relic_given = str(d.get("omen_given", true)) == "true"
+	# Défi du jour : repris comme tel le jour même ; le lendemain il continue en partie ordinaire.
+	daily_mode = str(d.get("daily", "")) == today_key()
+	daily_mods = []
+	if daily_mode:
+		for m in daily_config().get("mods", []):
+			daily_mods.append(String(m))
+
+# ------------------------------------------------------------------ reprise COOP (fichier distinct)
+## Une session réseau ne se « reprend » pas : l'hôte la ROUVRE. On garde donc, sur chaque poste, le
+## monde atteint par le groupe et son propre équipement ; ils resservent au prochain salon.
+const COOP_PATH := "user://coop.cfg"
+var coop_loadout: Dictionary = {}        # équipement du joueur local pour le prochain monde coop
+var coop_save: Dictionary = {}           # {loop, difficulty, mode, + équipement} ou vide
+func save_coop_point(d: Dictionary) -> void:
+	coop_save = d
+	if not (dev_run or sandbox):
+		RUN_SAVE.write(COOP_PATH, d)
+func load_coop_point() -> Dictionary:
+	if coop_save.is_empty() and not sandbox:
+		coop_save = RUN_SAVE.read(COOP_PATH)
+	return coop_save
+func clear_coop_point() -> void:
+	coop_save = {}
+	coop_loadout = {}
+	if not (dev_run or sandbox):
+		RUN_SAVE.clear(COOP_PATH)
+
+# ------------------------------------------------------------------ choix de la boucle (NG+)
+## Une boucle est débloquée quand la précédente a été terminée (les sept mondes) : c'est le record
+## « max_loop » du profil, jamais le choix lui-même, qui fait foi.
+const START_RELICS_PER_TIER := 3         # on commence une boucle haute sans l'équipement des précédentes
+const START_RELICS_MAX := 9
+var start_tier := 0                      # dernière boucle choisie (enregistrée)
+var coop_max_loop := 0                   # monde le plus loin atteint en coop (débloque les boucles COOP)
+func unlocked_tier() -> int:
+	return maxi(0, max_loop / WORLD_COUNT)
+func coop_unlocked_tier() -> int:
+	return maxi(unlocked_tier(), coop_max_loop / WORLD_COUNT)
+func set_start_tier(t: int) -> void:
+	start_tier = clampi(t, 0, unlocked_tier())
+	save_meta()
+func start_relics() -> int:
+	return mini(ngplus_tier() * START_RELICS_PER_TIER, START_RELICS_MAX)
+func register_loop_reached() -> void:
+	if daily_mode or dev_run or NetManager.active:
+		return
+	if loop_count > max_loop:
+		max_loop = loop_count
+		save_meta()
+func tier_name(t: int) -> String:
+	return L("loop_first") if t == 0 else "NG+%d" % t
+## Lignes descriptives d'une boucle, tirées des MÊMES formules que le jeu.
+func tier_lines(t: int) -> Array:
+	var l := t * WORLD_COUNT
+	var out: Array = [L("loop_foes") % [enemy_hp_curve(l), enemy_dmg_curve(l)]]
+	var names: Array = []
+	for i in mini(t, NGPLUS_MODS.size()):
+		names.append(NGPLUS_MODS[i]["en" if language == Language.EN else "fr"])
+	out.append("%s : %s" % [L("loop_mods"), ", ".join(names) if not names.is_empty() else L("loop_none")])
+	if t > 0:
+		out.append(L("loop_bonus") % [mini(t * START_RELICS_PER_TIER, START_RELICS_MAX), t])
+	if t >= 2:
+		out.append(L("loop_curse"))
+	return out
 
 func clear_run() -> void:
 	if dev_run or sandbox:
 		return   # raccourcis de test : n'efface pas la run réelle reprenable
-	var da := DirAccess.open("user://")
-	if da and da.file_exists("run.cfg"):
-		da.remove("run.cfg")
+	RUN_SAVE.clear(RUN_PATH)
 
 # ------------------------------------------------------------------ raccourcis de test (DEV)
 ## Raccourcis de validation en jeu (accès direct monde / boss / NG+ / Reflet) — BUILD DEBUG
@@ -3887,6 +4211,30 @@ func add_run_result(run_gold: int, loop: int) -> void:
 # ------------------------------------------------------------------ textures procédurales
 # Générées une fois puis mises en cache (le C++ faisait un sol procédural par tuile).
 var _tex_cache: Dictionary = {}
+
+## Images propres à UN monde (boss animé image par image, sol, murs, herses) : jusqu'à 60 Mo chacun.
+## Gardées à vie, une descente complète retenait plus de 200 Mo de textures. On ne garde donc que le
+## monde `keep` (-1 : aucun, au menu). Ce qui est encore à l'écran reste tenu par son nœud.
+func release_world_art(keep: int) -> void:
+	for k in _boss_frames_cache.keys():
+		if int(str(k).get_slice(":", 1) if ":" in str(k) else str(k)) != keep:
+			_boss_frames_cache.erase(k)
+	var boss_img := boss_tex_name(keep) if keep >= 0 else ""
+	for k: String in _tex_cache.keys():
+		var w := -2                                   # -2 : image commune à tous les mondes
+		if k.begins_with("bframe:"):
+			w = keep if boss_img != "" and boss_img in k else -3
+		elif k == "abyss_boss":
+			w = 6
+		elif k.begins_with("gatebars_") or k.begins_with("thresh_"):
+			w = int(k.get_slice("_", 2))
+		elif (k.begins_with("floor") or k.begins_with("wall")) and "_" in k:
+			w = int(k.get_slice("_", 0).trim_prefix("floor").trim_prefix("wall"))
+		if w != -2 and w != keep:
+			_tex_cache.erase(k)
+	for p: String in _ct_cache.keys():
+		if "/Boss_" in p and (boss_img == "" or not boss_img in p):
+			_ct_cache.erase(p)
 
 func _biome_color(biome: int) -> Color:
 	var cols := [
@@ -4739,11 +5087,7 @@ func _setup_input_map() -> void:
 	_add_key("move_down",  [KEY_S, KEY_DOWN])
 	_add_key("move_left",  [KEY_Q, KEY_A, KEY_LEFT])
 	_add_key("move_right", [KEY_D, KEY_RIGHT])
-	# Direction des COUPS (la souris ne vise plus) : Z haut, Q gauche, S bas, D droite.
-	_add_key("aim_up",     [KEY_Z, KEY_W])
-	_add_key("aim_down",   [KEY_S])
-	_add_key("aim_left",   [KEY_Q, KEY_A])
-	_add_key("aim_right",  [KEY_D])
+	# La direction des COUPS et du bouclier vient de la souris (Player._update_aim) : aucune touche.
 	_add_key("attack",     [KEY_J])
 	_add_key("shoot",      [KEY_K])
 	_add_key("block",      [KEY_SHIFT, KEY_L])

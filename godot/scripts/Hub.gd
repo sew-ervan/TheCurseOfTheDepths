@@ -238,6 +238,7 @@ func _build_door() -> void:
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.layer = 5          # couche HUD : visible en NEXT et ramenée dans la zone sûre sur mobile
 	add_child(layer)
 	_hint_label = Label.new()
 	_hint_label.position = Vector2(20, 14)
@@ -389,6 +390,13 @@ func _open_forge() -> void:
 	_forge_res.add_theme_font_size_override("font_size", GameData.fs(22))
 	_forge_res.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(_forge_res)
+	if GameData.mobile_ui_active():          # écran bas : « Fermer » dans l'en-tête laisse la hauteur aux listes
+		var x := Button.new()
+		x.text = GameData.L("close")
+		x.custom_minimum_size.x = GameData.fs(120)
+		x.add_theme_font_size_override("font_size", GameData.fs(18))
+		x.pressed.connect(_close_forge)
+		head.add_child(x)
 	outer.add_child(head)
 	outer.add_child(HSeparator.new())
 	# Corps : deux volets [catégories | contenu].
@@ -421,7 +429,10 @@ func _open_forge() -> void:
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var vh := 720.0
 	if get_viewport(): vh = get_viewport().get_visible_rect().size.y
-	scroll.custom_minimum_size = Vector2(GameData.fs(560), minf(GameData.fs(520), vh - GameData.fs(210)))
+	# Place réelle de l'en-tête, de l'aide et de « Fermer » (48 dp au doigt) : rien ne sort de l'écran.
+	var touch: bool = GameData.mobile_ui_active()
+	var rest := GameData.fs(30 + 36 + 40) + 50.0 + (GameData.touch_target_px() if touch else float(GameData.fs(44 + 30)))
+	scroll.custom_minimum_size = Vector2(GameData.fs(560), minf(GameData.fs(520), vh - rest))
 	cols.add_child(scroll)
 	_forge_content = VBoxContainer.new()
 	_forge_content.add_theme_constant_override("separation", GameData.fs(10))
@@ -434,6 +445,7 @@ func _open_forge() -> void:
 	nav.add_theme_font_size_override("font_size", GameData.fs(14))
 	nav.add_theme_color_override("font_color", Color(0.6, 0.58, 0.52))
 	outer.add_child(nav)
+	nav.visible = not touch                  # aide clavier/manette : inutile au doigt
 	var close := Button.new()
 	close.text = GameData.L("close")
 	close.custom_minimum_size = Vector2(0, GameData.fs(44))
@@ -441,6 +453,7 @@ func _open_forge() -> void:
 	close.mouse_entered.connect(close.grab_focus)
 	close.pressed.connect(_close_forge)
 	outer.add_child(close)
+	close.visible = not touch
 	panel.modulate.a = 0.0
 	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
 	_forge_select_cat(0)

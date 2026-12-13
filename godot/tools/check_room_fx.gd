@@ -24,8 +24,8 @@ func _initialize() -> void:
 	ck("clarte : cadence -30 %", is_equal_approx(p._attack_t, cd0 * 0.7))
 	fx.begin("wither"); p.health = 50; p.heal(20); ck("fletrissure : soin 20 -> 8", p.health == 58)
 	p.armor = 0; p._attack_t = 0.0; p.is_attacking = false
-	fx.begin("ward"); p.health = 150; p._invincible_t = 0.0; p.take_damage(40, Vector2.ZERO)
-	ck("sanctuaire : 40 -> 30", p.health == 120)
+	fx.begin("ward"); p.health = p.max_health; p._invincible_t = 0.0; p.take_damage(40, Vector2.ZERO)
+	ck("sanctuaire : 40 -> 30", p.health == p.max_health - 30)      # vie pleine : sous 40 %, le passif du Guerrier réduit aussi
 	p.relics.erase("greed"); p.relics.erase("greed")      # tirage de départ : « Bourse du Gredin » ajoute +50 %
 	fx.begin("gilded"); var g0: int = p.gold; p.add_gold(10); ck("salle doree : or x2 (gain %d, présage %s, reliques %s)" % [p.gold - g0, gd.omen_gold_mult(), p.relics], p.gold - g0 == int(10 * gd.omen_gold_mult() * 2.0))
 	fx.begin("spring"); p.health = 50

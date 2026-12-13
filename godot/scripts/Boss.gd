@@ -600,7 +600,7 @@ func _hazard(pos: Vector2, radius: float, delay: float, dmg: int) -> void:
 		if tgt.has_method("is_invincible") and tgt.is_invincible():
 			return
 		if tgt.global_position.distance_to(pos) <= radius:
-			tgt.take_damage(dmg, (tgt.global_position - pos).normalized() * 320.0))
+			tgt.take_damage(dmg, (tgt.global_position - pos).normalized() * 320.0, tgt.HIT_ZONE, tgt.global_position.distance_to(pos)))
 
 func _arena_center() -> Vector2:
 	var ox: float = GameData.room_index_at(global_position.x) * GameData.room_stride()

@@ -6,57 +6,110 @@ extends RefCounted
 static var _tex := {}
 static var _outline: StandardMaterial3D = null
 
-## Qualité du rendu 3D : 0 basse, 1 moyenne, 2 haute (réglage vidéo « Qualité 3D »).
+## Profil du rendu 3D : 0 Faible, 1 Moyen, 2 Élevé, 3 Ultra (valeurs : GfxProfile.NEXT).
 static func quality() -> int:
 	return int(GameData.next_quality)
 
-## Grain de matière (niveaux de gris, répétable) : "stone", "cloth", "skin", "metal", "wood".
-static func grain(kind: String) -> Texture2D:
-	if _tex.has(kind):
-		return _tex[kind]
+static func gfx() -> Dictionary:
+	return GameData.Gfx.next(GameData.next_quality)
+
+## Changement de profil : les matières sont refabriquées à leur nouvelle finesse.
+static func reset_cache() -> void:
+	_tex.clear()
+	_outline = null
+	_lib.clear()
+
+## Matières PROCÉDURALES répétables, en trois cartes tirées d'un même relief : teinte (grain), pentes (bump)
+## et brillance (gloss). C'est la brillance INÉGALE (usure, traces, fil du tissu) qui distingue un métal
+## d'un cuir ; avec une seule valeur par matière, tout avait l'air modelé dans la même pâte.
+## kind : "stone", "cloth", "skin", "metal", "wood".
+const LO := {"stone": 0.55, "cloth": 0.66, "metal": 0.72, "wood": 0.52, "skin": 0.8}
+
+static func _noise_img(sd: int, px: int, freq: float, oct: int, cell := false) -> PackedByteArray:
 	var n := FastNoiseLite.new()
-	n.seed = hash(kind) % 9999
-	n.fractal_octaves = 4
-	var lo := 0.7
-	match kind:
-		"stone":
-			n.noise_type = FastNoiseLite.TYPE_CELLULAR
-			n.frequency = 0.05
-			lo = 0.55
-		"cloth":
-			n.frequency = 0.16
-			lo = 0.74
-		"metal":
-			n.frequency = 0.03
-			lo = 0.78
-		"wood":
-			n.noise_type = FastNoiseLite.TYPE_PERLIN
-			n.frequency = 0.05
-			lo = 0.6
-		_:
-			n.frequency = 0.06
-			lo = 0.82
-	var img := n.get_seamless_image(96, 96)
-	img.convert(Image.FORMAT_RGB8)
-	for y in img.get_height():
-		for x in img.get_width():
-			var v := lerpf(lo, 1.0, img.get_pixel(x, y).r)
-			img.set_pixel(x, y, Color(v, v, v))
-	img.generate_mipmaps()
-	_tex[kind] = ImageTexture.create_from_image(img)
+	n.seed = sd
+	n.fractal_octaves = oct
+	n.frequency = freq * 96.0 / px               # même motif à toutes les finesses
+	if cell:
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+	var im := n.get_seamless_image(px, px)
+	im.convert(Image.FORMAT_L8)
+	return im.get_data()
+
+## Construit les trois cartes d'une matière (une fois par profil graphique).
+static func _weave(kind: String) -> void:
+	var px := int(gfx().tex)
+	var sd: int = hash(kind) % 9999
+	var big := _noise_img(sd, px, 0.03, 3)                                          # grandes taches : usure, crasse
+	var fine := _noise_img(sd + 1, px, 0.16, 4)
+	var cell := _noise_img(sd + 2, px, 0.05, 3, true) if kind in ["stone", "skin", "metal"] else fine
+	var hgt := PackedByteArray()
+	var rgh := PackedByteArray()
+	var alb := PackedByteArray()
+	hgt.resize(px * px); rgh.resize(px * px); alb.resize(px * px)
+	var lo: float = LO.get(kind, 0.8)
+	var th := TAU * (px / 8) / px                # fils du tissu : 8 points par motif, raccord exact
+	for y in px:
+		var sy := sin(y * th)
+		for x in px:
+			var i := y * px + x
+			var b := big[i] / 255.0
+			var f := fine[i] / 255.0
+			var c := cell[i] / 255.0
+			var h := f
+			var r := 1.0
+			var v := 0.0
+			match kind:
+				"cloth":                              # armure toile : fils dessus, dessous
+					h = 0.5 + 0.16 * sin(x * th) * sy + 0.5 * (f - 0.5)
+					r = 0.86 + 0.14 * b
+					v = 0.55 * b + 0.45 * h
+				"metal":                              # martelage large, rayures fines, poli inégal
+					var line := fine[((y / 3) % px) * px + (x * 5 + y) % px] / 255.0
+					h = 0.75 - 0.35 * absf(c - 0.5) + (0.16 * (line - 0.5))
+					r = clampf(0.42 + 0.75 * absf(b - 0.45) * 2.0 + 0.25 * (line - 0.5), 0.25, 1.0)
+					v = 0.45 + 0.55 * b
+				"wood":                               # fibres couchées dans le sens de la pièce
+					var fib := fine[(((y / 6) % px) * px + x)] / 255.0
+					h = 0.65 * fib + 0.35 * f
+					r = 0.75 + 0.25 * fib
+					v = 0.3 * b + 0.7 * fib
+				"stone":
+					h = 0.55 * c + 0.45 * f
+					r = 0.82 + 0.18 * f
+					v = 0.5 * c + 0.3 * b + 0.2 * f
+				_:                                    # peau : pores, zones plus mates
+					h = 0.55 + 0.25 * (c - 0.5) + 0.2 * (f - 0.5)
+					r = 0.72 + 0.28 * b
+					v = 0.7 * b + 0.3 * f
+			hgt[i] = int(clampf(h, 0.0, 1.0) * 255.0)
+			rgh[i] = int(clampf(r, 0.0, 1.0) * 255.0)
+			alb[i] = int(clampf(lo + (1.0 - lo) * v * 1.25, 0.0, 1.0) * 255.0)
+	for q in [["", alb], ["_r", rgh]]:
+		var im := Image.create_from_data(px, px, false, Image.FORMAT_L8, q[1])
+		im.generate_mipmaps()
+		_tex[kind + q[0]] = ImageTexture.create_from_image(im)
+	if quality() >= 1:
+		var nm := Image.create_from_data(px, px, false, Image.FORMAT_L8, hgt)
+		nm.convert(Image.FORMAT_RGBA8)
+		nm.bump_map_to_normal_map({"stone": 4.0, "wood": 3.0, "cloth": 2.2, "metal": 1.6}.get(kind, 1.8) * px / 160.0)
+		nm.generate_mipmaps()
+		_tex[kind + "_n"] = ImageTexture.create_from_image(nm)
+
+static func grain(kind: String) -> Texture2D:
+	if not _tex.has(kind):
+		_weave(kind)
 	return _tex[kind]
 
 ## Relief (carte de normales) d'une matière — qualité moyenne et plus.
 static func bump(kind: String) -> Texture2D:
-	var k := kind + "_n"
-	if _tex.has(k):
-		return _tex[k]
-	var img := (grain(kind) as ImageTexture).get_image()
-	img.clear_mipmaps()
-	img.bump_map_to_normal_map(3.0)
-	img.generate_mipmaps()
-	_tex[k] = ImageTexture.create_from_image(img)
-	return _tex[k]
+	grain(kind)
+	return _tex.get(kind + "_n")
+
+## Brillance inégale d'une matière.
+static func gloss(kind: String) -> Texture2D:
+	grain(kind)
+	return _tex[kind + "_r"]
 
 ## Contour sombre (coque inversée) : silhouette nette sur tous les décors. Nul en qualité basse.
 static func outline() -> StandardMaterial3D:
@@ -68,10 +121,18 @@ static func outline() -> StandardMaterial3D:
 		_outline.albedo_color = Color(0.02, 0.015, 0.025)
 		_outline.cull_mode = BaseMaterial3D.CULL_FRONT
 		_outline.grow = true
-		_outline.grow_amount = 0.016
+		_outline.grow_amount = 0.009     # trait fin : sépare du décor sans cerner comme un dessin
 	return _outline
 
 ## Matière d'un personnage ou d'un décor.
+## Teinte une couleur vers `to` en gardant SA clarté : le fer reste plus clair que le cuir, les matières se
+## distinguent encore sur un boss transformé (un simple mélange les ramène toutes à la même valeur).
+static func tinted(c: Color, to: Color, k: float) -> Color:
+	var lum := maxf(c.get_luminance(), 0.02)
+	var f := clampf(lerpf(lum, to.get_luminance(), 0.35) / maxf(to.get_luminance(), 0.02), 0.3, 4.0)
+	var t := Color(minf(to.r * f, 1.0), minf(to.g * f, 1.0), minf(to.b * f, 1.0), c.a)
+	return c.lerp(t, k)
+
 static func mat(col: Color, kind := "skin", rough := 0.8, metal := 0.0, tile := 1.2) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
@@ -83,6 +144,8 @@ static func mat(col: Color, kind := "skin", rough := 0.8, metal := 0.0, tile := 
 	m.roughness = rough
 	m.metallic = metal
 	if quality() >= 1:
+		m.roughness_texture = gloss(kind)
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		m.normal_enabled = true
 		m.normal_texture = bump(kind)
 		m.normal_scale = 0.7
@@ -93,6 +156,7 @@ static func mat(col: Color, kind := "skin", rough := 0.8, metal := 0.0, tile := 
 static func man(a, o: Dictionary) -> Dictionary:
 	var s: float = o.get("h", 1.0)
 	var w: float = o.get("w", 1.0)
+	var q := sqrt(w)
 	var skin: Material = o.skin
 	var top: Material = o.get("top", skin)
 	var leg: Material = o.get("leg", top)
@@ -100,30 +164,77 @@ static func man(a, o: Dictionary) -> Dictionary:
 	var glove: Material = o.get("glove", skin)
 	var arm: Material = o.get("arm", top)
 	a._body = a._pivot(a, Vector3.ZERO)
+	var bones: bool = o.get("bones", false)      # squelette : os fins et articulations, pas de chair
 	if o.get("legs", true):
 		for sx in [-1.0, 1.0]:
+			if bones:
+				var bh: Node3D = a._pivot(a._body, Vector3(0.13 * sx * w, 0.58, 0) * s)
+				bh.set_meta("detail", 0.75)
+				a._part(bh, a._sphere(0.055 * s), leg, Vector3.ZERO)
+				a._part(bh, a._cyl(0.032 * s, 0.028 * s, 0.26 * s, 8), leg, Vector3(0, -0.14, 0) * s)
+				var bk: Node3D = a._pivot(bh, Vector3(0, -0.28, 0) * s)
+				bk.set_meta("detail", 0.75)
+				a._part(bk, a._sphere(0.052 * s), leg, Vector3(0, 0, 0.008) * s)
+				bone_between(a, bk, Vector3(0, -0.24, 0) * s, Vector3(0, -0.01, 0) * s, 0.042 * s, leg)
+				bone_between(a, bk, Vector3(0.035 * sx, -0.03, -0.01) * s, Vector3(0.03 * sx, -0.24, -0.01) * s, 0.02 * s, leg)
+				a._part(bk, a._sphere(0.045 * s), leg, Vector3(0, -0.25, -0.02) * s)
+				for f in 3:
+					bone_between(a, bk, Vector3(0, -0.255, 0) * s, Vector3(0.034 * (f - 1) + 0.01 * sx, -0.275, 0.17 - 0.015 * absf(f - 1)) * s, 0.026 * s, leg)
+				a._legs.append(bh)
+				a._knees.append(bk)
+				continue
 			var hip: Node3D = a._pivot(a._body, Vector3(0.13 * sx * w, 0.58, 0) * s)
 			a._part(hip, a._capsule(0.105 * s * sqrt(w), 0.36 * s), leg, Vector3(0, -0.13, 0) * s)
 			var knee: Node3D = a._pivot(hip, Vector3(0, -0.28, 0) * s)
-			a._part(knee, a._capsule(0.085 * s * sqrt(w), 0.32 * s), boot, Vector3(0, -0.11, 0) * s)
-			a._part(knee, a._box(Vector3(0.17, 0.11, 0.3) * s), boot, Vector3(0, -0.25, 0.05) * s)
+			knee.set_meta("detail", 0.75)
+			a._part(knee, a._cyl(0.088 * s * q, 0.062 * s * q, 0.28 * s), boot, Vector3(0, -0.12, 0) * s)
+			a._part(knee, a._sphere(0.075 * s * q), boot, Vector3(0, -0.07, -0.025) * s)           # mollet
+			a._part(knee, a._sphere(0.072 * s * q), boot, Vector3(0, -0.25, -0.02) * s)            # talon
+			a._part(knee, a._sphere(0.082 * s * q), boot, Vector3(0.012 * sx, -0.252, 0.1) * s, Vector3(0, 0.12 * sx, 0), Vector3(1.0, 0.62, 1.4))
+			if o.has("cop"):                       # genouillère et revers de botte
+				a._part(knee, a._sphere(0.092 * s * q), o.cop, Vector3(0, 0.0, 0.035) * s, Vector3.ZERO, Vector3(1.0, 1.0, 0.75))
+			if o.has("cuff"):
+				a._part(knee, a._cyl(0.108 * s * q, 0.092 * s * q, 0.07 * s), o.cuff, Vector3(0, -0.05, 0) * s)
 			a._legs.append(hip)
 			a._knees.append(knee)
 	var torso: Node3D = a._pivot(a._body, Vector3(0, 0.62, 0) * s)
 	a._torso = torso
+	torso.set_meta("detail", 0.8)
 	if o.get("chest", true):
 		a._part(torso, a._cyl(0.17 * w * s, 0.2 * w * s, 0.2 * s), leg, Vector3(0, 0.02, 0) * s, Vector3.ZERO, Vector3(1, 1, 0.75))
 		a._part(torso, a._cyl(0.29 * w * s, 0.19 * w * s, 0.42 * s), top, Vector3(0, 0.28, 0) * s, Vector3.ZERO, Vector3(1, 1, 0.66))
 		a._part(torso, a._sphere(0.2 * w * s), top, Vector3(0, 0.46, 0) * s, Vector3.ZERO, Vector3(1.4, 0.5, 0.85))
+		a._part(torso, a._cyl(0.075 * s * q, 0.1 * s * q, 0.16 * s), skin, Vector3(0, 0.53, 0.0) * s)      # cou
+		a._part(torso, a._cyl(0.1 * s * q, 0.27 * w * s, 0.1 * s), top, Vector3(0, 0.525, 0) * s, Vector3.ZERO, Vector3(1, 1, 0.66))      # trapèzes
 	a._head = a._pivot(torso, Vector3(0, 0.62, 0.02) * s)
+	a._head.set_meta("detail", 0.62)
 	var out := {"body": a._body, "torso": torso, "head": a._head}
 	for i in 2:
 		var sx := -1.0 if i == 0 else 1.0
 		var sh: Node3D = a._pivot(torso, Vector3(0.33 * sx * w, 0.45, 0) * s)
-		a._part(sh, a._capsule(0.085 * s * sqrt(w), 0.32 * s), arm, Vector3(0, -0.12, 0) * s)
+		if bones:
+			a._part(sh, a._sphere(0.052 * s), arm, Vector3.ZERO)
+			a._part(sh, a._cyl(0.026 * s, 0.024 * s, 0.24 * s, 8), arm, Vector3(0, -0.12, 0) * s)
+		else:
+			a._part(sh, a._capsule(0.085 * s * sqrt(w), 0.32 * s), arm, Vector3(0, -0.12, 0) * s)
 		var el: Node3D = a._pivot(sh, Vector3(0, -0.25, 0) * s)
-		a._part(el, a._capsule(0.075 * s * sqrt(w), 0.3 * s), glove, Vector3(0, -0.11, 0) * s)
-		a._part(el, a._sphere(0.085 * s * sqrt(w)), glove, Vector3(0, -0.26, 0) * s)
+		el.set_meta("detail", 0.7)
+		if bones:
+			a._part(el, a._sphere(0.042 * s), glove, Vector3.ZERO)
+			for k in [-1.0, 1.0]:
+				bone_between(a, el, Vector3(0.012 * k, -0.01, 0.012 * k) * s, Vector3(0.024 * k, -0.22, 0.012 * k) * s, 0.023 * s, glove)
+		else:
+			a._part(el, a._cyl(0.078 * s * q, 0.056 * s * q, 0.24 * s), glove, Vector3(0, -0.09, 0) * s)
+			a._part(el, a._sphere(0.075 * s * q), glove, Vector3(0, -0.01, 0) * s)
+		# Poing fermé sur l'axe +Z de l'arme : paume, quatre doigts repliés, pouce par-dessus.
+		a._part(el, a._sphere(0.07 * s * q), glove, Vector3(0, -0.235, 0.015) * s, Vector3.ZERO, Vector3(0.95, 0.95, 1.1))
+		for f in 4:
+			a._part(el, a._capsule(0.024 * s * q, 0.11 * s * q), glove, Vector3(-0.012 * sx, -0.3 + 0.004 * absf(f - 1.5), -0.048 + 0.044 * f) * s, Vector3(0, 0, PI / 2 + 0.25 * sx))
+		a._part(el, a._capsule(0.026 * s * q, 0.12 * s * q), glove, Vector3(-0.07 * sx, -0.262, 0.055) * s, Vector3(1.15, 0, 0))
+		if o.has("cop"):
+			a._part(el, a._sphere(0.092 * s * q), o.cop, Vector3(0, 0.0, -0.02) * s, Vector3.ZERO, Vector3(1.0, 0.9, 0.95))
+		if o.has("cuff"):
+			a._part(el, a._cyl(0.098 * s * q, 0.074 * s * q, 0.1 * s), o.cuff, Vector3(0, -0.12, 0) * s)
 		var hand: Node3D = a._pivot(el, Vector3(0, -0.27, 0.02) * s)
 		a._elbows.append(el)
 		if i == 0:
@@ -137,6 +248,53 @@ static func man(a, o: Dictionary) -> Dictionary:
 	var back: Node3D = a._pivot(torso, Vector3(0, 0.48, -0.2 * w) * s)
 	out["back"] = back
 	return out
+
+## Pièce forgée : contour `out` au fil, replat `inn` (même nombre de points) à ±t. Donne aux lames, plumes
+## et écus un vrai biseau qui accroche la lumière, là où une boîte n'avait que des faces plates.
+static func forged(out: Array, inn: Array, t: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var flat := PackedVector2Array(inn)
+	var tri := Geometry2D.triangulate_polygon(flat)
+	var cw := Geometry2D.is_polygon_clockwise(PackedVector2Array(out))
+	var n := out.size()
+	var put := func(p0: Vector3, p1: Vector3, p2: Vector3, up: Vector3) -> void:
+		if (p1 - p0).cross(p2 - p0).dot(up) > 0.0:      # Godot : face visible en sens horaire
+			var k := p1
+			p1 = p2
+			p2 = k
+		for v in [p0, p1, p2]:
+			st.set_uv(Vector2(v.x, v.y))
+			st.add_vertex(v)
+	for z in [t, -t]:
+		for i in range(0, tri.size(), 3):
+			put.call(Vector3(inn[tri[i]].x, inn[tri[i]].y, z), Vector3(inn[tri[i + 1]].x, inn[tri[i + 1]].y, z), Vector3(inn[tri[i + 2]].x, inn[tri[i + 2]].y, z), Vector3(0, 0, z))
+		for i in n:
+			var j := (i + 1) % n
+			var e: Vector2 = out[j] - out[i]
+			var side := Vector2(e.y, -e.x) * (-1.0 if cw else 1.0)
+			var up := Vector3(side.x, side.y, 0).normalized() * 0.02 + Vector3(0, 0, z)
+			var a0 := Vector3(out[i].x, out[i].y, 0)
+			var a1 := Vector3(out[j].x, out[j].y, 0)
+			var b0 := Vector3(inn[i].x, inn[i].y, z)
+			var b1 := Vector3(inn[j].x, inn[j].y, z)
+			put.call(a0, a1, b1, up)
+			put.call(a0, b1, b0, up)
+	st.generate_normals()
+	st.index()          # sans index, la fusion avec une forme indexée la ferait disparaître
+	return st.commit()
+
+## Lame droite de longueur `l` (vers +Y) et de demi-largeur `w`, gouttière centrale, pointe affûtée.
+static func blade_mesh(l: float, w: float, t := 0.018) -> ArrayMesh:
+	return forged([Vector2(-w, 0), Vector2(w, 0), Vector2(w * 0.86, l * 0.8), Vector2(0, l), Vector2(-w * 0.86, l * 0.8)],
+		[Vector2(-w * 0.35, 0), Vector2(w * 0.35, 0), Vector2(w * 0.3, l * 0.78), Vector2(0, l * 0.92), Vector2(-w * 0.3, l * 0.78)], t)
+
+## Plume, penne : longueur `l` vers +Y, demi-largeur `w`.
+static func feather_mesh(l: float, w: float, t := 0.012) -> ArrayMesh:
+	var o := [Vector2(-w * 0.3, 0), Vector2(w * 0.3, 0), Vector2(w, l * 0.3), Vector2(w * 0.95, l * 0.68), Vector2(w * 0.1, l), Vector2(-w * 0.7, l * 0.72), Vector2(-w * 0.85, l * 0.3)]
+	var i := o.map(func(p): return Vector2(p.x * 0.22, l * 0.04 + p.y * 0.9))
+	return forged(o, i, t)
 
 ## Cape souple en 3 pans articulés (bat au vent selon la vitesse).
 static func cape(a, parent: Node3D, m: StandardMaterial3D, width: float, length: float) -> void:
@@ -181,30 +339,51 @@ static func bone_between(a, parent: Node3D, p0: Vector3, p1: Vector3, r: float, 
 ## Crâne (orbites lumineuses) posé dans un pivot.
 static func skull(a, parent: Node3D, r: float, bone: Material, eye: Material, pos := Vector3.ZERO) -> void:
 	a._part(parent, a._sphere(r), bone, pos, Vector3.ZERO, Vector3(0.95, 1.0, 1.05))
-	a._part(parent, a._box(Vector3(r * 1.1, r * 0.5, r * 0.9)), bone, pos + Vector3(0, -r * 0.8, r * 0.28))
 	var dark := mat(Color(0.05, 0.03, 0.04))
+	# face : pommettes, arcades froncées, fosse nasale, mâchoire détachée, dents une à une
+	a._part(parent, a._sphere(r * 0.62), bone, pos + Vector3(0, -r * 0.45, r * 0.42), Vector3.ZERO, Vector3(1.0, 0.75, 0.95))
+	a._part(parent, a._torus_flat(r * 0.36, r * 0.58), bone, pos + Vector3(0, -r * 0.98, r * 0.42), Vector3(0.12, 0, 0), Vector3(1.05, 1.5, 1.05))
 	for sx in [-1.0, 1.0]:
-		a._part(parent, a._sphere(r * 0.3), dark, pos + Vector3(r * 0.38 * sx, r * 0.05, r * 0.82))
-		a._part(parent, a._sphere(r * 0.17), eye, pos + Vector3(r * 0.38 * sx, r * 0.05, r * 0.98))
-	for k in 3:
-		a._part(parent, a._box(Vector3(r * 0.16, r * 0.3, r * 0.05)), dark, pos + Vector3(r * 0.3 * (k - 1), -r * 0.85, r * 0.74))
+		a._part(parent, a._sphere(r * 0.26), bone, pos + Vector3(r * 0.58 * sx, -r * 0.3, r * 0.6), Vector3.ZERO, Vector3(1.1, 0.7, 0.9))
+		a._part(parent, a._capsule(r * 0.13, r * 0.68), bone, pos + Vector3(r * 0.4 * sx, r * 0.32, r * 0.86), Vector3(0, 0, PI / 2 + 0.32 * sx))
+		a._part(parent, a._sphere(r * 0.27), dark, pos + Vector3(r * 0.39 * sx, r * 0.04, r * 0.84), Vector3(0, 0, 0.3 * sx), Vector3(1.1, 0.92, 0.8))
+		a._part(parent, a._sphere(r * 0.12), eye, pos + Vector3(r * 0.38 * sx, r * 0.03, r * 1.02))
+		a._part(parent, a._cyl(0.0, r * 0.075, r * 0.24, 5), dark, pos + Vector3(r * 0.07 * sx, -r * 0.3, r * 1.0), Vector3(-0.25, 0, -0.2 * sx))
+	for k in 5:
+		var x := r * 0.17 * (k - 2)
+		var z := r * (1.0 - 0.06 * absf(k - 2) * absf(k - 2))
+		a._part(parent, a._box(Vector3(r * 0.13, r * 0.2, r * 0.08)), bone, pos + Vector3(x, -r * 0.7, z - r * 0.04))
+		a._part(parent, a._box(Vector3(r * 0.12, r * 0.15, r * 0.08)), bone, pos + Vector3(x, -r * 0.9, z - r * 0.06))
+	a._part(parent, a._box(Vector3(r * 0.85, r * 0.3, r * 0.1)), dark, pos + Vector3(0, -r * 0.8, r * 0.8))
 
 ## Fusionne, par pivot et par matériau, les pièces fixes d'un modèle : un personnage passe d'une
 ## cinquantaine de maillages à une douzaine (appels de dessin, ombres et contours d'autant réduits).
-## Les groupes connus de la bibliothèque sculptée (assets/next/sculpt.res) prennent leur version
+## Les groupes connus de la bibliothèque sculptée (assets/next/sculpt_<famille>.res) prennent leur version
 ## sculptée, peinte et à niveaux de détail ; en qualité basse, les formes simples suffisent.
 static var dump_to = null          # outil de sculpture : liste à remplir
-static var _lib: Dictionary = {}
-static var _lib_ok := false
+static var _lib: Dictionary = {}     # famille -> maillages
 
-static func _sculpted() -> Dictionary:
-	if not _lib_ok:
-		_lib_ok = true
-		if ResourceLoader.exists("res://assets/next/sculpt.res"):
-			var r = load("res://assets/next/sculpt.res")
+## Bibliothèque d'UNE famille : heroes, foes, decor, boss0..boss7, wall0..wall6. D'un seul bloc, les sept
+## boss et les murs des sept mondes restaient en mémoire vidéo toute la partie. Un seul boss et un seul
+## jeu de murs sont gardés à la fois (les modèles déjà en scène conservent leurs maillages).
+static func _sculpted(fam: String) -> Dictionary:
+	if not _lib.has(fam):
+		var stem := fam.rstrip("0123456789")
+		if stem != fam:
+			for k in _lib.keys():
+				if (k as String).begins_with(stem):
+					_lib.erase(k)
+		_lib[fam] = {}
+		var path := "res://assets/next/sculpt_%s.res" % fam
+		if ResourceLoader.exists(path):
+			var r = load(path)
 			if r != null:
-				_lib = r.meshes
-	return _lib
+				_lib[fam] = r.meshes
+	return _lib[fam]
+
+## Famille de bibliothèque d'un acteur.
+static func family(kind: String, world: int) -> String:
+	return "boss%d" % world if kind == "boss" else ("heroes" if kind == "player" else "foes")
 
 ## Description d'une pièce de base : type + cotes.
 static func _shape(m: Mesh) -> Array:
@@ -220,7 +399,7 @@ static func _shape(m: Mesh) -> Array:
 		return ["prism", m.size.x, m.size.y, m.size.z]
 	if m is TorusMesh:
 		return ["torus", m.inner_radius, m.outer_radius, 0.0]
-	return ["raw", float(m.get_aabb().size.x), float(m.get_aabb().size.y), float(m.get_aabb().position.x)]
+	return ["raw", float(m.get_aabb().size.x), float(m.get_aabb().size.y), float(m.get_aabb().position.x), (m as ArrayMesh).surface_get_array_len(0)]
 
 static func _signature(list: Array, m: Material, voxel: float) -> String:
 	var s := "%s|%.3f" % [m.get_meta("grain"), voxel]
@@ -231,7 +410,7 @@ static func _signature(list: Array, m: Material, voxel: float) -> String:
 			s += "%d,%d,%d;" % [roundi(v.x * 1000.0), roundi(v.y * 1000.0), roundi(v.z * 1000.0)]
 	return s.md5_text()
 
-static func _dump(sig: String, list: Array, m: Material, voxel: float, pivot: String) -> void:
+static func _dump(sig: String, list: Array, m: Material, voxel: float, pivot: String, fam: String, soft: float) -> void:
 	var parts := []
 	for c in list:
 		var sh := _shape(c.mesh)
@@ -251,7 +430,7 @@ static func _dump(sig: String, list: Array, m: Material, voxel: float, pivot: St
 		for v in [t.basis.x, t.basis.y, t.basis.z, t.origin]:
 			b.append_array([v.x, v.y, v.z])
 		parts.append({"t": sh[0], "a": sh[1], "c": sh[2], "d": sh[3], "b": b, "P": P, "N": N, "I": Array(arr[Mesh.ARRAY_INDEX])})
-	dump_to.append({"sig": sig, "kind": m.get_meta("grain"), "v": voxel, "pivot": pivot, "parts": parts})
+	dump_to.append({"sig": sig, "kind": m.get_meta("grain"), "v": voxel, "pivot": pivot, "parts": parts, "fam": fam, "soft": soft})
 
 static func bake(a) -> void:
 	var voxel := 0.0
@@ -259,7 +438,7 @@ static func bake(a) -> void:
 	if a.get("kind") in ["boss", "player", "enemy"]:
 		voxel = clampf(float(a._height) / 60.0, 0.012, 0.045)
 		if dump_to == null and quality() > 0:
-			lib = _sculpted()
+			lib = _sculpted(a.get_meta("fam", "heroes"))
 	var pid := 0
 	var stack: Array = [a]
 	while not stack.is_empty():
@@ -279,9 +458,10 @@ static func bake(a) -> void:
 			for m in groups.keys():
 				if not m.has_meta("grain"):
 					continue
-				var sig := _signature(groups[m], m, voxel)
+				var vx := voxel * float(n.get_meta("detail", 1.0))        # tête et mains : grille plus fine
+				var sig := _signature(groups[m], m, vx)
 				if dump_to != null:
-					_dump(sig, groups[m], m, voxel, "%d_%d" % [a.get_instance_id(), pid])
+					_dump(sig, groups[m], m, vx, "%d_%d" % [a.get_instance_id(), pid], a.get_meta("fam", "heroes"), 0.3 if float(n.get_meta("detail", 1.0)) < 0.7 else 1.0)
 				elif lib.has(sig):
 					for c in groups[m]:
 						stack.erase(c)
@@ -383,7 +563,7 @@ static func deco(mesh: Mesh, m: Material, salt: int) -> Array:
 		name = "tent:" + end
 	if name == "":
 		return []
-	var out = _sculpted().get("d:" + name)
+	var out = _sculpted("decor").get("d:" + name)
 	return [] if out == null else [out, b]
 
 ## Mur sculpté : pans de ~2,4 m alignés le long d'une boîte (`size`, centrée en `pos`). Renvoie faux
@@ -404,7 +584,7 @@ static func wall(parent: Node3D, w: int, size: Vector3, pos: Vector3, m: Materia
 		lots.get_or_add(va, []).append(-span * 0.5 + span * (i + 0.5) / n)
 	var style := w if w < 7 else 3
 	for va in lots:
-		var mesh = _sculpted().get("d:wall:%d:%s:%d:%s" % [style, "b" if low else "t", va, "h" if quality() >= 2 else "l"])
+		var mesh = _sculpted("wall%d" % style).get("d:wall:%d:%s:%d:%s" % [style, "b" if low else "t", va, "h" if quality() >= 2 else "l"])
 		if mesh == null:
 			return false
 		var mm := MultiMesh.new()

@@ -36,6 +36,18 @@ func setup(pos: Vector2, dir: Vector2, spd: float, dmg: int, player_owned: bool)
 	damage = dmg
 	from_player = player_owned
 
+## Lueur portée par le tir dans le donjon sombre (OG, profils Élevé et Ultra ; nombre borné).
+func _glow_shot(col: Color) -> void:
+	if GameData.next_active or not GameData.dynamic_lights or get_tree().get_node_count_in_group("shot_light") >= GameData.shot_lights:
+		return
+	var l := PointLight2D.new()
+	l.add_to_group("shot_light")
+	l.texture = GameData.light_texture()
+	l.texture_scale = 0.7
+	l.energy = 0.9
+	l.color = Color(col.r, col.g, col.b)
+	add_child(l)
+
 func _ready() -> void:
 	# Reprend le spritesheet SFML : orbe bleu pour le joueur, teinté rouge pour l'ennemi
 	# (vert pour le poison). On n'affiche qu'UNE cellule (frame) et on l'anime.
@@ -101,6 +113,7 @@ func _ready() -> void:
 					_no_spin = true
 			_base_scale = spr.scale
 			_spawn_trail(spr.modulate)
+			_glow_shot(spr.modulate)
 	rotation = direction.angle()
 	_coop = NetManager.active
 	_net_pos = global_position
