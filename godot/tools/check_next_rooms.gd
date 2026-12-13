@@ -38,6 +38,19 @@ func _initialize() -> void:
 	var room = w._room
 	_check("changement de salle : décor reconstruit", stage._active and stage._room_id == room.get_instance_id() and stage._room_id != first_id)
 	_check("salle normale : herses fermées en 3D", stage._room3d._gates.size() > 0 and stage._room3d._gates[0].visible)
+	# Appels de dessin : une seule carte d'ombre, barreaux et pointes en lots (tools/bench_draws.gd).
+	var suns: Array = stage._root3d.find_children("*", "DirectionalLight3D", true, false).filter(func(l): return l.shadow_enabled)
+	_check("soleil : une seule carte d'ombre", suns.all(func(l): return l.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL))
+	var gate: Node3D = stage._room3d._gates[0]
+	_check("herse : barreaux en un lot", gate.find_children("*", "MultiMeshInstance3D", true, false).size() == 1 and gate.get_child_count() <= 2)
+	var grid := Node3D.new()
+	stage._room3d.add_child(grid)
+	stage._room3d._spike_grid(grid, [Vector3.ZERO, Vector3(2, 0, 2)], StandardMaterial3D.new(), 0.0)
+	var pts := 0
+	for l in grid.get_children():
+		pts += l.multimesh.instance_count if l is MultiMeshInstance3D else 1
+	_check("grille de pics : 98 pièces en %d lots" % grid.get_child_count(), pts == 98 and grid.get_child_count() <= 4)
+	grid.free()
 	var kinds := {}
 	for k in stage._actors:
 		kinds[stage._actors[k].kind] = true

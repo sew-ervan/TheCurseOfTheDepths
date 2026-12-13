@@ -76,7 +76,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts et sorts de boss à revoir |
 | 7. Animations et sensations | 🟡 héros, monstres et boss repris ; à juger manette en main |
 | 8. Interface NEXT | 🟡 élites, nom du lieu, textes du monde ; à juger en jeu |
-| 9. Optimisation et cohérence | 🔨 mémoire faite, appels de dessin à réduire |
+| 9. Optimisation et cohérence | 🟡 mémoire et appels de dessin faits ; à mesurer sur téléphone |
 
 ### Audit (état d'avant, 2026-12-13)
 - **Général** : allure de jouet en plastique, contour noir épais, matières sans relief, membres en capsules, mains en
@@ -110,7 +110,7 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Animations : reprises avec les nouveaux modèles (étape 7, fiche plus bas).
 - [ ] Éclat d'impact (`Fx.pop`) : boule translucide à facettes, bord net, trop grosse sur un coup reçu.
 - [ ] Capes : une seule planche rigide, visible pendant l'esquive et la ruée.
-- [ ] 900 à 1 400 appels de dessin par salle : trop pour un téléphone modeste.
+- [x] 900 à 1 400 appels de dessin par salle (étape 9, détail ci-dessous).
 
 ### Animations (étape 7)
 Planches image par image avant et après (`tools/shot_next_motion.gd`) ; règles vérifiées par `tools/check_next_motion.gd`.
@@ -125,6 +125,22 @@ Planches image par image avant et après (`tools/shot_next_motion.gd`) ; règles
 | Esquive couchée au sol, recul en planche quand on est touché | bascule du corps entier | grande enjambée tête haute ; buste plié et pas en arrière |
 | Bâton de la Liche et trident de la Reine vers le ciel ou dans le dos | gestes écrits sans le poignet | canal `w` : l'arme vise à l'impact, la massue et le trident touchent le sol |
 | Champignon aplati en galette | trois écrasements cumulés | écrasement réduit, silhouette gardée |
+
+### Appels de dessin (étape 9)
+Décompte par famille : `tools/bench_draws.gd` ; temps par image : `tools/bench_gfx.gd`.
+- Les ombres faisaient 70 % des appels : le soleil gardait les quatre cascades par défaut et redessinait les objets dans
+  plusieurs d'entre elles. Une seule carte suffit, la caméra étant à distance presque fixe. Images identiques.
+- Barreaux de herse et pointes de pics : un lot par forme (`Kit.lots`).
+
+| Mesure (monde 3) | Avant | Après |
+|---|---|---|
+| Appels, même salle (3D seule, profil Élevé) | 793 | 492 avec la seule carte d'ombre |
+| Appels, tous rendus (`bench_gfx`, Élevé / Moyen) | 1 250 / 1 076 | 840 / 785 |
+| Triangles (Élevé) | 2,5 M | 1,3 M |
+| Temps par image (Élevé / Moyen, PC de développement) | 2,31 / 1,90 ms | 2,17 / 1,79 ms |
+
+Reste possible : les contours des acteurs projettent aussi une ombre (environ 100 appels). Non fait : il faudrait doubler
+leurs nœuds pour un gain négligeable sur PC. À revoir seulement si un téléphone reste lent.
 
 ### Interface (étape 8)
 Règles vérifiées par `tools/check_next_ui.gd` ; captures avec `EVENT`, `ATTENTE`, `TEXTES` et `OG` (`tools/shot_next_rooms.gd`).

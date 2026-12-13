@@ -6,15 +6,12 @@ Mis à jour le **2026-12-13**. État réel uniquement ; règles durables dans [`
 ## D. Prochaine étape exacte
 
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
-lot 8 (transformation artistique de NEXT) : étapes 1 à 5 au premier passage, étapes 7 (animations) et 8 (interface) codées et testées (🟡).
+lot 8 (transformation artistique de NEXT) : étapes 1 à 5 au premier passage, étapes 7 (animations), 8 (interface) et 9 (appels de dessin) codées et testées (🟡).
 
-### 0. À faire maintenant : NEXT, étape 9 puis les effets
-1. **Appels de dessin** (étape 9) : 900 à 1 500 par salle. Les tirs sont déjà fusionnés et réutilisés (`Kit.shots`).
-   Commencer par compter par famille (décor, acteurs, ombres, effets) dans une même salle avant de fusionner quoi que ce soit.
-   Fini quand une salle du monde 3 passe sous 700 appels sans différence visible.
-2. **Effets** (`NextFx.gd`, `Fx.pop`) : l'éclat d'impact est une boule translucide à facettes ; capes en une seule planche.
-3. Dalles de lave du monde 3 : carrés orange unis sous les obstacles, à reprendre.
-4. Défauts d'ambiance encore ouverts dans `CHANTIER.md` (monde 2, salles vides, monolithes).
+### 0. À faire maintenant : NEXT, les effets
+1. **Effets** (`NextFx.gd`, `Fx.pop`) : l'éclat d'impact est une boule translucide à facettes ; capes en une seule planche.
+2. Dalles de lave du monde 3 : carrés orange unis sous les obstacles, à reprendre.
+3. Défauts d'ambiance encore ouverts dans `CHANTIER.md` (monde 2, salles vides, monolithes).
 Mouvements : `tools/shot_next_motion.gd` (une ligne par modèle, huit instants), règles dans `tools/check_next_motion.gd`.
 Captures : `GROS_PLAN=1` avec `tools/shot_next_actors.gd`, et `tools/shot_next_rooms.gd`, en fenêtre hors écran
 (`--position -8000,-8000`). Fiche avant/après obligatoire dans `CHANTIER.md`.
@@ -92,6 +89,7 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-13, appels de dessin : `check_{compile,next,next_rooms,next_hub,next_motion,next_ui,boss_forms}`, `test_launch`, et à deux processus `check_next_coop`, `check_next_puzzle` | `FAILS: 0` |
 | 2026-12-13, interface : `check_{compile,next_ui,hud,mobile_ui,touch,room_fx,next,next_anim,next_motion,next_moves,next_rooms,next_hub,combat,boss_forms}`, `test_{events,launch}`, et à deux processus `check_next_coop`, `test_coop_net`, `check_next_puzzle` | `FAILS: 0` |
 | 2026-12-13, animations : `check_{compile,next,next_anim,next_moves,next_rooms,next_motion,next_hub,boss_forms,weapons,combat}`, et à deux processus `check_next_coop` | `FAILS: 0` |
 | 2026-12-13, tirs, mondes 4 et 7, halos : `check_{compile,next,next_anim,next_moves,next_rooms,weapons,boss_forms,gfx,room_fx,combat}`, `test_launch`, et à deux processus `check_next_coop`, `test_coop_net`, `test_coop_drop`, `check_next_puzzle` | `FAILS: 0` |

@@ -33,7 +33,7 @@ Détail, mesures, fiches et défauts restants : [`../CHANTIER.md`](../CHANTIER.m
 - 🟡 Mobile : Retour, écrans adaptés, éditeur de commandes, mini-carte. Jamais essayé sur un téléphone.
 - 🟡 Mémoire vidéo de NEXT sur PC : 402 → 267 Mo après sept mondes.
 - 🔨 Transformation artistique de NEXT : héros, ennemis, boss, obstacles et pièges refaits en réalisation, designs
-  d'origine conservés. Tirs, mondes 4 et 7 et halos repris ensuite. Restent animations, interface et appels de dessin. **Non terminé.**
+  d'origine conservés. Tirs, mondes 4 et 7 et halos repris ensuite. Animations, interface et appels de dessin faits (🟡). Restent des effets et des défauts d'ambiance. **Non terminé.**
 
 ## 🛡️ Intervention majeure (2026-12-10/11) : équilibrage, mondes, NEXT 3D, effets de salle
 ✅ codé et vérifié automatiquement · 🟡 **reste à valider en jeu** · 🔨 partiel · ⬜ non commencé.

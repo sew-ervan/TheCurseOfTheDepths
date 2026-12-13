@@ -154,10 +154,12 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 		var n := int(span / 0.32)
 		var edge := Vector3(0, 0, -g[1].z * 0.5) if dir == "north" else (Vector3(0, 0, g[1].z * 0.5) if dir == "south" \
 			else (Vector3(-g[1].x * 0.5, 0, 0) if dir == "west" else Vector3(g[1].x * 0.5, 0, 0)))
+		var bar := _cyl(0.045, 0.045, gh)
 		for i in n + 1:
 			var o := -span * 0.5 + span * float(i) / float(maxi(n, 1))
 			var p := Vector3(o, gh * 0.5, 0) if vertical else Vector3(0, gh * 0.5, o)
-			_mesh_at(gate, _cyl(0.045, 0.045, gh), bar_mat, p)
+			_mesh_at(gate, bar, bar_mat, p)
+		Kit.lots(gate)
 		_box_at(gate, Vector3(span, 0.12, 0.12) if vertical else Vector3(0.12, 0.12, span), bar_mat, Vector3(0, gh * 0.75, 0))
 		gate.position = g[0] + edge * 0.6
 		add_child(gate)
@@ -169,7 +171,9 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 		var g = _r3(r)
 		_box_at(self, Vector3(g[1].x, 0.04, g[1].z), plate, g[0] + Vector3(0, 0.02, 0))
 		_trap_frame(g)
-		_spike_grid(self, g, steel, 0.0)
+		var fixed := Node3D.new()
+		add_child(fixed)
+		_spike_grid(fixed, g, steel, 0.0)
 	# Flaques de poison : surface trouble et vivante (next_danger, mode 1) + bulles en volume.
 	for p in lay.poison:
 		var r: float = float(p.radius) / Bridge.PX_PER_M
@@ -396,6 +400,7 @@ func _spike_grid(parent: Node3D, g: Array, mat: Material, y: float) -> void:
 				(float(iz) + 0.5) / nz * g[1].z - g[1].z * 0.5)
 			_mesh_at(parent, cone, mat, p, Vector3(0.12 * sin(ix * 2.3 + iz), 0, 0.12 * cos(ix + iz * 1.7)))
 			_mesh_at(parent, ring, rust, p + Vector3(0, -0.14, 0))
+	Kit.lots(parent)
 
 # ------------------------------------------------------------------ synchronisation dynamique
 func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
@@ -771,9 +776,11 @@ func _build_puzzle(pz: Dictionary) -> void:
 		add_child(gate)
 		var span: float = g[1].z
 		var nb := int(span / 0.34)
+		var bar := _cyl(0.05, 0.05, WALL_H)
 		for i in nb + 1:
 			var z := -span * 0.5 + span * float(i) / float(maxi(nb, 1))
-			_mesh_at(gate, _cyl(0.05, 0.05, WALL_H), iron, Vector3(0, WALL_H * 0.5, z))
+			_mesh_at(gate, bar, iron, Vector3(0, WALL_H * 0.5, z))
+		Kit.lots(gate)
 		for y in [0.5, WALL_H - 0.3]:
 			_box_at(gate, Vector3(0.12, 0.12, span), iron, Vector3(0, y, 0))
 		# Plaque rouge au sol (verrou) et numéro de la salle qui détient le levier.
