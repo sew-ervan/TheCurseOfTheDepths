@@ -82,7 +82,10 @@ var _height := 1.0
 var _torso: Node3D = null
 var _knees: Array = []
 var _elbows: Array = []
-var _capes: Array = []           # pans souples (cape, écharpe)
+var _capes: Array = []           # bras d'ombre qui ondulent (dernière forme du Créateur)
+var _cloths: Array = []          # toiles souples : cape, écharpe (NextKit.cape)
+var _wind := Vector3.ZERO        # ce que la toile subit, en retard sur le mouvement
+var _wind_v := Vector3.ZERO
 var _style := ""                 # famille d'animation d'attaque (cf. _attack_pose)
 var _hunch := 0.0                # dos voûté (radians)
 var _hop := false                # se déplace par bonds
@@ -851,6 +854,7 @@ func _animate_rig(delta: float, dashing := false) -> void:
 	if _weary > 0.0 and _head:
 		_head.rotation.x += 0.2 * _weary
 		_body.position.y -= 0.03 * _weary
+	_drape(delta)
 	for i in _capes.size():
 		var base := 0.05 + 0.1 * walk
 		if i % 3 == 0:
@@ -951,6 +955,29 @@ func _animate_rig(delta: float, dashing := false) -> void:
 				_legs[i].rotation.x -= (0.65 if i == 0 else -0.15) * hh * _hurt_dir.y * (0.5 if _robe else 1.0)
 				_knees[i].rotation.x += (0.55 if i == 0 else 0.3) * hh
 	_plant()
+
+## Toiles : elles pendent selon la gravité et le vent de la course, dans le repère du MONDE. Un angle fixe
+## par rapport au dos les dressait au-dessus de la tête dès que le corps plongeait. Le ressort, peu amorti,
+## les fait dépasser puis revenir quand le héros s'arrête.
+func _drape(delta: float) -> void:
+	if _cloths.is_empty() or not is_inside_tree():
+		return
+	var dt := minf(delta, 0.033)
+	var goal := (-Vector3(_last_vel.x, 0, _last_vel.z) * (0.09 if kind == "boss" else 0.17)).limit_length(1.7)
+	_wind_v += ((goal - _wind) * 90.0 - _wind_v * 11.0) * dt
+	_wind = (_wind + _wind_v * dt).limit_length(2.2)
+	var blow := _wind.length()
+	for n in _cloths.size():
+		var sk: Skeleton3D = _cloths[n]
+		var d: Vector3 = (sk.global_basis.orthonormalized().inverse() * (Vector3.DOWN + _wind)).normalized()
+		var lean: float = sk.get_meta("lean", 0.0)                         # posée sur une robe évasée : elle en suit la pente
+		var back := clampf(atan2(-d.z, maxf(0.05, -d.y)), 0.06 + lean, 1.5)
+		var side := clampf(atan2(d.x, maxf(0.3, -d.y)), -0.5, 0.5)
+		var last := sk.get_bone_count() - 1
+		for i in last + 1:
+			var part := 0.4 if i == 0 else 0.6 / last             # courbe continue, sans charnière en haut
+			var wave := sin(_t * (2.6 + 4.5 * blow) - i * 0.95 + n * 1.7) * (0.02 + 0.07 * minf(blow, 1.3)) * (0.35 + 0.22 * i)
+			sk.set_bone_pose_rotation(i, Quaternion.from_euler(Vector3((lean if i == 0 else 0.0) + (back - lean) * part + wave, 0, side * part)))
 
 ## Aucun pied sous la dalle : si la pose enfonce une jambe, tout le corps remonte d'autant. Les sauts
 ## (pieds au-dessus du sol) restent libres.

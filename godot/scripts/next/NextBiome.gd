@@ -66,6 +66,39 @@ static func glow_mat(col: Color, e := 2.0) -> StandardMaterial3D:
 	_cache[k] = m
 	return m
 
+## Croûte de lave (une image, calculée une fois) : plaques froides, joints brûlants, bord éteint.
+static func lava_crust() -> StandardMaterial3D:
+	if _cache.has("crust"):
+		return _cache["crust"]
+	var n := FastNoiseLite.new()
+	n.seed = 11
+	n.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	n.frequency = 0.045
+	n.domain_warp_enabled = true
+	n.domain_warp_amplitude = 9.0
+	var px := 128
+	var im := Image.create(px, px, true, Image.FORMAT_RGB8)
+	for y in px:
+		for x in px:
+			var c := Vector2(x, y) / (px - 1.0) * 2.0 - Vector2.ONE
+			var out := maxf(absf(c.x), absf(c.y))
+			var joint := 1.0 - smoothstep(0.0, 0.3, n.get_noise_2d(x, y) + 1.0)
+			var heat := joint * (1.0 - smoothstep(0.55, 0.96, out)) + 0.55 * (1.0 - smoothstep(0.1, 0.7, c.length()))
+			heat = clampf(heat, 0.0, 1.0)
+			im.set_pixel(x, y, Color(heat, heat * heat * 0.5, heat * heat * heat * 0.12))
+	im.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.09, 0.05, 0.045)
+	m.roughness = 0.8
+	m.emission_enabled = true
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission = Color.WHITE
+	m.emission_texture = ImageTexture.create_from_image(im)
+	m.emission_energy_multiplier = 2.4
+	_cache["crust"] = m
+	return m
+
 # ------------------------------------------------------------------ lumière et atmosphère
 ## Ce que les métaux et les surfaces lisses REFLÈTENT : voûte sombre, nappe claire au zénith, foyers chauds
 ## à l'horizon. Sans lui, armures et lames ne renvoyaient qu'un aplat gris. Jamais affiché comme fond.
@@ -507,11 +540,14 @@ static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
 				k.cone(0.1, rng.randf_range(0.3, 0.7), ice, Vector3(rng.randf_range(-0.45, 0.45) * sx, 1.85, sz * 0.46), Vector3(PI, 0, 0), 5)
 		2:
 			var obs := _km(Color(0.12, 0.08, 0.08), "metal", 0.3, 0.2)
-			var lava := glow_mat(Color(1.0, 0.4, 0.06), 2.4)
 			for i in 5:
 				var h := 2.4 - 0.3 * i
 				k.cone(minf(sx, sz) * 0.36, h, obs, Vector3(rng.randf_range(-0.25, 0.25) * sx, h * 0.5, rng.randf_range(-0.25, 0.25) * sz), Vector3(rng.randf_range(-0.12, 0.12), rng.randf(), rng.randf_range(-0.12, 0.12)), 5)
-			k.box(Vector3(sx * 1.02, 0.08, sz * 1.02), lava, Vector3(0, 0.36, 0))
+			# Lave qui affleure au pied des aiguilles, sous une croûte craquelée : le carré orange uni se lisait
+			# comme une case dangereuse.
+			var pool := PlaneMesh.new()
+			pool.size = Vector2(sx, sz)
+			k.part(pool, lava_crust(), Vector3(0, 0.365, 0))
 		3:
 			k.cone(minf(sx, sz) * 0.4, 1.9, m, Vector3(0, 1.2, 0), Vector3.ZERO, 12, minf(sx, sz) * 0.35)
 			k.box(Vector3(sx * 0.95, 0.22, sz * 0.95), m2, Vector3(0.05, 2.15, 0), Vector3(0.05, 0.1, 0.06))

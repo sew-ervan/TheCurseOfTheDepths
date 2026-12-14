@@ -112,7 +112,9 @@ static func _lich(a) -> void:
 		a._part(r.torso, a._torus_flat(0.36, 0.4), frost, Vector3(0.67 * k, 0.61, 0), Vector3(0, 0, -0.22 * k), Vector3(1.05, 0.5, 1))
 		for i in 4:
 			a._part(r.torso, a._cyl(0.0, 0.09, 0.4 + 0.14 * i, 5), ice, Vector3((0.44 + 0.13 * i) * k, 1.1 - 0.04 * i, 0.05 - 0.08 * i), Vector3(0, 0, (-0.25 - 0.25 * i) * k))
-	Kit.cape(a, r.back, robe2, 1.15, 1.9)
+	Kit.cape(a, r.back, robe2, 1.15, 1.75)
+	a._cloths[-1].position.z = -0.2
+	a._cloths[-1].set_meta("lean", 0.36)
 	a._head.position.y += 0.08
 	Kit.skull(a, a._head, 0.33, bone, a._eye_mat)
 	a._part(a._head, a._cyl(0.34, 0.33, 0.12, 16), iron, Vector3(0, 0.22, 0))

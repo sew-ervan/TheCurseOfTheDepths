@@ -297,15 +297,84 @@ static func feather_mesh(l: float, w: float, t := 0.012) -> ArrayMesh:
 	var i := o.map(func(p): return Vector2(p.x * 0.22, l * 0.04 + p.y * 0.9))
 	return forged(o, i, t)
 
-## Cape souple en 3 pans articulés (bat au vent selon la vitesse).
+## Cape souple : UNE toile plissée tendue sur cinq os. Trois planches articulées montraient leurs
+## cassures et se dressaient d'un bloc pendant l'esquive. NextActor._drape la fait pendre et flotter.
+const CLOTH_BONES := 5
+static var _cloth := {}
+
 static func cape(a, parent: Node3D, m: StandardMaterial3D, width: float, length: float) -> void:
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var p := parent
-	for i in 3:
-		var pv: Node3D = a._pivot(p, Vector3(0, 0 if i == 0 else -length / 3.0, 0))
-		a._part(pv, a._box(Vector3(width * (1.0 + 0.16 * i), length / 3.0 + 0.02, 0.035)), m, Vector3(0, -length / 6.0, 0))
-		a._capes.append(pv)
-		p = pv
+	var sk := Skeleton3D.new()
+	var skin := Skin.new()
+	var seg := length / CLOTH_BONES
+	for i in CLOTH_BONES:
+		sk.add_bone("c%d" % i)
+		if i > 0:
+			sk.set_bone_parent(i, i - 1)
+		var at := Vector3(0, 0.0 if i == 0 else -seg, 0)
+		sk.set_bone_rest(i, Transform3D(Basis.IDENTITY, at))
+		sk.set_bone_pose_position(i, at)
+		skin.add_bind(i, Transform3D(Basis.IDENTITY, Vector3(0, seg * i, 0)))
+	parent.add_child(sk)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _cloth_mesh(width, length)
+	mi.material_override = m
+	mi.skin = skin
+	mi.set_meta("keep", true)                  # ni fusion ni sculpture : la toile doit rester déformable
+	mi.custom_aabb = AABB(Vector3.ONE * -length * 1.2, Vector3.ONE * length * 2.4).expand(Vector3(width, 0, 0)).expand(Vector3(-width, 0, 0))
+	sk.add_child(mi)
+	mi.skeleton = NodePath("..")
+	a._cloths.append(sk)
+
+## Toile : évasée vers le bas, plis qui se creusent en descendant, bords ramenés vers les épaules, ourlet
+## inégal. Deux faces et une tranche, pour que le contour noir ait un volume à cerner.
+static func _cloth_mesh(width: float, length: float) -> ArrayMesh:
+	var key := [width, length, quality()]
+	if _cloth.has(key):
+		return _cloth[key]
+	var nx := 8 if quality() <= 0 else 20
+	var ny := 6 if quality() <= 0 else 14
+	var folds := maxf(1.0, roundf(width / 0.13))
+	var deep := minf(0.05, width * 0.07)
+	var at := func(u: float, v: float, side: float) -> Vector3:
+		var c := u * 2.0 - 1.0
+		var hem := (0.05 * sin(u * 17.0) + 0.035 * sin(u * 41.0 + 1.0)) * length * smoothstep(0.75, 1.0, v)
+		var z := cos(u * folds * TAU) * deep * (0.25 + 0.75 * v) + c * c * width * 0.12 * (1.0 - 0.5 * v)
+		return Vector3(c * 0.5 * width * (1.0 + 0.36 * v), -v * length + hem, z + side * 0.011)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		for y in ny + 1:
+			for x in nx + 1:
+				var u := float(x) / nx
+				var v := float(y) / ny
+				var b := clampf(v * CLOTH_BONES - 0.5, 0.0, CLOTH_BONES - 1.0)      # fondu d'un os au suivant
+				var i0 := int(b)
+				st.set_bones(PackedInt32Array([i0, mini(i0 + 1, CLOTH_BONES - 1), 0, 0]))
+				st.set_weights(PackedFloat32Array([1.0 - (b - i0), b - i0, 0.0, 0.0]))
+				var shade := 0.86 - 0.14 * cos(u * folds * TAU) * (0.3 + 0.7 * v)      # creux des plis plus sombres
+				st.set_color(Color(shade, shade, shade))
+				st.set_uv(Vector2(u, v))
+				st.add_vertex(at.call(u, v, side))
+	var row := nx + 1
+	var back := row * (ny + 1)
+	var quad := func(p: int, q: int, r: int, s: int) -> void:
+		for i in [p, q, r, q, s, r]:
+			st.add_index(i)
+	for y in ny:
+		for x in nx:
+			var i := y * row + x
+			quad.call(i + 1, i, i + 1 + row, i + row)                     # dehors (-Z)
+			quad.call(back + i, back + i + 1, back + i + row, back + i + 1 + row)
+		var l := y * row
+		quad.call(l, back + l, l + row, back + l + row)
+		quad.call(back + l + nx, l + nx, back + l + nx + row, l + nx + row)
+	for x in nx:
+		var h := ny * row + x
+		quad.call(h + 1, h, back + h + 1, back + h)
+		quad.call(x, x + 1, back + x, back + x + 1)
+	st.generate_normals()
+	_cloth[key] = st.commit()
+	return _cloth[key]
 
 ## Aile : nervures + membrane (triangles) dans le plan XY, vers +X (side = 1) ou -X.
 static func wing(a, parent: Node3D, m: StandardMaterial3D, bone: Material, side: float, span: float) -> void:

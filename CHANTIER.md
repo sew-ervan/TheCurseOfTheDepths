@@ -73,7 +73,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 3. Personnages et ennemis | 🟡 premier passage, défauts restants dans les fiches |
 | 4. Sept boss et boss final | 🟡 premier passage, idem |
 | 5. Environnements, une identité par monde | 🔨 obstacles, pièges et sols repris ; murs et accessoires à reprendre |
-| 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts et sorts de boss à revoir |
+| 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts repris ; ondes au sol et sorts de boss à revoir |
 | 7. Animations et sensations | 🟡 héros, monstres et boss repris ; à juger manette en main |
 | 8. Interface NEXT | 🟡 élites, nom du lieu, textes du monde ; à juger en jeu |
 | 9. Optimisation et cohérence | 🟡 mémoire et appels de dessin faits ; à mesurer sur téléphone |
@@ -108,8 +108,11 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Aetherax, forme 2 : petite étoile à rayons enchâssée, or au lieu de blanc ; le dragon redevient lisible.
 - [x] Halos : fondus avant leur contour (`next_halo.gdshader`) au lieu de disques à bord net.
 - [x] Animations : reprises avec les nouveaux modèles (étape 7, fiche plus bas).
-- [ ] Éclat d'impact (`Fx.pop`) : boule translucide à facettes, bord net, trop grosse sur un coup reçu.
-- [ ] Capes : une seule planche rigide, visible pendant l'esquive et la ruée.
+- [x] Éclat d'impact (`Fx.pop`) : étoile fondue face à la caméra (`next_pop.gdshader`) au lieu d'une boule à facettes.
+- [x] Capes et écharpes : une toile plissée sur cinq os (`NextKit.cape`, `NextActor._drape`), qui pend selon la gravité et le
+  vent. Avant, trois planches se dressaient au-dessus de la tête pendant l'esquive. Vérifié par `check_next_anim.gd`.
+- [x] Monde 3 : croûte de lave craquelée au pied des aiguilles (`NextBiome.lava_crust`) au lieu d'un carré orange uni.
+- [ ] Ondes au sol (`Fx.ring`) : anneau plat à bord net, à fondre comme l'éclat.
 - [x] 900 à 1 400 appels de dessin par salle (étape 9, détail ci-dessous).
 
 ### Animations (étape 7)
