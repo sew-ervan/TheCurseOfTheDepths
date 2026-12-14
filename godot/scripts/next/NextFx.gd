@@ -332,26 +332,29 @@ static func sparks(parent: Node, pos: Vector3, dir: Vector3, col: Color, n: int,
 	tw.tween_interval(life + 0.15)
 	tw.tween_callback(p.queue_free)
 
-## Éclat bref en étoile (contact) : gonfle puis s'éteint en 0,12 s.
-static func pop(parent: Node, pos: Vector3, col: Color, size: float, life := 0.13) -> void:
+## Éclat bref en étoile (contact) : les pointes filent, le cœur se vide, 0,13 s. `bubble` : anneau doux.
+static func pop(parent: Node, pos: Vector3, col: Color, size: float, life := 0.13, bubble := false) -> void:
 	if not _room_left(parent):
 		return
 	var mi := MeshInstance3D.new()
 	mi.add_to_group("next_fx")
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
-	sm.radial_segments = 12
-	sm.rings = 6
-	mi.mesh = sm
-	var m := glow(col, 0.8)
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2, 2)
+	mi.mesh = qm
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/next/next_pop.gdshader")
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("seed", randf() * TAU)
+	m.set_shader_parameter("bubble", bubble)
 	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
-	mi.scale = Vector3.ONE * size * 0.3
+	var full := size * (1.0 if bubble else 1.45)      # les pointes dépassent, le cœur reste petit
+	mi.scale = Vector3.ONE * full * 0.6
 	parent.add_child(mi)
 	var tw := mi.create_tween().set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3.ONE * size, life).set_ease(Tween.EASE_OUT)
-	tw.tween_property(m, "albedo_color:a", 0.0, life)
+	tw.tween_property(mi, "scale", Vector3.ONE * full, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, life)
 	tw.chain().tween_callback(mi.queue_free)
 
 ## IMPACT selon la NATURE du coup (tranchant, perçant, contondant, sacré, arcane, feu, vide, âme,
@@ -382,7 +385,7 @@ static func impact(parent: Node, pos: Vector3, nature: String, pw: float, dir :=
 			sparks(parent, pos, Vector3.UP, col, int(9 * pw), 6.0, 0.5, 0.07, 28.0, 2.0)
 			ring(parent, pos, col, 0.8 + 0.4 * pw, 0.35)
 		"arcane":                      # bulle et éclats qui flottent
-			pop(parent, pos, col.darkened(0.2), 0.5 + 0.25 * pw, 0.26)
+			pop(parent, pos, col.darkened(0.2), 0.5 + 0.25 * pw, 0.26, true)
 			sparks(parent, pos, Vector3.ZERO, col, int(9 * pw), 3.6, 0.5, 0.05, 180.0, 1.5)
 		"fire":                        # braises qui montent
 			burst(parent, pos, col, int(10 * pw), 3.2, 0.6, 0.08)
@@ -435,6 +438,14 @@ static func ghost(actor: Node3D, col: Color) -> void:
 	parent.add_child(root)
 	for mi in actor.find_children("*", "MeshInstance3D", true, false):
 		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		if mi.skin != null:                # toile souple : copiée avec son squelette, donc dans son pli du moment
+			var sk: Node3D = mi.get_parent().duplicate()
+			for c in sk.get_children():
+				c.material_override = m
+				c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(sk)
+			sk.global_transform = mi.get_parent().global_transform
 			continue
 		var g := MeshInstance3D.new()
 		g.mesh = mi.mesh

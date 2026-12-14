@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --fixed-fps 60 --position -8000,-8000 --resolution 640x640 --script tools/shot_next_motion.gd -- <sortie.png> <heroes|foes|bosses> <geste> [numéros séparés par des virgules]
 ## Gestes : marche, recul, cote, coup0, coup1, coup2, tir, attaque (monstres), recu, esquive, garde, repos, ou le nom d'une attaque de boss.
 ## L'animation est jouée pas à pas par `apply()` comme en jeu : on voit l'enchaînement réel, pas une pose figée.
-## FACE=1 : vu de face au lieu de trois quarts. ARME=n : arme trouvée. FORME=n : forme du boss.
+## FACE=1 : vu de face au lieu de trois quarts. DOS=1 : vu de dos (capes). ARME=n : arme trouvée. FORME=n : forme du boss.
 const DT := 1.0 / 60.0
 const CELL := 300
 
@@ -54,7 +54,7 @@ func _initialize() -> void:
 	cam.current = true
 	var A = load("res://scripts/next/NextActor.gd")
 	var kind: String = {"heroes": "player", "foes": "enemy", "bosses": "boss"}[mode]
-	var look := Vector2(0, 1) if OS.get_environment("FACE") != "" else Vector2(1, 0.55).normalized()
+	var look := Vector2(0, 1) if OS.get_environment("FACE") != "" else Vector2(0.3, -1).normalized() if OS.get_environment("DOS") != "" else Vector2(1, 0.55).normalized()
 	var sheet: Image = null
 	for r in ids.size():
 		var i: int = ids[r]

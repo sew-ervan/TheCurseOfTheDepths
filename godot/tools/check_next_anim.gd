@@ -63,6 +63,36 @@ func _initialize() -> void:
 	ck("monstre : surgit du sol", m._spawn > 0.0 and m._body.scale.y < 0.5)
 	for i in 40: m.apply(e3, 0.016)
 	ck("monstre : prépare son coup", m._tele_w >= 1.0 and m._spawn == 0.0)
+	# Toiles : jamais dressées au-dessus de la tête, soulevées par la course, retombées à l'arrêt.
+	for c in [0, 1, 4, 5]:
+		var ec := {"kind": "player", "key": "c", "cls": c, "pos": Vector2.ZERO, "hp": 1.0, "hpv": 100, "maxhp": 100, "atk_n": 0, "look": Vector2.RIGHT}
+		var ac = A.create(ec)
+		root.add_child(ac)
+		var hem := func() -> Vector3:
+			var sk: Skeleton3D = ac._cloths[0]
+			var last := sk.get_bone_count() - 1
+			return ac.global_transform.affine_inverse() * (sk.global_transform * (sk.get_bone_global_pose(last) * sk.get_bone_rest(last).origin))
+		for i in 60: ac.apply(ec, 0.016)
+		var still: Vector3 = hem.call()
+		var hang: float = still.y - ac.to_local(ac._cloths[0].global_position).y
+		ec.dashing = true
+		var top := -INF
+		var far := 0.0
+		for i in 14:
+			ec.pos += Vector2(10, 0)
+			ac.apply(ec, 0.016)
+			top = maxf(top, hem.call().y - ac.to_local(ac._head.global_position).y)
+			far = maxf(far, hem.call().y - ac.to_local(ac._cloths[0].global_position).y - hang)      # depuis l'attache : le corps plonge aussi
+		ck("toile du héros %d : sous la tête pendant l'esquive (%.2f), soulevée (%.2f)" % [c, top, far], top < 0.0 and far > 0.1)
+		for fx in get_nodes_in_group("next_fx"):       # sans image affichée ils s'accumulent jusqu'au plafond
+			fx.free()
+		Fx.ghost(ac, Color.WHITE)
+		var ghosts := get_nodes_in_group("next_fx")
+		ck("  silhouette : toile copiée avec son pli", ghosts[-1].find_children("*", "Skeleton3D", true, false).size() == ac._cloths.size())
+		ec.dashing = false
+		for i in 150: ac.apply(ec, 0.016)
+		ck("  retombée à l'arrêt", hem.call().distance_to(still) < 0.08)
+		ac.free()
 	for nat in Fx.NATURE:
 		Fx.impact(root, Vector3.ZERO, nat, 1.0, Vector3.RIGHT)
 	for i in 10: await process_frame
