@@ -191,6 +191,17 @@ Elles sont maintenant fusionnées à part, par carreau de 6 m (la portée se mes
 
 Mémoire vidéo inchangée ; captures relues, menus éléments toujours visibles. Aucune mesure sur téléphone.
 
+Mémoire, descente complète des sept mondes (`bench_memory`, moteur mobile, 2400×1080, après la correction) :
+
+| Pic de mémoire vidéo | Faible | Moyen |
+|---|---|---|
+| NEXT | 211 Mo | 291 Mo (monde 7 : 268 Mo ; 288 et 267 Mo à la mesure précédente) |
+| OG | 178 Mo | 180 Mo |
+
+Aucun nœud orphelin, mémoire stable du monde 3 au monde 7 : pas de fuite. Une première descente NEXT Moyen s'est arrêtée
+au monde 5 sur « LLVM ERROR: out of memory » (compilateur de shaders du pilote graphique) ; non reproduit à la seconde,
+machine à 20 Go libres. À surveiller sur téléphone, où la mémoire est bien plus courte.
+
 Reste possible : les contours des acteurs projettent aussi une ombre (environ 100 appels). Non fait : il faudrait doubler
 leurs nœuds pour un gain négligeable sur PC. À revoir seulement si un téléphone reste lent.
 
