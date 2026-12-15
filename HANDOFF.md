@@ -60,8 +60,8 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 
 **Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-15 avec les motifs muraux
 (tout le lot 8 inclus), **version 0.9.0**, APK `version/code` 7, même signature. Démarrage vérifié sous Windows, sans
-interface ; APK jamais installé. Rien n'est publié. **Les archives de `dist/packages/` datent encore de `a64e985`** :
-les refaire (`packaging/make_packages.sh`) avant de les distribuer.
+interface ; APK jamais installé. Rien n'est publié. Archives de `dist/packages/` (zips Windows et Linux, APK, `SHA256SUMS.txt`) refaites le même jour
+par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses scripts y sont en 0755.
 
 ## B. Bugs, pistes et tests
 
@@ -89,6 +89,7 @@ les refaire (`packaging/make_packages.sh`) avant de les distribuer.
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, archives : `make_packages.sh` sous Windows (repli sur le tar intégré), droits du zip Linux lus, binaires extraits identiques aux originaux, `sha256sum -c` | OK |
 | 2026-12-15, motifs muraux : `check_{compile,next,next_rooms,next_hub,next_anim,combat}`, `test_launch` ; `bench_draws` mondes 1, 3, 4, 5 (+5 à +10 appels) ; binaires recompilés (APK code 7), exe démarré | `FAILS: 0` |
 | 2026-12-15, gerbes et colonne : `check_{compile,next,next_anim,next_rooms,boss_forms,combat}`, `test_launch` | `FAILS: 0` |
 | 2026-12-15, ambiance (monde 2 « Glacier », colonnes, monolithes, rosaces, caisses) : `check_{compile,next,next_rooms,next_hub,next_ui,next_anim,combat}`, `test_launch`, `check_next_coop` à deux processus | `FAILS: 0` |
