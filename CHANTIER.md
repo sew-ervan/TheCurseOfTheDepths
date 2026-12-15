@@ -115,6 +115,10 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Capes et écharpes : une toile plissée sur cinq os (`NextKit.cape`, `NextActor._drape`), qui pend selon la gravité et le
   vent. Avant, trois planches se dressaient au-dessus de la tête pendant l'esquive. Vérifié par `check_next_anim.gd`.
 - [x] Monde 3 : croûte de lave craquelée au pied des aiguilles (`NextBiome.lava_crust`) au lieu d'un carré orange uni.
+- [x] Cercles sous les boss (`NextActor._rune_disc`, `next_rune.gdshader`) : double trait fondu ponctué de runes, posé
+  à plat, au lieu d'un tore émissif épais à bord net (six boss et l'Ombre). Audit A du 2026-12-15.
+- [ ] Audit A, à reprendre : le lanceur de sorts en robe sombre et le mage violet (planche `foes`) portent un simple
+  cadre rectangulaire (vert, doré) sur le devant de la robe ; à remplacer par une broderie ou une étole.
 - [x] Motifs muraux (`NextBiome._wall_motif`), posés contre la face intérieure du mur : étais contreventés avec
   lanterne et filons en traînée de roche sertie d'or (monde 1, avant : petits cônes flottants), lave qui sort d'une
   bouche et ruisselle entre deux bourrelets de croûte (monde 3, avant : plaque lumineuse), lianes pendues à une

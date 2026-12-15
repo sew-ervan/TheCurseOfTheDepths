@@ -203,8 +203,7 @@ func _build_reflection(cls: int) -> void:
 			m.emission = Color(0.3, 0.08, 0.45)
 			m.emission_energy_multiplier = 0.16)
 	tint_halos(Color(0.75, 0.3, 1.0), 0.8)
-	_rune = _part(self, _torus_flat(0.62, 0.68), _emissive(Color(0.7, 0.25, 1.0), 1.4),
-		Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	_rune = _rune_disc(0.65, Color(0.7, 0.25, 1.0))
 	scale = Vector3.ONE * 1.8
 	if _dome == null:
 		_dome = _make_dome(Color(0.7, 0.3, 1.0), 0.9, 0.8)
@@ -261,6 +260,23 @@ func _set_form(n: int, w: int) -> void:
 var _reflet := false
 
 ## Anneau plat au sol (cercle runique).
+## Cercle runique posé au sol (rayon du trait principal en m) : bande fondue et marques (next_rune.gdshader).
+## Remplace les tores émissifs à bord net d'avant ; l'éclat suit NextActor (désespoir, attaque).
+func _rune_disc(r: float, col: Color, en := 1.4) -> MeshInstance3D:
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE * (r / 0.86 * 2.0)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/next/next_rune.gdshader")
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("energy", en)
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0, 0.03, 0)
+	add_child(mi)
+	return mi
+
 func _torus_flat(r_in: float, r_out: float) -> TorusMesh:
 	var t := TorusMesh.new(); t.inner_radius = r_in; t.outer_radius = r_out; t.rings = 40
 	return t
@@ -764,7 +780,7 @@ func _set_phase(ph: int) -> void:
 	_aura.amount = maxi(6, int((14 if ph == 2 else 30) * GameData.particle_scale()))
 	_aura.emitting = true
 	if _rune == null:
-		_rune = _part(self, _torus_flat(1.3, 1.4), _emissive(_aura_col, 1.4), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+		_rune = _rune_disc(1.35, _aura_col)
 
 const STAFF_TILT := 0.5           # inclinaison du bâton dans la main (NextHeroes._mage, NextFoes, NextBosses)
 
@@ -880,7 +896,10 @@ func _animate_rig(delta: float, dashing := false) -> void:
 		_crack_mat.emission_energy_multiplier = 1.2 + 0.8 * (_phase - 1) + 3.0 * _desp_w + 0.6 * sin(_t * 3.0)
 	if _rune:
 		_rune.rotation.y += delta * (0.6 + 1.8 * _desp_w)
-		(_rune.material_override as StandardMaterial3D).emission_energy_multiplier = 1.4 + 2.5 * _desp_w + (1.5 if _atk > 0.0 else 0.0)
+		var en := 1.4 + 2.5 * _desp_w + (1.5 if _atk > 0.0 else 0.0)
+		if _rune.material_override is ShaderMaterial:
+			_rune.material_override.set_shader_parameter("energy", en)
+
 	if _atk > 0.0:
 		_attack_pose(_atk)
 	if _act_t > 0.0:
