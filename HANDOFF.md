@@ -15,6 +15,18 @@ Mouvements : `tools/shot_next_motion.gd` (une ligne par modèle, huit instants),
 Captures : `GROS_PLAN=1` avec `tools/shot_next_actors.gd`, et `tools/shot_next_rooms.gd`, en fenêtre hors écran
 (`--position -8000,-8000`). Fiche avant/après obligatoire dans `CHANTIER.md`.
 
+### 0 bis. Ordre demandé par l'utilisateur le 2026-12-15 : A, puis C, puis B, puis D
+Sans retour de jeu, l'utilisateur a demandé de traiter dans cet ordre (cocher au fur et à mesure) :
+- [ ] **A. Audit visuel NEXT complet (second passage du lot 8)** : recapturer héros, armes, monstres, boss (toutes formes)
+  et les sept mondes avec `shot_next_actors.gd` (`heroes|armes|foes|bosses|formes2|formes3`) et `shot_next_rooms.gd`,
+  lister dans `CHANTIER.md` les défauts encore visibles, puis les reprendre un par un (fiche avant/après).
+  Terminé quand chaque planche ne montre plus de défaut listé et que `check_next*` donne `FAILS: 0`.
+- [ ] **C. Performances mobile** : `bench_memory.gd`, `bench_draws.gd` et `bench_gfx.gd` en profil bas et moyen sur les sept
+  mondes ; alléger ce qui dépasse les budgets de `CHANTIER.md` (étape 9), mesures avant/après consignées.
+- [ ] **B. Chasse aux bugs** : lancer toute la batterie `tools/check_*.gd` et `tools/test_*.gd` (deux processus pour les tests
+  réseau, sans `--headless` pour `check_nav` et `check_cursor`), corriger la cause de chaque échec, consigner le tableau.
+- [ ] **D. S'arrêter** et attendre les retours de jeu (section 1).
+
 Le reste dépend de l'utilisateur :
 
 ### 1. Traiter les retours de jeu
