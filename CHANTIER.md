@@ -117,6 +117,9 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Monde 3 : croûte de lave craquelée au pied des aiguilles (`NextBiome.lava_crust`) au lieu d'un carré orange uni.
 - [x] Cercles sous les boss (`NextActor._rune_disc`, `next_rune.gdshader`) : double trait fondu ponctué de runes, posé
   à plat, au lieu d'un tore émissif épais à bord net (six boss et l'Ombre). Audit A du 2026-12-15.
+- [x] Formes évoluées (`NextBosses.evolve`) : teinte de corruption ramenée de 0,6 à 0,28 par forme. Avant, en forme 3,
+  tous les boss viraient au même brun (gobelin sans vert, golem sans mousse, Liche aux os bruns) ; après, chaque
+  boss garde ses matières et la corruption se lit par la lueur et les pièces ajoutées. Planches `armes` : rien à reprendre.
 - [x] Robes des deux lanceurs (`NextFoes._robe`, nécromancien et sorcier) : étole en deux bandes qui s'écartent
   vers le bas, frangées, avec un fermoir losange au col, au lieu d'un cadre rectangulaire posé sur le devant.
   Sculpture refaite ; les deux lanceurs sont entièrement sculptés (seule la cape déformable reste à part, voulu).
@@ -199,4 +202,4 @@ Aucun modèle n'a été remplacé par un autre design.
 | Aetherax | dragon astral lové, orbe | corps en chapelet de boules ; orbe de la forme 2 blanc et cachant le torse | |
 | Créateur | halo, sphères en main, ailes, robe | torse et bras en cylindres | |
 | Ombre | couronne, soleil noir, bras multiples | gueule du torse plate | |
-| Formes évoluées, Reflet | pièces ajoutées et couleur de chaque forme | teinte unique qui effaçait les matières | |
+| Formes évoluées, Reflet | pièces ajoutées et couleur de chaque forme | teinte unique qui effaçait les matières | teinte 0,28 par forme au lieu de 0,6 (forme 3 : ~48 % au lieu de 84 %) : os, mousse, or et robes reviennent |
