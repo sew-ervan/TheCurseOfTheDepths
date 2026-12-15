@@ -120,5 +120,19 @@ func _initialize() -> void:
 		ck("tir hostile %d : forme réutilisée" % st, twin._spin.get_child(0).mesh == pr._spin.get_child(0).mesh and twin._spin.get_child_count() == 1 and twin._spin_axis == pr._spin_axis)
 		twin.free()
 		pr.free()
+	# Caisses : trois formes, choisies par la clé (même forme chez tous les joueurs).
+	var room = load("res://scripts/next/NextRoom.gd").new()
+	root.add_child(room)
+	var forms := {}
+	var same := true
+	for i in 12:
+		var it := {"key": "cr%d" % i, "pos": Vector2.ZERO}
+		var a1: Node3D = room._make_prop("crates", it)
+		var a2: Node3D = room._make_prop("crates", it)
+		forms[a1.get_child_count()] = true
+		same = same and a1.get_child_count() == a2.get_child_count() and is_equal_approx(a1.rotation.y, a2.rotation.y)
+		a1.free()
+		a2.free()
+	ck("caisses : %d formes, identiques pour une même clé" % forms.size(), forms.size() == 3 and same)
 	print("FAILS: ", fails)
 	quit()

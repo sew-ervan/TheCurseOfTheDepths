@@ -566,11 +566,33 @@ func _make_prop(kind: String, it: Dictionary) -> Node3D:
 	var gold := _mat(Color(0.95, 0.75, 0.3), 0.3, 0.8)
 	match kind:
 		"crates":
-			n.rotation.y = randf() * 0.6
-			_box_at(n, Vector3(0.8, 0.8, 0.8), wood, Vector3(0, 0.4, 0))
+			# Trois formes tirées de la clé (même choix chez tous les joueurs), dans l'emprise de la caisse :
+			# caisse cerclée, tonneau, caisse à croisillon coiffée d'un sac. Avant, toutes étaient identiques.
+			var h := absi(hash(str(it.key)))
+			n.rotation.y = float(h % 628) * 0.01
 			var band := iron if it.get("iron", false) else _mat(Color(0.35, 0.22, 0.12), 0.9, 0.0, "wood")
-			_box_at(n, Vector3(0.88, 0.11, 0.88), band, Vector3(0, 0.15, 0))
-			_box_at(n, Vector3(0.88, 0.11, 0.88), band, Vector3(0, 0.65, 0))
+			var plank := _mat(Color(0.5, 0.33, 0.18).darkened(float(h / 7 % 4) * 0.06), 0.9, 0.0, "wood")
+			match h % 3:
+				0:
+					_box_at(n, Vector3(0.8, 0.8, 0.8), plank, Vector3(0, 0.4, 0))
+					_box_at(n, Vector3(0.88, 0.11, 0.88), band, Vector3(0, 0.15, 0))
+					_box_at(n, Vector3(0.88, 0.11, 0.88), band, Vector3(0, 0.65, 0))
+				1:
+					_mesh_at(n, _cyl(0.34, 0.34, 0.86, 14), plank, Vector3(0, 0.43, 0))
+					_mesh_at(n, _cyl(0.41, 0.41, 0.4, 14), plank, Vector3(0, 0.43, 0))      # panse
+					for y in [0.1, 0.76]:
+						_mesh_at(n, _cyl(0.38, 0.38, 0.06, 14), band, Vector3(0, y, 0))
+					_mesh_at(n, _cyl(0.3, 0.3, 0.02, 14), plank, Vector3(0, 0.865, 0))
+				_:
+					_box_at(n, Vector3(0.8, 0.7, 0.8), plank, Vector3(0, 0.35, 0))
+					for s in [-1.0, 1.0]:                       # croisillon sur deux faces
+						_box_at(n, Vector3(0.08, 0.84, 0.04), band, Vector3(0, 0.35, 0.41 * s), Vector3(0, 0, 0.72))
+						_box_at(n, Vector3(0.04, 0.84, 0.08), band, Vector3(0.41 * s, 0.35, 0), Vector3(0.72, 0, 0))
+					var sack := Node3D.new()                    # support mis à l'échelle : le gabarit sculpté impose la sienne
+					sack.position = Vector3(0.14, 0.76, -0.12)
+					sack.scale = Vector3(1.15, 0.6, 0.85)
+					n.add_child(sack)
+					_mesh_at(sack, _sphere(0.3), _mat(Color(0.62, 0.52, 0.36), 1.0, 0.0, "cloth"), Vector3.ZERO)
 		"chests":
 			var trim := gold if it.get("rare", false) else iron
 			_box_at(n, Vector3(1.1, 0.55, 0.7), wood, Vector3(0, 0.28, 0))

@@ -220,6 +220,8 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] NEXT : cape et écharpe suivent la course, l'esquive et l'arrêt sans traverser le corps.
 - [ ] NEXT : l'éclat d'un coup se voit sans cacher la cible ; la lave du monde 3 n'est plus prise pour un piège ; les ondes au sol se
   fondent sans contour découpé.
+- [ ] Monde 2 nommé « Glacier » partout (titre, salles, carte) ; colonnes givrées, monolithes du monde 7, rosace au centre
+  des salles et caisses variées, sans rien prendre pour un obstacle ou un piège.
 - [ ] NEXT : une élite se repère de loin (couronne, cercle d'or) sans être prise pour un danger au sol.
 - [ ] NEXT : parade, garde brisée, or ramassé et énigme affichent leur texte ; OG et NEXT : le nom du lieu ne couvre plus le héros.
 - [ ] NEXT : les monstres frappent au moment où leur tir part ; les armes des boss visent la cible ; aucun pied dans le sol.
