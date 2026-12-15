@@ -138,7 +138,7 @@ static func _lich(a) -> void:
 		sk.rotation.y = an
 		Kit.skull(a, sk, 0.18, bone, a._eye_mat)
 	a._orbits.append(ring)
-	a._rune = a._part(a, a._torus_flat(1.4, 1.5), a._emissive(Color(0.35, 0.75, 1.0), 1.4), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	a._rune = a._rune_disc(1.45, Color(0.35, 0.75, 1.0))
 	a._dome = a._make_dome(Color(0.5, 0.8, 1.0), 2.0, 1.8)
 
 ## 3 — REINE DÉMONIAQUE (enfers) : grandes ailes membraneuses, cornes de bélier, couronne de flammes,
@@ -368,7 +368,7 @@ static func _aetherax(a) -> void:
 			var an := TAU * j / 3.0
 			a._part(ring, a._sphere(0.18 - 0.04 * i), orb, Vector3(sin(an), 0, cos(an)) * (1.79 + 0.25 * i))
 		a._orbits.append(ring)
-	a._rune = a._part(a, a._torus_flat(1.3, 1.4), a._emissive(Color(0.5, 0.35, 1.0), 1.0), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	a._rune = a._rune_disc(1.35, Color(0.5, 0.35, 1.0), 1.0)
 	a._dome = a._make_dome(Color(0.6, 0.5, 1.0), 2.4, 2.0)
 
 ## 6 — LE CRÉATEUR (sanctuaire céleste) : statue d'or sans visage, six ailes de lumière, auréole
@@ -440,7 +440,7 @@ static func _creator(a) -> void:
 	a._part(world, a._torus_flat(0.36, 0.39), halo, Vector3.ZERO, Vector3(0.4, 0, 0.3))
 	a._part(r.hand_r, a._sphere(0.2), halo, Vector3(0, -0.05, 0.2))
 	a._part(r.hand_r, a._sphere(0.34), a._halo_mat(Color(1.0, 0.85, 0.4)), Vector3(0, -0.05, 0.2))
-	a._rune = a._part(a, a._torus_flat(1.5, 1.62), a._emissive(Color(1.0, 0.8, 0.35), 1.2), Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	a._rune = a._rune_disc(1.56, Color(1.0, 0.8, 0.35), 1.2)
 	a._dome = a._make_dome(Color(1.0, 0.9, 0.5), 2.4, 2.0)
 
 ## 7 — L'OMBRE PRIMORDIALE (le néant) : linceul de nuit dévorant, gueule verticale et yeux multiples,
@@ -503,7 +503,7 @@ static func _shadow(a) -> void:
 		a._part(sun, a._cyl(0.0, 0.1, 0.75 if i % 2 == 0 else 0.4, 4), night2 if i % 2 == 0 else glow, Vector3(sin(an), cos(an), 0) * 1.5, Vector3(0, 0, -an))
 	a._orbits.append(sun)
 	Kit.cape(a, r.back, night2, 1.5, 2.2)
-	a._rune = a._part(a, a._torus_flat(1.8, 1.95), glow, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
+	a._rune = a._rune_disc(1.87, Color(0.7, 0.2, 1.0))
 	a._dome = a._make_dome(Color(0.6, 0.2, 1.0), 2.7, 2.2)
 
 ## FORMES ÉVOLUÉES (monde 4 et plus) : ce qui change sur le modèle à chaque transformation.
