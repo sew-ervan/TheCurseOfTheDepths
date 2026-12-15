@@ -167,6 +167,30 @@ Décompte par famille : `tools/bench_draws.gd` ; temps par image : `tools/bench_
 | Triangles (Élevé) | 2,5 M | 1,3 M |
 | Temps par image (Élevé / Moyen, PC de développement) | 2,31 / 1,90 ms | 2,17 / 1,79 ms |
 
+### Profils Faible et Moyen, sept mondes (moteur mobile, 1280×720, `bench_gfx` moyenné sur 4 s, 2026-12-15)
+
+| Monde | Faible : appels / triangles / vidéo | Moyen : appels / triangles / vidéo |
+|---|---|---|
+| 1 | 253 / 258 k / 77 Mo | 378 / 708 k / 136 Mo |
+| 2 | 284 / 241 k / 84 Mo | 532 / 606 k / 139 Mo |
+| 3 | 231 / 195 k / 83 Mo | 524 / 635 k / 150 Mo |
+| 4 | 261 / 224 k / 85 Mo | 517 / **1 285 k** / 158 Mo |
+| 5 | 251 / 201 k / 79 Mo | 515 / 459 k / 148 Mo |
+| 6 | 194 / 102 k / 70 Mo | 595 / 615 k / 146 Mo |
+| 7 | 193 / 92 k / 74 Mo | 592 / 678 k / 150 Mo |
+
+Le monde 4 en Moyen doublait les triangles des autres. Cause : `Kit.bake` fusionnait tout le décor d'une salle en un
+maillage neuf, ce qui effaçait les réglages des menues pièces (`Deco.part` : pas d'ombre, effacées au loin). Les
+266 cailloux et gravats sculptés de l'Abîme (210 k triangles) étaient dessinés partout, et une seconde fois dans les ombres.
+Elles sont maintenant fusionnées à part, par carreau de 6 m (la portée se mesure au centre de chaque lot), sans ombre.
+
+| Après correction | Faible | Moyen |
+|---|---|---|
+| Monde 1 | 254 appels / 244 k | 387 appels / 603 k (708 k avant) |
+| Monde 4 | 266 appels / 179 k (224 k avant) | 532 appels / **739 k** (1 285 k avant) |
+
+Mémoire vidéo inchangée ; captures relues, menus éléments toujours visibles. Aucune mesure sur téléphone.
+
 Reste possible : les contours des acteurs projettent aussi une ombre (environ 100 appels). Non fait : il faudrait doubler
 leurs nœuds pour un gain négligeable sur PC. À revoir seulement si un téléphone reste lent.
 

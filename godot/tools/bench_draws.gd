@@ -1,7 +1,7 @@
 extends SceneTree
 ## DÉCOMPTE des appels de dessin de NEXT, par famille (fenêtre réelle, hors écran, sans --headless) :
 ##   Godot --path . --position -8000,-8000 --resolution 1280x720 --script tools/bench_draws.gd -- <monde 0-6> [profil 0-3] [capture.png]
-## Variables : GRAINE (7) pour changer de salle, EVENT (« elite_pack »...) pour un événement, PIEGES=1 pour la salle la plus piégée.
+## Variables : TRIS=1 compte les triangles au lieu des appels ; GRAINE (7) pour changer de salle, EVENT (« elite_pack »...) pour un événement, PIEGES=1 pour la salle la plus piégée.
 ## La salle est figée puis chaque famille masquée à son tour : l'écart est son coût, image et ombres à part.
 var _vp: RID
 
@@ -10,7 +10,8 @@ var _sd := int(OS.get_environment("GRAINE")) if OS.get_environment("GRAINE") != 
 func _count() -> Vector2i:
 	for i in 4:
 		await process_frame
-	var f := func(t): return RenderingServer.viewport_get_render_info(_vp, t, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var what := RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME if OS.get_environment("TRIS") != "" else RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
+	var f := func(t): return RenderingServer.viewport_get_render_info(_vp, t, what)
 	return Vector2i(f.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE), f.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW))
 
 func _meshes(n: Node) -> Array:
@@ -83,6 +84,47 @@ func _initialize() -> void:
 				n.visible = true
 		if all != c:
 			print("  %-34s image %4d  ombres %4d  (%d nœuds)" % [k, all.x - c.x, all.y - c.y, vis.size()])
+	if OS.get_environment("TRIS") != "":     # triangles : chaque enfant direct de la salle masqué à son tour
+		var cost := []
+		for ch in stage._room3d.get_children():
+			if not (ch is Node3D) or not ch.visible:
+				continue
+			ch.visible = false
+			var c2: Vector2i = await _count()
+			ch.visible = true
+			var m2: Mesh = ch.mesh if ch is MeshInstance3D else (ch.multimesh.mesh if ch is MultiMeshInstance3D and ch.multimesh else null)
+			cost.append([all.x - c2.x + all.y - c2.y, "%s %s %d enfants" % [ch.get_class(), m2.get_class() if m2 else "", ch.get_child_count()]])
+		cost.sort_custom(func(x, y): return x[0] > y[0])
+		for e in cost.slice(0, 6):
+			print("    tris %7d  %s" % e)
+		# Triangles calculés depuis les maillages (instances comprises), par chemin de nœud sans numéros
+		var st := {}
+		for g in _meshes(stage._room3d):
+			if not g.is_visible_in_tree():
+				continue
+			var mm: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null)
+			if mm == null:
+				continue
+			var t := 0
+			for si in mm.get_surface_count():
+				var arr := mm.surface_get_arrays(si)
+				var idx = arr[Mesh.ARRAY_INDEX]
+				t += (idx.size() if idx != null and idx.size() > 0 else arr[Mesh.ARRAY_VERTEX].size()) / 3
+			if g is MultiMeshInstance3D:
+				t *= g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
+			var key := "%s %s %s" % [g.get_parent().name.rstrip("0123456789@"), g.name.rstrip("0123456789@"), mm.resource_path.get_file()]
+			st[key] = int(st.get(key, 0)) + t
+			if t > 100000:          # maillage fusionné énorme : ses surfaces et leur poids
+				var info := []
+				for si in mm.get_surface_count():
+					var sm: Material = mm.surface_get_material(si)
+					var ia = mm.surface_get_arrays(si)[Mesh.ARRAY_INDEX]
+					info.append("%s:%d" % [sm.get_meta("grain", "?") if sm else "-", (ia.size() if ia else 0) / 3])
+				print("    gros  %d tris, pivot %s %s : %s" % [t, g.get_parent().position, g.get_parent().get_meta("what", ""), " ".join(info)])
+		var sk := st.keys()
+		sk.sort_custom(func(x, y): return st[x] > st[y])
+		for k in sk.slice(0, 14):
+			print("    maill %7d  %s" % [st[k], k])
 	# Détail de la salle et des acteurs : qui pèse, par enfant direct, regroupé par forme.
 	var det := {}
 	for n in _meshes(stage._room3d):

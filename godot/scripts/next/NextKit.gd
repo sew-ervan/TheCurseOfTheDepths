@@ -545,27 +545,63 @@ static func bake(a) -> void:
 					n.add_child(sm)
 			if groups.is_empty():
 				continue
-		var am := ArrayMesh.new()
+		# Les menues pièces du décor (sans ombre, effacées au loin, voir NextBiome.Deco.part) gardent
+		# ces réglages : fusionnées avec le reste, elles reprenaient l'ombre et la portée infinie (monde 4
+		# en profil Moyen : 266 cailloux sculptés, 210 k triangles dessinés partout et dans les ombres).
+		# Regroupées par carreau de 6 m : la portée se mesure au centre de chaque lot, un seul lot de la
+		# taille de la salle serait masqué ou montré d'un bloc.
+		var lod := {}
 		for m in groups:
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			var mixed: bool = groups[m].any(func(c): return c.mesh is ArrayMesh) and groups[m].any(func(c): return not (c.mesh is ArrayMesh))
 			for c in groups[m]:
-				var src: Mesh = _whitened(c.mesh) if mixed else c.mesh
-				if c.mesh is ArrayMesh and voxel <= 0.0:
-					st.append_from(_placed(src, c.transform), 0, Transform3D.IDENTITY)
-				else:
-					st.append_from(src, 0, c.transform)
-			st.commit(am)
-			am.surface_set_material(am.get_surface_count() - 1, m)
+				if c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and c.visibility_range_end > 0.0:
+					lod.get_or_add([c.visibility_range_end, c.visibility_range_end_margin, Vector2i((Vector2(c.position.x, c.position.z) / 6.0).floor())], {}).get_or_add(m, []).append(c)
+		for key in lod:
+			for m in lod[key]:
+				for c in lod[key][m]:
+					groups[m].erase(c)
+		for m in groups.keys():
+			if groups[m].is_empty():
+				groups.erase(m)
 		for m in groups:
 			for c in groups[m]:
 				stack.erase(c)
-				n.remove_child(c)
-				c.free()
-		var mi := MeshInstance3D.new()
-		mi.mesh = am
-		n.add_child(mi)
+		for key in lod:
+			for m in lod[key]:
+				for c in lod[key][m]:
+					stack.erase(c)
+		for key in lod:
+			var far: MeshInstance3D = _merged(lod[key], voxel)
+			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			far.visibility_range_end = key[0]
+			far.visibility_range_end_margin = key[1]
+			n.add_child(far)
+		if groups.is_empty():
+			continue
+		n.add_child(_merged(groups, voxel))
+
+## Pièces groupées par matière réunies en un seul maillage (une surface par matière) ; les
+## originaux sont libérés.
+static func _merged(groups: Dictionary, voxel: float) -> MeshInstance3D:
+	var am := ArrayMesh.new()
+	for m in groups:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var mixed: bool = groups[m].any(func(c): return c.mesh is ArrayMesh) and groups[m].any(func(c): return not (c.mesh is ArrayMesh))
+		for c in groups[m]:
+			var src: Mesh = _whitened(c.mesh) if mixed else c.mesh
+			if c.mesh is ArrayMesh and voxel <= 0.0:
+				st.append_from(_placed(src, c.transform), 0, Transform3D.IDENTITY)
+			else:
+				st.append_from(src, 0, c.transform)
+		st.commit(am)
+		am.surface_set_material(am.get_surface_count() - 1, m)
+	for m in groups:
+		for c in groups[m]:
+			c.get_parent().remove_child(c)
+			c.free()
+	var mi := MeshInstance3D.new()
+	mi.mesh = am
+	return mi
 
 # ------------------------------------------------------------------ décors sculptés
 const ARCH := [Vector2(1, 1), Vector2(1, 0.35), Vector2(1, 0.12), Vector2(0.28, 0.28), Vector2(0.32, 0.1), Vector2(0.1, 0.1)]
