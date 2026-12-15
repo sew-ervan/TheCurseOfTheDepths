@@ -11,6 +11,11 @@ extends Node
 
 const CFG := "user://discord.cfg"
 const ENDPOINT := "http://127.0.0.1:8077/presence"
+## Script outil (tests, captures) : port 9 (« discard » : rien n'y écoute d'ordinaire, et le service de ce nom
+## jette tout). Sinon un test lancé pendant que
+## le joueur joue changeait son statut Discord réel, et l'état faux restait affiché : le jeu ne renvoie
+## le sien qu'au changement suivant.
+const SANDBOX_ENDPOINT := "http://127.0.0.1:9/presence"
 
 var enabled := false
 var client_id := ""              # Application (Client) ID Discord — fourni par le développeur
@@ -22,6 +27,7 @@ var _last_body := {}
 var _helper_pid := -1
 var _pending := false            # un état attend la fin de l'envoi en cours
 var _session_start := 0
+var _endpoint := ENDPOINT
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
@@ -29,6 +35,10 @@ func _ready() -> void:
 	_http.timeout = 2.0
 	_http.request_completed.connect(_on_sent)
 	_session_start = int(Time.get_unix_time_from_system())
+	# Script outil : ni le réglage Discord réel (Client ID, passerelle à lancer) ni la vraie passerelle.
+	if GameData.sandbox:
+		_endpoint = SANDBOX_ENDPOINT
+		return
 	_load()
 	if enabled and client_id != "" and not GameData.is_mobile():   # pas de processus externe sur mobile
 		_launch_helper()
@@ -109,7 +119,7 @@ func _send(body: Dictionary) -> void:
 		_pending = true
 		return
 	# Fire-and-forget : si la passerelle est absente, l'échec est silencieux (jamais bloquant).
-	_http.request(ENDPOINT, PackedStringArray(["Content-Type: application/json"]),
+	_http.request(_endpoint, PackedStringArray(["Content-Type: application/json"]),
 		HTTPClient.METHOD_POST, JSON.stringify(body))
 
 func _on_sent(_result: int, _code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:

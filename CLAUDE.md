@@ -84,7 +84,8 @@ Ce fichier ne contient que du **durable**. L'avancement, les bugs et la prochain
 - `meta.cfg` (progression), `run.cfg` (run en cours), `settings.cfg`, `social.cfg`, `friends.cfg`, `secret.cfg`,
   `discord.cfg`. Ne jamais casser une sauvegarde existante : toute nouvelle clé a un défaut, toute lecture est bornée.
 - `loop_count` n'est remis à zéro que par `GameData.start_new_run()`.
-- `GameData.sandbox` s'active seul avec `--script` (build debug) et bloque les écritures disque : ne pas le lever.
+- `GameData.sandbox` s'active seul avec `--script` (build debug) : écritures disque bloquées, et ni `FriendsClient` ni
+  `DiscordPresence` n'y lisent l'identité réelle du joueur ou ne joignent ses vrais services. Ne pas le lever.
 
 ### Sécurité et performance
 - Aucun secret dans le code. Aucun service exposé hors du réseau local ; l'APK ne se sert qu'en Wi-Fi
