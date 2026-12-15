@@ -30,9 +30,13 @@ Sans retour de jeu, l'utilisateur a demandé de traiter dans cet ordre (cocher a
   les triangles (décor fusionné qui perdait les réglages des menues pièces, `Kit.bake`) : 1 285 k → 739 k (`d2944f7`).
   `bench_memory` Faible et Moyen, OG et NEXT, sept mondes : pas de fuite, pics 178 à 291 Mo (`CHANTIER.md`).
   **Étape C terminée** ; prochaine : B.
-- [ ] **B. Chasse aux bugs** : lancer toute la batterie `tools/check_*.gd` et `tools/test_*.gd` (deux processus pour les tests
+- [x] **B. Chasse aux bugs** : lancer toute la batterie `tools/check_*.gd` et `tools/test_*.gd` (deux processus pour les tests
   réseau, sans `--headless` pour `check_nav` et `check_cursor`), corriger la cause de chaque échec, consigner le tableau.
-- [ ] **D. S'arrêter** et attendre les retours de jeu (section 1).
+  **Fait** : 73 des 74 tests lancés, tous à `FAILS: 0` ou verdict positif (tableau en section B). Seul échec, `test_friends` :
+  en script outil, `FriendsClient` chargeait l'identité réelle du joueur (`friends.cfg`), envoyait sa présence au vrai
+  service et faussait le test. Corrigé, et `DiscordPresence` isolé de même (`4c0be5b`). `check_cursor` non lancé : il
+  déplace la vraie souris. **Étape B terminée** ; prochaine : D.
+- [ ] **D. S'arrêter** et attendre les retours de jeu (section 1). **En cours.**
 
 Le reste dépend de l'utilisateur :
 
@@ -74,8 +78,9 @@ bout, pas terminé**.
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
 **Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-15 après le succès « Esquive totale »
-(tout le lot 8 inclus), **version 0.9.0**, APK `version/code` 8, même signature. Démarrage vérifié sous Windows, sans
-interface ; APK jamais installé. Rien n'est publié. Archives de `dist/packages/` (zips Windows et Linux, APK, `SHA256SUMS.txt`) refaites le même jour
+(depuis `0f2816a`), **version 0.9.0**, APK `version/code` 8, même signature. **En retard sur le code** : sans la présence Discord
+corrigée (`c23fde7`), le second passage NEXT de l'étape A ni l'allègement du décor (`d2944f7`) ; à recompiler avant de jouer.
+Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est publié. Archives de `dist/packages/` (zips Windows et Linux, APK, `SHA256SUMS.txt`) refaites le même jour
 par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses scripts y sont en 0755.
 
 ## B. Bugs, pistes et tests
@@ -94,6 +99,9 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 
 - Lancer `check_combat` dans une fenêtre, même hors écran : le vrai curseur remplace la souris simulée et six vérifications
   échouent à tort. Toujours `--headless` (seuls `check_nav` et `check_cursor` ont besoin d'une fenêtre).
+- Chercher un curseur retenu par une fenêtre de test hors écran : mesuré le 2026-12-15 (sonde Windows, 6 s de combat),
+  elle ne passe jamais au premier plan et ne retient pas le curseur. Godot y déclare pourtant `has_focus()` vrai :
+  inutilisable pour un test.
 
 **Hypothèses non vérifiées**
 - Gros coups en NEXT bridés par le plafond de dégâts par coup des boss.
@@ -102,6 +110,10 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, étape B sur `ac08bd1` : 68 tests à un processus (`check_*`, `test_*`, sans fenêtre), `check_nav` en fenêtre hors écran, et à deux processus `test_coop_net`, `test_coop_drop` (quatre scénarios), `check_next_coop`, `check_next_puzzle` | `FAILS: 0`, sauf `test_{bossdlg,omen,daily_obj}` (verdict positif) et `test_friends` (ligne suivante) |
+| 2026-12-15, `4c0be5b` : `test_friends` avec le service Go local en mémoire (`go run . -addr 127.0.0.1:8099`) | verdict positif (avant : délai dépassé, identité réelle chargée) |
+| 2026-12-15, `4c0be5b` : `check_discord` (deux vérifications nouvelles, la première échoue sur l'ancien code), `check_compile`, `test_{launch,menuflow,friends_avatar}` | `FAILS: 0` |
+| 2026-12-15, `check_cursor` | non lancé : il déplace la vraie souris ; dernier passage le 2026-12-11 (`FAILS: 0`) |
 | 2026-12-15, pièges au sol : `check_{compile,next,next_rooms}`, `bench_draws -- 5` (459 appels, sans erreur après correction de l'outil) | `FAILS: 0` |
 | 2026-12-15, teinte des formes évoluées : `check_{compile,next,boss_forms,next_moves,next_anim}` ; gros plans `formes2`, `formes3` | `FAILS: 0` |
 | 2026-12-15, étole des lanceurs + sculpture refaite : `check_{compile,next,next_moves,weapons,next_anim,boss_forms}` ; capture `foes` | `FAILS: 0` |
@@ -125,7 +137,6 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 | 2026-12-13, `32b02e4` : `check_{bombs,compile,next,next_rooms,combat,weapons,boss_forms}`, `test_{devjump,bugpass,launch}`, et à deux processus `test_coop_net`, `check_next_coop`, `test_coop_drop` (quatre scénarios) | `FAILS: 0` |
 | 2026-12-12, `9386056` : `check_{merchant,portal,puzzle_mode,room_fx,world_start}`, `test_{abyss,anticheat,audio,avatar,boss_anim,boss_baked,bosshit,bossmech,bosssig,bugpass,coop_stats,coopevents,curse,curse_ending,death,doors,events,forge,forge_ui,friends_avatar,hub_classswap,launch,menuflow,music_crossfade,nav,pause,portraits,projvisual,relics,roomclear,world_music}` | `FAILS: 0` |
 | idem : `test_{bossdlg,omen,daily_obj}` | verdict positif |
-| idem : `test_friends` | non concluant : il exige le service Go `server/friends` lancé |
 | 2026-12-11, `34a62ab` : `check_{compile,next,next_anim,next_moves,next_hub,next_rooms,combat,weapons,boss_forms,hud,mobile_ui,transfer,launch_flow}`, `test_{passives,statcaps,coherence}`, et à deux processus `test_coop_net`, `check_next_coop` | `FAILS: 0` |
 | 2026-12-11, `964527b` (avant les derniers sons et maillages) : `check_nav`, `check_cursor`, `check_next_puzzle` | `FAILS: 0` |
 

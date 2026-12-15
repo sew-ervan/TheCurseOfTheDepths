@@ -1,5 +1,9 @@
 extends SceneTree
 ## Vérifie que FriendsClient (Godot) dialogue réellement avec le service Go.
+## Lancer d'abord le service, en mémoire seule et en écoute locale :
+##   cd server/friends && go run . -addr 127.0.0.1:8099
+## puis : godot --headless --path . --script tools/test_friends.gd  -> « [VERDICT] client<->serveur OK = true ».
+## En script outil, FriendsClient part d'une identité vide : le code affiché est celui de cette inscription.
 var _fc: Node
 var _frame := 0
 var _url := "http://127.0.0.1:8099"

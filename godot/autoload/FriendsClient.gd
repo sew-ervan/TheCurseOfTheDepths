@@ -25,7 +25,11 @@ var _hb := 0.0
 func _ready() -> void:
 	_http = HTTPRequest.new()
 	add_child(_http)
-	_load()
+	# Script outil (tests, captures) : l'identité réelle du joueur (adresse du service, jeton, code)
+	# n'est ni lue ni utilisée. Sinon chaque test envoyait la présence « Menu » au vrai service, et
+	# test_friends croyait l'inscription faite avant toute réponse (code déjà chargé du disque).
+	if not GameData.sandbox:
+		_load()
 
 func enabled() -> bool:
 	return server_url != "" and token != ""
