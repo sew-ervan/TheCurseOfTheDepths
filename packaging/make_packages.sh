@@ -68,12 +68,24 @@ if command -v zip >/dev/null 2>&1; then
 	( cd "$PKG/windows" && zip -q -r "$PKG/the-curse-of-the-depths-$VERSION-windows.zip" . )
 	( cd "$PKG/linux" && zip -q -r "$PKG/the-curse-of-the-depths-$VERSION-linux.zip" . )
 	echo "Zips créés dans $PKG/ (prêts pour itch.io)."
-elif command -v python3 >/dev/null 2>&1; then
+elif python3 -c "pass" >/dev/null 2>&1; then
+	# « command -v » ne suffit pas : sous Windows, python3 peut n'être qu'un raccourci vers le Store.
 	# Sans « zip » : Python conserve les droits d'exécution du binaire Linux.
 	for os in windows linux; do
 		( cd "$PKG/$os" && python3 -m zipfile -c "$PKG/the-curse-of-the-depths-$VERSION-$os.zip" ./* )
 	done
 	echo "Zips créés dans $PKG/."
+elif [ -x /c/Windows/System32/tar.exe ]; then
+	# Windows sans zip ni Python : le tar intégré (bsdtar) écrit des zips, mais NTFS n'a pas de bit d'exécution.
+	# On passe donc par un tar où les droits sont imposés (binaire et scripts en 0755), que bsdtar convertit.
+	( cd "$PKG/windows" && /c/Windows/System32/tar.exe --format zip -cf "../the-curse-of-the-depths-$VERSION-windows.zip" * )
+	( cd "$PKG/linux" \
+		&& find . -mindepth 1 -type f ! -name "$GAME.x86_64" ! -name "*.sh" | sed 's#^\./##' > ../plain.lst \
+		&& find . -mindepth 1 -type f \( -name "$GAME.x86_64" -o -name "*.sh" \) | sed 's#^\./##' > ../exec.lst \
+		&& tar -cf ../linux.tar --owner=0 --group=0 --mode=0644 -T ../plain.lst \
+		&& tar -rf ../linux.tar --owner=0 --group=0 --mode=0755 -T ../exec.lst )
+	( cd "$PKG" && /c/Windows/System32/tar.exe --format zip -cf "the-curse-of-the-depths-$VERSION-linux.zip" @linux.tar && rm -f linux.tar plain.lst exec.lst )
+	echo "Zips créés dans $PKG/ (tar de Windows)."
 else
 	echo "zip absent : dossiers prêts dans $PKG/ (compresse-les à la main ; archives versionnées produites séparément)."
 fi
@@ -81,3 +93,9 @@ fi
 echo ""
 echo "RAPPEL conformité : vérifie legal/THIRD_PARTY_LICENSES.md (ressources à licence"
 echo "non confirmée) AVANT publication. Steam : Steam Direct (100\$) + Steamworks = ton compte."
+
+# Sommes de contrôle des fichiers à téléverser.
+if command -v sha256sum >/dev/null 2>&1; then
+	( cd "$PKG" && sha256sum -b ./*.zip ./*.apk 2>/dev/null | sed 's# \*\./# *#' > SHA256SUMS.txt ) || true
+	echo "SHA256SUMS.txt écrit."
+fi
