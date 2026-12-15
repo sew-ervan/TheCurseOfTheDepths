@@ -56,6 +56,10 @@ func _initialize() -> void:
 	var gpu := 0.0
 	var cpu := 0.0
 	var times: Array = []
+	var dc_sum := 0.0          # appels et triangles moyennés sur la mesure : la dernière image seule était trop bruitée
+	var dc_max := 0
+	var tri_sum := 0.0
+	var tri_max := 0
 	var t0 := Time.get_ticks_usec()
 	var last := t0
 	while Time.get_ticks_usec() - t0 < 4000000:
@@ -67,15 +71,21 @@ func _initialize() -> void:
 		for v in vps:
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(v)
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
+		var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		var tr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		dc_sum += dc
+		dc_max = maxi(dc_max, dc)
+		tri_sum += tr
+		tri_max = maxi(tri_max, tr)
 		n += 1
 	times.sort()
 	var sum := 0.0
 	for x in times:
 		sum += x
 	var ri := func(k): return RenderingServer.get_rendering_info(k)
-	print("BANC %s monde %s profil %d | image %.2f ms (1%% pires %.1f) | gpu %.2f | dessin %d | tris %d | video %.0f Mo (tex %.0f, buf %.0f) | ram +%.0f Mo" % [a[0], a[1], q,
+	print("BANC %s monde %s profil %d | image %.2f ms (1%% pires %.1f) | gpu %.2f | dessin %d (max %d) | tris %d k (max %d k) | video %.0f Mo (tex %.0f, buf %.0f) | ram +%.0f Mo" % [a[0], a[1], q,
 		sum / n, times[int(n * 0.99)], gpu / n,
-		ri.call(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), ri.call(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		int(dc_sum / n), dc_max, int(tri_sum / n / 1000.0), tri_max / 1000,
 		ri.call(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0, ri.call(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0,
 		ri.call(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0, (OS.get_static_memory_usage() - m0) / 1048576.0])
 	if a.size() > 3:

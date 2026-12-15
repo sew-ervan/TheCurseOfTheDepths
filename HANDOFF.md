@@ -26,6 +26,9 @@ Sans retour de jeu, l'utilisateur a demandé de traiter dans cet ordre (cocher a
   évoluées corrigée ; sept mondes vus (salle et boss), pièges au sol repris. **Étape A terminée** ; prochaine : C.
 - [ ] **C. Performances mobile** : `bench_memory.gd`, `bench_draws.gd` et `bench_gfx.gd` en profil bas et moyen sur les sept
   mondes ; alléger ce qui dépasse les budgets de `CHANTIER.md` (étape 9), mesures avant/après consignées.
+  **Fait** : `bench_gfx` Faible et Moyen sur les sept mondes (tableau dans `CHANTIER.md`) ; le monde 4 en Moyen doublait
+  les triangles (décor fusionné qui perdait les réglages des menues pièces, `Kit.bake`) : 1 285 k → 739 k. **Reste** :
+  `bench_memory.gd` en Faible et Moyen (descente complète), puis clore C.
 - [ ] **B. Chasse aux bugs** : lancer toute la batterie `tools/check_*.gd` et `tools/test_*.gd` (deux processus pour les tests
   réseau, sans `--headless` pour `check_nav` et `check_cursor`), corriger la cause de chaque échec, consigner le tableau.
 - [ ] **D. S'arrêter** et attendre les retours de jeu (section 1).
