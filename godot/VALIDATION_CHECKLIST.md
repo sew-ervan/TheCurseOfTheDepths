@@ -218,7 +218,8 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Boss 4 et 5 : seconde forme, vie pleine. Boss 6, 7 et Le Reflet : trois formes. Chacune une seule fois, coop comprise.
 - [ ] NG+ : les plafonds passent à 20, une arme NG+ finit par tomber, jamais dès la première salle.
 - [ ] NEXT : cape et écharpe suivent la course, l'esquive et l'arrêt sans traverser le corps.
-- [ ] NEXT : l'éclat d'un coup se voit sans cacher la cible ; la lave du monde 3 n'est plus prise pour un piège.
+- [ ] NEXT : l'éclat d'un coup se voit sans cacher la cible ; la lave du monde 3 n'est plus prise pour un piège ; les ondes au sol se
+  fondent sans contour découpé.
 - [ ] NEXT : une élite se repère de loin (couronne, cercle d'or) sans être prise pour un danger au sol.
 - [ ] NEXT : parade, garde brisée, or ramassé et énigme affichent leur texte ; OG et NEXT : le nom du lieu ne couvre plus le héros.
 - [ ] NEXT : les monstres frappent au moment où leur tir part ; les armes des boss visent la cible ; aucun pied dans le sol.
