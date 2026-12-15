@@ -581,9 +581,9 @@
       "hidden": true,
       "name_fr": "Esquive totale",
       "name_en": "Total Evasion",
-      "desc_fr": "Traverser une salle de combat sans tuer (cycle maudit)",
-      "desc_en": "Cross a combat room without killing (cursed cycle)",
-      "stat": "curse_cycle_seen",
+      "desc_fr": "Nettoyer une salle de combat du cycle maudit sans subir de dégât",
+      "desc_en": "Clear a cursed-cycle combat room without taking damage",
+      "stat": "curse_flawless_room",
       "need": 1,
       "goal": 1
     }

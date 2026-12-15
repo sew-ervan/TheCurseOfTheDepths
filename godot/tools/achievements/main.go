@@ -98,7 +98,7 @@ func catalog() []Ach {
 		// ---- SECRETS ----
 		a("secret_curse", "secret", true, "La malédiction es-tu", "You Are the Curse", "Découvrir la vérité du cycle maudit", "Uncover the cursed cycle's truth", "curse_cycle_seen", 1, "le Maudit", "the Cursed"),
 		a("gambler", "secret", true, "Flambeur", "High Roller", "Décrocher un jackpot au bandit manchot", "Hit a jackpot on the slot machine", "jackpots", 1, "le Flambeur", "the High Roller"),
-		a("pacifist_room", "secret", true, "Esquive totale", "Total Evasion", "Traverser une salle de combat sans tuer (cycle maudit)", "Cross a combat room without killing (cursed cycle)", "curse_cycle_seen", 1, "", ""),
+		a("pacifist_room", "secret", true, "Esquive totale", "Total Evasion", "Nettoyer une salle de combat du cycle maudit sans subir de dégât", "Clear a cursed-cycle combat room without taking damage", "curse_flawless_room", 1, "", ""),
 	}
 }
 

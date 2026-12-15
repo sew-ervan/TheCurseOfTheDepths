@@ -21,12 +21,8 @@ Le reste dépend de l'utilisateur :
 L'utilisateur joue `godot/VALIDATION_CHECKLIST.md`, d'abord les duels de boss (F10, équipement « max », désormais juste).
 Valeurs dans `BALANCE.md`, constantes dans `GameData.gd` et `Boss.gd`. Une ligne passe en ✅ seulement sur son retour.
 
-### 2. Tâche sans dépendance, si rien d'autre n'est demandé
-Corriger le succès caché `pacifist_room` « Esquive totale » (bug ci-dessous), **après accord de l'utilisateur** sur la condition.
-Les portes n'agissent qu'une fois la salle nettoyée (`Room.gd`, `if _cleared: _check_doors()`) : « sans tuer » est infaisable.
-Proposition : « nettoyer une salle de combat du cycle maudit sans subir de dégât », compteur posé à côté de `flawless_rooms`
-(`World._on_room_cleared`), puis textes et stat dans `tools/achievements/main.go` et `assets/data/achievements.json`.
-Terminé quand entrer dans le cycle maudit ne débloque plus que `secret_curse`, et que `test_ach` donne `FAILS: 0`.
+### 2. Tâche sans dépendance
+Aucune en attente. Ne pas ouvrir de chantier sans demande de l'utilisateur.
 
 ## A. État du développement
 
@@ -65,8 +61,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : le succès caché `pacifist_room` (« Traverser une salle de combat sans tuer ») lit `curse_cycle_seen`, comme
-`secret_curse` : il se débloque dès l'entrée dans le cycle maudit, sans condition. Message sans effet constaté sur le jeu : `HTTPRequest is processing a request` venant de
+**Bugs** : message sans effet constaté sur le jeu : `HTTPRequest is processing a request` venant de
 `DiscordPresence.gd:105` quand deux envois se suivent.
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
@@ -89,6 +84,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, « Esquive totale » (`pacifist_room`) : condition « salle de combat du cycle maudit nettoyée sans dégât », solo (`World`) et coop (`SharedWorld`, par poste) ; `check_compile`, `test_ach` (nouvelle vérification), `test_launch`, `check_combat`, `test_coop_net` et `test_coop_drop` à deux processus | `FAILS: 0` |
 | 2026-12-15, archives : `make_packages.sh` sous Windows (repli sur le tar intégré), droits du zip Linux lus, binaires extraits identiques aux originaux, `sha256sum -c` | OK |
 | 2026-12-15, motifs muraux : `check_{compile,next,next_rooms,next_hub,next_anim,combat}`, `test_launch` ; `bench_draws` mondes 1, 3, 4, 5 (+5 à +10 appels) ; binaires recompilés (APK code 7), exe démarré | `FAILS: 0` |
 | 2026-12-15, gerbes et colonne : `check_{compile,next,next_anim,next_rooms,boss_forms,combat}`, `test_launch` | `FAILS: 0` |

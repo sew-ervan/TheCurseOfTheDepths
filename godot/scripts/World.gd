@@ -774,6 +774,11 @@ func _on_room_cleared(data: Dictionary) -> void:
 	GameData.stat_add("rooms")
 	if _room_no_dmg:
 		GameData.stat_add("flawless_rooms")   # salle nettoyée sans subir de dégât (succès)
+		# « Esquive totale » : la même chose dans une salle de combat du cycle maudit. L'ancienne condition
+		# (« sans tuer ») était infaisable, les portes ne s'ouvrant qu'une fois la salle nettoyée.
+		var t := int(data.get("type", -1))
+		if GameData.is_curse_cycle() and t in [WorldGenerator.RoomType.NORMAL, WorldGenerator.RoomType.CHALLENGE, WorldGenerator.RoomType.CURSED]:
+			GameData.meta_mark("curse_flawless_room")
 	_update_objective()   # progression (salles nettoyées) mise à jour
 	if data.get("type", -1) == WorldGenerator.RoomType.BOSS:
 		# Boss vaincu : un PORTAIL apparaît. Le joueur doit s'y rendre et appuyer sur E
