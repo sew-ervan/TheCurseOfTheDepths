@@ -219,7 +219,7 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] NG+ : les plafonds passent à 20, une arme NG+ finit par tomber, jamais dès la première salle.
 - [ ] NEXT : cape et écharpe suivent la course, l'esquive et l'arrêt sans traverser le corps.
 - [ ] NEXT : l'éclat d'un coup se voit sans cacher la cible ; la lave du monde 3 n'est plus prise pour un piège ; les ondes au sol se
-  fondent sans contour découpé ; la poussière des coups de boss reste mate, la colonne de transformation se fond.
+  fondent sans contour découpé ; la poussière des coups de boss reste mate, la colonne de transformation se fond ; contre les murs, les filons (monde 1), la lave (monde 3), les lianes (monde 4) et les monolithes (monde 5) collent au mur et se lisent.
 - [ ] Monde 2 nommé « Glacier » partout (titre, salles, carte) ; colonnes givrées, monolithes du monde 7, rosace au centre
   des salles et caisses variées, sans rien prendre pour un obstacle ou un piège.
 - [ ] NEXT : une élite se repère de loin (couronne, cercle d'or) sans être prise pour un danger au sol.

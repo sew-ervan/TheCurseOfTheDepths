@@ -64,7 +64,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 
 ## NEXT : transformation artistique (lot 8)
 
-**Le chantier n'est pas terminé.** Les étapes 1 à 5 ont eu un premier passage ; 6 à 9 restent à faire.
+**Toutes les étapes ont eu un premier passage (🟡).** Reste à les juger en jeu ; les retours de l'utilisateur ouvriront le second passage.
 
 | Étape | État |
 |---|---|
@@ -72,8 +72,8 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 2. Direction artistique | 🟡 écrite, ci-dessous |
 | 3. Personnages et ennemis | 🟡 premier passage, défauts restants dans les fiches |
 | 4. Sept boss et boss final | 🟡 premier passage, idem |
-| 5. Environnements, une identité par monde | 🔨 obstacles, pièges, sols, centre des salles et caisses repris ; motifs muraux à reprendre |
-| 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts, ondes, gerbes et colonne de transformation repris |
+| 5. Environnements, une identité par monde | 🟡 obstacles, pièges, sols, centre des salles, caisses et motifs muraux repris ; à juger en jeu |
+| 6. Éclairages et effets | 🟡 reflets, contre-jour, tirs, halos, impacts, ondes, gerbes et colonne de transformation repris ; à juger en jeu |
 | 7. Animations et sensations | 🟡 héros, monstres et boss repris ; à juger manette en main |
 | 8. Interface NEXT | 🟡 élites, nom du lieu, textes du monde ; à juger en jeu |
 | 9. Optimisation et cohérence | 🟡 mémoire et appels de dessin faits ; à mesurer sur téléphone |
@@ -115,6 +115,11 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Capes et écharpes : une toile plissée sur cinq os (`NextKit.cape`, `NextActor._drape`), qui pend selon la gravité et le
   vent. Avant, trois planches se dressaient au-dessus de la tête pendant l'esquive. Vérifié par `check_next_anim.gd`.
 - [x] Monde 3 : croûte de lave craquelée au pied des aiguilles (`NextBiome.lava_crust`) au lieu d'un carré orange uni.
+- [x] Motifs muraux (`NextBiome._wall_motif`), posés contre la face intérieure du mur : étais contreventés avec
+  lanterne et filons en traînée de roche sertie d'or (monde 1, avant : petits cônes flottants), lave qui sort d'une
+  bouche et ruisselle entre deux bourrelets de croûte (monde 3, avant : plaque lumineuse), lianes pendues à une
+  corniche effritée (monde 4, avant : accrochées au vide), monolithe sur gradins à pointe et glyphes variés (monde 5,
+  avant : quatre traits blancs), fanion à hampe, bande et pointes (campement). Coût : +5 à +10 appels par salle.
 - [x] Gerbes (`Fx.burst`) : points fondus face caméra au lieu de cubes ; la poussière (couleur terne) devient des
   bouffées mates qui s'étalent, elle brillait comme de la magie. Colonne de transformation (`Fx.pillar`) : faisceau
   fondu (`next_beam.gdshader`), sans contour ni liseré au sol.

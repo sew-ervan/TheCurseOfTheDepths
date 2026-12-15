@@ -6,10 +6,11 @@ Mis à jour le **2026-12-15**. État réel uniquement ; règles durables dans [`
 ## D. Prochaine étape exacte
 
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
-lot 8 (transformation artistique de NEXT) : étapes 1 à 5 au premier passage, étapes 7 (animations), 8 (interface) et 9 (appels de dessin) codées et testées (🟡).
+lot 8 (transformation artistique de NEXT) : premier passage de ses neuf étapes codé et testé (🟡).
 
-### 0. À faire maintenant : NEXT, ce qui reste du lot 8
-1. **Motifs muraux** (étape 5) : `NextBiome._wall_motif`, une capture par monde (`shot_next_rooms.gd`), même règle.
+### 0. Lot 8 : premier passage terminé
+Toutes les étapes de `CHANTIER.md` ont eu un premier passage (🟡). Le second passage part des retours de jeu de
+l'utilisateur (section 1) : ne pas reprendre un modèle ou un effet sans retour, sauf défaut visible sur capture.
 Mouvements : `tools/shot_next_motion.gd` (une ligne par modèle, huit instants), règles dans `tools/check_next_motion.gd`.
 Captures : `GROS_PLAN=1` avec `tools/shot_next_actors.gd`, et `tools/shot_next_rooms.gd`, en fenêtre hors écran
 (`--position -8000,-8000`). Fiche avant/après obligatoire dans `CHANTIER.md`.
@@ -57,9 +58,10 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows et Android compilés le 2026-12-13 à 11 h 41 depuis `b21c154` (donc sans les tirs, les mondes, les animations et l'interface refaits ensuite), **version 0.9.0** ; APK debug
-`version/code` 5, même signature que le 4. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est publié.
-**Linux et les archives de `dist/packages/` datent encore de `a64e985`** : les refaire avant de les distribuer.
+**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-15 avec les motifs muraux
+(tout le lot 8 inclus), **version 0.9.0**, APK `version/code` 7, même signature. Démarrage vérifié sous Windows, sans
+interface ; APK jamais installé. Rien n'est publié. **Les archives de `dist/packages/` datent encore de `a64e985`** :
+les refaire (`packaging/make_packages.sh`) avant de les distribuer.
 
 ## B. Bugs, pistes et tests
 
@@ -87,6 +89,7 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, motifs muraux : `check_{compile,next,next_rooms,next_hub,next_anim,combat}`, `test_launch` ; `bench_draws` mondes 1, 3, 4, 5 (+5 à +10 appels) ; binaires recompilés (APK code 7), exe démarré | `FAILS: 0` |
 | 2026-12-15, gerbes et colonne : `check_{compile,next,next_anim,next_rooms,boss_forms,combat}`, `test_launch` | `FAILS: 0` |
 | 2026-12-15, ambiance (monde 2 « Glacier », colonnes, monolithes, rosaces, caisses) : `check_{compile,next,next_rooms,next_hub,next_ui,next_anim,combat}`, `test_launch`, `check_next_coop` à deux processus | `FAILS: 0` |
 | 2026-12-15, ondes au sol : `check_{compile,next,next_anim,next_rooms,boss_forms,combat}`, `test_launch` ; binaires Windows, Linux et APK (code 6) recompilés | `FAILS: 0` |
