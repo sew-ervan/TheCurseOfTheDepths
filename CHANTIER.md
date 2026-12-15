@@ -73,7 +73,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 3. Personnages et ennemis | 🟡 premier passage, défauts restants dans les fiches |
 | 4. Sept boss et boss final | 🟡 premier passage, idem |
 | 5. Environnements, une identité par monde | 🔨 obstacles, pièges, sols, centre des salles et caisses repris ; motifs muraux à reprendre |
-| 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts et ondes au sol repris ; sorts de boss à revoir |
+| 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts, ondes, gerbes et colonne de transformation repris |
 | 7. Animations et sensations | 🟡 héros, monstres et boss repris ; à juger manette en main |
 | 8. Interface NEXT | 🟡 élites, nom du lieu, textes du monde ; à juger en jeu |
 | 9. Optimisation et cohérence | 🟡 mémoire et appels de dessin faits ; à mesurer sur téléphone |
@@ -115,6 +115,9 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Capes et écharpes : une toile plissée sur cinq os (`NextKit.cape`, `NextActor._drape`), qui pend selon la gravité et le
   vent. Avant, trois planches se dressaient au-dessus de la tête pendant l'esquive. Vérifié par `check_next_anim.gd`.
 - [x] Monde 3 : croûte de lave craquelée au pied des aiguilles (`NextBiome.lava_crust`) au lieu d'un carré orange uni.
+- [x] Gerbes (`Fx.burst`) : points fondus face caméra au lieu de cubes ; la poussière (couleur terne) devient des
+  bouffées mates qui s'étalent, elle brillait comme de la magie. Colonne de transformation (`Fx.pillar`) : faisceau
+  fondu (`next_beam.gdshader`), sans contour ni liseré au sol.
 - [x] Ondes au sol (`Fx.ring`) : front fondu qui s'amincit en s'étendant, suivi d'un voile (`next_ring.gdshader`), au
   lieu d'un tore à bord découpé et d'épaisseur constante.
 - [x] 900 à 1 400 appels de dessin par salle (étape 9, détail ci-dessous).
