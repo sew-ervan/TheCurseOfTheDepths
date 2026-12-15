@@ -8,8 +8,10 @@ Mis à jour le **2026-12-15**. État réel uniquement ; règles durables dans [`
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
 lot 8 (transformation artistique de NEXT) : étapes 1 à 5 au premier passage, étapes 7 (animations), 8 (interface) et 9 (appels de dessin) codées et testées (🟡).
 
-### 0. À faire maintenant : NEXT, ambiance
-1. Défauts d'ambiance encore ouverts dans `CHANTIER.md` (monde 2, salles vides, monolithes du monde 7).
+### 0. À faire maintenant : NEXT, ce qui reste du lot 8
+1. **Sorts de boss** (étape 6 de `CHANTIER.md`) : capturer chaque boss en attaque (`tools/shot_next_motion.gd -- <image>
+   bosses <geste>`), reprendre les sorts encore en formes nues comme l'éclat et les ondes (shader fondu, pas de bord net).
+2. **Motifs muraux** (étape 5) : `NextBiome._wall_motif`, une capture par monde (`shot_next_rooms.gd`), même règle.
 Mouvements : `tools/shot_next_motion.gd` (une ligne par modèle, huit instants), règles dans `tools/check_next_motion.gd`.
 Captures : `GROS_PLAN=1` avec `tools/shot_next_actors.gd`, et `tools/shot_next_rooms.gd`, en fenêtre hors écran
 (`--position -8000,-8000`). Fiche avant/après obligatoire dans `CHANTIER.md`.
@@ -87,6 +89,7 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, ambiance (monde 2 « Glacier », colonnes, monolithes, rosaces, caisses) : `check_{compile,next,next_rooms,next_hub,next_ui,next_anim,combat}`, `test_launch`, `check_next_coop` à deux processus | `FAILS: 0` |
 | 2026-12-15, ondes au sol : `check_{compile,next,next_anim,next_rooms,boss_forms,combat}`, `test_launch` ; binaires Windows, Linux et APK (code 6) recompilés | `FAILS: 0` |
 | 2026-12-14, capes, éclat, lave : `check_{compile,next,next_anim,next_motion,next_moves,next_rooms,next_hub,boss_forms,weapons,combat}`, `test_launch`, et à deux processus `check_next_coop` | `FAILS: 0` |
 | 2026-12-13, appels de dessin : `check_{compile,next,next_rooms,next_hub,next_motion,next_ui,boss_forms}`, `test_launch`, et à deux processus `check_next_coop`, `check_next_puzzle` | `FAILS: 0` |

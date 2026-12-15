@@ -305,7 +305,51 @@ static func decorate(parent: Node3D, w: int, r: Rect2, gaps: Array, seed_v: int)
 		if _blocks_gap(gaps, p):
 			continue
 		_floor_detail(k, w, p, rng, edge)
+	if w <= 6:
+		_centre_piece(k, w, r, seed_v)
 	Kit.bake(k.root)
+
+## Centre de salle : il restait nu. Une pièce posée À PLAT (6 cm au plus), pour ne jamais passer pour un
+## obstacle : rosace de dalles dans les mondes bâtis, cercle de pierres plates dans la grotte et les ruines.
+## Tirage à part, pour ne pas déplacer le reste du décor.
+static func _centre_piece(k: Deco, w: int, r: Rect2, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v + 7919
+	var c := Vector3(r.get_center().x, 0, r.get_center().y)
+	var rad := clampf(minf(r.size.x, r.size.y) * 0.16, 0.9, 1.7)
+	var spin := rng.randf() * TAU
+	var m := stone(w, 0.62)
+	var m2 := stone(w, 0.85)
+	if w == 0 or w == 3:
+		for i in 9:                                       # pierres plates en cercle, une manquante
+			if i == rng.randi() % 9:
+				continue
+			var an := spin + TAU * i / 9.0
+			k.ball(0.22, stone(w, 0.5), c + Vector3(sin(an), 0, cos(an)) * rad, Vector3(rng.randf_range(1.0, 1.5), 0.26, rng.randf_range(0.8, 1.2)))
+		k.ball(0.34, m, c + Vector3(0.1, 0, -0.05), Vector3(1.3, 0.1, 1.0))
+		if w == 3:
+			var moss := _km(Color(0.17, 0.26, 0.1), "cloth", 1.0)
+			for i in 4:
+				var an := rng.randf() * TAU
+				k.ball(0.3, moss, c + Vector3(sin(an), 0, cos(an)) * rad * rng.randf_range(0.3, 0.9), Vector3(1.4, 0.06, 1.0))
+		return
+	k.cone(rad, 0.02, m, c + Vector3(0, 0.01, 0), Vector3(0, spin, 0), 24, rad)                     # disque usé
+	k.cone(rad * 0.9, 0.024, m2, c + Vector3(0, 0.012, 0), Vector3(0, spin, 0), 24, rad * 0.9)
+	var accent: Material = m
+	match w:
+		2: accent = _km(Color(0.1, 0.07, 0.07), "metal", 0.35, 0.2)
+		5: accent = _km(Color(0.95, 0.74, 0.3), "metal", 0.3, 0.7)
+		6: accent = _km(Color(0.1, 0.08, 0.14), "stone", 0.6)      # pas de lueur : elle se lirait comme un sort
+	for i in 8:                                           # rayons de la rosace
+		var an := spin + TAU * i / 8.0
+		k.box(Vector3(0.06, 0.03, rad * 0.62), accent, c + Vector3(sin(an), 0, cos(an)) * rad * 0.5 + Vector3(0, 0.015, 0), Vector3(0, an, 0))
+	k.cone(rad * 0.22, 0.032, accent, c + Vector3(0, 0.016, 0), Vector3(0, spin, 0), 8, rad * 0.22)
+	k.cone(rad * 0.14, 0.036, m2, c + Vector3(0, 0.018, 0), Vector3(0, spin + 0.39, 0), 8, rad * 0.14)
+	if w == 1:                                            # le givre a mangé un bord
+		k.ball(rad * 0.45, _km(Color(0.86, 0.93, 1.0), "stone", 0.55), c + Vector3(sin(spin), 0, cos(spin)) * rad * 0.7, Vector3(1.4, 0.05, 0.9))
+	for i in 3:                                           # dalles fendues, éclats au ras du sol
+		var an := rng.randf() * TAU
+		k.box(Vector3(rng.randf_range(0.12, 0.22), 0.03, rng.randf_range(0.08, 0.16)), m, c + Vector3(sin(an), 0, cos(an)) * rad * rng.randf_range(1.05, 1.3) + Vector3(0, 0.015, 0), Vector3(0, rng.randf() * TAU, 0))
 
 static func _near_gap(gaps: Array, side: String, v: float) -> bool:
 	for g in gaps:
@@ -533,11 +577,28 @@ static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
 				var o := Vector3.ZERO if i == 0 else Vector3(rng.randf_range(-0.3, 0.3) * sx, 0, rng.randf_range(-0.3, 0.3) * sz)
 				k.cone(minf(sx, sz) * (0.46 if i == 0 else 0.26), h, m, o + Vector3(0, h * 0.5, 0), Vector3(0, rng.randf() * 6.0, 0), 7, 0.07)
 		1:
-			k.box(Vector3(sx * 0.82, 1.9, sz * 0.82), m, Vector3(0, 1.1, 0))
-			k.box(Vector3(sx, 0.2, sz), m2, Vector3(0, 2.1, 0))
+			# Colonne de crypte prise dans la glace : fût octogonal à bague sculptée, chapiteau à degrés, givre au
+			# sommet, glaçons sur les quatre faces et cristaux qui montent du pied (au lieu d'une boîte à frange).
+			var r := minf(sx, sz)
 			var ice := glow_mat(Color(0.5, 0.82, 1.0), 0.6)
-			for i in 6:
-				k.cone(0.1, rng.randf_range(0.3, 0.7), ice, Vector3(rng.randf_range(-0.45, 0.45) * sx, 1.85, sz * 0.46), Vector3(PI, 0, 0), 5)
+			var rime := _km(Color(0.86, 0.93, 1.0), "stone", 0.55)
+			k.box(Vector3(sx * 0.86, 0.16, sz * 0.86), m, Vector3(0, 0.43, 0))
+			k.cone(r * 0.34, 1.55, m, Vector3(0, 1.28, 0), Vector3(0, PI / 8.0, 0), 8, r * 0.3)
+			k.cone(r * 0.37, 0.12, m2, Vector3(0, 1.2, 0), Vector3(0, PI / 8.0, 0), 8, r * 0.37)
+			k.cone(r * 0.3, 0.22, m, Vector3(0, 2.15, 0), Vector3(0, PI / 8.0, 0), 8, r * 0.44)
+			k.box(Vector3(sx * 0.96, 0.16, sz * 0.96), m2, Vector3(0, 2.34, 0))
+			k.ball(0.5, rime, Vector3(0.05, 2.43, -0.03), Vector3(sx * 0.82, 0.18, sz * 0.78))
+			for side in 4:                                   # glaçons sous le tailloir, toutes faces
+				var yaw := side * PI * 0.5
+				var fw := Vector3(sin(yaw), 0, cos(yaw))
+				var lat := Vector3(fw.z, 0, -fw.x)
+				for i in 3:
+					var t := (i - 1) * 0.3 + rng.randf_range(-0.06, 0.06)
+					k.cone(0.06, rng.randf_range(0.22, 0.5), ice, fw * r * 0.46 + lat * t * sx + Vector3(0, 2.2, 0), Vector3(PI, 0, 0), 5)
+			for i in 5:                                      # cristaux qui gagnent le pied, d'un seul côté
+				var an := rng.randf_range(-0.9, 0.9) + 0.6
+				var h := rng.randf_range(0.45, 1.0) * (1.0 if i > 0 else 1.4)
+				k.cone(r * 0.09, h, ice, Vector3(sin(an) * r * 0.42, 0.3 + h * 0.4, cos(an) * r * 0.42), Vector3(cos(an) * 0.45, 0, -sin(an) * 0.45), 5)
 		2:
 			var obs := _km(Color(0.12, 0.08, 0.08), "metal", 0.3, 0.2)
 			for i in 5:
@@ -573,10 +634,31 @@ static func pillar(pn: Node3D, w: int, size: Vector3, seed_v: int) -> Array:
 			k.box(Vector3(sx * 0.5, 0.04, sz * 0.5), m2, Vector3(0, 2.475, 0))
 			k.cone(r * 0.12, 0.08, gold, Vector3(0, 2.52, 0), Vector3.ZERO, 8, r * 0.06)
 		6:
+			# Monolithe : trois blocs empilés et décalés, pointe brisée, une veine qui fend la pierre de haut en
+			# bas avec ses ramures, un éclat suspendu et des gravats (au lieu d'un bloc à tirets).
 			var rune := glow_mat(Color(0.65, 0.2, 1.0), 2.0)
-			k.box(Vector3(sx * 0.8, 2.3, sz * 0.8), m, Vector3(0, 1.3, 0), Vector3(0, 0.08, 0.05))
-			for i in 4:
-				k.box(Vector3(sx * (0.5 - 0.2 * (i % 2)), 0.06, 0.02), rune, Vector3(0.02, 0.7 + 0.42 * i, sz * 0.43))
+			var y := 0.35
+			var drift := Vector3.ZERO
+			var zig := [-0.07, 0.06, -0.04, 0.05]
+			for i in 3:
+				var h: float = [0.95, 0.75, 0.55][i]
+				var wd: float = [0.82, 0.72, 0.6][i]
+				drift += Vector3(rng.randf_range(-0.04, 0.04), 0, rng.randf_range(-0.03, 0.03))
+				k.box(Vector3(sx * wd, h, sz * wd), m if i != 1 else m2, drift + Vector3(0, y + h * 0.5, 0), Vector3(0, rng.randf_range(-0.06, 0.06), 0))
+				var fz := drift.z + sz * wd * 0.5 + 0.012               # veine collée à la face de CE bloc
+				var p0 := Vector3(drift.x + zig[i], y + 0.04, fz)
+				var p1 := Vector3(drift.x + zig[i + 1], y + h - 0.04, fz)
+				k.rod(p0, p1, 0.026, rune)
+				if i < 2:                                               # une ramure par bloc, en travers de la face
+					k.rod(p0.lerp(p1, 0.5), Vector3(drift.x + sx * wd * (0.38 if i == 0 else -0.38), y + h * 0.75, fz), 0.017, rune)
+				y += h
+			k.cone(sx * 0.3, 0.55, m, drift + Vector3(0.05, y + 0.22, 0), Vector3(0.12, PI / 4.0, -0.1), 4, sx * 0.08)
+			# éclat suspendu : deux pointes soudées par leur base, un seul cristal
+			k.cone(0.11, 0.3, rune, drift + Vector3(0.0, y + 0.85, 0.0), Vector3(0, 0.5, 0), 4, 0.0)
+			k.cone(0.11, 0.2, rune, drift + Vector3(0.0, y + 0.6, 0.0), Vector3(PI, 0.5, 0), 4, 0.0)
+			for i in 4:                                      # gravats au pied
+				var an := rng.randf() * TAU
+				k.box(Vector3.ONE * rng.randf_range(0.12, 0.24), m2, Vector3(sin(an) * sx * 0.55, 0.42, cos(an) * sz * 0.55), Vector3(rng.randf(), rng.randf(), rng.randf()))
 		_:
 			k.box(Vector3(sx * 0.9, 1.7, sz * 0.9), m, Vector3(0, 1.0, 0))
 	# Matériaux propres à CE pilier (il devient translucide quand il masque le héros).

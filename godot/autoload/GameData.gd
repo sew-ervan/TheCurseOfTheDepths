@@ -3828,9 +3828,9 @@ const STRINGS := {
 }
 
 # Génération des noms de salles "normales" : préfixe + biome, localisés.
-const BIOMES_FR := ["Caves", "Forêt", "Enfer", "Abîme", "Noyau", "Néant", "Abysse"]
-const BIOMES_EN := ["Caves", "Forest", "Inferno", "Abyss", "Core", "Void", "Nether"]
-const BIOMES_FR_OF := ["des Caves", "de la Forêt", "de l'Enfer", "de l'Abîme", "du Noyau", "du Néant", "de l'Abysse"]      # accord du nom de salle
+const BIOMES_FR := ["Caves", "Glacier", "Enfer", "Abîme", "Noyau", "Néant", "Abysse"]
+const BIOMES_EN := ["Caves", "Glacier", "Inferno", "Abyss", "Core", "Void", "Nether"]
+const BIOMES_FR_OF := ["des Caves", "du Glacier", "de l'Enfer", "de l'Abîme", "du Noyau", "du Néant", "de l'Abysse"]      # accord du nom de salle
 const PREFIXES_FR := ["Couloir", "Ruines", "Tombe", "Fosse"]
 const PREFIXES_EN := ["Hall", "Ruins", "Tomb", "Pit"]
 func biome_name(world_idx: int) -> String:
@@ -3839,7 +3839,7 @@ func biome_name(world_idx: int) -> String:
 func room_prefix(i: int) -> String:
 	var arr := PREFIXES_EN if language == Language.EN else PREFIXES_FR
 	return arr[clampi(i, 0, arr.size() - 1)]
-## Nom complet d'une salle normale (« Couloir de la Forêt », « Hall of the Forest »).
+## Nom complet d'une salle normale (« Couloir du Glacier », « Hall of the Glacier »).
 func room_title(i: int, world_idx: int) -> String:
 	if language == Language.EN:
 		return room_prefix(i) + " of the " + biome_name(world_idx)
@@ -4241,7 +4241,7 @@ func release_world_art(keep: int) -> void:
 func _biome_color(biome: int) -> Color:
 	var cols := [
 		Color(0.59, 0.59, 0.63),  # Caves
-		Color(0.43, 0.55, 0.43),  # Forêt
+		Color(0.45, 0.55, 0.68),  # Glacier : glace, givre et Roi Liche (textures « ice »)
 		Color(0.59, 0.35, 0.31),  # Enfer
 		Color(0.35, 0.35, 0.51),  # Abîme
 		Color(0.59, 0.47, 0.27),  # Noyau

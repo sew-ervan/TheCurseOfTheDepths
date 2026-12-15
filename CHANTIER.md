@@ -72,7 +72,7 @@ seul jeu de murs en mémoire) a absorbé des modèles plus détaillés (24 → 3
 | 2. Direction artistique | 🟡 écrite, ci-dessous |
 | 3. Personnages et ennemis | 🟡 premier passage, défauts restants dans les fiches |
 | 4. Sept boss et boss final | 🟡 premier passage, idem |
-| 5. Environnements, une identité par monde | 🔨 obstacles, pièges et sols repris ; murs et accessoires à reprendre |
+| 5. Environnements, une identité par monde | 🔨 obstacles, pièges, sols, centre des salles et caisses repris ; motifs muraux à reprendre |
 | 6. Éclairages et effets | 🔨 reflets, contre-jour, tirs et halos faits ; impacts et ondes au sol repris ; sorts de boss à revoir |
 | 7. Animations et sensations | 🟡 héros, monstres et boss repris ; à juger manette en main |
 | 8. Interface NEXT | 🟡 élites, nom du lieu, textes du monde ; à juger en jeu |
@@ -101,9 +101,12 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Tirs : une forme par lanceur (os, flèche d'os, crâne enflammé, comète), vert réservé au poison ; tirs de l'Ombre et du
   Reflet refaits. `tools/shot_next_actors.gd -- <image> tirs`.
 - [x] Monde 4 : pierre chaude, mousse plus rare et plus terne. Monde 7 : sol ardoise, le violet ne reste que dans les veines.
-- [ ] Monde 2 « Forêt » : le décor NEXT est une crypte gelée. Nom et décor se contredisent, à trancher avec l'OG.
-- [ ] Salles vides au centre : peu d'accessoires, caisses toutes identiques.
-- [ ] Monolithes du monde 7 et piliers du monde 2 : blocs simples, à sculpter davantage.
+- [x] Monde 2 : l'OG est lui aussi glacé (textures `ice`, musique `amb_ice`, Roi Liche). Le nom suit : « Glacier »
+  (FR et EN), teinte de secours bleue au lieu de verte (`GameData`).
+- [x] Salles vides au centre : rosace de dalles posée à plat (cercle de pierres en grotte et en ruines,
+  `NextBiome._centre_piece`). Caisses : caisse cerclée, tonneau, caisse à croisillon et sac, tirées de la clé.
+- [x] Piliers du monde 2 : colonne de crypte octogonale, givre, glaçons sur quatre faces, cristaux au pied. Monolithes
+  du monde 7 : trois blocs décalés, veine qui les fend avec ses ramures, pointe brisée, éclat suspendu, gravats.
 - [x] Anneau doré des élites et titre de salle au centre (étape 8, détail plus bas).
 - [x] Aetherax, forme 2 : petite étoile à rayons enchâssée, or au lieu de blanc ; le dragon redevient lisible.
 - [x] Halos : fondus avant leur contour (`next_halo.gdshader`) au lieu de disques à bord net.
