@@ -117,6 +117,11 @@ Figurines de conte sombre, sculptées et peintes : volumes francs, silhouettes l
 - [x] Monde 3 : croûte de lave craquelée au pied des aiguilles (`NextBiome.lava_crust`) au lieu d'un carré orange uni.
 - [x] Cercles sous les boss (`NextActor._rune_disc`, `next_rune.gdshader`) : double trait fondu ponctué de runes, posé
   à plat, au lieu d'un tore émissif épais à bord net (six boss et l'Ombre). Audit A du 2026-12-15.
+- [x] Pièges au sol (`NextRoom`), règle 5. Pics rétractables : la plaque reste en pierre, les bagues au pied des pics
+  rougeoient comme du métal chauffé quand ils sortent (avant : tout le carré virait au rouge uni). Sol qui s'effondre :
+  dalle de la pierre du monde, fendue de fissures brisées propres à chaque dalle (un maillage par dalle) ; avant la
+  chute seules les fissures rougeoient et la dalle tremble, puis elle tombe et laisse un trou (avant : carrés sombres
+  unis qui clignotaient en entier). Audit des sept mondes (salle et boss) : rien d'autre à reprendre.
 - [x] Formes évoluées (`NextBosses.evolve`) : teinte de corruption ramenée de 0,6 à 0,28 par forme. Avant, en forme 3,
   tous les boss viraient au même brun (gobelin sans vert, golem sans mousse, Liche aux os bruns) ; après, chaque
   boss garde ses matières et la corruption se lit par la lueur et les pièces ajoutées. Planches `armes` : rien à reprendre.

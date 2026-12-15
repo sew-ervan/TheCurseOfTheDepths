@@ -21,7 +21,7 @@ var _gates: Array = []            # MeshInstance3D (herses) — visibles tant qu
 var _thresholds: Array = []       # seuils verts (portes franchissables)
 var _secrets: Array = []          # Node3D par mur secret (même ordre que la simulation)
 var _mspikes: Array = []          # [{plate, spikes}]
-var _collapse: Array = []         # MeshInstance3D par dalle
+var _collapse: Array = []         # {tile, cracks, glow, base} par dalle
 var _pillars: Array = []          # [{node, mats, half}] (fondu quand ils masquent le héros)
 var _props := {}                  # key -> Node3D (caisses, coffres, butin, bombes)
 var _t := 0.0
@@ -190,19 +190,63 @@ func build(lay: Dictionary, biome: Color, w := 0) -> void:
 		var base := Bridge.to_3d(tp)
 		_mesh_at(self, _cyl(0.32, 0.42, 0.7), _mat(Color(0.28, 0.3, 0.34), 0.8, 0.2, "stone"), base + Vector3(0, 0.35, 0))
 		_mesh_at(self, _sphere(0.2), _glow(Color(0.95, 0.3, 0.2), 2.5), base + Vector3(0, 0.82, 0))
-	# Pics rétractables : sortent quand dangereux (rouge), rentrent sinon.
+	# Pics rétractables : sortent quand dangereux, rentrent sinon. Le danger se lit aux pics dressés et aux bagues
+	# qui rougeoient comme du métal chauffé ; la plaque reste en pierre (avant : tout le carré virait au rouge uni).
 	for r in lay.mspikes:
 		var g = _r3(r)
-		var pl := _box_at(self, Vector3(g[1].x, 0.05, g[1].z), _mat(Color(0.3, 0.28, 0.25), 0.9, 0.0, "stone"), g[0] + Vector3(0, 0.025, 0))
+		_box_at(self, Vector3(g[1].x, 0.05, g[1].z), _mat(Color(0.3, 0.28, 0.25), 0.9, 0.0, "stone"), g[0] + Vector3(0, 0.025, 0))
 		_trap_frame(g)
 		var sp := Node3D.new()
 		add_child(sp)
-		_spike_grid(sp, g, steel, 0.0)
-		_mspikes.append({"plate": pl, "spikes": sp})
-	# Sol qui s'effondre : dalles sombres (fissure -> clignote -> trou).
+		var heat := _mat(Color(0.42, 0.16, 0.1), 0.8, 0.4)
+		heat.emission_enabled = true
+		heat.emission = Color(1.0, 0.3, 0.1)
+		heat.emission_energy_multiplier = 0.0
+		_spike_grid(sp, g, steel, 0.0, heat)
+		_mspikes.append({"heat": heat, "spikes": sp})
+	# Sol qui s'effondre : dalle de la pierre du monde, fendue. Avant l'effondrement, seules les fissures rougeoient
+	# et la dalle tremble ; ensuite elle tombe et laisse un trou. Avant : carrés sombres unis qui clignotaient en entier.
+	var stone_c: Color = Biome.data(w).a
 	for r in lay.collapse:
 		var g = _r3(r)
-		_collapse.append(_box_at(self, Vector3(g[1].x * 0.96, 0.06, g[1].z * 0.96), _mat(Color(0.22, 0.2, 0.17), 0.95, 0.0, "stone"), g[0] + Vector3(0, 0.03, 0)))
+		var base: Vector3 = g[0] + Vector3(0, 0.03, 0)
+		var tm := _mat(stone_c.darkened(0.12), 0.95, 0.0, "stone")
+		var tile := _box_at(self, Vector3(g[1].x * 0.94, 0.06, g[1].z * 0.94), tm, base)
+		var glow := _mat(Color(0.08, 0.06, 0.05), 0.9)
+		glow.emission_enabled = true
+		glow.emission = Color(1.0, 0.35, 0.12)
+		glow.emission_energy_multiplier = 0.0
+		var st := SurfaceTool.new()          # toutes les fissures d'une dalle en un seul maillage (un appel)
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(base)
+		var half: float = minf(g[1].x, g[1].z) * 0.47
+		var a0 := rng.randf() * TAU
+		for i in rng.randi_range(2, 3):      # fissures brisées : deux segments coudés, partis d'un point décentré
+			var p := Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15)) * half * 2.0
+			var an := a0 + TAU * i / 3.0 + rng.randf_range(-0.5, 0.5)
+			for seg in 2:
+				var ln := half * rng.randf_range(0.35, 0.55)
+				var q := p + Vector3(cos(an), 0, sin(an)) * ln
+				q.x = clampf(q.x, -half, half)
+				q.z = clampf(q.z, -half, half)
+				var mid := (p + q) * 0.5
+				var l2 := p.distance_to(q)
+				if l2 > 0.04:
+					var bm := BoxMesh.new()
+					bm.size = Vector3(l2, 0.012, 0.022 - 0.008 * seg)
+					st.append_from(bm, 0, Transform3D(Basis.from_euler(Vector3(0, -atan2(q.z - p.z, q.x - p.x), 0)), mid + Vector3(0, 0.031, 0)))
+				p = q
+				an += rng.randf_range(-0.9, 0.9)
+		var cracks := MeshInstance3D.new()
+		cracks.mesh = st.commit()
+		cracks.material_override = glow
+		cracks.position = base
+		cracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(cracks)
+		var pit := _box_at(self, Vector3(g[1].x * 0.94, 0.01, g[1].z * 0.94), _mat(Color(0.02, 0.02, 0.03), 1.0), g[0] + Vector3(0, 0.006, 0))
+		pit.visible = false
+		_collapse.append({"tile": tile, "cracks": cracks, "glow": glow, "base": base, "pit": pit})
 	if lay.has("camp"):
 		_build_camp(Bridge.to_3d(lay.camp))
 	if lay.has("merchant"):
@@ -388,12 +432,12 @@ func _trap_frame(g: Array) -> void:
 		_box_at(self, Vector3(g[1].x, 0.09, 0.07), iron, g[0] + Vector3(0, 0.045, (g[1].z * 0.5 - 0.035) * k))
 		_box_at(self, Vector3(0.07, 0.09, g[1].z), iron, g[0] + Vector3((g[1].x * 0.5 - 0.035) * k, 0.045, 0))
 
-func _spike_grid(parent: Node3D, g: Array, mat: Material, y: float) -> void:
+func _spike_grid(parent: Node3D, g: Array, mat: Material, y: float, ring_mat: Material = null) -> void:
 	var nx := maxi(2, int(g[1].x / 0.28))
 	var nz := maxi(2, int(g[1].z / 0.28))
 	var cone := _cyl(0.0, 0.06, 0.4, 6)
 	var ring := _cyl(0.07, 0.085, 0.07, 8)
-	var rust := _mat(Color(0.42, 0.16, 0.1), 0.8, 0.4, "metal")
+	var rust: Material = ring_mat if ring_mat != null else _mat(Color(0.42, 0.16, 0.1), 0.8, 0.4, "metal")
 	for ix in nx:
 		for iz in nz:
 			var p: Vector3 = g[0] + Vector3((float(ix) + 0.5) / nx * g[1].x - g[1].x * 0.5, y + 0.2,
@@ -428,18 +472,23 @@ func sync(pr: Dictionary, delta: float, hero := Vector3.INF) -> void:
 	for ms in _mspikes:
 		var on: bool = pr.mspikes_on
 		ms.spikes.position.y = lerpf(ms.spikes.position.y, 0.0 if on else -0.42, clampf(delta * 14.0, 0.0, 1.0))
-		(ms.plate.material_override as StandardMaterial3D).albedo_color = Color(0.75, 0.2, 0.2) if on else Color(0.3, 0.28, 0.25)
+		ms.heat.emission_energy_multiplier = lerpf(ms.heat.emission_energy_multiplier, 2.2 if on else 0.0, clampf(delta * 8.0, 0.0, 1.0))
 	for i in mini(_collapse.size(), pr.collapse.size()):
-		var mi: MeshInstance3D = _collapse[i]
-		var m: StandardMaterial3D = mi.material_override
+		var cd: Dictionary = _collapse[i]
+		var tile: MeshInstance3D = cd.tile
+		var gone: bool = pr.collapse[i] == "gone"
 		match pr.collapse[i]:
 			"warn":
-				m.albedo_color = Color(0.85, 0.35, 0.3) if int(_t * 12.0) % 2 == 0 else Color(0.55, 0.4, 0.2)
-			"gone":
-				m.albedo_color = Color(0.02, 0.02, 0.03)
-				mi.position.y = -0.04
+				cd.glow.emission_energy_multiplier = 1.6 + 1.4 * sin(_t * 18.0)
+				tile.position = cd.base + Vector3(sin(_t * 61.0), 0, cos(_t * 53.0)) * 0.015
+			"gone":           # la dalle tombe puis disparaît ; reste le trou
+				tile.position.y = lerpf(tile.position.y, -1.2, clampf(delta * 6.0, 0.0, 1.0))
 			_:
-				m.albedo_color = Color(0.22, 0.2, 0.17)
+				cd.glow.emission_energy_multiplier = 0.0
+				tile.position = cd.base
+		tile.visible = not gone or tile.position.y > -1.0
+		cd.pit.visible = gone
+		cd.cracks.visible = not gone
 	# Bulles de poison / butin : petites animations.
 	for c in get_children():
 		if c.has_meta("bubble"):
