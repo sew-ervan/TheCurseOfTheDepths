@@ -521,7 +521,10 @@ static func evolve(a, w: int, form: int) -> void:
 	var glowc: Color = tint[1]
 	a._recolor(func(m: StandardMaterial3D):
 		var lit := m.emission_enabled and m.emission_energy_multiplier >= 1.0
-		m.albedo_color = Kit.tinted(m.albedo_color, flesh, 0.6)
+		# 0,28 par forme (cumulé : ~48 % en forme 3) : à 0,6 la forme 3 effaçait 84 % des couleurs d'origine et
+		# tous les boss viraient au même brun (gobelin sans vert, golem sans mousse) ; la corruption se lit par la
+		# lueur et les pièces ajoutées, pas en noyant les matières (CHANTIER.md, direction artistique, règle 4).
+		m.albedo_color = Kit.tinted(m.albedo_color, flesh, 0.28)
 		if lit:
 			m.emission = m.emission.lerp(glowc, 0.8)
 			m.emission_energy_multiplier *= 0.7 if w == 4 else 1.25      # la supernova a déjà dix foyers
