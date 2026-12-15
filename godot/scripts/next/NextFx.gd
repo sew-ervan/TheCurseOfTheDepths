@@ -118,29 +118,80 @@ static func _cube() -> Mesh:
 		(_box_mesh as BoxMesh).size = Vector3.ONE
 	return _box_mesh
 
-## Gerbe d'éclats.
+## Gerbe d'éclats. Une couleur terne (poussière, gravats) donne des bouffées MATES qui s'étalent et
+## retombent lentement ; une couleur vive donne des points lumineux fondus. Avant, tout était des cubes
+## lumineux : la poussière brillait comme de la magie.
+static var _mote_tex: GradientTexture2D = null
+static var _mote_mesh: QuadMesh = null
+static var _mote_mats := {}
+
+static func _mote(col: Color, dust: bool) -> StandardMaterial3D:
+	var key := [col.to_html(), dust]
+	if _mote_mats.has(key):
+		return _mote_mats[key]
+	if _mote_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.15, Color(1, 1, 1, 0.8))
+		g.add_point(0.5, Color(1, 1, 1, 0.15))
+		_mote_tex = GradientTexture2D.new()
+		_mote_tex.gradient = g
+		_mote_tex.fill = GradientTexture2D.FILL_RADIAL
+		_mote_tex.fill_from = Vector2(0.5, 0.5)
+		_mote_tex.fill_to = Vector2(0.5, 0.0)
+		_mote_tex.width = 64
+		_mote_tex.height = 64
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _mote_tex
+	m.albedo_color = col if dust else col.lightened(0.15)
+	if not dust:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.disable_receive_shadows = true
+	_mote_mats[key] = m
+	return m
+
 static func burst(parent: Node, pos: Vector3, col: Color, n: int, speed: float, life: float, size: float) -> void:
 	if not _room_left(parent):
 		return
+	var dust := col.s < 0.3 and col.v < 0.75
 	var p := CPUParticles3D.new()
 	p.add_to_group("next_fx")
-	p.mesh = _cube()
-	p.material_override = glow(col, 1.0, col.get_luminance() > 0.25)
+	if _mote_mesh == null:
+		_mote_mesh = QuadMesh.new()
+	p.mesh = _mote_mesh
+	p.material_override = _mote(col, dust)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.amount = maxi(3, int(n * GameData.particle_scale()))
-	p.lifetime = life
+	p.lifetime = life * (1.4 if dust else 1.0)
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.direction = Vector3.UP
 	p.spread = 85.0
-	p.initial_velocity_min = speed * 0.4
-	p.initial_velocity_max = speed
-	p.gravity = Vector3(0, -9.0, 0)
-	p.scale_amount_min = size * 0.5
-	p.scale_amount_max = size * 1.3
+	p.initial_velocity_min = speed * (0.25 if dust else 0.4)
+	p.initial_velocity_max = speed * (0.55 if dust else 1.0)
+	p.gravity = Vector3(0, -1.2 if dust else -9.0, 0)
+	p.damping_min = 2.0 if dust else 0.0
+	p.damping_max = 4.0 if dust else 0.5
+	p.scale_amount_min = size * (3.0 if dust else 0.9)
+	p.scale_amount_max = size * (5.0 if dust else 1.5)
 	var c := Curve.new()
-	c.add_point(Vector2(0, 1))
-	c.add_point(Vector2(1, 0))
+	if dust:                                  # la bouffée s'étale puis se dissipe
+		c.add_point(Vector2(0, 0.5))
+		c.add_point(Vector2(1, 1.3))
+		c.max_value = 1.5
+	else:
+		c.add_point(Vector2(0, 1))
+		c.add_point(Vector2(1, 0))
 	p.scale_amount_curve = c
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.85 if dust else 1.0))
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = ramp
 	p.position = pos
 	parent.add_child(p)
 	p.emitting = true
@@ -271,6 +322,7 @@ static func pillar(parent: Node, pos: Vector3, col: Color, radius: float, height
 	var root := Node3D.new()
 	root.position = pos
 	parent.add_child(root)
+	var mats: Array = []
 	for i in 2:
 		var mi := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -280,9 +332,14 @@ static func pillar(parent: Node, pos: Vector3, col: Color, radius: float, height
 		cm.cap_top = false
 		cm.cap_bottom = false
 		mi.mesh = cm
-		var m := glow(col if i == 0 else col.lightened(0.3), 0.05 if i == 0 else 0.08)
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var m := ShaderMaterial.new()             # faisceau fondu : ni contour, ni bouts coupés
+		m.shader = preload("res://scripts/next/next_beam.gdshader")
+		var tc: Color = col if i == 0 else col.lightened(0.3)
+		m.set_shader_parameter("tint", Color(tc.r, tc.g, tc.b, 0.35 if i == 0 else 0.5))
+		m.set_shader_parameter("height", height)
 		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mats.append(m)
 		mi.position.y = height * 0.5
 		root.add_child(mi)
 	root.scale = Vector3(0.1, 0.02, 0.1)
@@ -290,6 +347,8 @@ static func pillar(parent: Node, pos: Vector3, col: Color, radius: float, height
 	tw.tween_property(root, "scale", Vector3(1.15, 1, 1.15), life * 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(root, "rotation:y", TAU, life)
 	tw.tween_property(root, "scale", Vector3(0.02, 1.1, 0.02), life * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_method(func(v: float):
+		for m in mats: m.set_shader_parameter("fade", v), 1.0, 0.0, life * 0.6)
 	tw.tween_callback(root.queue_free)
 
 ## Réactions de CAMÉRA demandées par les acteurs (poussée directionnelle, pincement du champ) :

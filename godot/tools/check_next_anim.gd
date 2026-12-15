@@ -100,6 +100,17 @@ func _initialize() -> void:
 	ck("onde au sol : front fondu par le shader, carré partagé", wave.material_override is ShaderMaterial and wave.mesh is PlaneMesh)
 	for i in 30: await process_frame
 	ck("onde au sol : libérée à la fin", not is_instance_valid(wave))
+	Fx.burst(root, Vector3.ZERO, Color(0.5, 0.45, 0.4), 10, 4.0, 0.3, 0.1)
+	var puff = get_nodes_in_group("next_fx")[-1]
+	Fx.burst(root, Vector3.ZERO, Color(0.72, 0.38, 1.0), 10, 4.0, 0.3, 0.1)
+	var mote = get_nodes_in_group("next_fx")[-1]
+	ck("gerbe : poussière mate, magie lumineuse, points fondus face caméra", puff.material_override.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and mote.material_override.blend_mode == BaseMaterial3D.BLEND_MODE_ADD and mote.mesh is QuadMesh and mote.material_override.billboard_mode == BaseMaterial3D.BILLBOARD_PARTICLES)
+	var before := root.get_child_count()
+	Fx.pillar(root, Vector3.ZERO, Color.GOLD, 1.0, 4.0, 0.3)
+	var beam: Node3D = root.get_child(-1)
+	ck("colonne : faisceau fondu (shader)", root.get_child_count() == before + 1 and (beam.get_child(0) as MeshInstance3D).material_override is ShaderMaterial)
+	await create_timer(0.9).timeout                 # vrai délai : sans fenêtre, les images défilent bien plus vite
+	ck("gerbes et colonne libérées", not is_instance_valid(puff) and not is_instance_valid(mote) and not is_instance_valid(beam))
 	for nat in Fx.NATURE:
 		Fx.impact(root, Vector3.ZERO, nat, 1.0, Vector3.RIGHT)
 	for i in 10: await process_frame
