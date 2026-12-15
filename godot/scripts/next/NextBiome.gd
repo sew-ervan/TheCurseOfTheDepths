@@ -426,14 +426,25 @@ static func _wall_motif(k: Deco, w: int, at: Vector3, yaw: float, rng: RandomNum
 				var wood := _km(Color(0.36, 0.24, 0.14), "wood", 0.9)
 				for s in [-0.8, 0.8]:
 					k.box(Vector3(0.2, 2.6, 0.2), wood, P.call(s, 1.3, 0.1), R)
+					k.rod(P.call(s * 0.98, 2.0, 0.12), P.call(s * 0.6, 2.45, 0.12), 0.06, wood)   # jambettes : l'étai porte vraiment
 				k.box(Vector3(2.1, 0.24, 0.26), wood, P.call(0, 2.55, 0.1), R)
+				k.box(Vector3(0.14, 0.2, 0.14), _km(Color(0.2, 0.2, 0.22), "metal", 0.4, 0.6), P.call(0.45, 2.3, 0.22), R)
+				k.ball(0.07, glow_mat(Color(1.0, 0.7, 0.3), 1.6), P.call(0.45, 2.3, 0.22))
 			else:
 				for q in 3:
 					var h := rng.randf_range(0.5, 1.7)
 					k.cone(rng.randf_range(0.2, 0.36), h, st, P.call(rng.randf_range(-1, 1), h * 0.5, rng.randf_range(-0.05, 0.15)), Vector3(0, rng.randf() * 6.0, 0), 6, 0.04)
-				if i % 2 == 0:
-					for q in 4:
-						k.cone(0.07, 0.3, glow_mat(Color(1.0, 0.75, 0.25), 1.2), P.call(rng.randf_range(-0.5, 0.5), rng.randf_range(0.8, 1.6), 0.0), Vector3(rng.randf() * 3.0, 0, rng.randf() * 3.0), 4)
+				if i % 2 == 0:    # filon : une veine de roche plaquée au mur, sertie d'éclats d'or
+					var ox := rng.randf_range(-0.4, 0.4)
+					var vein := [Vector3(ox - 0.5, 0.7, 0.0), Vector3(ox - 0.1, 1.15, 0.0), Vector3(ox + 0.2, 1.45, 0.0), Vector3(ox + 0.55, 1.95, 0.0)]
+					for q in 9:                           # traînée de roche sombre aplatie contre le mur
+						var t := q / 8.0 * 2.99
+						var a: Vector3 = vein[int(t)].lerp(vein[int(t) + 1], t - int(t))
+						k.ball(rng.randf_range(0.13, 0.19), stone(w, 0.5), P.call(a.x, a.y, 0.0), Vector3(1.2, 0.9, 0.35))
+					for q in 6:
+						var t := rng.randf() * 2.99
+						var a: Vector3 = vein[int(t)].lerp(vein[int(t) + 1], t - int(t))
+						k.ball(rng.randf_range(0.04, 0.07), glow_mat(Color(1.0, 0.75, 0.25), 1.2), P.call(a.x, a.y, 0.1), Vector3(1.0, 0.7, 0.5))
 		1:    # CRYPTES GELÉES : niches voûtées à crâne, stalactites de glace
 			if i % 2 == 0:
 				k.box(Vector3(1.1, 1.5, 0.1), _km(Color(0.05, 0.06, 0.1)), P.call(0, 1.15, -0.02), R)
@@ -451,7 +462,15 @@ static func _wall_motif(k: Deco, w: int, at: Vector3, yaw: float, rng: RandomNum
 				k.cone(0.09, h, glow_mat(Color(0.55, 0.82, 1.0), 0.5), P.call(-1.1 + q * 0.5, 2.25 - h * 0.5, 0.1), Vector3(PI, 0, 0), 5)
 		2:    # ENFERS : coulées de lave, pieux d'obsidienne, chaînes
 			if i % 3 == 0:
-				k.box(Vector3(0.6, 2.2, 0.08), glow_mat(Color(1.0, 0.42, 0.06), 2.8), P.call(0, 1.1, 0.0), R)
+				var crust := _km(Color(0.12, 0.07, 0.06), "stone", 0.9)
+				k.ball(0.34, crust, P.call(0, 2.15, 0.05), Vector3(1.3, 0.8, 0.6))                # bouche d'où sort la lave
+				k.ball(0.2, glow_mat(Color(1.0, 0.55, 0.1), 3.0), P.call(0, 2.1, 0.17), Vector3(1.2, 0.6, 0.4))
+				for q in 5:                                                                     # ruissellement qui s'élargit
+					var y := 1.9 - q * 0.42
+					var wd := 0.22 + q * 0.06
+					k.ball(wd, glow_mat(Color(1.0, 0.42 + q * 0.02, 0.06), 2.6), P.call(sin(q * 1.9) * 0.08, y, 0.04), Vector3(1.0, 1.25, 0.25))
+					for s in [-1, 1]:
+						k.ball(0.07, crust, P.call(sin(q * 1.9) * 0.08 + s * (wd + 0.02), y, 0.06), Vector3(0.8, 2.6, 0.8))
 				k.ball(0.62, glow_mat(Color(1.0, 0.5, 0.1), 2.2), P.call(0, 0.03, 0.15), Vector3(1.2, 0.08, 0.6))
 				for s in [-0.5, 0.5]:
 					k.box(Vector3(0.28, 2.4, 0.3), st, P.call(s, 1.2, 0.02), R)
@@ -465,8 +484,12 @@ static func _wall_motif(k: Deco, w: int, at: Vector3, yaw: float, rng: RandomNum
 				k.cone(0.34, 0.2, st, P.call(0, 0.1, 0.1), Vector3.ZERO, 12, 0.34)
 				k.cone(0.27, h, stone(w, 0.95), P.call(0, h * 0.5 + 0.2, 0.1), Vector3.ZERO, 12, 0.24)
 			var leaf := _km(Color(0.2, 0.42, 0.12), "cloth", 1.0)
+			k.box(Vector3(2.5, 0.2, 0.34), stone(w, 0.85), P.call(0, 2.42, 0.08), R)          # corniche qui porte les lianes
+			for q in 4:
+				k.box(Vector3(0.3, 0.16, 0.3), stone(w, 0.7), P.call(-1.0 + q * 0.66 + rng.randf_range(-0.1, 0.1), 2.27, 0.12), Vector3(0, 0, rng.randf_range(-0.2, 0.2)))
 			for q in 3:
 				var x := rng.randf_range(-1.1, 1.1)
+				k.rod(P.call(x, 2.36, 0.12), P.call(x + 0.05, 1.1, 0.12), 0.025, _km(Color(0.25, 0.3, 0.12), "wood", 1.0))
 				var y := 2.25
 				for s in 5:
 					k.ball(0.11, leaf, P.call(x + sin(s * 1.7 + q) * 0.08, y, 0.12), Vector3(1.2, 0.7, 0.6))
@@ -475,9 +498,17 @@ static func _wall_motif(k: Deco, w: int, at: Vector3, yaw: float, rng: RandomNum
 				k.cone(0.05, 0.45, leaf, P.call(rng.randf_range(-1, 1), 0.2, 0.25), Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5)), 4)
 		4:    # ABYSSE : grappes de cristaux, monolithes gravés
 			if i % 3 == 0:
-				k.box(Vector3(0.7, 2.5, 0.3), stone(w, 0.6), P.call(0, 1.25, 0.05), R)
-				for q in 4:
-					k.box(Vector3(0.36 - 0.12 * (q % 2), 0.06, 0.02), glow, P.call(0, 0.6 + q * 0.5, 0.21), R)
+				k.box(Vector3(1.0, 0.18, 0.5), stone(w, 0.5), P.call(0, 0.09, 0.05), R)              # gradins
+				k.box(Vector3(0.84, 0.16, 0.42), stone(w, 0.55), P.call(0, 0.26, 0.05), R)
+				k.box(Vector3(0.7, 2.3, 0.3), stone(w, 0.6), P.call(0, 1.49, 0.05), R)
+				k.cone(0.5, 0.36, stone(w, 0.6), P.call(0, 2.82, 0.05), Vector3(0, PI * 0.25, 0), 4)   # pointe en pyramide
+				var faint := glow_mat(d.glow, 0.9)
+				for q in 4:                               # glyphes : un trait, un anneau, une barre courte
+					var gy := 0.75 + q * 0.5
+					match (q + i) % 3:
+						0: k.box(Vector3(0.05, 0.3, 0.02), glow, P.call(0, gy, 0.205), R); k.box(Vector3(0.26, 0.04, 0.02), faint, P.call(0, gy - 0.12, 0.205), R)
+						1: k.cone(0.12, 0.02, glow, P.call(0, gy, 0.205), Vector3(PI * 0.5, 0, 0), 8, 0.12); k.ball(0.04, faint, P.call(0, gy, 0.22))
+						_: for s in [-0.1, 0.1]: k.box(Vector3(0.04, 0.26, 0.02), glow, P.call(s, gy, 0.205), Vector3(0, 0, s * 3.0))
 			else:
 				for q in 5:
 					var h := rng.randf_range(0.4, 1.7)
@@ -510,7 +541,14 @@ static func _wall_motif(k: Deco, w: int, at: Vector3, yaw: float, rng: RandomNum
 				k.cone(0.2, 2.6 + 0.2 * (q % 2), wood, P.call(-0.95 + q * 0.63, 1.3, 0.0), Vector3.ZERO, 7, 0.17)
 				k.cone(0.17, 0.35, wood, P.call(-0.95 + q * 0.63, 2.75 + 0.2 * (q % 2), 0.0), Vector3.ZERO, 7)
 			if i % 3 == 0:
-				k.box(Vector3(0.6, 1.1, 0.04), _km(Color(0.5, 0.12, 0.14), "cloth", 0.9), P.call(0, 1.6, 0.25), R)
+				var red := _km(Color(0.5, 0.12, 0.14), "cloth", 0.9)
+				k.box(Vector3(0.6, 1.1, 0.04), red, P.call(0, 1.6, 0.25), R)
+				k.box(Vector3(0.6, 0.18, 0.05), _km(Color(0.85, 0.7, 0.35), "cloth", 0.9), P.call(0, 1.95, 0.27), R)   # bande de couleur
+				k.rod(P.call(-0.42, 2.2, 0.26), P.call(0.42, 2.2, 0.26), 0.035, wood)                                     # hampe
+				for sx in [-0.42, 0.42]:
+					k.ball(0.05, wood, P.call(sx, 2.2, 0.26))
+				for q in 3:                                                                                                # pointes du bas
+					k.cone(0.1, 0.18, red, P.call(-0.2 + q * 0.2, 0.98, 0.25), Vector3(PI, 0, 0), 3)
 
 ## Détail bas (≤ 0,35 m en zone de jeu) : jamais confondu avec un obstacle.
 static func _floor_detail(k: Deco, w: int, p: Vector3, rng: RandomNumberGenerator, edge: bool) -> void:
