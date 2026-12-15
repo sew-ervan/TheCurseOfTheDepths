@@ -23,7 +23,7 @@ Sans retour de jeu, l'utilisateur a demandé de traiter dans cet ordre (cocher a
   Terminé quand chaque planche ne montre plus de défaut listé et que `check_next*` donne `FAILS: 0`.
   **Fait** : planches `heroes`, `foes`, `bosses` vues ; cercles des boss refaits. robes des deux lanceurs refaites (étole) ; planches `armes`,
   `formes2`, `formes3` vues (gros plans `GROS_PLAN=1`, sinon l'éclat de transformation cache tout), teinte des formes
-  évoluées corrigée. **Reste** : les sept mondes (`shot_next_rooms.gd -- <dossier> <0-6> salle|boss`).
+  évoluées corrigée ; sept mondes vus (salle et boss), pièges au sol repris. **Étape A terminée** ; prochaine : C.
 - [ ] **C. Performances mobile** : `bench_memory.gd`, `bench_draws.gd` et `bench_gfx.gd` en profil bas et moyen sur les sept
   mondes ; alléger ce qui dépasse les budgets de `CHANTIER.md` (étape 9), mesures avant/après consignées.
 - [ ] **B. Chasse aux bugs** : lancer toute la batterie `tools/check_*.gd` et `tools/test_*.gd` (deux processus pour les tests
@@ -98,6 +98,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, pièges au sol : `check_{compile,next,next_rooms}`, `bench_draws -- 5` (459 appels, sans erreur après correction de l'outil) | `FAILS: 0` |
 | 2026-12-15, teinte des formes évoluées : `check_{compile,next,boss_forms,next_moves,next_anim}` ; gros plans `formes2`, `formes3` | `FAILS: 0` |
 | 2026-12-15, étole des lanceurs + sculpture refaite : `check_{compile,next,next_moves,weapons,next_anim,boss_forms}` ; capture `foes` | `FAILS: 0` |
 | 2026-12-15, cercles runiques des boss : `check_{compile,next,boss_forms,next_anim}` ; capture `bosses` (fenêtre sans focus) | `FAILS: 0` |

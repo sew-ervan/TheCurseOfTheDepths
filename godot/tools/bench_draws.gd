@@ -79,7 +79,8 @@ func _initialize() -> void:
 			n.visible = false
 		var c: Vector2i = await _count()
 		for n in vis:
-			n.visible = true
+			if is_instance_valid(n):      # un effet peut s'être libéré pendant la mesure
+				n.visible = true
 		if all != c:
 			print("  %-34s image %4d  ombres %4d  (%d nœuds)" % [k, all.x - c.x, all.y - c.y, vis.size()])
 	# Détail de la salle et des acteurs : qui pèse, par enfant direct, regroupé par forme.
