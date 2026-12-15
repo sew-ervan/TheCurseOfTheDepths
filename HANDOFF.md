@@ -1,6 +1,6 @@
 # HANDOFF : relève de session
 
-Mis à jour le **2026-12-14**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
+Mis à jour le **2026-12-15**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
 [`godot/ROADMAP.md`](godot/ROADMAP.md). 🟡 = codé et testé automatiquement, **jamais joué par l'utilisateur**.
 
 ## D. Prochaine étape exacte
@@ -8,11 +8,8 @@ Mis à jour le **2026-12-14**. État réel uniquement ; règles durables dans [`
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
 lot 8 (transformation artistique de NEXT) : étapes 1 à 5 au premier passage, étapes 7 (animations), 8 (interface) et 9 (appels de dessin) codées et testées (🟡).
 
-### 0. À faire maintenant : NEXT, ondes au sol puis ambiance
-1. **Ondes au sol** (`Fx.ring` dans `NextFx.gd`) : anneau plat à bord net. Le fondre comme `next_pop.gdshader` ; fini quand
-   aucune onde n'a de contour découpé (coup contondant, parade parfaite).
-2. Défauts d'ambiance encore ouverts dans `CHANTIER.md` (monde 2, salles vides, monolithes du monde 7).
-3. Recompiler `dist/` : les binaires actuels précèdent les étapes 7 à 9 et les effets.
+### 0. À faire maintenant : NEXT, ambiance
+1. Défauts d'ambiance encore ouverts dans `CHANTIER.md` (monde 2, salles vides, monolithes du monde 7).
 Mouvements : `tools/shot_next_motion.gd` (une ligne par modèle, huit instants), règles dans `tools/check_next_motion.gd`.
 Captures : `GROS_PLAN=1` avec `tools/shot_next_actors.gd`, et `tools/shot_next_rooms.gd`, en fenêtre hors écran
 (`--position -8000,-8000`). Fiche avant/après obligatoire dans `CHANTIER.md`.
@@ -90,6 +87,7 @@ pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cu
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, ondes au sol : `check_{compile,next,next_anim,next_rooms,boss_forms,combat}`, `test_launch` ; binaires Windows, Linux et APK (code 6) recompilés | `FAILS: 0` |
 | 2026-12-14, capes, éclat, lave : `check_{compile,next,next_anim,next_motion,next_moves,next_rooms,next_hub,boss_forms,weapons,combat}`, `test_launch`, et à deux processus `check_next_coop` | `FAILS: 0` |
 | 2026-12-13, appels de dessin : `check_{compile,next,next_rooms,next_hub,next_motion,next_ui,boss_forms}`, `test_launch`, et à deux processus `check_next_coop`, `check_next_puzzle` | `FAILS: 0` |
 | 2026-12-13, interface : `check_{compile,next_ui,hud,mobile_ui,touch,room_fx,next,next_anim,next_motion,next_moves,next_rooms,next_hub,combat,boss_forms}`, `test_{events,launch}`, et à deux processus `check_next_coop`, `test_coop_net`, `check_next_puzzle` | `FAILS: 0` |

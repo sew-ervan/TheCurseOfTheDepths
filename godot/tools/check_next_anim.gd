@@ -93,6 +93,13 @@ func _initialize() -> void:
 		for i in 150: ac.apply(ec, 0.016)
 		ck("  retombée à l'arrêt", hem.call().distance_to(still) < 0.08)
 		ac.free()
+	for fx in get_nodes_in_group("next_fx"):
+		fx.free()
+	Fx.ring(root, Vector3.ZERO, Color.ORANGE, 3.0, 0.3)
+	var wave = get_nodes_in_group("next_fx")[-1]
+	ck("onde au sol : front fondu par le shader, carré partagé", wave.material_override is ShaderMaterial and wave.mesh is PlaneMesh)
+	for i in 30: await process_frame
+	ck("onde au sol : libérée à la fin", not is_instance_valid(wave))
 	for nat in Fx.NATURE:
 		Fx.impact(root, Vector3.ZERO, nat, 1.0, Vector3.RIGHT)
 	for i in 10: await process_frame

@@ -149,25 +149,29 @@ static func burst(parent: Node, pos: Vector3, col: Color, n: int, speed: float, 
 	tw.tween_callback(p.queue_free)
 
 ## Onde au sol qui s'élargit jusqu'à `radius` m.
+static var _ring_mesh: PlaneMesh = null
+
 static func ring(parent: Node, pos: Vector3, col: Color, radius: float, life: float) -> void:
 	if not _room_left(parent):
 		return
 	var mi := MeshInstance3D.new()
 	mi.add_to_group("next_fx")
-	var t := TorusMesh.new()
-	t.inner_radius = 0.86
-	t.outer_radius = 1.0
-	t.rings = 40
-	t.ring_segments = 6
-	mi.mesh = t
-	var m := glow(col, 0.85)
+	if _ring_mesh == null:                       # un seul carré partagé : l'onde est dessinée par le shader
+		_ring_mesh = PlaneMesh.new()
+		_ring_mesh.size = Vector2(2, 2)
+	mi.mesh = _ring_mesh
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/next/next_ring.gdshader")
+	m.set_shader_parameter("tint", Color(col.r, col.g, col.b, 0.85))
+	m.set_shader_parameter("seed", randf() * TAU)
 	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(pos.x, 0.06, pos.z)
-	mi.scale = Vector3(0.1, 0.3, 0.1)
+	mi.scale = Vector3(0.1, 1, 0.1)
 	parent.add_child(mi)
 	var tw := mi.create_tween().set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(radius, 0.5, radius), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(m, "albedo_color:a", 0.0, life)
+	tw.tween_property(mi, "scale", Vector3(radius, 1, radius), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, life)
 	tw.chain().tween_callback(mi.queue_free)
 
 ## Arc de coupe : secteur de 130° devant le personnage, balayé puis effacé.
