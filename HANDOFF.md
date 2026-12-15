@@ -54,8 +54,8 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-15 avec les motifs muraux
-(tout le lot 8 inclus), **version 0.9.0**, APK `version/code` 7, même signature. Démarrage vérifié sous Windows, sans
+**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-15 après le succès « Esquive totale »
+(tout le lot 8 inclus), **version 0.9.0**, APK `version/code` 8, même signature. Démarrage vérifié sous Windows, sans
 interface ; APK jamais installé. Rien n'est publié. Archives de `dist/packages/` (zips Windows et Linux, APK, `SHA256SUMS.txt`) refaites le même jour
 par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses scripts y sont en 0755.
 
@@ -84,6 +84,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, binaires et archives refaits depuis `0f2816a` (APK code 8) : exe démarré, droits du zip Linux lus, `sha256sum -c` | OK |
 | 2026-12-15, « Esquive totale » (`pacifist_room`) : condition « salle de combat du cycle maudit nettoyée sans dégât », solo (`World`) et coop (`SharedWorld`, par poste) ; `check_compile`, `test_ach` (nouvelle vérification), `test_launch`, `check_combat`, `test_coop_net` et `test_coop_drop` à deux processus | `FAILS: 0` |
 | 2026-12-15, archives : `make_packages.sh` sous Windows (repli sur le tar intégré), droits du zip Linux lus, binaires extraits identiques aux originaux, `sha256sum -c` | OK |
 | 2026-12-15, motifs muraux : `check_{compile,next,next_rooms,next_hub,next_anim,combat}`, `test_launch` ; `bench_draws` mondes 1, 3, 4, 5 (+5 à +10 appels) ; binaires recompilés (APK code 7), exe démarré | `FAILS: 0` |
