@@ -61,8 +61,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : message sans effet constaté sur le jeu : `HTTPRequest is processing a request` venant de
-`DiscordPresence.gd:105` quand deux envois se suivent.
+**Bugs** : aucun connu.
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
 - Compter sur `CPUParticles2D.finished` pour libérer un effet : jamais émis quand le monde 2D est masqué.
@@ -84,6 +83,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, présence Discord : deux états coup sur coup ne se chevauchent plus (le dernier attend la fin de l'envoi) ; `check_discord` (nouveau, échoue sur l'ancien code), `check_compile`, `test_launch` | `FAILS: 0` |
 | 2026-12-15, binaires et archives refaits depuis `0f2816a` (APK code 8) : exe démarré, droits du zip Linux lus, `sha256sum -c` | OK |
 | 2026-12-15, « Esquive totale » (`pacifist_room`) : condition « salle de combat du cycle maudit nettoyée sans dégât », solo (`World`) et coop (`SharedWorld`, par poste) ; `check_compile`, `test_ach` (nouvelle vérification), `test_launch`, `check_combat`, `test_coop_net` et `test_coop_drop` à deux processus | `FAILS: 0` |
 | 2026-12-15, archives : `make_packages.sh` sous Windows (repli sur le tar intégré), droits du zip Linux lus, binaires extraits identiques aux originaux, `sha256sum -c` | OK |

@@ -20,12 +20,14 @@ var _http: HTTPRequest
 var _last := ""
 var _last_body := {}
 var _helper_pid := -1
+var _pending := false            # un état attend la fin de l'envoi en cours
 var _session_start := 0
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
 	add_child(_http)
 	_http.timeout = 2.0
+	_http.request_completed.connect(_on_sent)
 	_session_start = int(Time.get_unix_time_from_system())
 	_load()
 	if enabled and client_id != "" and not GameData.is_mobile():   # pas de processus externe sur mobile
@@ -101,6 +103,16 @@ func set_presence(details: String, state := "") -> void:
 	_send(_last_body)
 
 func _send(body: Dictionary) -> void:
+	# Un seul envoi à la fois : un second request() pendant le premier serait refusé (ERR_BUSY) et l'état
+	# perdu, Discord affichant alors un écran déjà quitté. On garde le dernier état pour la fin de l'envoi.
+	if _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		_pending = true
+		return
 	# Fire-and-forget : si la passerelle est absente, l'échec est silencieux (jamais bloquant).
 	_http.request(ENDPOINT, PackedStringArray(["Content-Type: application/json"]),
 		HTTPClient.METHOD_POST, JSON.stringify(body))
+
+func _on_sent(_result: int, _code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	if _pending:
+		_pending = false
+		_send(_last_body)                  # toujours le plus récent, pas chaque état intermédiaire
