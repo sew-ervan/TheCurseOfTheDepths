@@ -21,8 +21,8 @@ Sans retour de jeu, l'utilisateur a demandé de traiter dans cet ordre (cocher a
   et les sept mondes avec `shot_next_actors.gd` (`heroes|armes|foes|bosses|formes2|formes3`) et `shot_next_rooms.gd`,
   lister dans `CHANTIER.md` les défauts encore visibles, puis les reprendre un par un (fiche avant/après).
   Terminé quand chaque planche ne montre plus de défaut listé et que `check_next*` donne `FAILS: 0`.
-  **Fait** : planches `heroes`, `foes`, `bosses` vues ; cercles des boss refaits. **Reste** : cadres de robe des deux
-  lanceurs (`CHANTIER.md`, liste « Défauts visibles »), puis planches `armes`, `formes2`, `formes3` et les sept mondes.
+  **Fait** : planches `heroes`, `foes`, `bosses` vues ; cercles des boss refaits. robes des deux lanceurs refaites (étole).
+  **Reste** : planches `armes`, `formes2`, `formes3` et les sept mondes.
 - [ ] **C. Performances mobile** : `bench_memory.gd`, `bench_draws.gd` et `bench_gfx.gd` en profil bas et moyen sur les sept
   mondes ; alléger ce qui dépasse les budgets de `CHANTIER.md` (étape 9), mesures avant/après consignées.
 - [ ] **B. Chasse aux bugs** : lancer toute la batterie `tools/check_*.gd` et `tools/test_*.gd` (deux processus pour les tests
@@ -97,6 +97,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-15, étole des lanceurs + sculpture refaite : `check_{compile,next,next_moves,weapons,next_anim,boss_forms}` ; capture `foes` | `FAILS: 0` |
 | 2026-12-15, cercles runiques des boss : `check_{compile,next,boss_forms,next_anim}` ; capture `bosses` (fenêtre sans focus) | `FAILS: 0` |
 | 2026-12-15, présence Discord : deux états coup sur coup ne se chevauchent plus (le dernier attend la fin de l'envoi) ; `check_discord` (nouveau, échoue sur l'ancien code), `check_compile`, `test_launch` | `FAILS: 0` |
 | 2026-12-15, binaires et archives refaits depuis `0f2816a` (APK code 8) : exe démarré, droits du zip Linux lus, `sha256sum -c` | OK |

@@ -299,8 +299,14 @@ static func _robe(a, robe: Material, trim: Material) -> Dictionary:
 	for i in 9:
 		var an := TAU * (i + 0.5) / 9.0
 		Kit.bone_between(a, a._body, Vector3(sin(an) * 0.43, 0.04, cos(an) * 0.43), Vector3(sin(an) * 0.22, 0.7, cos(an) * 0.22), 0.07, robe)
-	a._part(a._body, a._box(Vector3(0.17, 0.66, 0.035)), trim, Vector3(0, 0.36, 0.385), Vector3(-0.31, 0, 0))
-	a._part(a._body, a._box(Vector3(0.11, 0.6, 0.035)), robe, Vector3(0, 0.37, 0.395), Vector3(-0.31, 0, 0))
+	# Étole : deux bandes qui partent du col et s'écartent vers le bas, frangées, avec un fermoir losange.
+	# Avant, un rectangle de liseré creusé d'un rectangle de robe : un simple cadre posé sur le devant.
+	for k in [-1.0, 1.0]:
+		a._part(a._body, a._box(Vector3(0.065, 0.66, 0.03)), trim, Vector3(k * 0.075, 0.36, 0.39), Vector3(-0.31, 0, k * 0.07))
+		for q in 3:
+			a._part(a._body, a._cyl(0.012, 0.0, 0.07, 4), trim, Vector3(k * (0.1 + 0.02 * q) - 0.02, 0.01, 0.5), Vector3(-0.31, 0, 0))
+	a._part(a._body, a._box(Vector3(0.09, 0.09, 0.03)), trim, Vector3(0, 0.6, 0.33), Vector3(-0.31, 0, PI / 4))
+	a._part(a._body, a._box(Vector3(0.045, 0.045, 0.03)), robe, Vector3(0, 0.6, 0.342), Vector3(-0.31, 0, PI / 4))
 	a._part(r.torso, a._torus_flat(0.17, 0.25), robe, Vector3(0, 0.48, 0), Vector3.ZERO, Vector3(1.15, 0.9, 0.9))
 	for i in 2:
 		a._part(a._elbows[i], a._cyl(0.07, 0.16, 0.24, 14), robe, Vector3(0, -0.12, 0))
