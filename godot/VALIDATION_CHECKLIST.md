@@ -236,4 +236,5 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] NEXT : pointes, dalles fragiles, poison et murs fissurés se reconnaissent du premier coup d'œil.
 - [ ] NEXT : boss transformés (mondes 4 à 7, Reflet) lisibles, couleur propre à chaque forme.
 - [ ] Succès débloqué : la notification arrive à droite, sous la mini-carte, sans gêner.
+- [ ] « Esquive totale » (succès caché) : au cycle maudit, nettoyer une salle de combat sans être touché la débloque, en solo et en coop ; être touché une fois l’empêche pour cette salle.
 - [ ] Téléphone : Retour, éditeur de commandes, mini-carte, une partie entière en OG, puis NEXT (chaleur, mémoire, fluidité).

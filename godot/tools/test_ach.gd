@@ -88,6 +88,15 @@ func _initialize() -> void:
 	# 5) Succès caché et titre affiché.
 	_check(gd.ach_is_hidden("secret_curse"), "secret_curse devrait être caché")
 	_check(not gd.ach_is_hidden("boss_all"), "boss_all ne devrait pas être caché")
+
+	# 6) Entrer dans le cycle maudit ne débloque que « La malédiction » ; « Esquive totale » attend une salle sans dégât.
+	_set_stat(gd, "curse_cycle_seen", 1)
+	gd.check_achievements()
+	_check(gd.achievements.get("secret_curse", false), "secret_curse non débloqué à l'entrée du cycle maudit")
+	_check(not gd.achievements.get("pacifist_room", false), "pacifist_room débloqué par la seule entrée dans le cycle maudit")
+	gd.meta_mark("curse_flawless_room")
+	_check(gd.achievements.get("pacifist_room", false), "pacifist_room verrouillé après une salle maudite sans dégât")
+	print("[esquive totale] condition propre")
 	_check(gd.title_text("boss_all") != "", "boss_all devrait avoir un titre")
 
 	gd.free()

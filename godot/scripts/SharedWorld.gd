@@ -28,6 +28,8 @@ var _seed := 0
 var _grid := Vector2i.ZERO            # coordonnée de la salle COURANTE (tous ensemble)
 var _room_type := WorldGenerator.RoomType.START
 var _room_cleared := false            # salle de combat nettoyée (ou salle sûre)
+var _room_hurt := false               # le joueur LOCAL a perdu des PV dans la salle courante (succès)
+var _room_hp := -1                    # ses PV à l'image précédente ; -1 = pas encore lus dans cette salle
 var _room_populated := false          # contenu réellement spawné (évite un « vide » prématuré)
 var _room_reward := false             # cette salle offre une relique à sa complétion
 var _room_event := ""                 # événement de salle actif (récompense appliquée au nettoyage)
@@ -421,6 +423,9 @@ func _update_hud(delta: float) -> void:
 	var lp := _local_player()
 	if lp == null or not is_instance_valid(lp):
 		return
+	if _room_hp >= 0 and lp.health < _room_hp:
+		_room_hurt = true             # dégât subi dans la salle : plus d'« Esquive totale » ici
+	_room_hp = lp.health
 	if _hud:
 		_hud.set_player(GAME_HUD.player_state(lp))
 		_hud.set_mates(_hud_mates(lp))
@@ -538,6 +543,8 @@ func net_setup_room(gx: int, gy: int) -> void:
 	_room_cleared = false
 	_room_populated = false
 	_doors_open = false
+	_room_hurt = false
+	_room_hp = -1
 	_door_armed = {}                  # chaque porte se ré-arme quand l'équipe s'en est éloignée
 	# Nettoie piliers + portes précédents.
 	for p in _pillars:
@@ -587,6 +594,11 @@ func _add_door(dir: int) -> void:
 func net_open_doors() -> void:
 	_doors_open = true
 	GameData.rfx.end()                # salle nettoyée : effet dissipé partout
+	# Chaque poste juge son propre joueur : « Esquive totale » = première victoire dans une salle de combat
+	# du cycle maudit sans avoir perdu de PV (une revisite rouvre les portes sans combat : non comptée).
+	var first: bool = not _room_at(_grid).is_empty() and not _room_at(_grid).get("cleared", false)
+	if first and _is_combat_type(_room_type) and not _room_hurt and GameData.is_curse_cycle():
+		GameData.meta_mark("curse_flawless_room")
 	if not _room_at(_grid).is_empty():
 		_room_at(_grid)["cleared"] = true   # revisite : ni combat ni effet rejoués, carte à jour partout
 	for dir in _doors:
