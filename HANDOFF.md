@@ -77,9 +77,8 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-15 après le succès « Esquive totale »
-(depuis `0f2816a`), **version 0.9.0**, APK `version/code` 8, même signature. **En retard sur le code** : sans la présence Discord
-corrigée (`c23fde7`), le second passage NEXT de l'étape A ni l'allègement du décor (`d2944f7`) ; à recompiler avant de jouer.
+**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-16 depuis `86b4eef` (étapes A, C
+et B incluses), **version 0.9.0**, APK `version/code` 9, même signature.
 Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est publié. Archives de `dist/packages/` (zips Windows et Linux, APK, `SHA256SUMS.txt`) refaites le même jour
 par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses scripts y sont en 0755.
 
@@ -110,6 +109,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-16, binaires et archives refaits depuis `86b4eef` (APK code 9) : trois exports sans erreur, exe démarré sans interface, copies identiques dans le `dist/` principal, droits du zip Linux lus, `sha256sum -c` | OK |
 | 2026-12-15, étape B sur `ac08bd1` : 68 tests à un processus (`check_*`, `test_*`, sans fenêtre), `check_nav` en fenêtre hors écran, et à deux processus `test_coop_net`, `test_coop_drop` (quatre scénarios), `check_next_coop`, `check_next_puzzle` | `FAILS: 0`, sauf `test_{bossdlg,omen,daily_obj}` (verdict positif) et `test_friends` (ligne suivante) |
 | 2026-12-15, `4c0be5b` : `test_friends` avec le service Go local en mémoire (`go run . -addr 127.0.0.1:8099`) | verdict positif (avant : délai dépassé, identité réelle chargée) |
 | 2026-12-15, `4c0be5b` : `check_discord` (deux vérifications nouvelles, la première échoue sur l'ancien code), `check_compile`, `test_{launch,menuflow,friends_avatar}` | `FAILS: 0` |
