@@ -1,5 +1,6 @@
 extends SceneTree
 ## Curseur et visée à la souris (OG puis NEXT), dans le VRAI jeu (non headless).
+## Prend la vraie souris une quinzaine de secondes : à lancer quand la machine n'est pas utilisée.
 var fails := 0
 func ck(l: String, ok: bool) -> void:
 	print("  [%s] %s" % ["OK" if ok else "KO", l])
@@ -25,6 +26,14 @@ func _initialize() -> void:
 	var m = load("res://scenes/Main.tscn").instantiate()
 	get_root().add_child(m)
 	await create_timer(1.0).timeout
+	# Seul outil qui a besoin de la vraie souris : sa fenêtre doit être à l'écran et active. Le bac à sable
+	# (GameData.apply_display_mode) met toute fenêtre de script hors écran et sans focus ; sans ce retour,
+	# warp_mouse visait hors de l'écran, Windows ramenait le curseur au bord et la visée ne changeait jamais.
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, false)
+	var scr := DisplayServer.screen_get_position() + (DisplayServer.screen_get_size() - DisplayServer.window_get_size()) / 2
+	DisplayServer.window_set_position(scr)
+	DisplayServer.window_move_to_foreground()
+	await create_timer(0.3).timeout
 	get_root().grab_focus()
 	ck("menu : curseur visible", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
 	gd.start_new_run()
