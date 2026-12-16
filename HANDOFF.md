@@ -34,8 +34,8 @@ Sans retour de jeu, l'utilisateur a demandé de traiter dans cet ordre (cocher a
   réseau, sans `--headless` pour `check_nav` et `check_cursor`), corriger la cause de chaque échec, consigner le tableau.
   **Fait** : 73 des 74 tests lancés, tous à `FAILS: 0` ou verdict positif (tableau en section B). Seul échec, `test_friends` :
   en script outil, `FriendsClient` chargeait l'identité réelle du joueur (`friends.cfg`), envoyait sa présence au vrai
-  service et faussait le test. Corrigé, et `DiscordPresence` isolé de même (`4c0be5b`). `check_cursor` non lancé : il
-  déplace la vraie souris. **Étape B terminée** ; prochaine : D.
+  service et faussait le test. Corrigé, et `DiscordPresence` isolé de même (`4c0be5b`). `check_cursor` lancé ensuite avec
+  l'accord de l'utilisateur : test à corriger (voir le tableau), puis 74 sur 74. **Étape B terminée** ; prochaine : D.
 - [ ] **D. S'arrêter** et attendre les retours de jeu (section 1). **En cours.**
 
 Le reste dépend de l'utilisateur :
@@ -113,7 +113,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 | 2026-12-15, étape B sur `ac08bd1` : 68 tests à un processus (`check_*`, `test_*`, sans fenêtre), `check_nav` en fenêtre hors écran, et à deux processus `test_coop_net`, `test_coop_drop` (quatre scénarios), `check_next_coop`, `check_next_puzzle` | `FAILS: 0`, sauf `test_{bossdlg,omen,daily_obj}` (verdict positif) et `test_friends` (ligne suivante) |
 | 2026-12-15, `4c0be5b` : `test_friends` avec le service Go local en mémoire (`go run . -addr 127.0.0.1:8099`) | verdict positif (avant : délai dépassé, identité réelle chargée) |
 | 2026-12-15, `4c0be5b` : `check_discord` (deux vérifications nouvelles, la première échoue sur l'ancien code), `check_compile`, `test_{launch,menuflow,friends_avatar}` | `FAILS: 0` |
-| 2026-12-15, `check_cursor` | non lancé : il déplace la vraie souris ; dernier passage le 2026-12-11 (`FAILS: 0`) |
+| 2026-12-16, `check_cursor` (vraie souris, fenêtre à l'écran) | `FAILS: 2` puis `FAILS: 0` : le bac à sable met toute fenêtre de script hors écran, `warp_mouse` visait donc hors de l'écran. Le test ramène désormais sa fenêtre à l'écran ; le jeu n'était pas en cause |
 | 2026-12-15, pièges au sol : `check_{compile,next,next_rooms}`, `bench_draws -- 5` (459 appels, sans erreur après correction de l'outil) | `FAILS: 0` |
 | 2026-12-15, teinte des formes évoluées : `check_{compile,next,boss_forms,next_moves,next_anim}` ; gros plans `formes2`, `formes3` | `FAILS: 0` |
 | 2026-12-15, étole des lanceurs + sculpture refaite : `check_{compile,next,next_moves,weapons,next_anim,boss_forms}` ; capture `foes` | `FAILS: 0` |
