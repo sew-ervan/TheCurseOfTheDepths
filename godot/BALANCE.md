@@ -157,3 +157,13 @@ monde 7), comme au donjon partagé ; le mode ne rapportait rien. Formule unique 
   1,2 pièce d'équipement au lieu de 0,8. La relique d'équipe du trésor (le piédestal du solo), du défi et de la salle
   maudite est gardée : la coop reste un peu plus riche en reliques que le solo après un défi.
 - Énigmes : un coffre par salle, derrière les deux herses, donc un tirage par joueur présent.
+
+**Marchand en coop (ajouté à la demande de l'utilisateur)** : mêmes articles et mêmes prix qu'en solo (`ShopPanel.gd`), chacun
+paie avec son or. Donjon partagé : salle de la boutique et « Marchand errant ». Énigmes : un par salle, dans la chambre du coffre.
+- Retirés : les bombes (impossibles à poser en coop) et, en énigmes, le Clignotement (il traverse les herses).
+- Or disponible en donjon partagé, toutes salles faites, par joueur et par monde (calcul de `test_coop_merchant`, 200 cartes
+  par monde) : 121, 133, 150, 166, 183, 197, 211, soit **deux à trois achats**. Le solo en donne 301 à 1 039 : les ennemis y
+  lâchent de l'or, pas en coop. Énigmes : 10 à 30 or par coffre (20 à 50 si doré), donc environ un achat par monde à deux.
+  Prix inchangés ; à revoir si la boutique paraît trop chère en jeu.
+- Gardés : les 30 PV rendus à l'entrée de la boutique, les 20 PV et 12 à 20 or du « Marchand errant ».
+- Les PV max achetés passent désormais au monde suivant en coop, comme les armes et les reliques.

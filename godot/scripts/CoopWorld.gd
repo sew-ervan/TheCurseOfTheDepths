@@ -24,6 +24,7 @@ var _gates: Array = []    # par salle : {shape:CollisionShape2D, visual:ColorRec
 var _goals: Array = []    # par salle : Rect2 (zone d'arrivée)
 var _keys: Array = []     # par salle : {node:Sprite2D, collected:bool}
 var _team_keys := 0
+var _merchant: Node2D          # un marchand par salle, à côté du coffre (CoopMerchant)
 var _chests: Node2D            # un coffre par salle, derrière les deux herses (CoopChests)
 var _won := false
 var _boss_started := false
@@ -49,6 +50,9 @@ func _ready() -> void:
 	NetManager.peer_dropped.connect(_on_peer_dropped)
 	_generate_world()
 	_chests = preload("res://scripts/coop/CoopChests.gd").attach(self)
+	_merchant = preload("res://scripts/coop/CoopMerchant.gd").attach(self)
+	_merchant.without = ["bombs", "blink"]     # le Clignotement traverserait les herses
+	_merchant.said.connect(func(t): if _hud: _hud.alert(t, Color(1.0, 0.82, 0.35)))
 	_chests.looted.connect(func(t): if _hud: _hud.alert(t, Color(1.0, 0.82, 0.35)))
 	_build_arena()
 	_build_hud()
@@ -181,6 +185,8 @@ func _build_coop_props(i: int, o: Vector2, s: Vector2) -> void:
 
 	# Coffre partagé (chambre 3) : posé par chaque poste au même endroit, l'hôte valide l'ouverture.
 	_chests.add(o + Vector2(s.x * 0.74, s.y * 0.72), posmod(NetManager.session_seed + i * 7, 4) == 0)
+	# Marchand (chambre 3), au fond : ni sur le chemin de la clé, ni dans la zone d'arrivée.
+	_merchant.add(o + Vector2(s.x * 0.88, s.y * 0.20))
 
 ## Levier de la salle `room` (k-ième) : sa couleur/rune est celle de la herse qu'il ouvre ailleurs.
 func _make_lever(center: Vector2, room: int, k: int) -> Dictionary:
@@ -571,7 +577,7 @@ func _process(_delta: float) -> void:
 			_room_name_label.text = GameData.L("boss_lair")
 	if me.is_downed:
 		return
-	if not Input.is_action_just_pressed("interact"):
+	if not Input.is_action_just_pressed("interact") or shop_open():
 		return
 	# 1) Un levier accessible de ma salle en priorité (2 chambres => jusqu'à 2 leviers).
 	var r := GameData.room_index_at(me.global_position.x)
@@ -581,8 +587,8 @@ func _process(_delta: float) -> void:
 				if multiplayer.is_server(): request_pull_lever(r, k)
 				else: rpc_id(1, "request_pull_lever", r, k)
 				return
-	# 2) Un coffre à portée.
-	if _chests.try_open(me):
+	# 2) Un coffre ou le marchand à portée.
+	if _chests.try_open(me) or _merchant.try_open(me):
 		return
 	# 3) Sinon : porter / déposer un allié à terre.
 	var my_id := multiplayer.get_unique_id()
@@ -592,6 +598,13 @@ func _process(_delta: float) -> void:
 		var ally := _nearest_downed_ally(me)
 		if ally:
 			_send_carry(my_id, str(ally.name).to_int())
+
+func shop_open() -> bool:
+	return _merchant != null and _merchant.is_open()
+
+## Échap / Retour : la boutique se ferme avant d'ouvrir la pause.
+func close_overlay() -> bool:
+	return _merchant != null and _merchant.close()
 
 func _send_carry(carrier_id: int, target_id: int) -> void:
 	if multiplayer.is_server():

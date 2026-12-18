@@ -69,6 +69,7 @@ var _inventory_layer: CanvasLayer
 var _post_layer: CanvasLayer          # couche de post-traitement (shaders)
 var _fog_layer: CanvasLayer           # couche de brume volumétrique (shaders)
 
+var _merchant: Node2D                 # marchand de la salle courante (CoopMerchant)
 var _chests: Node2D                   # coffres partagés de la salle courante (CoopChests)
 
 signal session_ended
@@ -97,6 +98,8 @@ func _ready() -> void:
 	GameData.play_music(GameData.biome_music(GameData.current_world()), "res://assets/sounds/music_world.ogg")
 	_chests = preload("res://scripts/coop/CoopChests.gd").attach(self)
 	_chests.looted.connect(_toast)
+	_merchant = preload("res://scripts/coop/CoopMerchant.gd").attach(self)
+	_merchant.said.connect(_toast)
 	$MultiplayerSpawner.spawn_function = _make_player
 	$EnemySpawner.spawn_function = _make_enemy
 	$ProjectileSpawner.spawn_function = _make_projectile
@@ -420,7 +423,8 @@ func _process(delta: float) -> void:
 	if not _won and not _ending and Input.is_action_just_pressed("interact"):
 		var me := _local_player()
 		if me != null and not me.is_downed:
-			_chests.try_open(me)
+			if not _merchant.is_open() and not _chests.try_open(me):
+				_merchant.try_open(me)
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t <= 0.0 and _toast_label:
@@ -484,6 +488,8 @@ func _toast(msg: String) -> void:
 ## Inventaire (touche « inventory ») : MÊME écran qu'en solo (GameData.build_inventory_panel).
 ## En coop on NE met PAS le jeu en pause (session réseau) — overlay informatif, la partie continue.
 func _unhandled_input(event: InputEvent) -> void:
+	if shop_open():
+		return                        # une seule fenêtre à la fois, comme en solo
 	if event.is_action_pressed("inventory"):
 		_toggle_inventory()
 		get_viewport().set_input_as_handled()
@@ -491,8 +497,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_map()
 		get_viewport().set_input_as_handled()
 
+func shop_open() -> bool:
+	return _merchant != null and _merchant.is_open()
+
 ## Ferme le panneau ouvert le plus au-dessus ; vrai s'il y en avait un (Échap / Retour lui reviennent).
 func close_overlay() -> bool:
+	if _merchant.close():
+		return true
 	if _inventory_layer != null and is_instance_valid(_inventory_layer):
 		_toggle_inventory()
 		return true
@@ -565,6 +576,9 @@ func net_setup_room(gx: int, gy: int) -> void:
 	_room_hp = -1
 	_door_armed = {}                  # chaque porte se ré-arme quand l'équipe s'en est éloignée
 	# Nettoie piliers + portes précédents.
+	_merchant.clear()
+	if has_merchant(room):
+		_merchant.add(GameData.ROOM_SIZE * 0.5)
 	_chests.clear()                   # comme en solo : un coffre laissé derrière soi est perdu
 	for p in _pillars:
 		if is_instance_valid(p): p.queue_free()
@@ -579,6 +593,8 @@ func net_setup_room(gx: int, gy: int) -> void:
 		var s := GameData.ROOM_SIZE
 		for k in (2 + posmod(gx + gy, 3)):
 			var c := Vector2(rng.randf_range(s.x * 0.25, s.x * 0.75), rng.randf_range(s.y * 0.3, s.y * 0.7))
+			if has_merchant(room) and c.distance_to(s * 0.5) < 240.0:
+				continue                  # ni pilier dans l'étal, ni passage bouché autour
 			_add_pillar(c, Vector2(90, 90))
 	# Portes vers les voisins existants (verrouillées par défaut).
 	for dir in [DIR_N, DIR_S, DIR_E, DIR_W]:
@@ -598,6 +614,10 @@ func net_setup_room(gx: int, gy: int) -> void:
 	_update_room_label()
 	_refresh_minimap()
 	_do_fade_in()
+
+## Marchand : salle de la boutique et « Marchand errant ». Lu dans la carte commune, donc identique partout.
+func has_merchant(room: Dictionary) -> bool:
+	return int(room.get("type", -1)) == WorldGenerator.RoomType.SHOP or str(room.get("event", "")) == "merchant"
 
 func _add_door(dir: int) -> void:
 	var node := Sprite2D.new()
@@ -701,6 +721,8 @@ func _place_chest() -> void:
 		var free := true
 		for pl in _pillars:
 			free = free and pos.distance_to(pl.position) > 130.0
+		for m in _merchant.list:
+			free = free and pos.distance_to(m) > 240.0
 		for c in _chests.list:
 			free = free and pos.distance_to(c.pos) > 200.0
 		if free:
@@ -720,7 +742,7 @@ func _grant_team_relic() -> void:
 ##  - bargain  (« Pacte interdit ») -> relique d'équipe + prix en PV (après le repos)
 ##  - gilded   (« Salle dorée »)   -> gros butin d'or pour l'équipe
 ##  - cache    (« Cache secrète ») -> or pour l'équipe
-##  - merchant (« Caravane »)      -> ravitaillement : soin + un peu d'or
+##  - merchant (« Marchand errant ») -> il est là (CoopMerchant) ; soin + un peu d'or en plus
 ##  - glass    (« Fil du rasoir ») -> or bonus (le danger a déjà été subi dans la vague)
 func _apply_event_reward(ev: String) -> void:
 	var players := get_tree().get_nodes_in_group("players")

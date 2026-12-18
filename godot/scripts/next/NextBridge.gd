@@ -301,7 +301,17 @@ static func shared_layout(sw: Node) -> Dictionary:
 	for p in sw.get("_pillars"):
 		if is_instance_valid(p) and not p.is_queued_for_deletion():
 			lay.pillars.append(_body_rect(p))
+	_coop_merchant(sw, lay)
 	return lay
+
+## Marchand coop de la salle `area` (toute la salle courante par défaut).
+static func _coop_merchant(w: Node, lay: Dictionary, area := Rect2()) -> void:
+	var node = w.get("_merchant")
+	if node == null or not is_instance_valid(node):
+		return
+	for p in node.list:
+		if area.size == Vector2.ZERO or area.has_point(p):
+			lay["merchant"] = p
 
 ## État dynamique de la salle coop : herses fermées tant que les portes sont verrouillées.
 ## (Le donjon partagé est épuré : des coffres, mais ni butin au sol ni pièges.)
@@ -367,6 +377,7 @@ static func puzzle_layout(cw: Node, i: int) -> Dictionary:
 	var kn = cw.get("_keys")[i].node
 	pz["key"] = kn.position if is_instance_valid(kn) else o + s * 0.5
 	lay["puzzle"] = pz
+	_coop_merchant(cw, lay, r)
 	return lay
 
 ## État DYNAMIQUE (chaque image) : leviers tirés, herses ouvertes, clé ramassée.

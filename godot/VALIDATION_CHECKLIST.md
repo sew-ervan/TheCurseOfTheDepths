@@ -249,6 +249,12 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Coop, donjon partagé (2 postes) : ouvrir un coffre (E / X / cercle) -> il s'ouvre chez tous, chacun reçoit SON butin
       et son message ; il ne se rouvre pas, et une salle revisitée n'en redonne pas. À voir en OG et en NEXT.
 - [ ] Coop « énigmes » : le coffre est derrière la deuxième herse ; l'ouvrir donne aussi un butin aux autres salles.
+- [ ] Coop, donjon partagé (2 postes) : le marchand est au milieu de la salle de la boutique chez tous ; chacun achète avec SON
+      or, sans figer l'autre. Joueur immobile pendant l'achat, clic sans coup d'épée ; Échap, B ou Retour ferme sans pause.
+- [ ] Même chose avec un « Marchand errant » (monde 2 et plus) : un coup reçu referme la boutique. Voir en OG et en NEXT.
+- [ ] Coop « énigmes » : un marchand en haut de la dernière chambre ; ni bombes ni Clignotement en vente.
+- [ ] Téléphone, en coop : les pads disparaissent quand la boutique est ouverte et reviennent à la fermeture.
+- [ ] Coop, prix : deux à trois achats par monde au donjon partagé, est-ce assez ?
 - [ ] Coop, un poste resté sur une version plus ancienne : il ne rejoint pas. L'invité à jour lit « Versions différentes », l'hôte
       à jour voit « Joueur refusé » (après 6 s si l'autre jeu est d'avant la fabrication 13), et le salon reste ouvert.
 - [ ] Mage, début de partie : moins punitif, sans devenir la classe évidente.
