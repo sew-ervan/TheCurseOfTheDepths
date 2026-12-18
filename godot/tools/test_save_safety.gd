@@ -1,7 +1,7 @@
 extends SceneTree
 ## Sûreté des sauvegardes et du code de transfert (audit du 2026-12-18).
 ##   1. SafeCfg : un texte qui construit un objet (« Object(… », « Resource(… ») est refusé ; une vraie
-##      sauvegarde et un pseudo qui CONTIENT « Object(1) » entre guillemets restent lisibles.
+##      sauvegarde reste lisible. Un pseudo « Object(1) » est nettoyé à l'écriture (SafeCfg.cleaned).
 ##   2. Code de transfert piégé (GDScript embarqué) : refusé, et le code embarqué ne s'exécute pas.
 ##      Sur l'ancien code (ConfigFile.parse direct), le marqueur « cotd_pwned » était posé.
 ##   3. meta.cfg aux types faux (tableau, objet, texte) : lecture complète, valeurs bornées, sans erreur.
@@ -32,8 +32,19 @@ func _initialize() -> void:
 	_check("Object ( avec espace refusé", not SafeCfg.is_safe("[meta]\nx=Object (Node)\n"))
 	_check("Resource( refusé", not SafeCfg.is_safe("[meta]\nx=Resource(\"res://icon.svg\")\n"))
 	_check("ExtResource( dans un tableau refusé", not SafeCfg.is_safe("[meta]\nx=[1, ExtResource(\"1\")]\n"))
-	_check("pseudo contenant Object(1) accepté", SafeCfg.is_safe("[id]\nname=\"Object(1) \\\"x\\\"\"\n"))
-	_check("nom voisin (MyObject() accepté", SafeCfg.is_safe("[a]\nx=\"MyObject()\"\ny=Vector2(1, 2)\n"))
+	# Contournements de la première version (guillemet hors chaîne) : Godot construisait bien l'objet.
+	var o := "Object(RefCounted,\"script\":null)"
+	_check("guillemet dans un commentaire : refusé", not SafeCfg.is_safe("[meta]\n; \"\nx=%s\n; \"\n" % o))
+	_check("commentaire dans un tableau : refusé", not SafeCfg.is_safe("[meta]\nx=[1, ; \"\n%s]\n; \"\n" % o))
+	_check("guillemet dans la section : refusé", not SafeCfg.is_safe("[me\"ta]\nx=%s\n; \"\n" % o))
+	_check("commentaire avant la parenthèse : refusé", not SafeCfg.is_safe("[meta]\nx=Object ; a\n (RefCounted)\n"))
+	_check("valeurs ordinaires acceptées", SafeCfg.is_safe("[a]\nx=\"Object\"\ny=Vector2(1, 2)\n"))
+	var names := ConfigFile.new()
+	names.set_value("id", "name", SafeCfg.cleaned("Object(1)"))
+	names.set_value("data", "friends", SafeCfg.cleaned({"AB": {"name": "Resource (x)", "n": 3}}))
+	var back := ConfigFile.new()
+	_check("pseudos « Object(1) » nettoyés puis relus", SafeCfg.parse_into(back, names.encode_to_text()) == OK
+		and back.get_value("data", "friends").AB.n == 3 and String(back.get_value("id", "name")).begins_with("Object"))
 	var c := ConfigFile.new()
 	_check("parse_into refuse sans construire", SafeCfg.parse_into(c, evil_obj) != OK and c.get_value("meta", "gold", null) == null)
 
@@ -98,8 +109,9 @@ func _initialize() -> void:
 	_write(rp, "[run]\nseed=5\nv=1\nstage=\"world\"\nplayer_hp=10\n")
 	_check("run.cfg sain (v1) relu", not RunSave.read(rp).is_empty())
 
+	_check("fichier refusé gardé en .refused", FileAccess.file_exists(mp + ".refused"))
 	_restore(gd, saved)
-	for p in [bad, mp, mp + ".prev", rp]:
+	for p in [bad, mp, mp + ".prev", mp + ".refused", rp, rp + ".refused"]:
 		DirAccess.remove_absolute(p)
 	print("FAILS: %d" % _fails)
 	quit()

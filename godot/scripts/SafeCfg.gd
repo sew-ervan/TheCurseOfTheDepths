@@ -6,7 +6,6 @@ extends RefCounted
 ## en ligne ou un fichier de sauvegarde téléchargé deviendrait un programme. Nos fichiers ne
 ## contiennent jamais d'objet : tout texte qui en construit un est refusé AVANT l'analyse.
 const MAX_BYTES := 4 << 20                      # bien au-delà d'une vraie sauvegarde (quelques Ko)
-const FORBIDDEN := ["Object", "Resource", "SubResource", "ExtResource"]
 
 ## Comme ConfigFile.load, mais refuse (ERR_INVALID_DATA) un fichier qui construirait un objet.
 static func load_into(c: ConfigFile, path: String) -> Error:
@@ -17,7 +16,10 @@ static func load_into(c: ConfigFile, path: String) -> Error:
 		return ERR_CANT_OPEN
 	if f.get_length() > MAX_BYTES:
 		return ERR_FILE_CORRUPT
-	return parse_into(c, f.get_as_text())
+	var err := parse_into(c, f.get_as_text())
+	if err == ERR_INVALID_DATA:
+		DirAccess.copy_absolute(path, path + ".refused")   # gardé : la sauvegarde suivante l'écraserait
+	return err
 
 ## Comme ConfigFile.parse, avec le même refus.
 static func parse_into(c: ConfigFile, text: String) -> Error:
@@ -28,40 +30,24 @@ static func parse_into(c: ConfigFile, text: String) -> Error:
 		return ERR_INVALID_DATA
 	return c.parse(text)
 
-## Vrai si le texte ne construit aucun objet. Les chaînes entre guillemets sont sautées : un
-## pseudo « Object(1) » reste lisible. Hors chaîne, un nom interdit suivi de « ( » est refusé,
-## espaces compris (« Object (… » est aussi accepté par l'analyseur de Godot).
+## Vrai si le texte ne peut construire aucun objet : aucun nom interdit suivi de « ( », blancs et
+## commentaires intercalés compris, OÙ QUE CE SOIT, même entre guillemets. Pourquoi si strict : une
+## première version sautait les chaînes, et un guillemet glissé dans un commentaire ou un titre de
+## section suffisait à lui cacher un objet que Godot, lui, construisait. Contrepartie : les textes
+## libres (pseudos) passent par `cleaned` avant d'être écrits.
 static func is_safe(text: String) -> bool:
-	var n := text.length()
-	var i := 0
-	while i < n:
-		var ch := text[i]
-		if ch == "\"":
-			i += 1
-			while i < n and text[i] != "\"":
-				i += 2 if text[i] == "\\" else 1
-			i += 1
-			continue
-		# Les commentaires (« ; », « # ») ne sont PAS sautés : si l'analyseur de Godot les lisait
-		# autrement que nous, un objet pourrait s'y cacher. Nos fichiers n'en écrivent jamais.
-		if _is_ident_start(ch) and (i == 0 or not _is_ident_char(text[i - 1])):
-			var j := i
-			while j < n and _is_ident_char(text[j]):
-				j += 1
-			var word := text.substr(i, j - i)
-			if word in FORBIDDEN:
-				var k := j
-				while k < n and text[k] in [" ", "\t", "\r", "\n"]:
-					k += 1
-				if k < n and text[k] == "(":
-					return false
-			i = j
-			continue
-		i += 1
-	return true
+	var re := RegEx.create_from_string("(?:Object|Resource)(?:[\\x00-\\x20]|[;#][^\\n]*\\n)*\\(")
+	return re.search(text) == null      # SubResource et ExtResource finissent par « Resource »
 
-static func _is_ident_start(ch: String) -> bool:
-	return (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") or ch == "_"
-
-static func _is_ident_char(ch: String) -> bool:
-	return _is_ident_start(ch) or (ch >= "0" and ch <= "9")
+## Valeur à écrire, sans texte que la relecture refuserait (« Object(1) » devient « Object[1) »).
+static func cleaned(v: Variant) -> Variant:
+	if v is String:
+		return v if is_safe(v) else v.replace("(", "[")
+	if v is Array:
+		return v.map(func(x): return cleaned(x))
+	if v is Dictionary:
+		var d := {}
+		for k in v:
+			d[cleaned(k)] = cleaned(v[k])
+		return d
+	return v
