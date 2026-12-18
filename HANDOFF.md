@@ -21,6 +21,8 @@ sans les présenter d'abord à l'utilisateur. Notes de la session : dossier de n
   changement de scène pendant un `await`). Lecture ciblée de `Main.gd` (`_resume_from`, `_save_stage`, navigation),
   `World.gd`, `Player.gd`, puis un test par bug. La batterie des 74 tests est verte.
   Piste : `Main.gd` incrémente `loop_count` sans plafond, `RunSave` borne `loop` à 350 (50 boucles).
+- **Binaires de `dist/` antérieurs à la correction critique** (`a91c86b`) : à recompiler (Windows, Linux, APK code 10)
+  avant toute diffusion, même en Wi-Fi local.
 - [ ] **5. Fonctionnement d'ensemble**, **6. Performance** (`bench_gfx` Élevé et Ultra jamais mesurés), **7. Propositions**.
 
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
