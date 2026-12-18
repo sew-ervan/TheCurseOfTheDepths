@@ -95,6 +95,7 @@ var _shake_amp := 0.0                 # secousses d'écran (réglage gameplay)
 var _footprint_t := 0.0               # cadence des traces de pas (réglage gameplay)
 var _revive_ready := false            # déblocage « Amulette de renaissance » (solo, 1×/run)
 var revive_used := false              # consommée dans CETTE descente : suit le joueur d'un monde à l'autre
+var ui_busy := false                 # boutique ouverte en coop (la partie continue) : ni déplacement ni coup
 var hp_bonus := 0                     # PV max achetés ou cédés (marchand, pacte) : conservés comme les reliques
 var _familiar: Sprite2D               # déblocage « Familier » : allié qui frappe les ennemis
 var _familiar_cd := 0.0
@@ -332,9 +333,9 @@ func _apply_unlocks() -> void:
 		if int(l.get("item", 0)) != 0:
 			set_active_item(int(l.get("item", 0)))
 		bombs = maxi(bombs, int(l.get("bombs", bombs)))
+		add_max_health(int(l.get("hp_bonus", 0)))      # PV max achetés : gardés en coop aussi (marchand)
+		health = max_health
 		if not _coop:
-			add_max_health(int(l.get("hp_bonus", 0)))
-			health = max_health
 			revive_used = bool(l.get("revive_used", false))
 			_revive_ready = _revive_ready and not revive_used
 		gold = int(l.get("gold", 0))
@@ -505,7 +506,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_tick_timers(delta)
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir := Vector2.ZERO if ui_busy else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var moving := dir.length() > 0.01
 	if moving:
 		dir = dir.normalized()
@@ -520,7 +521,7 @@ func _physics_process(delta: float) -> void:
 		_aim_mark.color = aim_mark_color()
 
 	# --- Dash (Assassin) : 0.3s d'invincibilité, recharge 10s ---
-	if Input.is_action_just_pressed("dash") and can_ever_dash() and _dash_cd <= 0.0 and not is_dashing:
+	if not ui_busy and Input.is_action_just_pressed("dash") and can_ever_dash() and _dash_cd <= 0.0 and not is_dashing:
 		is_dashing = true
 		_dash_t = 0.3
 		_dash_cd = _dash_max_cd * 0.7
@@ -575,15 +576,19 @@ func _physics_process(delta: float) -> void:
 	if GameData.touch_live:
 		want_attack = GameData.touch_attack
 		want_shoot = GameData.touch_shoot
+	if ui_busy:                          # le clic qui achète ne doit pas frapper
+		want_attack = false
+		want_shoot = false
+		want_block = false
 	_update_guard(delta, want_block or (want_shoot and not has_ranged))
 	if want_attack and not blocking:
 		attack(target)
 	# Tir : gâchette/bouton, OU au stick droit pour les classes à distance (twin-stick).
-	if (want_shoot or (_aim_pad and has_ranged)) and not blocking:
+	if (want_shoot or (_aim_pad and has_ranged)) and not blocking and not ui_busy:
 		shoot(_aim_assist(target) if touch_aim or aim_point == Vector2.INF else target)
-	if Input.is_action_just_pressed("active_item"):
+	if Input.is_action_just_pressed("active_item") and not ui_busy:
 		use_active_item()
-	if not weapons.is_empty():           # plusieurs armes : changement à la volée
+	if not weapons.is_empty() and not ui_busy:           # plusieurs armes : changement à la volée
 		if Input.is_action_just_pressed("weapon_next"):
 			cycle_weapon(1)
 		elif Input.is_action_just_pressed("weapon_prev"):

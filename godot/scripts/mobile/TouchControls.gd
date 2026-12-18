@@ -78,6 +78,9 @@ func _in_gameplay() -> bool:
 		return false
 	if get_tree().paused:
 		return false
+	var cur = main.get("_current")          # boutique en coop : la partie n'est pas figée, les pads se retirent
+	if cur != null and is_instance_valid(cur) and cur.has_method("shop_open") and cur.shop_open():
+		return false
 	var ui = main.get("_ui")
 	return ui == null or not is_instance_valid(ui)
 

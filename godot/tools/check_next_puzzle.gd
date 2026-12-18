@@ -93,6 +93,7 @@ func _run_host(nm, stage) -> void:
 	_check("PB7 : herse 0 étiquetée « ← <nom de l'invité> », levier correspondant « → toi »", \
 		w._gates[0][0].visual.label.begins_with("← ") and w._gates[0][0].visual.label != "← " + gd_L("coop_you") \
 		and w._levers[1][0].visual.label == "→ " + gd_L("coop_you") and w._gates[0][0].visual.color == w._levers[1][0].visual.color)
+	_shop(w, stage, 0)
 	await _sleep(1.0)
 	w.request_pull_lever(1, 0)                 # levier 0 de la salle 1 -> ouvre la herse 0 de la salle 0
 	await _wait(func(): return stage._room3d._pz_gates[0].position.y < -1.5, 4.0)
@@ -126,6 +127,7 @@ func _run_client(nm, stage) -> void:
 		_check("client : monde « énigmes » reçu", false)
 		return
 	await _common(w, stage, 1)
+	_shop(w, stage, 1)
 	var lever_on := func():
 		var lv: Node3D = stage._room3d._pz_levers[0]
 		var lamp: StandardMaterial3D = (lv.get_node("lamp") as MeshInstance3D).material_override
@@ -140,6 +142,13 @@ func _run_client(nm, stage) -> void:
 	var gold0: int = get_root().get_node("GameData").meta_gold
 	await _boss_phase(w, stage)
 	await _check_prize(gold0)
+
+## Un marchand par salle, aux mêmes places partout ; seul celui de la salle affichée est rendu.
+func _shop(w, stage, i: int) -> void:
+	var gd = get_root().get_node("GameData")
+	var want: Vector2 = gd.room_origin(i) + gd.ROOM_SIZE * Vector2(0.88, 0.20) - Vector2(0, 10)
+	_check("marchands aux places communes", w._merchant.list.size() == 2 and w._merchant.list[i].distance_to(want) < 1.0)
+	_check("marchand de cette salle dans le décor 3D", load("res://scripts/next/NextBridge.gd").puzzle_layout(w, stage._puzzle_idx).get("merchant", Vector2.ZERO) == w._merchant.list[i])
 
 ## Victoire : chaque poste reçoit la prime sur SA progression, une seule fois.
 func _check_prize(gold0: int) -> void:

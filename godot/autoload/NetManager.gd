@@ -16,7 +16,7 @@ signal version_refused(theirs)
 ## Numéro de fabrication : le même que `version/code` d'`export_presets.cfg` (vérifié par
 ## test_coop_version.gd). Deux postes ne jouent ensemble que si version ET numéro sont identiques :
 ## les RPC et la génération du donjon changent d'une fabrication à l'autre sans que « 0.9.0 » change.
-const BUILD := 13
+const BUILD := 14
 const AUTH_TIMEOUT := 6.0      # s pour annoncer sa version (un ancien jeu ne répond jamais)
 const PORT := 24565
 const MAX_PLAYERS := 4

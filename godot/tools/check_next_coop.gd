@@ -101,6 +101,40 @@ func _chest(w, stage, opener: bool) -> void:
 	_check("butin reçu par le joueur de ce poste, une fois (%d or)" % (me.gold - g0), me.gold - g0 >= 20 and me.gold - g0 <= 50)
 	await _sleep(1.0)
 
+## Marchand : posé par chaque poste au même endroit, rendu en 3D ; l'invité achète, l'hôte ne paie rien.
+func _shop_common(w, stage) -> void:
+	_check("marchand au centre sur ce poste", w._merchant.list.size() == 1 and w._merchant.list[0].distance_to(Vector2(800, 598)) < 1.0)
+	_check("marchand rendu en 3D", load("res://scripts/next/NextBridge.gd").shared_layout(w).get("merchant", Vector2.ZERO) == w._merchant.list[0] and stage._room3d != null)
+
+func _shop_host(w, stage) -> void:
+	for r in w._world:
+		if int(r.type) == load("res://scripts/WorldGenerator.gd").RoomType.SHOP:
+			w._grid = Vector2i(r.gx, r.gy)
+	w.net_setup_room.rpc(w._grid.x, w._grid.y)
+	w._host_populate_room(-1)
+	await _sleep(1.5)
+	_shop_common(w, stage)
+	var g0: int = w._local_player().gold
+	await _sleep(3.0)
+	_check("hôte : achat de l'invité sans effet sur l'or d'ici", w._local_player().gold == g0 and not w.shop_open())
+
+func _shop_client(w, stage) -> void:
+	if not await _wait(func(): return not w._merchant.list.is_empty(), 10.0):
+		_check("client : marchand reçu", false)
+		return
+	await _sleep(1.5)
+	_shop_common(w, stage)
+	var me = w._local_player()
+	me.global_position = w._merchant.list[0] + Vector2(0, 105)
+	me.gold = 100
+	_check("client : boutique ouverte", w._merchant.try_open(me) and w.shop_open())
+	var hp: int = me.max_health
+	for b in w._merchant.find_children("*", "Button", true, false):
+		if root.get_node("GameData").L("shop_maxhp") in b.text:
+			b.pressed.emit()
+	_check("client : +30 PV max payés ici (%d or)" % me.gold, me.max_health == hp + 30 and me.gold == 45)
+	_check("client : boutique refermée", w.close_overlay() and not me.ui_busy)
+
 # ------------------------------------------------------------------ hôte
 func _run_host(nm, stage) -> void:
 	_check("hôte : serveur ouvert", nm.host_game() == "")
@@ -117,6 +151,7 @@ func _run_host(nm, stage) -> void:
 	await _common(w, stage)
 	w._chests.net_add.rpc(Vector2(800, 620), true)
 	await _chest(w, stage, false)
+	await _shop_host(w, stage)
 	var id0: int = stage._room_id
 	var dir := -1
 	for d in w._doors:
@@ -145,6 +180,7 @@ func _run_client(nm, stage) -> void:
 	await _chest(w, stage, true)
 	await _wait(func(): return stage._active and stage._room_id != id0, 15.0)
 	_check("client : salle changée par l'hôte -> décor 3D reconstruit", stage._active and stage._room_id != id0)
+	await _shop_client(w, stage)
 	var enemies := func():
 		var n := 0
 		for k in stage._actors:

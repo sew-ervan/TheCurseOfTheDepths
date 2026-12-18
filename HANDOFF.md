@@ -1,6 +1,6 @@
 # HANDOFF : relève de session
 
-Mis à jour le **2026-12-18**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
+Mis à jour le **2026-12-19**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
 [`godot/ROADMAP.md`](godot/ROADMAP.md). 🟡 = codé et testé automatiquement, **jamais joué par l'utilisateur**.
 
 ## D. Prochaine étape exacte
@@ -16,6 +16,9 @@ Résultats : `godot/SECURITY_AUDIT.md`, `godot/BALANCE.md`, mesures dans `CHANTI
 - Proposition acceptée et faite (🟡) : coffres partagés dans les deux modes coop. `scripts/coop/CoopChests.gd` (placement et
   ouverture décidés par l'hôte), `scripts/ChestLoot.gd` (tirage unique, solo compris) ; tests : `test_coop_chests`,
   `check_next_coop`, `check_next_puzzle`. `Player.net_find_gear` (tirage sans coffre) a été retiré.
+- Proposition acceptée et faite (🟡) : marchand dans les deux modes coop. `scripts/ShopPanel.gd` (boutique unique, solo compris),
+  `scripts/coop/CoopMerchant.gd` (posé par chaque poste au même endroit, aucun RPC ; `Player.ui_busy` immobilise l'acheteur,
+  le panneau se ferme au premier coup reçu) ; tests : `test_coop_merchant`, `check_next_coop`, `check_next_puzzle`.
 - Nouveaux outils : `test_run_integrity`, `test_monkey` (actions au hasard, graine et nombre en arguments), `sim_economy`,
   `sim_profile` (profils fixes : ne plus jamais mesurer avec la progression réelle de la machine), `main_test.go`.
 - `test_anticheat` peut être relancé : il n'écrit plus dans le vrai `security.log`.
@@ -75,7 +78,7 @@ NG+ ; plafonds 10, 20, 30 ; inventaire ; navigation des menus ; HUD commun ; APK
 bout, pas terminé**.
 
 **Partiel ou absent** :
-- Coop : des coffres, mais ni marchand à boutique, ni caisses, ni butin au sol comme en solo.
+- Coop : des coffres et un marchand, mais ni casino, ni caisses, ni butin au sol (donc moins d'or qu'en solo, `BALANCE.md`).
 - Android : jamais lancé sur un appareil. Pas de signature de production ni d'AAB. NEXT coupé par défaut sur mobile.
 - Steam : guide seulement, pas d'App ID. Boss transformés : parties lumineuses en formes simples, choix voulu.
 
@@ -93,8 +96,8 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-18 avec le contrôle de version coop,
-**version 0.9.0**, APK `version/code` 13. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
+**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-19 avec le marchand en coop,
+**version 0.9.0**, APK `version/code` 14. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
 publié. Archives de `dist/packages/` refaites le même jour par `packaging/make_packages.sh`. **Les binaires plus anciens
 contiennent la faille critique des sauvegardes : ne pas les diffuser.**
 
@@ -127,6 +130,7 @@ tout RPC ; un écart est refusé avec un message. Un jeu d'avant la fabrication 
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-19, marchand en coop : batterie sans interface (72 tests, dont `test_coop_merchant`, port 24565), sept parties à deux processus, trois exports, exe démarré sans interface ; captures des deux modes en OG et en NEXT relues. `test_friends` non lancé (service local absent) | OK |
 | 2026-12-18, contrôle de version coop : `test_coop_version` (nouveau, port 24565), batterie sans interface, sept parties à deux processus ; le code de `b67cf20` est bien refusé comme hôte et comme invité. `test_friends` non vérifié (service local absent) | OK |
 | 2026-12-18, coffres coop : 70 tests sans interface (dont `test_coop_chests`), sept parties à deux processus, trois exports, exe démarré sans interface ; captures des deux modes en OG et en NEXT relues | OK |
 | 2026-12-18, fin d'audit (Mage compris) : batterie de 70 tests hors réseau, `test_friends` avec le service local, `check_nav` en fenêtre hors écran ; `test_monkey` (81 mondes battus, boucle 17, plus deux graines après le réglage du Mage) ; tests Go | `FAILS: 0` ou verdict positif |
