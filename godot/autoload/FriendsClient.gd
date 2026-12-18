@@ -1,4 +1,5 @@
 extends Node
+const SafeCfg := preload("res://scripts/SafeCfg.gd")   # lecture sans construction d objet
 ## Client du SERVICE D'AMIS indépendant de Steam (voir server/friends/, Go).
 ## INERTE par défaut : tant qu'aucune URL de serveur n'est configurée, toutes les
 ## méthodes sont sans effet -> le jeu (et le multijoueur LAN existant) n'est pas affecté.
@@ -172,7 +173,7 @@ func _save() -> void:
 
 func _load() -> void:
 	var c := ConfigFile.new()
-	if c.load(CFG) != OK:
+	if SafeCfg.load_into(c, CFG) != OK:
 		return
 	server_url = String(c.get_value("friends", "server_url", ""))
 	token = String(c.get_value("friends", "token", ""))

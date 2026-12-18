@@ -49,14 +49,17 @@ func _initialize() -> void:
 				p.free()
 			print(line)
 			b.free()
-	print("\nNB : estimation (60 % du temps à frapper), le Créateur compte ses DEUX formes.")
+	print("\nNB : estimation (60 % du temps à frapper), PV = PV PAR FORME ; durée = toutes les formes (2 aux mondes 4-5, 3 aux mondes 6-7).")
 	quit()
 
 func _fight(b, hit: float, crit: float, cd: float) -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	var hp: float = b.max_health
-	var forms := 2 if b.world_idx == 5 else 1
+	# Formes comme en jeu (Boss.form_count : 2 aux mondes 4-5, 3 aux mondes 6-7 et au Reflet), vie
+	# pleine à chaque forme ; les trois phases par seuils ne concernent que les boss à une forme.
+	var nforms: int = b.form_count()
+	var forms := nforms
 	var t := 0.0
 	var ph := 1
 	b._burst = 0.0
@@ -68,10 +71,10 @@ func _fight(b, hit: float, crit: float, cd: float) -> float:
 		var d := hit * (1.8 if rng.randf() * 100.0 < crit else 1.0)
 		if fposmod(t, 8.0) < 2.0:
 			d *= 1.25
-		if b.world_idx >= 5 and ph >= 2 and fposmod(t, 3.6) < 1.4:
+		if b._has_guard() and ph >= 2 and fposmod(t, 3.6) < 1.4:
 			d *= 0.4
 		hp -= b._tempered(int(d))
-		if ph < 3 and hp < b.max_health * (3 - ph) / 3.0:
+		if nforms == 1 and ph < 3 and hp < b.max_health * (3 - ph) / 3.0:
 			ph += 1
 			t += 1.6
 		if hp <= 0.0:
@@ -79,5 +82,6 @@ func _fight(b, hit: float, crit: float, cd: float) -> float:
 			if forms <= 0:
 				return t
 			hp = b.max_health
-			ph = 1
+			ph = nforms - forms + 1         # la forme suivante joue comme une phase plus avancée
+			t += 3.0                          # transformation (Boss._form_t)
 	return t

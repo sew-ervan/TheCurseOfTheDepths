@@ -1,9 +1,27 @@
 # HANDOFF : relève de session
 
-Mis à jour le **2026-12-15**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
+Mis à jour le **2026-12-18**. État réel uniquement ; règles durables dans [`CLAUDE.md`](CLAUDE.md), détail par sujet dans
 [`godot/ROADMAP.md`](godot/ROADMAP.md). 🟡 = codé et testé automatiquement, **jamais joué par l'utilisateur**.
 
 ## D. Prochaine étape exacte
+
+### 00. Audit global (demandé le 2026-12-18, sur plusieurs sessions) : EN COURS
+Sept volets ; rapport final en sections A à G (Bugs, Sécurité, Équilibrage, Fonctionnement, Performance,
+Propositions, État global). Ne pas implémenter de fonctionnalité nouvelle ni de gros changement de conception
+sans les présenter d'abord à l'utilisateur. Notes de la session : dossier de notes partagé, `audit-session1.md`.
+- [x] **1. Compréhension** : `HANDOFF`, `CLAUDE.md`, `BALANCE`, `SECURITY_AUDIT` lus ; architecture inchangée.
+- [x] **3. Sécurité, première passe** (`godot/SECURITY_AUDIT.md`, « Audit du 2026-12-18 ») : exécution de code par un code
+  de transfert ou une sauvegarde piégés (**critique**, corrigée par `scripts/SafeCfg.gd`), `meta.cfg` écrit d'un seul
+  bloc avec copie `.prev`, lectures typées, débit des tirs et des coups en coop, zone de mêlée bornée, règle `secscan`.
+  Reste : relire `server/friends/main.go` (dernier audit ancien) et `helper_path` de `DiscordPresence`.
+- [~] **4. Équilibrage** : `tools/sim_bosshp.gd` corrigé (formes multiples), tableau recalculé dans `BALANCE.md`.
+  **Prochaine action** : étudier l'écart Mage / Rôdeur (`sim_balance` : DPS 137 contre 200, PV effectifs 280 contre
+  322), proposer une correction chiffrée ; ne pas toucher aux PV de boss sans retour de jeu.
+- [ ] **2. Bugs** : campagne approfondie (reprise, menus, transitions, inventaire, mort/victoire/NG+, actions répétées,
+  changement de scène pendant un `await`). Lecture ciblée de `Main.gd` (`_resume_from`, `_save_stage`, navigation),
+  `World.gd`, `Player.gd`, puis un test par bug. La batterie des 74 tests est verte.
+  Piste : `Main.gd` incrémente `loop_count` sans plafond, `RunSave` borne `loop` à 350 (50 boucles).
+- [ ] **5. Fonctionnement d'ensemble**, **6. Performance** (`bench_gfx` Élevé et Ultra jamais mesurés), **7. Propositions**.
 
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
 lot 8 (transformation artistique de NEXT) : premier passage de ses neuf étapes codé et testé (🟡).
@@ -84,7 +102,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : aucun connu.
+**Bugs** : aucun connu. Corrigés le 2026-12-18 : six failles (`godot/SECURITY_AUDIT.md`), outil `sim_bosshp` (formes).
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
 - Compter sur `CPUParticles2D.finished` pour libérer un effet : jamais émis quand le monde 2D est masqué.
@@ -109,6 +127,7 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-18, audit sécurité : `test_save_safety` (nouveau ; son témoin exécute bien le code piégé, la voie du jeu le refuse), `test_anticheat` (13 vérifications nouvelles), `check_{compile,transfer,discord,launch_flow}`, `test_{launch,bugpass,menuflow,coherence,class}` ; à deux processus `test_coop_net`, `check_next_coop`, `check_next_puzzle`, `test_coop_drop` (quatre scénarios) ; `secscan` (règle nouvelle vérifiée sur un témoin), `go vet` des deux services | `FAILS: 0` ; `shared_client_leave` d'abord à 2 échecs (port 24565 encore tenu par le test précédent), 0 relancé seul |
 | 2026-12-16, binaires et archives refaits depuis `86b4eef` (APK code 9) : trois exports sans erreur, exe démarré sans interface, copies identiques dans le `dist/` principal, droits du zip Linux lus, `sha256sum -c` | OK |
 | 2026-12-15, étape B sur `ac08bd1` : 68 tests à un processus (`check_*`, `test_*`, sans fenêtre), `check_nav` en fenêtre hors écran, et à deux processus `test_coop_net`, `test_coop_drop` (quatre scénarios), `check_next_coop`, `check_next_puzzle` | `FAILS: 0`, sauf `test_{bossdlg,omen,daily_obj}` (verdict positif) et `test_friends` (ligne suivante) |
 | 2026-12-15, `4c0be5b` : `test_friends` avec le service Go local en mémoire (`go run . -addr 127.0.0.1:8099`) | verdict positif (avant : délai dépassé, identité réelle chargée) |

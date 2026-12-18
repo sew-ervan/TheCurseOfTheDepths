@@ -1,4 +1,5 @@
 extends Node
+const SafeCfg := preload("res://scripts/SafeCfg.gd")   # lecture sans construction d objet
 ## Identité joueur + amis (codes d'ami) + classement DYNAMIQUE.
 ## Abstraction LOCALE qui marche immédiatement (code d'ami partageable, classement perso +
 ## amis, échange de scores en LAN) et PRÊTE pour Steam : dès que le plugin GodotSteam est
@@ -159,7 +160,7 @@ func _merge_steam(_scope: String, _out: Array) -> void:
 # ------------------------------------------------------------------ persistance
 func _load() -> void:
 	var c := ConfigFile.new()
-	if c.load(SOCIAL_PATH) != OK:
+	if SafeCfg.load_into(c, SOCIAL_PATH) != OK:
 		return
 	uid = int(c.get_value("id", "uid", 0))
 	player_code = str(c.get_value("id", "code", ""))

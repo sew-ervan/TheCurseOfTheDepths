@@ -84,6 +84,24 @@ Un type ou un index invalide utilisé pour indexer un tableau planterait le jeu.
 - **Méta-progression** : or/boucle max coercés en entiers ≥ 0 ; `unlocks` / `daily_scores` /
   `achievements` retombent sur `{}` si ce ne sont pas des dictionnaires ; niveaux d'upgrade ≥ 0.
 
+## Audit du 2026-12-18 : sauvegardes, code de transfert, débit réseau
+
+| # | Système | Faille | Gravité | Conséquence | Correction | Test |
+|---|---|---|---|---|---|---|
+| 1 | Code de transfert de progression | `ConfigFile.parse` construit les `Object(…)` du texte, **script compris** : un code partagé en ligne exécutait son code à l'import (vérifié sous Godot 4.7) | **Critique** | exécution de code arbitraire sur la machine du joueur, puis à chaque lancement (le texte était recopié dans `meta.cfg`) | `scripts/SafeCfg.gd` refuse tout texte qui construit un objet (`Object`, `Resource`, `SubResource`, `ExtResource` hors chaîne) **avant** l'analyse | `test_save_safety.gd` : le témoin (analyse brute) exécute bien le code, la voie du jeu le refuse |
+| 2 | Toutes les sauvegardes `user://` (méta, réglages, run, social, amis, secret, Discord) | même construction d'objets à la lecture d'un fichier téléchargé ou modifié | Élevé | idem, via une « sauvegarde » partagée | lecture par `SafeCfg.load_into` partout | idem (`run.cfg` et `meta.cfg` piégés refusés) |
+| 3 | `meta.cfg` | écrit directement : une coupure (plantage, batterie, disque plein) laissait un fichier tronqué, relu comme vide, puis **écrasé** par la sauvegarde suivante | Élevé (perte de toute la progression) | | écriture d'un seul bloc (`.tmp` relu, ancien en `.prev`), lecture de `.prev` si le principal est abîmé ; `.bak` reste la copie d'avant import | `test_save_safety.gd` |
+| 4 | `load_meta`, `load_settings`, `_clamp_mstats` | `int()` / `bool()` / `String()` sur un type faux (tableau, objet) = erreur de script, lecture **interrompue à moitié** puis réécrite ainsi | Moyen | progression ou réglages partiellement perdus | `GameData._cfg_int`, `_cfg_bool`, `_cfg_float`, `str()` : défaut au lieu d'une erreur | `test_save_safety.gd` (types faux) |
+| 5 | `request_projectile` (coop, deux mondes) | aucun débit : un client modifié pouvait demander des milliers de tirs par seconde, chacun répliqué à tous ; position et direction non contrôlées (NaN, tir depuis l'autre bout de la salle) | Moyen (déni de service LAN) | partie figée pour tout le groupe | `NetManager.vet_shot` : seau à jetons (200/s, réserve 60), valeurs finies, point de tir ramené sur le tireur au-delà de 260 px, journal `proj_flood` une fois par seconde | `test_anticheat.gd` |
+| 6 | Mêlée coop (`_net_sync`) | zone de coup (`melee_rect`) et cadence (`attack_id`) non contrôlées : un client touchait toute la salle, à chaque synchro | Moyen (triche, boss expédié pour tout le groupe) | | zone bornée (côté 160 px, centre à 110 px du joueur), cadence 20 coups/s (réserve 5), journaux `melee_forged`, `swing_flood` | `test_anticheat.gd` (cadence légitime maximale jamais refusée) |
+
+`tools/secscan` signale désormais toute lecture directe d'un `ConfigFile` et tout `str_to_var` dans le code du jeu
+(outils exclus) ; vérifié sur un fichier témoin (2 alertes, code de sortie 1), puis 0 sur le dépôt.
+
+**Reste ouvert** : `DiscordPresence` lance l'exécutable désigné par `discord.cfg` (`helper_path`). Un fichier local
+modifié peut donc lancer un programme : hors du modèle de menace (accès disque déjà acquis), à restreindre au
+dossier du jeu si le fichier devient partageable. `test_anticheat.gd` efface le `security.log` réel du joueur.
+
 ## Chemins de crash vérifiés (OK)
 
 - IA ennemie : cible `null` gérée, division par la distance protégée (`dist > 0`).

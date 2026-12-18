@@ -826,6 +826,11 @@ func request_projectile(pos: Vector2, dir: Vector2, spd: float, dmg: int, bounce
 		forged = true
 	if forged:
 		GameData.sec_log("proj_forged", sender, "spd=%.0f dmg=%d b=%d" % [spd, dmg, bounces])
+	var vetted: Array = NetManager.vet_shot(sender, pos, dir)   # débit, valeurs finies, point de tir
+	if vetted.is_empty():
+		return
+	pos = vetted[0]
+	dir = vetted[1]
 	$ProjectileSpawner.spawn({
 		"px": pos.x, "py": pos.y, "dx": dir.x, "dy": dir.y,
 		"spd": clampf(spd, 0.0, 2000.0), "dmg": clampi(dmg, 0, 500),

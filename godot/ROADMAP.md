@@ -25,6 +25,13 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 | Publication itch.io | ⛔ | — | identifiants butler (user) | — |
 | Mise en vente | ⛔ | — | confirmation des licences tierces (user) | — |
 
+## 🔎 Audit global (2026-12-18, en cours sur plusieurs sessions)
+- [x] Sécurité, première passe : exécution de code par code de transfert ou sauvegarde piégés corrigée
+  (`scripts/SafeCfg.gd`), `meta.cfg` écrit d'un seul bloc, débit et zones des tirs et coups coop bornés. Détail et
+  tests : `SECURITY_AUDIT.md`. Automatisé réussi ; rien de joué.
+- [x] `tools/sim_bosshp.gd` corrigé (formes multiples) ; durées recalculées dans `BALANCE.md` (estimations).
+- [ ] Bugs, fonctionnement d'ensemble, performance Élevé/Ultra, propositions : voir `HANDOFF.md`, section D.
+
 ## 🎨 Chantier du 2026-12-13 : combat, graphismes, NG+, mobile, refonte de NEXT
 Détail, mesures, fiches et défauts restants : [`../CHANTIER.md`](../CHANTIER.md).
 - 🟡 Attaque et tir vers la souris, OG et NEXT ; bouclier qui protège vraiment.
