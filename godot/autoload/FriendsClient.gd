@@ -168,7 +168,7 @@ func _save() -> void:
 	c.set_value("friends", "server_url", server_url)
 	c.set_value("friends", "token", token)
 	c.set_value("friends", "code", my_code)
-	c.set_value("friends", "name", my_name)
+	c.set_value("friends", "name", SafeCfg.cleaned(my_name))
 	c.save(CFG)
 
 func _load() -> void:
