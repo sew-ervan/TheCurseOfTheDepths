@@ -34,6 +34,7 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 
 - 🟡 Coop « énigmes » : prime d'or à la victoire, comme au donjon partagé (proposition acceptée).
 - 🟡 Coop : coffres partagés dans les deux modes, même tirage qu'en solo (proposition acceptée).
+- 🟡 Coop : connexion refusée entre deux versions différentes du jeu, avec message des deux côtés.
 
 ### Propositions (autres non commencées, accord de l'utilisateur requis)
 | Priorité | Problème | Proposition | Bénéfice | Systèmes | Difficulté | Risque |

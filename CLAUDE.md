@@ -135,7 +135,9 @@ Compilation (écrit dans `dist/` du checkout courant, non versionné) :
 ```
 
 Depuis un worktree, recopier ensuite les binaires dans `dist/` du **dossier principal**, c'est là que l'utilisateur les
-prend. Archives : `packaging/make_packages.sh`. Monter `version/code` dans `export_presets.cfg` à chaque nouvel APK.
+prend. Archives : `packaging/make_packages.sh`. Monter ensemble `version/code`
+(`export_presets.cfg`) et `NetManager.BUILD` à chaque nouvel APK **et** à chaque changement de RPC ou de génération : la coop
+refuse deux numéros différents (`test_coop_version.gd`).
 
 ## Git
 - Travailler sur la branche du worktree, puis fusionner dans `main` et `mission-systemes`, et pousser. Jamais de push forcé.

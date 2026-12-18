@@ -93,15 +93,16 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-18 depuis le code des coffres coop,
-**version 0.9.0**, APK `version/code` 12. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
+**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-18 avec le contrôle de version coop,
+**version 0.9.0**, APK `version/code` 13. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
 publié. Archives de `dist/packages/` refaites le même jour par `packaging/make_packages.sh`. **Les binaires plus anciens
 contiennent la faille critique des sauvegardes : ne pas les diffuser.**
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : aucun connu. Limite : rien ne vérifie que l'hôte et les invités ont la même version ; un poste resté sur l'APK
-code 11 ou l'exe du même jour ne peut pas jouer correctement avec un poste à jour. Corrigés le 2026-12-18 : onze failles (`godot/SECURITY_AUDIT.md`) et les défauts listés en D.00.
+**Bugs** : aucun connu. Versions coop : `NetManager.BUILD` (= `version/code`) est échangé par l'authentification de Godot avant
+tout RPC ; un écart est refusé avec un message. Un jeu d'avant la fabrication 13 est écarté au bout de 6 s, et lui n'affiche que
+« Connexion impossible ». Corrigés le 2026-12-18 : onze failles (`godot/SECURITY_AUDIT.md`) et les défauts listés en D.00.
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
 - Compter sur `CPUParticles2D.finished` pour libérer un effet : jamais émis quand le monde 2D est masqué.
@@ -126,6 +127,7 @@ code 11 ou l'exe du même jour ne peut pas jouer correctement avec un poste à j
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-18, contrôle de version coop : `test_coop_version` (nouveau, port 24565), batterie sans interface, sept parties à deux processus ; le code de `b67cf20` est bien refusé comme hôte et comme invité. `test_friends` non vérifié (service local absent) | OK |
 | 2026-12-18, coffres coop : 70 tests sans interface (dont `test_coop_chests`), sept parties à deux processus, trois exports, exe démarré sans interface ; captures des deux modes en OG et en NEXT relues | OK |
 | 2026-12-18, fin d'audit (Mage compris) : batterie de 70 tests hors réseau, `test_friends` avec le service local, `check_nav` en fenêtre hors écran ; `test_monkey` (81 mondes battus, boucle 17, plus deux graines après le réglage du Mage) ; tests Go | `FAILS: 0` ou verdict positif |
 | 2026-12-18, sept lancements à deux processus (`test_coop_net`, `check_next_coop`, `check_next_puzzle`, `test_coop_drop` × 4), sur le code final ; plus aucun faux signalement de triche dans les journaux | `FAILS: 0` des deux côtés |
@@ -193,4 +195,4 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 - **Dossier principal, modifications de l'utilisateur à préserver** : environ 80 `.import` modifiés, des `.uid`,
   `godot/tools/_repro_player.gd` et `godot/tools/repro_w4.gd`.
 - Changer de version : `config/version` (`project.godot`), puis dans `export_presets.cfg` `file_version`, `product_version`,
-  `version/name` et `version/code`. L'éditeur retire de `project.godot` les réglages égaux aux valeurs par défaut : normal.
+  `version/name`, `version/code`, et `NetManager.BUILD` (égal à `version/code`). L'éditeur retire de `project.godot` les réglages égaux aux valeurs par défaut : normal.

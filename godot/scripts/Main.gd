@@ -100,7 +100,7 @@ func _nav_reset_root() -> void:
 	_nav.reset(_show_menu)
 
 ## Petite bannière éphémère centrée en haut (réutilisée pour divers messages).
-func _show_toast(msg: String) -> void:
+func _show_toast(msg: String, secs := 2.0) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 40
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -111,12 +111,20 @@ func _show_toast(msg: String) -> void:
 	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	lbl.add_theme_constant_override("outline_size", 6)
 	lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	lbl.offset_left = -300; lbl.offset_right = 300; lbl.offset_top = 40
+	lbl.offset_top = 10
+	lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH     # centré quelle que soit sa largeur
+	# Fond opaque : le message passe par-dessus un titre (salon) sans s'y mélanger.
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.07, 0.1, 0.96)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(8)
+	sb.content_margin_left = 20; sb.content_margin_right = 20
+	lbl.add_theme_stylebox_override("normal", sb)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(lbl)
 	add_child(layer)
 	var tw := layer.create_tween()
-	tw.tween_interval(2.0)
+	tw.tween_interval(secs)
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(layer.queue_free)
 
@@ -128,6 +136,7 @@ func _ready() -> void:
 	NetManager.players_changed.connect(_on_players_changed)
 	NetManager.connection_failed.connect(_on_net_failed)
 	NetManager.host_left.connect(_on_host_left)
+	NetManager.version_refused.connect(_on_version_refused)
 	GameData.achievement_unlocked.connect(_on_achievement_unlocked)
 	# Service d'amis en ligne : rafraîchit l'écran Amis à chaque état / erreur reçus.
 	FriendsClient.state_updated.connect(func(_s):
@@ -407,7 +416,7 @@ func _show_menu() -> void:
 	_ui.add_child(prof)
 	# Version du jeu (coin bas-gauche, discret) : lue depuis project.godot pour rester synchronisée.
 	var ver := Label.new()
-	ver.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "0.0.0"))
+	ver.text = "v" + NetManager.version_text()     # avec le numéro comparé en coop
 	if GameData.dev_tools_enabled():
 		ver.text += "   ·   F10 : raccourcis de test (build debug)"
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -2107,6 +2116,23 @@ func _on_net_failed() -> void:
 	else:
 		_show_menu()
 	_show_toast(GameData.L("net_failed"))
+
+## Versions différentes. Hôte : simple bannière, le salon continue. Invité : écran qui dit quel poste
+## mettre à jour, puis retour à la page d'où il rejoignait.
+func _on_version_refused(theirs: String) -> void:
+	var mine := NetManager.version_text()
+	if NetManager.is_host:
+		_show_toast(GameData.L("ver_refused_old") if theirs == "" else GameData.L("ver_refused") % [theirs, mine], 5.0)
+		return
+	if _state == State.LOBBY:
+		_leave_lobby()
+	var lines: Array = [GameData.L("ver_both") % [theirs if theirs != "" else GameData.L("ver_old"), mine],
+		GameData.L("ver_help")]
+	_ui = _make_screen(GameData.L("ver_title"), [
+		{"text": GameData.L("back"), "cb": func():
+			if _nav.cur.is_valid(): _nav.cur.call()
+			else: _show_menu()},
+	], false, Color(0.2, 0.1, 0.08, 0.96), lines)
 
 ## L'hôte a quitté en cours de partie : on nettoie et on affiche un message dédié.
 func _on_host_left() -> void:
