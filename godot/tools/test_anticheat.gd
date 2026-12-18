@@ -100,25 +100,34 @@ func _initialize() -> void:
 	p.queue_free(); p2.queue_free()
 
 	# 4. Journal DISQUE + rotation + limite de stockage (Phase 8/20).
-	var dir := DirAccess.open("user://")
-	if dir.file_exists("security.log"): dir.remove("security.log")
-	if dir.file_exists("security.log.1"): dir.remove("security.log.1")
+	# Dossier temporaire : ce test effaçait auparavant le VRAI journal du joueur.
+	gd.sec_log("sandbox_probe", 2, "x=0")
+	_check("bac à sable : le vrai journal n'est jamais écrit", not FileAccess.get_file_as_string("user://security.log").contains("sandbox_probe"))
+	gd.sec_file = OS.get_cache_dir().path_join("cotd_test_security.log")
+	for f in [gd.sec_file, gd.sec_file_prev()]:
+		if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
+	gd._sec_window = -1
 	gd.sec_log("disk_test", 2, "x=1")
-	_check("journal écrit sur disque", FileAccess.file_exists(gd.SEC_FILE))
-	var content := FileAccess.get_file_as_string(gd.SEC_FILE)
+	_check("journal écrit sur disque", FileAccess.file_exists(gd.sec_file))
+	var content := FileAccess.get_file_as_string(gd.sec_file)
 	_check("la ligne disque contient l'événement", content.contains("disk_test") and content.contains("peer=2"))
 	# Rotation : pré-remplir au-delà de la limite, puis un log doit basculer vers l'archive.
-	var big := FileAccess.open(gd.SEC_FILE, FileAccess.WRITE)
+	var big := FileAccess.open(gd.sec_file, FileAccess.WRITE)
 	big.store_string("A".repeat(gd.SEC_FILE_MAX + 10))
 	big.close()
 	gd.sec_log("rot_test", 2, "y=2")
-	_check("rotation : archive .1 créée", FileAccess.file_exists(gd.SEC_FILE_PREV))
-	var cur := FileAccess.open(gd.SEC_FILE, FileAccess.READ)
+	_check("rotation : archive .1 créée", FileAccess.file_exists(gd.sec_file_prev()))
+	var cur := FileAccess.open(gd.sec_file, FileAccess.READ)
 	_check("rotation : fichier courant réinitialisé (borné)", cur != null and cur.get_length() < gd.SEC_FILE_MAX)
 	if cur != null: cur.close()
 	# Nettoyage des fichiers de test.
-	if dir.file_exists("security.log"): dir.remove("security.log")
-	if dir.file_exists("security.log.1"): dir.remove("security.log.1")
+	for i in 500:
+		gd.sec_log("flood", 2, "i=%d" % i)
+	var n_lines := FileAccess.get_file_as_string(gd.sec_file).split("\n").size()
+	_check("inondation : au plus %d lignes par minute sur disque (%d), compteurs complets" % [gd.SEC_LINES_PER_MIN, n_lines],
+		n_lines <= 2 * gd.SEC_LINES_PER_MIN + 2 and gd.sec_summary().counts["flood"] == 500)
+	for f in [gd.sec_file, gd.sec_file_prev()]:
+		if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 
 	print("---------------------------------------------")
 	print("FAILS: %d" % _fails)

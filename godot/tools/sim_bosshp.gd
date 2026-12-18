@@ -9,6 +9,7 @@ func _initialize() -> void:
 	gd.dev_run = true
 	gd.difficulty = 1
 	gd.loop_count = 0
+	load("res://tools/sim_profile.gd").apply(gd, 0)      # sans la progression réelle de la machine
 	var names: Array = gd.CLASS_NAMES_FR
 	var scene = load("res://scenes/enemies/Boss.tscn")
 	for prof in ["nu", "equipe", "max"]:

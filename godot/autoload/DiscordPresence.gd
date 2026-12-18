@@ -70,9 +70,10 @@ func configure(p_enabled: bool, p_client_id: String, p_helper := "") -> void:
 
 ## Emplacement de la passerelle : configuré, sinon à côté de l'exécutable du jeu.
 func _resolve_helper() -> String:
-	if helper_path != "" and FileAccess.file_exists(helper_path):
-		return helper_path
 	var exe := "discord-presence.exe" if OS.get_name() == "Windows" else "discord-presence"
+	# Seule la passerelle peut être lancée : un fichier de réglages recopié ne doit pas désigner un autre programme.
+	if helper_path.get_file() == exe and FileAccess.file_exists(helper_path):
+		return helper_path
 	var beside := OS.get_executable_path().get_base_dir().path_join(exe)
 	if FileAccess.file_exists(beside):
 		return beside

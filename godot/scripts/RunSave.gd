@@ -88,11 +88,12 @@ static func sanitize(d: Dictionary) -> Dictionary:
 	o["stage"] = stage
 	if stage == "world" and _int(o, "player_hp", 1, -1, 1 << 30) <= 0:
 		return {}
-	o["loop"] = _int(o, "loop", 0, 0, 350)
+	o["loop"] = _int(o, "loop", 0, 0, 350)            # = GameData.MAX_LOOP
 	o["difficulty"] = _int(o, "difficulty", 1, 0, 2)
 	o["class"] = _int(o, "class", 0, 0, 5)
 	for k in ["grid_x", "grid_y"]:
 		o[k] = _int(o, k, 0, -64, 64)
+	o["gold_base"] = _int(o, "gold_base", 0, 0, 9999999)
 	for k in ["player_gold", "player_keys", "player_hp"]:
 		if o.has(k):
 			o[k] = _int(o, k, 0, 0, 9999999)

@@ -83,6 +83,24 @@ const onlineWindow = 60 // secondes : en ligne si vu il y a moins de 60 s
 // anti-DoS (épuisement mémoire par corps géant). Au-delà -> 400.
 const maxBody = 8 << 10 // 8 KiB
 
+// Bornes de ce qui est CONSERVÉ : sans elles, un seul compte pouvait faire grossir la mémoire et le
+// fichier, réécrit en entier à chaque changement.
+const (
+	maxName     = 24    // caractères
+	maxText     = 64    // activité, information de connexion
+	maxRelation = 200   // amis, demandes ou blocages par compte
+	maxAccounts = 20000 // comptes au total
+)
+
+// Coupe à n CARACTÈRES : couper des octets cassait les lettres accentuées.
+func clip(t string, n int) string {
+	r := []rune(t)
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
+}
+
 // Taille max de la table anti-abus avant purge (évite une croissance mémoire non bornée).
 const rateMapCap = 50000
 
@@ -207,14 +225,16 @@ func (s *Store) handleRegister(w http.ResponseWriter, r *http.Request) {
 	if body.Name == "" {
 		body.Name = "Joueur"
 	}
-	if len(body.Name) > 24 {
-		body.Name = body.Name[:24]
-	}
+	body.Name = clip(body.Name, maxName)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Anti-flood : limite la création de comptes par IP (évite de remplir la mémoire).
 	if !s.allowRegister(clientIP(r)) {
 		writeJSON(w, 429, map[string]string{"error": "rate"})
+		return
+	}
+	if len(s.byCode) >= maxAccounts {
+		writeJSON(w, 503, map[string]string{"error": "full"})
 		return
 	}
 	p := &Player{
@@ -240,14 +260,12 @@ func (s *Store) handleUsername(w http.ResponseWriter, r *http.Request) {
 	json.NewDecoder(r.Body).Decode(&body)
 	s.mu.Lock()
 	if body.Name != "" {
-		if len(body.Name) > 24 {
-			body.Name = body.Name[:24]
-		}
-		p.Name = body.Name
+		p.Name = clip(body.Name, maxName)
 	}
+	name := p.Name // copié sous verrou : une autre requête peut le changer pendant l'envoi
 	s.save()
 	s.mu.Unlock()
-	writeJSON(w, 200, map[string]string{"name": p.Name})
+	writeJSON(w, 200, map[string]string{"name": name})
 }
 
 // POST /presence {activity} -> met à jour last_seen (battement de cœur)
@@ -268,7 +286,7 @@ func (s *Store) handlePresence(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	p.LastSeen = time.Now().Unix()
 	if body.Activity != "" {
-		p.Activity = body.Activity
+		p.Activity = clip(body.Activity, maxText)
 	}
 	if body.Avatar != nil {
 		p.Avatar = clampAvatar(*body.Avatar)
@@ -321,6 +339,10 @@ func (s *Store) handleRequest(w http.ResponseWriter, r *http.Request) {
 		p.Friends[t.ID] = true
 		t.Friends[p.ID] = true
 	} else {
+		if len(p.Outgoing) >= maxRelation || len(t.Incoming) >= maxRelation || len(p.Friends) >= maxRelation {
+			writeJSON(w, 409, map[string]string{"error": "limit"})
+			return
+		}
 		p.Outgoing[t.ID] = true
 		t.Incoming[p.ID] = true
 	}
@@ -387,13 +409,19 @@ func (s *Store) handleBlock(w http.ResponseWriter, r *http.Request) {
 	json.NewDecoder(r.Body).Decode(&body)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	p.Blocked[body.Code] = true
-	delete(p.Friends, body.Code)
-	delete(p.Incoming, body.Code)
-	if t, ok := s.byCode[body.Code]; ok {
-		delete(t.Friends, p.ID)
-		delete(t.Outgoing, p.ID)
+	t, ok := s.byCode[body.Code]
+	if !ok || t.ID == p.ID || len(p.Blocked) >= maxRelation {
+		writeJSON(w, 404, map[string]string{"error": "not_found"})
+		return
 	}
+	p.Blocked[t.ID] = true
+	// Les DEUX sens : la demande déjà envoyée restait acceptable par la personne bloquée.
+	delete(p.Friends, t.ID)
+	delete(p.Incoming, t.ID)
+	delete(p.Outgoing, t.ID)
+	delete(t.Friends, p.ID)
+	delete(t.Incoming, p.ID)
+	delete(t.Outgoing, p.ID)
 	s.save()
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -417,7 +445,7 @@ func (s *Store) handleInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 403, map[string]string{"error": "not_friend"})
 		return
 	}
-	t.Invites = append(t.Invites, Invite{From: p.ID, FromName: p.Name, FromAvatar: p.Avatar, Join: body.Join, At: time.Now().Unix()})
+	t.Invites = append(t.Invites, Invite{From: p.ID, FromName: p.Name, FromAvatar: p.Avatar, Join: clip(body.Join, maxText), At: time.Now().Unix()})
 	if len(t.Invites) > 10 {
 		t.Invites = t.Invites[len(t.Invites)-10:]
 	}
@@ -461,13 +489,37 @@ func (s *Store) handleState(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---- Persistance (optionnelle) ----------------------------------------------
+
+// Forme écrite sur disque : le jeton y figure. Player.Token est exclu du JSON pour ne jamais partir dans
+// une réponse ; il manquait donc aussi au fichier, et un redémarrage rendait tous les comptes inutilisables.
+type savedPlayer struct {
+	*Player
+	SavedToken string `json:"token"`
+}
+
 func (s *Store) save() {
 	if s.dataPath == "" {
 		return
 	}
-	data, _ := json.MarshalIndent(s.byCode, "", "  ")
+	out := make(map[string]savedPlayer, len(s.byCode))
+	for code, p := range s.byCode {
+		out[code] = savedPlayer{p, p.Token}
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		log.Printf("sauvegarde impossible : %v", err)
+		return
+	}
 	// 0o600 : le fichier contient les TOKENS (secrets) -> lisible par le seul propriétaire.
-	os.WriteFile(s.dataPath, data, 0o600)
+	// Écrit à côté puis renommé : une coupure ne laisse jamais un fichier à moitié écrit.
+	tmp := s.dataPath + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		log.Printf("sauvegarde impossible : %v", err)
+		return
+	}
+	if err := os.Rename(tmp, s.dataPath); err != nil {
+		log.Printf("sauvegarde impossible : %v", err)
+	}
 }
 
 func (s *Store) load() {
@@ -478,11 +530,24 @@ func (s *Store) load() {
 	if err != nil {
 		return
 	}
-	var m map[string]*Player
-	if json.Unmarshal(data, &m) != nil {
+	var m map[string]savedPlayer
+	if err := json.Unmarshal(data, &m); err != nil {
+		// Mis de côté : la prochaine écriture l'aurait remplacé par une base vide.
+		log.Printf("fichier illisible, conservé en %s.bad : %v", s.dataPath, err)
+		os.Rename(s.dataPath, s.dataPath+".bad")
 		return
 	}
-	for code, p := range m {
+	for code, sp := range m {
+		p := sp.Player
+		if p == nil {
+			continue
+		}
+		p.Token = sp.SavedToken
+		for _, t := range []*map[string]bool{&p.Friends, &p.Incoming, &p.Outgoing, &p.Blocked} {
+			if *t == nil {
+				*t = map[string]bool{}
+			}
+		}
 		s.byCode[code] = p
 		if p.Token != "" {
 			s.byToken[p.Token] = p
