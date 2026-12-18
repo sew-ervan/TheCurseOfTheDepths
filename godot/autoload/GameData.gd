@@ -15,6 +15,10 @@ const WORLD_COUNT := 7          # 7 mondes dans la rotation (le 7e = L'Abysse, a
 func current_world() -> int:
 	return loop_count % WORLD_COUNT
 
+## Or versé au campement de CHAQUE joueur quand un monde coop est vaincu (les deux modes).
+func coop_win_gold() -> int:
+	return 40 + 15 * current_world()
+
 # Reliques passives (butin des coffres/trésors) : effets cumulables.
 const RELICS := ["speed", "health", "damage", "crit", "armor", "multishot", "lifesteal", "regen", "greed"]
 const RELIC_NAMES := {

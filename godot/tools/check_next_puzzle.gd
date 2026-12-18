@@ -105,6 +105,10 @@ func _run_host(nm, stage) -> void:
 	await _sleep(1.5)
 	w.net_boss_begin.rpc()
 	await _boss_phase(w, stage)
+	await _sleep(1.5)
+	var gold0: int = get_root().get_node("GameData").meta_gold
+	w.net_win.rpc()
+	await _check_prize(gold0)
 	await _sleep(4.0)                          # le client constate puis quitte
 
 # ------------------------------------------------------------------ client
@@ -124,7 +128,16 @@ func _run_client(nm, stage) -> void:
 	await _wait(lever_on, 10.0)
 	_check("client : levier tiré (RPC) -> bras basculé + lampe pleine (couleur de paire)", lever_on.call())
 	_check("client : l'autre levier reste relevé", stage._room3d._pz_levers[1].get_node("arm").rotation.z > 0.4)
+	var gold0: int = get_root().get_node("GameData").meta_gold
 	await _boss_phase(w, stage)
+	await _check_prize(gold0)
+
+## Victoire : chaque poste reçoit la prime sur SA progression, une seule fois.
+func _check_prize(gold0: int) -> void:
+	var gd = get_root().get_node("GameData")
+	await _wait(func(): return gd.meta_gold != gold0, 12.0)
+	await _sleep(0.5)
+	_check("victoire : prime de %d or reçue ici (%d)" % [gd.coop_win_gold(), gd.meta_gold - gold0], gd.meta_gold - gold0 == gd.coop_win_gold())
 # ------------------------------------------------------------------ utilitaires
 func _players(stage) -> Array:
 	var out := []

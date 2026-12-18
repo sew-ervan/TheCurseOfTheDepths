@@ -736,6 +736,7 @@ func _bank_session() -> void:
 		return
 	var next: int = GameData.loop_count + 1
 	GameData.coop_max_loop = maxi(GameData.coop_max_loop, next)
+	GameData.meta_gold += GameData.coop_win_gold()     # même prime qu'au donjon partagé, sur chaque poste
 	GameData.save_meta()
 	var d := {"stage": "camp", "seed": 0, "loop": next, "difficulty": int(GameData.difficulty), "mode": NetManager.coop_mode}
 	for p in get_tree().get_nodes_in_group("players"):

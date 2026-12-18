@@ -32,13 +32,14 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 - [x] Performance : quatre profils mesurés dans les deux rendus, mémoire en Ultra (`CHANTIER.md`).
 - 🟡 Tout est vérifié automatiquement ; rien n'a été joué.
 
-### Propositions (aucune commencée, accord de l'utilisateur requis)
+- 🟡 Coop « énigmes » : prime d'or à la victoire, comme au donjon partagé (proposition acceptée).
+
+### Propositions (autres non commencées, accord de l'utilisateur requis)
 | Priorité | Problème | Proposition | Bénéfice | Systèmes | Difficulté | Risque |
 |---|---|---|---|---|---|---|
 | **Indispensable** | Aucune partie complète jouée depuis la refonte | Séance de jeu guidée par la checklist, notes par monde | vrais chiffres de rythme et de difficulté | aucun | faible | aucun |
 | **Indispensable** | APK jamais lancé sur un téléphone, NEXT jamais vu sur un PC modeste | Essai réel, puis réglage des profils Faible et Moyen | jeu jouable hors du PC de développement | `GfxProfile`, mobile | faible | aucun |
 | **Indispensable** (avant vente) | Licences tierces non confirmées | Confirmer `godot/legal/` | vente possible | légal | faible | bloque la vente |
-| Forte valeur | Coop « énigmes » : aucune récompense d'or | Même prime que le donjon partagé (40 + 15 × monde) | mode aussi utile que l'autre | `CoopWorld`, économie | faible | progression un peu plus rapide |
 | Forte valeur | Boss du monde 7 : 3 à 5 min en équipement courant | Selon le jeu : baisser les PV par forme, ou allonger les ouvertures | fin de boucle moins longue | `Boss`, `GameData` | moyenne | boss trop faible en équipement max |
 | Forte valeur | Écart ×2 entre Rôdeur et Paladin contre les boss, équipement max | Rendement décroissant de la volée à bout portant | choix de classe plus libre | `Player`, `Projectile` | moyenne | Rôdeur moins grisant |
 | Forte valeur | Coop : pas de coffres d'armes comme en solo | Coffres d'armes partagés, tirage par l'hôte | butin aussi riche qu'en solo | `SharedWorld`, réseau | élevée | synchronisation |
