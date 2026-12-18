@@ -107,6 +107,10 @@ Un type ou un index invalide utilisé pour indexer un tableau planterait le jeu.
 | 10 | Service d'amis, blocage | une demande restait possible dans l'autre sens ; codes inconnus acceptés | Moyen | un joueur bloqué gardait un lien | demandes retirées dans les deux sens, code inconnu refusé | `main_test.go` |
 | 11 | Service d'amis, mémoire | noms, textes, relations et comptes sans borne | Moyen (déni de service) | | 24 et 64 caractères, 200 relations, 20 000 comptes | `main_test.go` |
 
+**Correction de la correction 6** : jugée à chaque synchro, la zone de mêlée signalait tout joueur honnête au repos
+(journal noyé) et déplaçait un coup suivi d'une esquive. Elle n'est plus jugée qu'au départ d'un coup, puis reste en
+place (`Player._net_sync`). Test écrit d'abord : 4 échecs avant, `FAILS: 0` après.
+
 La restriction 7 ne porte que sur le **nom** du fichier : un programme renommé comme le pont, sur une machine déjà
 compromise, reste lançable. `test_anticheat.gd` n'écrit plus dans le journal réel du joueur. `go test -race` non lancé.
 

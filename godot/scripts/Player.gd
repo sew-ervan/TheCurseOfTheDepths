@@ -886,7 +886,14 @@ func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int
 		if NetManager.net_budget(_net_id, "swing_log", 1.0, 1.0):
 			GameData.sec_log("swing_flood", _net_id, "cadence de coups dépassée")
 	if host:
-		mrect = _ac_melee_rect(pos, mrect)
+		# La zone ne se juge qu'au DÉPART du coup, puis reste en place : au repos elle est vide ou périmée, et
+		# une esquive pendant le coup en éloigne le joueur. Sinon tout joueur honnête passait pour un tricheur.
+		if aid == attack_id:
+			mrect = melee_rect
+		elif attacking:
+			mrect = _ac_melee_rect(pos, mrect)
+		else:
+			mrect = Rect2()
 	is_attacking = attacking
 	attack_id = aid
 	melee_rect = mrect

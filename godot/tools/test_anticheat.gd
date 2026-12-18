@@ -63,6 +63,28 @@ func _initialize() -> void:
 	_check("zone non finie neutralisée", p._ac_melee_rect(Vector2(0, 0), Rect2(Vector2(NAN, 0), Vector2(40, 40))).size.x <= p.AC_MELEE_SIDE)
 	_check("zone forgée journalisée", _logs_after(gd, "melee_forged", func(): p._ac_melee_rect(Vector2.ZERO, Rect2(0, 0, 9999, 9999))))
 
+	# Joueur honnête : au repos loin de l'origine, puis frappe et s'éloigne d'une esquive pendant le coup.
+	var nmz = get_root().get_node("NetManager")
+	var was_active: bool = nmz.active
+	nmz.active = true
+	nmz._budgets.clear()
+	var h = load("res://scenes/Player.tscn").instantiate()
+	get_root().add_child(h)
+	await process_frame
+	h._net_id = 9
+	var hit := Rect2(Vector2(630, 480), Vector2(40, 40))
+	_check("joueur au repos : aucune zone signalée", not _logs_after(gd, "melee_forged", func(): h._net_sync(Vector2(600, 500), false, 0, false, 0, Rect2())))
+	_check("coup puis esquive : aucune zone signalée", not _logs_after(gd, "melee_forged", func():
+		h._net_sync(Vector2(600, 500), false, 0, true, 1, hit, 10)
+		h._net_sync(Vector2(380, 500), false, 0, true, 1, hit, 10)))
+	_check("coup puis esquive : la zone reste où le coup est parti", h.melee_rect == hit)
+	h._net_sync(Vector2(380, 500), false, 0, true, 1, Rect2(Vector2(300, 480), Vector2(40, 40)), 10)
+	_check("zone déplacée pendant le même coup : ignorée", h.melee_rect == hit)
+	_check("nouveau coup à zone géante : signalé", _logs_after(gd, "melee_forged", func(): h._net_sync(Vector2(380, 500), false, 0, true, 2, Rect2(0, 0, 9999, 9999), 10)))
+	_check("nouveau coup à zone géante : borné", h.melee_rect.size.x <= h.AC_MELEE_SIDE)
+	h.queue_free()
+	nmz.active = was_active
+
 	# 3 ter. Débit des demandes : coups et tirs en rafale bornés, l'hôte jamais limité.
 	var nm = get_root().get_node("NetManager")
 	nm._budgets.clear()
