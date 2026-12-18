@@ -12,6 +12,7 @@ Résultats : `godot/SECURITY_AUDIT.md`, `godot/BALANCE.md`, mesures dans `CHANTI
 - Défauts corrigés (`2dafab2`) : or reversé à chaque monde ; PV max achetés et amulette perdus ou réarmés d'un monde à
   l'autre ; défi du jour qui écrasait la partie normale ; Retour et Échap sur un panneau ouvert ; combat relancé sous le
   dialogue du Reflet ; compteur de boucle sans plafond ; fiches de classe périmées ; service d'amis (comptes perdus).
+- Proposition acceptée et faite (🟡) : prime d'or à la victoire en coop « énigmes » (`GameData.coop_win_gold()`).
 - Nouveaux outils : `test_run_integrity`, `test_monkey` (actions au hasard, graine et nombre en arguments), `sim_economy`,
   `sim_profile` (profils fixes : ne plus jamais mesurer avec la progression réelle de la machine), `main_test.go`.
 - `test_anticheat` peut être relancé : il n'écrit plus dans le vrai `security.log`.
@@ -91,7 +92,7 @@ bout, pas terminé**.
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
 **Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-18 depuis le code de l'audit,
-**version 0.9.0**, APK `version/code` 10. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
+**version 0.9.0**, APK `version/code` 11. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
 publié. Archives de `dist/packages/` refaites le même jour par `packaging/make_packages.sh`. **Les binaires plus anciens
 contiennent la faille critique des sauvegardes : ne pas les diffuser.**
 

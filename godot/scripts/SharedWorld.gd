@@ -1061,7 +1061,7 @@ func net_win() -> void:
 		_win_label.visible = true
 	GameData.play_music("res://assets/sounds/victory_music.ogg", "", false)
 	# Récompense méta locale (chaque poste engrange sur sa propre progression).
-	GameData.meta_gold += 40 + 15 * _world_idx
+	GameData.meta_gold += GameData.coop_win_gold()
 	GameData.save_meta()
 	_finish_session()
 

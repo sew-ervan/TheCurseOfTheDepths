@@ -145,4 +145,6 @@ faut trois. Prix inchangés : à revoir seulement si la progression paraît trop
 **Constats, non corrigés (à trancher avec l'utilisateur)** :
 - Écart entre classes contre les boss : jusqu'à ×2 en équipement max (Rôdeur, Paladin).
 - Monde 7 en équipement courant : 3 à 5 minutes pour le seul boss ; à confirmer en jeu avant toute baisse de PV.
-- Coop « énigmes » : aucune récompense d'or à la victoire, alors que le « donjon partagé » donne 40 + 15 × monde.
+
+**Coop « énigmes », prime de victoire (ajoutée à la demande de l'utilisateur)** : 40 + 15 × monde (40 au monde 1, 130 au
+monde 7), comme au donjon partagé ; le mode ne rapportait rien. Formule unique : `GameData.coop_win_gold()`.

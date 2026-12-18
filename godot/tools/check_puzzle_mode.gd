@@ -71,6 +71,16 @@ func _initialize() -> void:
 		if w._boss_started:
 			break
 	_check("joueur sur le sceau (équipe complète) -> boss lancé", w._boss_started)
+	# Prime de victoire : la même qu'au donjon partagé (40 + 15 × monde), une seule fois.
+	gd.loop_count = 9                      # monde 3 de la deuxième boucle : la prime suit le monde, pas la boucle
+	var gold0: int = gd.meta_gold
+	w.net_win()
+	w.net_win()
+	_check("victoire : +70 or au campement, une seule fois (%d)" % (gd.meta_gold - gold0), gd.meta_gold - gold0 == 70)
+	w._won = false
+	gold0 = gd.meta_gold
+	w._bank_session()
+	_check("défaite : aucune prime", gd.meta_gold == gold0)
 	_end()
 
 func _end() -> void:

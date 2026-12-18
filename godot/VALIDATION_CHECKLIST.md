@@ -245,5 +245,6 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Amulette de renaissance utilisée : elle ne resservira pas au monde suivant.
 - [ ] Commencer une partie, jouer le défi du jour, revenir : la partie normale est intacte ; défi fini, il n'est plus proposé.
 - [ ] Échap, ou Retour sur téléphone, avec l'inventaire, la carte, la boutique ou la forge ouverte : le panneau se ferme, sans pause.
+- [ ] Coop « énigmes » : après la victoire, chaque joueur a 40 or de plus au campement (monde 1), puis 15 de plus par monde.
 - [ ] Mage, début de partie : moins punitif, sans devenir la classe évidente.
 - [ ] Forge : la progression permanente, plus lente pour qui va loin, reste satisfaisante.
