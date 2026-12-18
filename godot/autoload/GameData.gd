@@ -2041,47 +2041,47 @@ func save_settings() -> void:
 
 func load_settings() -> void:
 	var c := ConfigFile.new()
-	if c.load(SETTINGS_PATH) == OK:
+	if SafeCfg.load_into(c, SETTINGS_PATH) == OK:
 		# Coercition + bornes : un fichier corrompu ou édité à la main ne doit pas
 		# planter le jeu (surtout les champs qui servent d'index de tableau).
-		master_volume = clampf(float(c.get_value("audio", "master", 80.0)), 0.0, 100.0)
-		music_volume = clampf(float(c.get_value("audio", "music", 50.0)), 0.0, 100.0)
-		sfx_volume = clampf(float(c.get_value("audio", "sfx", 50.0)), 0.0, 100.0)
-		damage_numbers = bool(c.get_value("interface", "damage_numbers", true))
-		show_minimap = bool(c.get_value("interface", "minimap", true))
+		master_volume = clampf(_cfg_float(c.get_value("audio", "master", 80.0)), 0.0, 100.0)
+		music_volume = clampf(_cfg_float(c.get_value("audio", "music", 50.0)), 0.0, 100.0)
+		sfx_volume = clampf(_cfg_float(c.get_value("audio", "sfx", 50.0)), 0.0, 100.0)
+		damage_numbers = _cfg_bool(c.get_value("interface", "damage_numbers", true))
+		show_minimap = _cfg_bool(c.get_value("interface", "minimap", true))
 		# Migration : ancien « display_mode » combiné (0-2 = tailles fenêtrées, 3 = plein écran)
 		# → nouveau modèle (window_mode + resolution_idx). On lit les deux, les neufs priment.
-		var legacy_dm := int(c.get_value("video", "display_mode", -1))
-		window_mode = clampi(int(c.get_value("video", "window_mode", 1 if legacy_dm >= 3 else 0)), 0, 2)
+		var legacy_dm := _cfg_int(c.get_value("video", "display_mode", -1))
+		window_mode = clampi(_cfg_int(c.get_value("video", "window_mode", 1 if legacy_dm >= 3 else 0)), 0, 2)
 		var default_res := clampi(legacy_dm, 0, 2) if legacy_dm >= 0 else 0
-		resolution_idx = clampi(int(c.get_value("video", "resolution_idx", default_res)), 0, RESOLUTIONS.size() - 1)
-		vsync = bool(c.get_value("video", "vsync", true))
-		fps_limit_idx = clampi(int(c.get_value("video", "fps_limit", 1)), 0, 3)
-		shaders_enabled = bool(c.get_value("video", "shaders", true))
+		resolution_idx = clampi(_cfg_int(c.get_value("video", "resolution_idx", default_res)), 0, RESOLUTIONS.size() - 1)
+		vsync = _cfg_bool(c.get_value("video", "vsync", true))
+		fps_limit_idx = clampi(_cfg_int(c.get_value("video", "fps_limit", 1)), 0, 3)
+		shaders_enabled = _cfg_bool(c.get_value("video", "shaders", true))
 		# Ancien réglage à deux positions (hautes / basses) -> niveau équivalent.
-		particle_level = clampi(int(c.get_value("video", "particle_level", 2 if bool(c.get_value("video", "high_particles", true)) else 0)), 0, 3)
-		torch_shadows = clampi(int(c.get_value("video", "torch_shadows", 1)), 0, 2)
-		shot_lights = clampi(int(c.get_value("video", "shot_lights", 4)), 0, 10)
-		dark_lighting = bool(c.get_value("video", "dark_lighting", true))
-		dynamic_lights = bool(c.get_value("video", "dynamic_lights", true))
+		particle_level = clampi(_cfg_int(c.get_value("video", "particle_level", 2 if _cfg_bool(c.get_value("video", "high_particles", true)) else 0)), 0, 3)
+		torch_shadows = clampi(_cfg_int(c.get_value("video", "torch_shadows", 1)), 0, 2)
+		shot_lights = clampi(_cfg_int(c.get_value("video", "shot_lights", 4)), 0, 10)
+		dark_lighting = _cfg_bool(c.get_value("video", "dark_lighting", true))
+		dynamic_lights = _cfg_bool(c.get_value("video", "dynamic_lights", true))
 		if not dynamic_lights:          # combinaison sans effet (world_fx) : remise en ordre
 			shaders_enabled = false
 			torch_shadows = 0
-		hd_characters = bool(c.get_value("video", "hd_characters", true))
-		screen_shake = bool(c.get_value("gameplay", "screen_shake", true))
-		hit_stop = bool(c.get_value("gameplay", "hit_stop", true))
-		footprints = bool(c.get_value("gameplay", "footprints", true))
-		shake_intensity = clampf(float(c.get_value("gameplay", "shake_intensity", 100.0)), 0.0, 150.0)
-		rumble_intensity = clampf(float(c.get_value("gameplay", "rumble_intensity", 100.0)), 0.0, 150.0)
-		ui_volume = clampf(float(c.get_value("audio", "ui_volume", 50.0)), 0.0, 100.0)
-		show_fps = bool(c.get_value("interface", "show_fps", false))
-		brightness = clampf(float(c.get_value("interface", "brightness", 100.0)), 70.0, 130.0)
-		text_scale = clampf(float(c.get_value("access", "text_scale", 1.0)), 0.85, 1.4)
-		colorblind = clampi(int(c.get_value("access", "colorblind", 0)), 0, 3)
-		rumble_enabled = bool(c.get_value("gameplay", "rumble", true))
-		aim_marker = bool(c.get_value("controls", "aim_marker", true))
+		hd_characters = _cfg_bool(c.get_value("video", "hd_characters", true))
+		screen_shake = _cfg_bool(c.get_value("gameplay", "screen_shake", true))
+		hit_stop = _cfg_bool(c.get_value("gameplay", "hit_stop", true))
+		footprints = _cfg_bool(c.get_value("gameplay", "footprints", true))
+		shake_intensity = clampf(_cfg_float(c.get_value("gameplay", "shake_intensity", 100.0)), 0.0, 150.0)
+		rumble_intensity = clampf(_cfg_float(c.get_value("gameplay", "rumble_intensity", 100.0)), 0.0, 150.0)
+		ui_volume = clampf(_cfg_float(c.get_value("audio", "ui_volume", 50.0)), 0.0, 100.0)
+		show_fps = _cfg_bool(c.get_value("interface", "show_fps", false))
+		brightness = clampf(_cfg_float(c.get_value("interface", "brightness", 100.0)), 70.0, 130.0)
+		text_scale = clampf(_cfg_float(c.get_value("access", "text_scale", 1.0)), 0.85, 1.4)
+		colorblind = clampi(_cfg_int(c.get_value("access", "colorblind", 0)), 0, 3)
+		rumble_enabled = _cfg_bool(c.get_value("gameplay", "rumble", true))
+		aim_marker = _cfg_bool(c.get_value("controls", "aim_marker", true))
 		fullscreen = (window_mode >= 1)
-		language = Language.EN if int(c.get_value("game", "language", Language.FR)) == 1 else Language.FR
+		language = Language.EN if _cfg_int(c.get_value("game", "language", Language.FR)) == 1 else Language.FR
 		var kb = c.get_value("controls", "binds", {})
 		key_binds = kb if kb is Dictionary else {}
 		for action in key_binds.keys():          # anciens réglages : touches de direction des coups, supprimées
@@ -2093,16 +2093,16 @@ func load_settings() -> void:
 		joy_binds = jb if jb is Dictionary else {}
 		for action in joy_binds:
 			_apply_joy_bind(action, joy_binds[action])
-		stick_deadzone = clampf(float(c.get_value("controls", "deadzone", 0.2)), 0.05, 0.6)
-		var iff := String(c.get_value("controls", "icon_family", "auto"))
+		stick_deadzone = clampf(_cfg_float(c.get_value("controls", "deadzone", 0.2)), 0.05, 0.6)
+		var iff := str(c.get_value("controls", "icon_family", "auto"))
 		gamepad_icon_override = iff if iff in ["auto", "xbox", "ps", "nintendo"] else "auto"
 		apply_deadzone()
-		render_mode = clampi(int(c.get_value("video", "render_mode", RenderMode.OG)), 0, 1)
-		next_quality = clampi(int(c.get_value("video", "next_quality", 0 if is_mobile() else 2)), 0, 3)
-		touch_mode = clampi(int(c.get_value("touch", "mode", 0)), 0, 2)
-		touch_opacity = clampf(float(c.get_value("touch", "opacity", 0.55)), 0.2, 0.9)
-		touch_scale = clampf(float(c.get_value("touch", "scale", 1.0)), 0.75, 1.5)
-		touch_left_handed = bool(c.get_value("touch", "left_handed", false))
+		render_mode = clampi(_cfg_int(c.get_value("video", "render_mode", RenderMode.OG)), 0, 1)
+		next_quality = clampi(_cfg_int(c.get_value("video", "next_quality", 0 if is_mobile() else 2)), 0, 3)
+		touch_mode = clampi(_cfg_int(c.get_value("touch", "mode", 0)), 0, 2)
+		touch_opacity = clampf(_cfg_float(c.get_value("touch", "opacity", 0.55)), 0.2, 0.9)
+		touch_scale = clampf(_cfg_float(c.get_value("touch", "scale", 1.0)), 0.75, 1.5)
+		touch_left_handed = _cfg_bool(c.get_value("touch", "left_handed", false))
 		touch_layout = _sanitize_touch_layout(c.get_value("touch", "layout", {}))
 		touch_sizes = _sanitize_touch_sizes(c.get_value("touch", "sizes", {}))
 	elif is_mobile():
@@ -2152,16 +2152,62 @@ func save_meta() -> void:
 	c.set_value("forge", "extra_relics", forge_extra_relics)
 	c.set_value("forge", "mastery", weapon_mastery)
 	c.set_value("forge", "runes", weapon_rune)
-	c.save(META_PATH)
+	write_meta_file(c, META_PATH)
 
-func load_meta() -> void:
+## Écriture d'un seul bloc : fichier temporaire relu, l'ancien devient « .prev », puis mise en place.
+## Pourquoi : un ConfigFile.save direct coupé (plantage, batterie, disque plein) laissait un meta.cfg
+## tronqué ; load_meta repartait alors de zéro et la sauvegarde suivante effaçait TOUTE la progression.
+## « .prev » est distinct de « .bak », réservé à la copie gardée avant un import de code de transfert.
+func write_meta_file(c: ConfigFile, path: String) -> bool:
+	var tmp := path + ".tmp"
+	var check := ConfigFile.new()
+	if c.save(tmp) != OK or SafeCfg.load_into(check, tmp) != OK or not check.has_section("meta"):
+		DirAccess.remove_absolute(tmp)
+		return false
+	if FileAccess.file_exists(path):
+		var cur := ConfigFile.new()
+		if SafeCfg.load_into(cur, path) == OK and cur.has_section("meta"):
+			DirAccess.remove_absolute(path + ".prev")
+			DirAccess.rename_absolute(path, path + ".prev")
+		else:
+			DirAccess.remove_absolute(path)          # un principal abîmé n'écrase pas la bonne copie
+	return DirAccess.rename_absolute(tmp, path) == OK
+
+## Le fichier principal, sinon sa copie « .prev » (écriture coupée, contenu refusé).
+func read_meta_file(c: ConfigFile, path: String) -> bool:
+	for p in [path, path + ".prev"]:
+		c.clear()
+		if SafeCfg.load_into(c, p) == OK and c.has_section("meta"):
+			return true
+	return false
+
+## Entier lu d'une sauvegarde : un type inattendu (tableau, objet, texte) donne le défaut au lieu
+## d'une erreur de script qui interromprait la lecture à moitié.
+static func _cfg_int(v, def: int = 0) -> int:
+	if v is int or v is float or v is bool:
+		return int(v)
+	if v is String and v.is_valid_int():
+		return v.to_int()
+	return def
+
+static func _cfg_bool(v, def: bool = false) -> bool:
+	return _cfg_int(v, 1 if def else 0) != 0
+
+static func _cfg_float(v, def: float = 0.0) -> float:
+	if v is int or v is float or v is bool:
+		return float(v)
+	if v is String and v.is_valid_float():
+		return v.to_float()
+	return def
+
+func load_meta(path: String = META_PATH) -> void:
 	var c := ConfigFile.new()
-	if c.load(META_PATH) == OK:
-		meta_gold = maxi(0, int(c.get_value("meta", "gold", 0)))
-		max_loop = maxi(0, int(c.get_value("meta", "max_loop", 0)))
-		coop_max_loop = clampi(int(c.get_value("meta", "coop_max_loop", 0)), 0, 350)
-		start_tier = clampi(int(c.get_value("meta", "start_tier", 0)), 0, unlocked_tier())
-		tutorial_seen = bool(c.get_value("meta", "tutorial_seen", false))
+	if read_meta_file(c, path):
+		meta_gold = maxi(0, _cfg_int(c.get_value("meta", "gold", 0)))
+		max_loop = clampi(_cfg_int(c.get_value("meta", "max_loop", 0)), 0, 100_000)   # bornée sans rogner une vraie progression
+		coop_max_loop = clampi(_cfg_int(c.get_value("meta", "coop_max_loop", 0)), 0, 350)
+		start_tier = clampi(_cfg_int(c.get_value("meta", "start_tier", 0)), 0, unlocked_tier())
+		tutorial_seen = _cfg_int(c.get_value("meta", "tutorial_seen", false)) != 0
 		# Dictionnaires : si corrompus en un autre type, on repart d'un dict vide
 		# (sinon is_unlocked()/.get() planteraient).
 		var u = c.get_value("meta", "unlocks", {})
@@ -2174,23 +2220,23 @@ func load_meta() -> void:
 		meta_stats = ms if ms is Dictionary else {}
 		var et = c.get_value("meta", "earned_titles", [])
 		earned_titles = et if et is Array else []
-		active_title = String(c.get_value("meta", "active_title", ""))
+		active_title = str(c.get_value("meta", "active_title", "")).substr(0, 64)
 		var fl = c.get_value("meta", "found_lore", [])
 		found_lore = fl if fl is Array else []
 		for k in meta_upgrades:
-			meta_upgrades[k] = maxi(0, int(c.get_value("upgrades", k, 0)))
+			meta_upgrades[k] = maxi(0, _cfg_int(c.get_value("upgrades", k, 0)))
 		# Forgeron étendu (robuste aux types corrompus : repli sur défauts bornés).
-		meta_shards = maxi(0, int(c.get_value("forge", "shards", 0)))
-		forge_tier = clampi(int(c.get_value("forge", "tier", 0)), 0, FORGE_TIER_DEFS.size() - 1)
-		forge_extra_relics = clampi(int(c.get_value("forge", "extra_relics", 0)), 0, 2)
+		meta_shards = maxi(0, _cfg_int(c.get_value("forge", "shards", 0)))
+		forge_tier = clampi(_cfg_int(c.get_value("forge", "tier", 0)), 0, FORGE_TIER_DEFS.size() - 1)
+		forge_extra_relics = clampi(_cfg_int(c.get_value("forge", "extra_relics", 0)), 0, 2)
 		var wm = c.get_value("forge", "mastery", {})
 		if wm is Dictionary:
 			for wt in WEAPON_IDS:
-				weapon_mastery[wt] = clampi(int(wm.get(wt, 0)), 0, WEAPON_MASTERY_MAX)
+				weapon_mastery[wt] = clampi(_cfg_int(wm.get(wt, 0)), 0, WEAPON_MASTERY_MAX)
 		var wr = c.get_value("forge", "runes", {})
 		if wr is Dictionary:
 			for wt in WEAPON_IDS:
-				var r := String(wr.get(wt, ""))
+				var r := str(wr.get(wt, ""))
 				weapon_rune[wt] = r if (r == "" or r in RUNE_IDS) else ""
 
 # ------------------------------------------------------------------ transfert de progression
@@ -2227,7 +2273,7 @@ func import_progress_code(code: String) -> String:
 	if raw.size() != size:
 		return "transfer_err_damaged"
 	var c := ConfigFile.new()
-	if c.parse(raw.get_string_from_utf8()) != OK or not c.has_section("meta"):
+	if SafeCfg.parse_into(c, raw.get_string_from_utf8()) != OK or not c.has_section("meta"):
 		return "transfer_err_damaged"
 	if dev_run or sandbox:
 		return "transfer_err_locked"      # tests / raccourcis DEV : jamais d'écriture réelle
@@ -4007,6 +4053,7 @@ func upgrade_label(key: String) -> String:
 
 # ------------------------------------------------------------------ sauvegarde de RUN
 const RUN_SAVE := preload("res://scripts/RunSave.gd")
+const SafeCfg := preload("res://scripts/SafeCfg.gd")   # lecture sans construction d objet (voir SafeCfg.gd)
 var last_run_saved: Dictionary = {}      # dernière partie demandée à l'enregistrement (lue par les tests)
 func save_run(d: Dictionary) -> void:
 	last_run_saved = d

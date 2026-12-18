@@ -1,4 +1,5 @@
 extends RefCounted
+const SafeCfg := preload("res://scripts/SafeCfg.gd")   # lecture sans construction d objet
 ## Fichier de PARTIE EN COURS (reprise) : format versionné, vérifié et écrit d'un seul bloc.
 ## - écriture : fichier temporaire -> relu et contrôlé -> l'ancien devient « .bak » -> mise en place.
 ##   Une coupure à n'importe quel moment laisse toujours un fichier entier (le nouveau ou le précédent) ;
@@ -62,7 +63,7 @@ static func _load(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var c := ConfigFile.new()
-	if c.load(path) != OK or not c.has_section("run"):
+	if SafeCfg.load_into(c, path) != OK or not c.has_section("run"):
 		return {}
 	var d := {}
 	for k in c.get_section_keys("run"):

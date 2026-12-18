@@ -73,3 +73,28 @@ puis 1,3 s avec l'équipement attendu.
 - Aucune de ces valeurs n'a encore été éprouvée en jeu.
 - Reliques de départ en NG+ : 3 par palier choisi, 9 au plus (`GameData.start_relics`), pour partir directement dans une
   boucle élevée sans équipement ridicule. Jamais éprouvé en jeu.
+
+## Audit du 2026-12-18 : durées de boss recalculées
+`tools/sim_bosshp.gd` ne comptait plusieurs formes que pour le Créateur (2), alors que le jeu en donne 2 aux mondes 4-5
+et 3 aux mondes 6-7 (`Boss.form_count`). Les durées des mondes 4 à 7 publiées plus haut étaient donc **sous-estimées**.
+L'outil suit désormais `form_count`, la garde (`_has_guard`), les 3 s de transformation, et ne joue les trois phases par
+seuils que pour les boss à une forme. Estimations, Normal, solo, 60 % du temps à frapper (fourchette : classe la plus
+rapide – la plus lente) :
+
+| Boss (PV par forme × formes) | Équipement courant | Équipement max |
+|---|---|---|
+| Roi Gobelin (2 400) | 46–76 s | 15–20 s |
+| Roi Liche (4 200) | 61–110 s | 19–24 s |
+| Reine Démoniaque (6 800) | 56–110 s | 22–31 s |
+| Roi Golem (6 000 × 2) | 83–169 s | 36–49 s |
+| Aetherax (8 600 × 2) | 99–199 s | 39–69 s |
+| Le Créateur (8 400 × 3) | 143–273 s | 61–117 s |
+| L'Ombre Primordiale (10 800 × 3) | 170–315 s | 73–147 s |
+
+**Constats, non corrigés (à trancher avec l'utilisateur, voir HANDOFF)** :
+- Écart entre classes : 1,7 à 1,85 (équipement courant), jusqu'à 2 (max). Le Mage est la classe la plus lente
+  en équipement courant (DPS mesuré 137 contre 200 au Rôdeur, `sim_balance`) **et** la plus fragile (PV effectifs
+  estimés 280 contre 322) : le Rôdeur, autre classe à distance, le domine sur les deux axes. En équipement max, le
+  Mage passe deuxième : son écart vient du début de partie.
+- Monde 7 en équipement courant : 3 à 5 minutes pour le seul boss. Plus long que la cible implicite de la refonte
+  (« 138–265 s ») ; à confirmer en jeu avant toute baisse de PV.

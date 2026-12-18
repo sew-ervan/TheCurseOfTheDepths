@@ -22,10 +22,10 @@ import (
 )
 
 type Finding struct {
-	Sev    string // CRITIQUE / ÉLEVÉ / MOYEN / INFO
-	File   string
-	Line   int
-	Msg    string
+	Sev  string // CRITIQUE / ÉLEVÉ / MOYEN / INFO
+	File string
+	Line int
+	Msg  string
 }
 
 var (
@@ -35,6 +35,10 @@ var (
 	reHardToken = regexp.MustCompile(`(?i)(token|key|secret)\s*[:=]\s*["']([A-Za-z0-9+/]{24,}={0,2})["']`)
 	reAnyPeer   = regexp.MustCompile(`@rpc\(\s*["']any_peer["']`)
 	reFuncDecl  = regexp.MustCompile(`^\s*func\s+(\w+)`)
+	// ConfigFile déclaré (var c := ConfigFile.new() / var c: ConfigFile) : sa lecture directe construit
+	// les « Object(…) » du texte, scripts compris (exécution de code). Passer par scripts/SafeCfg.gd.
+	reCfgDecl  = regexp.MustCompile(`var\s+(\w+)\s*(?::\s*ConfigFile|:?=\s*ConfigFile\.new\(\))`)
+	reStrToVar = regexp.MustCompile(`\b(str_to_var|bytes_to_var_with_objects)\(|bytes_to_var\([^)]*,\s*true\)`)
 	// Gardes acceptées dans le corps d'un handler any_peer.
 	guards = []string{"_from_host", "is_server()", "get_remote_sender_id", "multiplayer.is_server",
 		"clampi", "clampf", "clamp(", "sender ==", "sender !=", "mini(", "maxi(", ">= 0", "< _n",
@@ -64,7 +68,31 @@ func scanFile(path string, findings *[]Finding) {
 	for sc.Scan() {
 		lines = append(lines, sc.Text())
 	}
+	// 3. Lecture de fichier/texte non sûre (code du jeu seulement : les outils de test sont exclus).
+	game := strings.HasSuffix(path, ".gd") && !strings.Contains(filepath.ToSlash(path), "/tools/") &&
+		!strings.HasSuffix(filepath.ToSlash(path), "/SafeCfg.gd") && strings.Contains(filepath.ToSlash(path), "godot/")
+	cfgVars := map[string]bool{}
+	if game {
+		for _, ln := range lines {
+			for _, m := range reCfgDecl.FindAllStringSubmatch(ln, -1) {
+				cfgVars[m[1]] = true
+			}
+		}
+	}
 	for i, ln := range lines {
+		if game {
+			code := strings.SplitN(ln, "#", 2)[0]
+			for v := range cfgVars {
+				if regexp.MustCompile(`\b` + v + `\.(load|parse)\(`).MatchString(code) {
+					*findings = append(*findings, Finding{"CRITIQUE", path, i + 1,
+						"ConfigFile lu directement : passer par SafeCfg.load_into / parse_into (objets construits = code exécuté)"})
+				}
+			}
+			if reStrToVar.MatchString(code) {
+				*findings = append(*findings, Finding{"CRITIQUE", path, i + 1,
+					"str_to_var / objets décodés : construit des objets (scripts compris) depuis des données"})
+			}
+		}
 		// 1. Secrets en dur.
 		for _, m := range reSecret.FindAllStringSubmatch(ln, -1) {
 			if !isFalseSecret(m[2]) {
@@ -147,7 +175,7 @@ func main() {
 	fmt.Println("=== Scan de sécurité statique ===")
 	crit := 0
 	if len(findings) == 0 {
-		fmt.Println("Aucun problème détecté (secrets en dur / RPC any_peer non gardés).")
+		fmt.Println("Aucun problème détecté (secrets en dur / RPC any_peer non gardés / lectures de ConfigFile non sûres).")
 	}
 	for _, f := range findings {
 		fmt.Printf("[%s] %s:%d — %s\n", f.Sev, f.File, f.Line, f.Msg)

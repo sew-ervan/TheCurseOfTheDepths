@@ -1,4 +1,5 @@
 extends Node
+const SafeCfg := preload("res://scripts/SafeCfg.gd")   # lecture sans construction d objet
 ## Rich Presence Discord via la passerelle Go locale (server/discord/).
 ## Le jeu POSTe son état sur http://127.0.0.1:8077/presence ; la passerelle le relaie
 ## à Discord. Configuration CENTRALISÉE dans user://discord.cfg (aucune fausse valeur
@@ -45,7 +46,7 @@ func _ready() -> void:
 
 func _load() -> void:
 	var c := ConfigFile.new()
-	if c.load(CFG) != OK:
+	if SafeCfg.load_into(c, CFG) != OK:
 		return
 	enabled = bool(c.get_value("discord", "enabled", false))
 	client_id = String(c.get_value("discord", "client_id", ""))

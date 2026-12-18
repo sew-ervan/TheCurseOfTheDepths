@@ -54,6 +54,49 @@ func _initialize() -> void:
 	p2._ac_check(Vector2(9100, 0), 0, 1.3)
 	_check("pic isolé (téléport de porte) NON signalé (anti faux positif)", int(gd._sec_counts.get("speed_anomaly", 0)) == before2)
 
+	# 3 bis. Zone de mêlée forgée (audit 2026-12-18) : ramenée à la taille légitime autour du joueur.
+	_check("zone de mêlée légitime (marteau) gardée telle quelle", p._ac_melee_rect(Vector2(0, 0), Rect2(Vector2(-14, -64), Vector2(128, 128))) == Rect2(Vector2(-14, -64), Vector2(128, 128)))
+	var huge: Rect2 = p._ac_melee_rect(Vector2(100, 100), Rect2(Vector2(-5000, -5000), Vector2(10000, 10000)))
+	_check("zone géante ramenée à %d px autour du joueur" % int(p.AC_MELEE_SIDE), huge.size.x <= p.AC_MELEE_SIDE and huge.get_center().distance_to(Vector2(100, 100)) <= p.AC_MELEE_OFFSET + 0.1)
+	var far: Rect2 = p._ac_melee_rect(Vector2(0, 0), Rect2(Vector2(900, 900), Vector2(40, 40)))
+	_check("zone lointaine ramenée près du joueur", far.get_center().length() <= p.AC_MELEE_OFFSET + 0.1)
+	_check("zone non finie neutralisée", p._ac_melee_rect(Vector2(0, 0), Rect2(Vector2(NAN, 0), Vector2(40, 40))).size.x <= p.AC_MELEE_SIDE)
+	_check("zone forgée journalisée", _logs_after(gd, "melee_forged", func(): p._ac_melee_rect(Vector2.ZERO, Rect2(0, 0, 9999, 9999))))
+
+	# 3 ter. Débit des demandes : coups et tirs en rafale bornés, l'hôte jamais limité.
+	var nm = get_root().get_node("NetManager")
+	nm._budgets.clear()
+	var n_ok := 0
+	for i in 200:                                  # 200 coups dans la même seconde
+		if nm.net_budget(7, "swing", p.AC_SWING_RATE, p.AC_SWING_BURST, 10.0 + i * 0.005):
+			n_ok += 1
+	_check("rafale de 200 coups en 1 s -> au plus ~25 acceptés (%d)" % n_ok, n_ok <= int(p.AC_SWING_BURST + p.AC_SWING_RATE) + 1)
+	nm._budgets.clear()
+	n_ok = 0
+	for i in 60:                                   # cadence légitime la plus rapide : 1 coup / 0,067 s
+		if nm.net_budget(7, "swing", p.AC_SWING_RATE, p.AC_SWING_BURST, 20.0 + i * 0.067):
+			n_ok += 1
+	_check("cadence légitime maximale jamais refusée (%d / 60)" % n_ok, n_ok == 60)
+	n_ok = 0
+	for i in 5000:
+		if nm.net_budget(1, "shot", nm.SHOT_RATE, nm.SHOT_BURST, 30.0):
+			n_ok += 1
+	_check("l'hôte n'est jamais limité", n_ok == 5000)
+	nm._budgets.clear()
+	_check("tir non fini refusé", nm.vet_shot(7, Vector2(NAN, 0), Vector2.RIGHT).is_empty())
+	_check("tir sans direction refusé", nm.vet_shot(7, Vector2.ZERO, Vector2.ZERO).is_empty())
+	var v: Array = nm.vet_shot(7, Vector2(5, 5), Vector2(3, 4))
+	_check("tir normal accepté, direction normalisée", v.size() == 2 and is_equal_approx((v[1] as Vector2).length(), 1.0))
+	n_ok = 0
+	var t0 := Time.get_ticks_msec()
+	for i in 2000:
+		if not nm.vet_shot(7, Vector2.ZERO, Vector2.RIGHT).is_empty():
+			n_ok += 1
+	var cap: int = int(nm.SHOT_BURST + nm.SHOT_RATE * (Time.get_ticks_msec() - t0 + 1) / 1000.0) + 1   # réserve + débit du temps écoulé
+	_check("inondation de 2 000 tirs -> au plus %d acceptés (%d)" % [cap, n_ok], n_ok <= cap and n_ok < 2000)
+	nm.forget_budgets(7)
+	_check("débit oublié au départ du joueur", not nm._budgets.keys().any(func(k): return String(k).begins_with("7:")))
+
 	p.queue_free(); p2.queue_free()
 
 	# 4. Journal DISQUE + rotation + limite de stockage (Phase 8/20).

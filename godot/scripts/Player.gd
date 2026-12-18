@@ -858,6 +858,29 @@ func _ac_check(pos: Vector2, sdmg: int, now: float = -1.0) -> void:
 	_ac_last_pos = pos
 	_ac_last_t = now
 
+## Zone de mêlée annoncée par un client : la plus grande arme frappe un carré de 128 px centré à
+## 50 px du joueur (Arsenal, `reach`/`area`). Au-delà (marge comprise), la zone est ramenée à la
+## taille maximale autour du joueur : sinon un client modifié touchait toute la salle d'un coup.
+const AC_MELEE_SIDE := 160.0
+const AC_MELEE_OFFSET := 110.0
+## Cadence de coups : l'Assassin au plus court (0,2 s × 0,6 forge × 0,56 effets de salle) frappe
+## ~15 fois par seconde ; au-delà, un identifiant de coup neuf à chaque synchro = coups en rafale.
+const AC_SWING_RATE := 20.0
+const AC_SWING_BURST := 5.0
+
+func _ac_melee_rect(pos: Vector2, r: Rect2) -> Rect2:
+	var ok := pos.is_finite() and r.position.is_finite() and r.size.is_finite() \
+		and r.size.x >= 0.0 and r.size.y >= 0.0 and r.size.x <= AC_MELEE_SIDE and r.size.y <= AC_MELEE_SIDE
+	if ok and r.get_center().distance_to(pos) <= AC_MELEE_OFFSET:
+		return r
+	GameData.sec_log("melee_forged", _net_id, "zone %s" % str(r.size))
+	if not pos.is_finite():
+		return Rect2()
+	var off: Vector2 = (r.get_center() - pos) if r.position.is_finite() and r.size.is_finite() else Vector2.ZERO
+	var side := clampf(minf(r.size.x, r.size.y) if r.size.is_finite() else 0.0, 0.0, AC_MELEE_SIDE)
+	var c: Vector2 = pos + off.limit_length(AC_MELEE_OFFSET)
+	return Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
+
 @rpc("authority", "unreliable_ordered", "call_remote")
 func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int, mrect: Rect2, sdmg: int = 0, scrit: bool = false,
 		adir: Vector2 = Vector2.RIGHT, sh: int = 0, bn: int = 0, bk: int = 0, wt: int = 0) -> void:
@@ -875,6 +898,12 @@ func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int
 	_net_pos = pos
 	_remote_facing = facing
 	_remote_frame = frame
+	if host and aid != attack_id and not NetManager.net_budget(_net_id, "swing", AC_SWING_RATE, AC_SWING_BURST):
+		aid = attack_id               # coup trop rapproché : reporté (l'identifiant reste l'ancien)
+		if NetManager.net_budget(_net_id, "swing_log", 1.0, 1.0):
+			GameData.sec_log("swing_flood", _net_id, "cadence de coups dépassée")
+	if host:
+		mrect = _ac_melee_rect(pos, mrect)
 	is_attacking = attacking
 	attack_id = aid
 	melee_rect = mrect

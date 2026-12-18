@@ -52,12 +52,14 @@ func _local_mstats() -> Dictionary:
 	}
 
 ## Borne défensive des mstats reçus (données réseau = pair potentiellement malveillant).
+## Statistiques annoncées par un client : un type faux (tableau, texte) donne 0 au lieu d'une erreur
+## qui interromprait son inscription au salon.
 func _clamp_mstats(m) -> Dictionary:
 	var d: Dictionary = m if m is Dictionary else {}
 	return {
-		"h": clampi(int(d.get("h", 0)), 0, 5000), "d": clampi(int(d.get("d", 0)), 0, 2000),
-		"a": clampi(int(d.get("a", 0)), 0, 500), "s": clampi(int(d.get("s", 0)), 0, 2000),
-		"c": 1 if int(d.get("c", 0)) != 0 else 0,
+		"h": clampi(GameData._cfg_int(d.get("h", 0)), 0, 5000), "d": clampi(GameData._cfg_int(d.get("d", 0)), 0, 2000),
+		"a": clampi(GameData._cfg_int(d.get("a", 0)), 0, 500), "s": clampi(GameData._cfg_int(d.get("s", 0)), 0, 2000),
+		"c": 1 if GameData._cfg_int(d.get("c", 0)) != 0 else 0,
 	}
 
 ## Vrai uniquement si GodotSteam est installé (singleton "Steam"). Permet de basculer
@@ -99,9 +101,59 @@ func leave() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 	peers.clear()
+	_budgets.clear()
 	is_host = false
 	started = false
 	active = false
+
+# ------------------------------------------------------------------ débit des demandes clients (hôte)
+## Seau à jetons par (expéditeur, sorte de demande). Pourquoi : les bornes par appel (dégâts, vitesse)
+## n'empêchaient pas un client modifié d'envoyer des milliers de tirs ou de coups par seconde ; chaque
+## tir accepté est répliqué à tous les postes (inondation = partie figée pour tout le groupe). Les
+## débits choisis sont au-dessus du maximum légitime (cumul des recharges les plus courtes).
+var _budgets := {}
+
+## Vrai si l'expéditeur a encore du débit. L'hôte lui-même (0 ou 1) n'est jamais limité.
+func net_budget(sender: int, kind: String, rate: float, burst: float, now: float = -1.0) -> bool:
+	if sender <= 1:
+		return true
+	if now < 0.0:
+		now = float(Time.get_ticks_msec()) / 1000.0
+	var key := "%d:%s" % [sender, kind]
+	var b: Array = _budgets.get(key, [burst, now])
+	var tokens: float = minf(burst, float(b[0]) + maxf(0.0, now - float(b[1])) * rate)
+	var ok := tokens >= 1.0
+	_budgets[key] = [tokens - (1.0 if ok else 0.0), now]
+	return ok
+
+func forget_budgets(sender: int) -> void:
+	for k in _budgets.keys():
+		if String(k).begins_with("%d:" % sender):
+			_budgets.erase(k)
+
+## Tirs : jusqu'à ~110/s légitimes (laser, Œil Multiple ×3, recharges au plus court) -> marge.
+const SHOT_RATE := 200.0
+const SHOT_BURST := 60.0
+const SHOT_SLACK := 260.0     # px entre le point de tir annoncé et le joueur vu par l'hôte (latence, ruée)
+
+## Contrôle d'une demande de tir reçue par l'hôte. [] = refusée ; sinon [position, direction].
+## Valeurs non finies ou direction nulle : refus. Position loin du tireur : ramenée sur lui.
+func vet_shot(sender: int, pos: Vector2, dir: Vector2) -> Array:
+	if not (pos.is_finite() and dir.is_finite()) or dir.length_squared() < 0.0001:
+		GameData.sec_log("proj_forged", sender, "valeur non finie ou direction nulle")
+		return []
+	if not net_budget(sender, "shot", SHOT_RATE, SHOT_BURST):
+		if net_budget(sender, "shot_log", 1.0, 1.0):     # une trace par seconde, pas une par tir
+			GameData.sec_log("proj_flood", sender, "débit de tirs dépassé")
+		return []
+	if sender > 1:
+		for p in get_tree().get_nodes_in_group("players"):
+			if str(p.name).to_int() == sender:
+				if pos.distance_to(p.global_position) > SHOT_SLACK:
+					GameData.sec_log("proj_forged", sender, "tir à %.0f px du tireur" % pos.distance_to(p.global_position))
+					pos = p.global_position
+				break
+	return [pos, dir.normalized()]
 
 # ------------------------------------------------------------------ callbacks bas niveau
 func _on_peer_connected(_id: int) -> void:
@@ -112,6 +164,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if is_host:
 		var was_in_game := started
 		peers.erase(id)
+		forget_budgets(id)
 		_broadcast_peers()
 		if was_in_game:
 			# Partie en cours : préviens CoopWorld pour éviter un blocage (levier resté à

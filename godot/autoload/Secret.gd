@@ -1,4 +1,5 @@
 extends Node
+const SafeCfg := preload("res://scripts/SafeCfg.gd")   # lecture sans construction d objet
 ## === SECRET SETTINGS — « Le Laboratoire » =====================================
 ## Catégorie cachée d'options expérimentales/absurdes à EFFETS RÉELS.
 ## Principes (cf. mission) :
@@ -226,7 +227,7 @@ func save_secret() -> void:
 
 func load_secret() -> void:
 	var c := ConfigFile.new()
-	if c.load(SAVE_PATH) != OK:
+	if SafeCfg.load_into(c, SAVE_PATH) != OK:
 		return
 	unlocked = bool(c.get_value("lab", "unlocked", false))
 	for id in CATALOG:
