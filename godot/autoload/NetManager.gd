@@ -9,6 +9,15 @@ signal connection_failed
 signal peer_dropped(id)          # un joueur s'est déconnecté EN COURS de partie (anti-softlock)
 signal host_left                 # l'hôte a quitté (les clients reviennent au menu)
 
+## La version de l'autre poste n'est pas la nôtre. `theirs` : sa version affichable, "" s'il ne l'annonce
+## pas (jeu d'avant ce contrôle). Émis chez l'invité refusé ET chez l'hôte qui refuse.
+signal version_refused(theirs)
+
+## Numéro de fabrication : le même que `version/code` d'`export_presets.cfg` (vérifié par
+## test_coop_version.gd). Deux postes ne jouent ensemble que si version ET numéro sont identiques :
+## les RPC et la génération du donjon changent d'une fabrication à l'autre sans que « 0.9.0 » change.
+const BUILD := 13
+const AUTH_TIMEOUT := 6.0      # s pour annoncer sa version (un ancien jeu ne répond jamais)
 const PORT := 24565
 const MAX_PLAYERS := 4
 
@@ -28,6 +37,72 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	# Contrôle de version AVANT toute admission : tant qu'il n'est pas passé, Godot ignore les RPC de
+	# l'autre poste. Un RPC ordinaire ne conviendrait pas : leurs numéros changent avec le code.
+	var mp := multiplayer as SceneMultiplayer
+	mp.auth_callback = _on_auth_data
+	mp.auth_timeout = AUTH_TIMEOUT
+	mp.peer_authenticating.connect(_on_peer_authenticating)
+	mp.peer_authentication_failed.connect(_on_auth_failed)
+
+# ------------------------------------------------------------------ contrôle de version
+var _auth_since := {}          # id -> instant (ms) du début du contrôle
+var _refusal_seen := -100000   # ms du dernier refus signalé à l'hôte (pas de pluie de messages)
+
+## Version affichable, ex. « 0.9.0 (13) ».
+func version_text() -> String:
+	return "%s (%d)" % [String(ProjectSettings.get_setting("application/config/version", "0.0.0")), BUILD]
+
+## Version annoncée par l'autre poste, "" si elle est illisible. Donnée réseau : tout ce qui n'a pas
+## la forme attendue est rejeté, rien d'autre ne peut arriver jusqu'à l'écran.
+static func read_version(data: PackedByteArray) -> String:
+	if data.size() < 5 or data.size() > 32:
+		return ""
+	for b in data:
+		if b < 32 or b > 126:
+			return ""
+	var t := data.get_string_from_ascii()
+	var re := RegEx.create_from_string("^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4} \\([0-9]{1,6}\\)$")
+	return t if re.search(t) != null else ""
+
+func _on_peer_authenticating(id: int) -> void:
+	_auth_since[id] = Time.get_ticks_msec()
+	(multiplayer as SceneMultiplayer).send_auth(id, version_text().to_ascii_buffer())
+
+func _on_auth_data(id: int, data: PackedByteArray) -> void:
+	if not _auth_since.has(id):
+		return                                  # déjà jugé
+	_auth_since.erase(id)
+	var theirs := read_version(data)
+	if theirs == version_text():
+		(multiplayer as SceneMultiplayer).complete_auth(id)
+	else:
+		# Différé : fermer la connexion pendant que Godot lit ses paquets est dangereux. L'hôte n'a rien
+		# à fermer : il n'admet pas ce poste, qui s'en va de lui-même ou au bout du délai.
+		_refuse.call_deferred(theirs)
+
+## Contrôle non abouti : délai écoulé sans un mot (ancien jeu), ou connexion perdue entre-temps.
+func _on_auth_failed(id: int) -> void:
+	if not _auth_since.has(id):
+		return
+	var mute: bool = Time.get_ticks_msec() - int(_auth_since[id]) >= int(AUTH_TIMEOUT * 900.0)
+	_auth_since.erase(id)
+	if mute:
+		_refuse.call_deferred("")
+	elif not is_host:
+		_on_connection_failed.call_deferred()
+
+func _refuse(theirs: String) -> void:
+	if not active:
+		return
+	if is_host:
+		var now := Time.get_ticks_msec()
+		if now - _refusal_seen < 5000:
+			return
+		_refusal_seen = now
+	else:
+		leave()
+	version_refused.emit(theirs)
 
 func _local_name() -> String:
 	# Utilise le pseudo Social choisi par le joueur (sinon repli « Joueur <id> »).
@@ -102,6 +177,7 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = null
 	peers.clear()
 	_budgets.clear()
+	_auth_since.clear()
 	is_host = false
 	started = false
 	active = false
@@ -177,6 +253,8 @@ func _on_connected_to_server() -> void:
 		Social.player_code, Social.best_score(), Social.best_loop(), _local_title(), Social.avatar, _local_mstats())
 
 func _on_connection_failed() -> void:
+	if not active:
+		return                                  # déjà quitté (version refusée, retour volontaire)
 	leave()
 	connection_failed.emit()
 
@@ -184,6 +262,8 @@ func _on_server_disconnected() -> void:
 	# L'hôte a fermé/quitté. La migration d'hôte transparente n'est pas possible en
 	# ENet client-serveur (le serveur EST parti) : on revient proprement au menu avec
 	# un message dédié plutôt qu'une erreur générique. (Re-hébergement = manuel.)
+	if not active:
+		return
 	var in_game := started
 	leave()
 	if in_game:

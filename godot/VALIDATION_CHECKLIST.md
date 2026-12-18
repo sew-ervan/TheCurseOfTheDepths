@@ -249,5 +249,7 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Coop, donjon partagé (2 postes) : ouvrir un coffre (E / X / cercle) -> il s'ouvre chez tous, chacun reçoit SON butin
       et son message ; il ne se rouvre pas, et une salle revisitée n'en redonne pas. À voir en OG et en NEXT.
 - [ ] Coop « énigmes » : le coffre est derrière la deuxième herse ; l'ouvrir donne aussi un butin aux autres salles.
+- [ ] Coop, un poste resté sur une version plus ancienne : il ne rejoint pas. L'invité à jour lit « Versions différentes », l'hôte
+      à jour voit « Joueur refusé » (après 6 s si l'autre jeu est d'avant la fabrication 13), et le salon reste ouvert.
 - [ ] Mage, début de partie : moins punitif, sans devenir la classe évidente.
 - [ ] Forge : la progression permanente, plus lente pour qui va loin, reste satisfaisante.
