@@ -148,3 +148,12 @@ faut trois. Prix inchangés : à revoir seulement si la progression paraît trop
 
 **Coop « énigmes », prime de victoire (ajoutée à la demande de l'utilisateur)** : 40 + 15 × monde (40 au monde 1, 130 au
 monde 7), comme au donjon partagé ; le mode ne rapportait rien. Formule unique : `GameData.coop_win_gold()`.
+
+**Coffres en coop (ajoutés à la demande de l'utilisateur)** : mêmes emplacements et même tirage qu'en solo (`ChestLoot.gd`) :
+45 % relique, 27 % arme ou bouclier pas encore possédé, 18 % objet, 10 % soin, plus 10 à 30 or (20 à 50 si doré).
+- Donjon partagé : une salle normale sur quatre, un ou deux au trésor, un après un défi, deux après une salle maudite.
+  Un coffre ouvert sert **toute** l'équipe, chacun avec son propre tirage : pas de course au coffre.
+- Ils remplacent les 45 % de chances d'arme sans coffre. Par monde et par joueur (calcul, huit salles normales) : environ
+  1,2 pièce d'équipement au lieu de 0,8. La relique d'équipe du trésor (le piédestal du solo), du défi et de la salle
+  maudite est gardée : la coop reste un peu plus riche en reliques que le solo après un défi.
+- Énigmes : un coffre par salle, derrière les deux herses, donc un tirage par joueur présent.

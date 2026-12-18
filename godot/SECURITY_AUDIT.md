@@ -20,7 +20,8 @@ Le risque venait des `@rpc("any_peer", …)`, appelables par n'importe quel clie
 | `CoopWorld.request_projectile` | dégâts/vitesse/rebonds contrôlés par le client, non bornés | **bornés** côté serveur (dmg ≤ 500, spd ≤ 2000, rebonds ≤ 8) |
 
 Déjà sûrs (vérifiés) : `request_pull_lever` / `net_set_lever` / `net_collect_key` / `net_set_gates`
-(index validés, boucles bornées par `mini`), `request_carry` (`get_node_or_null`, états vérifiés).
+(index validés, boucles bornées par `mini`), `request_carry` (`get_node_or_null`, états vérifiés),
+`CoopChests.request_open` (débit, numéro de salle, index, coffre fermé, joueur debout et à côté).
 
 ### Nouvelle passe RPC (2e audit)
 

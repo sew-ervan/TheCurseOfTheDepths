@@ -304,10 +304,21 @@ static func shared_layout(sw: Node) -> Dictionary:
 	return lay
 
 ## État dynamique de la salle coop : herses fermées tant que les portes sont verrouillées.
-## (Le donjon partagé est épuré : ni butin au sol, ni coffres, ni pièges — rien d'autre à suivre.)
+## (Le donjon partagé est épuré : des coffres, mais ni butin au sol ni pièges.)
 static func shared_props(sw: Node) -> Dictionary:
 	return {"gates_closed": not bool(sw.get("_doors_open")), "gates": [], "secrets": [],
-		"mspikes_on": false, "collapse": [], "crates": [], "chests": [], "pickups": [], "bombs": [], "pads": []}
+		"mspikes_on": false, "collapse": [], "crates": [], "chests": coop_chests(sw), "pickups": [], "bombs": [], "pads": []}
+
+## Coffres partagés (CoopChests), les mêmes dans les deux modes coop ; `area` : salle affichée (énigmes).
+static func coop_chests(w: Node, area := Rect2()) -> Array:
+	var out := []
+	var node = w.get("_chests")
+	if node == null or not is_instance_valid(node):
+		return out
+	for ch in node.list:
+		if is_instance_valid(ch.node) and (area.size == Vector2.ZERO or area.has_point(ch.pos)):
+			out.append({"key": "k_%d" % ch.node.get_instance_id(), "pos": ch.pos, "opened": bool(ch.opened), "rare": bool(ch.rare)})
+	return out
 
 # ------------------------------------------------------------------ coop « énigmes » (CoopWorld)
 ## Le nœud courant est-il le monde coop « énigmes » ? (une salle par joueur, juxtaposées en x,
@@ -361,7 +372,7 @@ static func puzzle_layout(cw: Node, i: int) -> Dictionary:
 ## État DYNAMIQUE (chaque image) : leviers tirés, herses ouvertes, clé ramassée.
 static func puzzle_props(cw: Node, i: int) -> Dictionary:
 	var pr := {"gates_closed": false, "gates": [], "secrets": [], "mspikes_on": false, "collapse": [],
-		"crates": [], "chests": [], "pickups": [], "bombs": [], "pads": []}
+		"crates": [], "chests": coop_chests(cw, puzzle_rect(i)), "pickups": [], "bombs": [], "pads": []}
 	var n: int = int(cw.get("_n"))
 	if i < 0 or i >= n:
 		return pr

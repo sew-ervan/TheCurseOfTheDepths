@@ -33,6 +33,7 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 - 🟡 Tout est vérifié automatiquement ; rien n'a été joué.
 
 - 🟡 Coop « énigmes » : prime d'or à la victoire, comme au donjon partagé (proposition acceptée).
+- 🟡 Coop : coffres partagés dans les deux modes, même tirage qu'en solo (proposition acceptée).
 
 ### Propositions (autres non commencées, accord de l'utilisateur requis)
 | Priorité | Problème | Proposition | Bénéfice | Systèmes | Difficulté | Risque |
@@ -42,7 +43,6 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 | **Indispensable** (avant vente) | Licences tierces non confirmées | Confirmer `godot/legal/` | vente possible | légal | faible | bloque la vente |
 | Forte valeur | Boss du monde 7 : 3 à 5 min en équipement courant | Selon le jeu : baisser les PV par forme, ou allonger les ouvertures | fin de boucle moins longue | `Boss`, `GameData` | moyenne | boss trop faible en équipement max |
 | Forte valeur | Écart ×2 entre Rôdeur et Paladin contre les boss, équipement max | Rendement décroissant de la volée à bout portant | choix de classe plus libre | `Player`, `Projectile` | moyenne | Rôdeur moins grisant |
-| Forte valeur | Coop : pas de coffres d'armes comme en solo | Coffres d'armes partagés, tirage par l'hôte | butin aussi riche qu'en solo | `SharedWorld`, réseau | élevée | synchronisation |
 | Optionnelle | NEXT Ultra : 10 à 15 M de triangles | Ombres des feux limitées aux plus proches | Ultra ouvert à plus de cartes | `GfxProfile`, `NextStage` | moyenne | ombres moins riches |
 | Optionnelle | Jetons d'amis permanents, service sans TLS | Renouvellement du jeton, guide de mise en ligne | service exposable sur Internet | `server/friends` | moyenne | comptes à migrer |
 

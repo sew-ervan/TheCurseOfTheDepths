@@ -13,6 +13,9 @@ Résultats : `godot/SECURITY_AUDIT.md`, `godot/BALANCE.md`, mesures dans `CHANTI
   l'autre ; défi du jour qui écrasait la partie normale ; Retour et Échap sur un panneau ouvert ; combat relancé sous le
   dialogue du Reflet ; compteur de boucle sans plafond ; fiches de classe périmées ; service d'amis (comptes perdus).
 - Proposition acceptée et faite (🟡) : prime d'or à la victoire en coop « énigmes » (`GameData.coop_win_gold()`).
+- Proposition acceptée et faite (🟡) : coffres partagés dans les deux modes coop. `scripts/coop/CoopChests.gd` (placement et
+  ouverture décidés par l'hôte), `scripts/ChestLoot.gd` (tirage unique, solo compris) ; tests : `test_coop_chests`,
+  `check_next_coop`, `check_next_puzzle`. `Player.net_find_gear` (tirage sans coffre) a été retiré.
 - Nouveaux outils : `test_run_integrity`, `test_monkey` (actions au hasard, graine et nombre en arguments), `sim_economy`,
   `sim_profile` (profils fixes : ne plus jamais mesurer avec la progression réelle de la machine), `main_test.go`.
 - `test_anticheat` peut être relancé : il n'écrit plus dans le vrai `security.log`.
@@ -72,8 +75,7 @@ NG+ ; plafonds 10, 20, 30 ; inventaire ; navigation des menus ; HUD commun ; APK
 bout, pas terminé**.
 
 **Partiel ou absent** :
-- Coop : armes et boucliers n'arrivent que par `Player.net_find_gear` (tirage au sort, avec la relique d'équipe) ; pas de
-  coffres d'armes comme en solo.
+- Coop : des coffres, mais ni marchand à boutique, ni caisses, ni butin au sol comme en solo.
 - Android : jamais lancé sur un appareil. Pas de signature de production ni d'AAB. NEXT coupé par défaut sur mobile.
 - Steam : guide seulement, pas d'App ID. Boss transformés : parties lumineuses en formes simples, choix voulu.
 
@@ -91,14 +93,15 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-18 depuis le code de l'audit,
-**version 0.9.0**, APK `version/code` 11. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
+**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-18 depuis le code des coffres coop,
+**version 0.9.0**, APK `version/code` 12. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
 publié. Archives de `dist/packages/` refaites le même jour par `packaging/make_packages.sh`. **Les binaires plus anciens
 contiennent la faille critique des sauvegardes : ne pas les diffuser.**
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : aucun connu. Corrigés le 2026-12-18 : onze failles (`godot/SECURITY_AUDIT.md`) et les défauts listés en D.00.
+**Bugs** : aucun connu. Limite : rien ne vérifie que l'hôte et les invités ont la même version ; un poste resté sur l'APK
+code 11 ou l'exe du même jour ne peut pas jouer correctement avec un poste à jour. Corrigés le 2026-12-18 : onze failles (`godot/SECURITY_AUDIT.md`) et les défauts listés en D.00.
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
 - Compter sur `CPUParticles2D.finished` pour libérer un effet : jamais émis quand le monde 2D est masqué.
@@ -123,6 +126,7 @@ contiennent la faille critique des sauvegardes : ne pas les diffuser.**
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-18, coffres coop : 70 tests sans interface (dont `test_coop_chests`), sept parties à deux processus, trois exports, exe démarré sans interface ; captures des deux modes en OG et en NEXT relues | OK |
 | 2026-12-18, fin d'audit (Mage compris) : batterie de 70 tests hors réseau, `test_friends` avec le service local, `check_nav` en fenêtre hors écran ; `test_monkey` (81 mondes battus, boucle 17, plus deux graines après le réglage du Mage) ; tests Go | `FAILS: 0` ou verdict positif |
 | 2026-12-18, sept lancements à deux processus (`test_coop_net`, `check_next_coop`, `check_next_puzzle`, `test_coop_drop` × 4), sur le code final ; plus aucun faux signalement de triche dans les journaux | `FAILS: 0` des deux côtés |
 | 2026-12-18, `bench_gfx` (mondes 2, 4, 7, quatre profils), `bench_memory` Ultra : OG stable sur près de deux tours (183 Mo) ; NEXT stable aussi (monde 4 : 616 puis 620 Mo, pic 652 Mo) | OK |

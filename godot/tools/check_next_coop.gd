@@ -9,6 +9,7 @@ extends SceneTree
 ##  - portes : herses levées quand la salle est sûre (état répliqué) ;
 ##  - passage de porte piloté par l'hôte -> décor reconstruit chez l'hôte ET chez le client ;
 ##  - ennemis de la vague répliqués -> rendus en 3D chez le client ;
+##  - coffre posé par l'hôte : ouverture demandée par l'invité (refusée de loin), butin sur les DEUX postes, 3D ;
 ##  - explosion (RPC) -> boule de feu 3D chez le client ;
 ##  - tir de boss : style visuel transmis par le spawner réseau -> projectile propre au boss.
 ## Écritures disque bloquées (GameData.dev_run) ; chaque processus est borné dans le temps.
@@ -72,6 +73,34 @@ func _common(w, stage) -> void:
 	var g = stage._room3d._gates
 	_check("salle de départ sûre : herses levées en 3D", w._doors_open and (g.is_empty() or not g[0].visible))
 
+## Coffre partagé : seul l'invité agit ; chaque poste reçoit le butin de SON joueur, une fois.
+func _chest(w, stage, opener: bool) -> void:
+	if not await _wait(func(): return not w._chests.list.is_empty(), 10.0):
+		_check("coffre reçu de l'hôte", false)
+		return
+	var ch: Dictionary = w._chests.list[0]
+	var me = w._local_player()
+	me.relics.clear()                         # « Bourse du Gredin » fausserait le compte
+	var g0: int = me.gold
+	await _sleep(0.3)
+	var key := "k_%d" % ch.node.get_instance_id()
+	_check("coffre doré rendu en 3D", ch.rare and stage._room3d._props.has(key))
+	if opener:
+		w._chests.rpc_id(1, "request_open", w._chests._gen, 0)   # client modifié : demande à distance
+		await _sleep(0.8)
+		_check("client : ouverture à distance refusée par l'hôte", not ch.opened)
+		me.global_position = ch.pos + Vector2(0, 60)
+		await _sleep(0.5)
+		_check("client : coffre à portée", w._chests.try_open(me))
+		w._chests.try_open(me)                   # double appui : une seule ouverture
+	await _wait(func(): return ch.opened, 8.0)
+	await _sleep(0.5)
+	_check("coffre ouvert sur ce poste", ch.opened and ch.node.frame == 1)
+	var lid: Node3D = stage._room3d._props[key].get_node("lid")
+	_check("couvercle levé en 3D (%.2f)" % lid.rotation.x, lid.rotation.x < -1.0)
+	_check("butin reçu par le joueur de ce poste, une fois (%d or)" % (me.gold - g0), me.gold - g0 >= 20 and me.gold - g0 <= 50)
+	await _sleep(1.0)
+
 # ------------------------------------------------------------------ hôte
 func _run_host(nm, stage) -> void:
 	_check("hôte : serveur ouvert", nm.host_game() == "")
@@ -86,6 +115,8 @@ func _run_host(nm, stage) -> void:
 		return
 	await _sleep(1.5)
 	await _common(w, stage)
+	w._chests.net_add.rpc(Vector2(800, 620), true)
+	await _chest(w, stage, false)
 	var id0: int = stage._room_id
 	var dir := -1
 	for d in w._doors:
@@ -93,6 +124,7 @@ func _run_host(nm, stage) -> void:
 			dir = d
 	w._go_through_door(dir)
 	await _wait(func(): return stage._active and stage._room_id != id0, 5.0)
+	_check("coffres de la salle précédente retirés", w._chests.list.all(func(c): return not c.opened))
 	_check("hôte : passage de porte -> décor 3D reconstruit", stage._active and stage._room_id != id0)
 	await _sleep(2.0)
 	w.explosion_hit(Vector2(800, 600), 10.0, 0)   # RPC net_explosion_fx -> tous les postes
@@ -109,7 +141,8 @@ func _run_client(nm, stage) -> void:
 		_check("client : monde coop reçu", false)
 		return
 	await _common(w, stage)
-	var id0: int = stage._room_id
+	var id0: int = stage._room_id             # relevé AVANT le coffre : l'hôte change de salle juste après
+	await _chest(w, stage, true)
 	await _wait(func(): return stage._active and stage._room_id != id0, 15.0)
 	_check("client : salle changée par l'hôte -> décor 3D reconstruit", stage._active and stage._room_id != id0)
 	var enemies := func():

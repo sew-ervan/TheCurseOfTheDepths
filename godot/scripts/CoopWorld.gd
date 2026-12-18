@@ -24,6 +24,7 @@ var _gates: Array = []    # par salle : {shape:CollisionShape2D, visual:ColorRec
 var _goals: Array = []    # par salle : Rect2 (zone d'arrivée)
 var _keys: Array = []     # par salle : {node:Sprite2D, collected:bool}
 var _team_keys := 0
+var _chests: Node2D            # un coffre par salle, derrière les deux herses (CoopChests)
 var _won := false
 var _boss_started := false
 var _ending := false
@@ -47,6 +48,8 @@ func _ready() -> void:
 	preload("res://scripts/coop/CoopLoading.gd").attach(self)   # rien n'est montré tant que le monde n'est pas prêt
 	NetManager.peer_dropped.connect(_on_peer_dropped)
 	_generate_world()
+	_chests = preload("res://scripts/coop/CoopChests.gd").attach(self)
+	_chests.looted.connect(func(t): if _hud: _hud.alert(t, Color(1.0, 0.82, 0.35)))
 	_build_arena()
 	_build_hud()
 	GameData.play_music(GameData.biome_music(GameData.current_world()), "res://assets/sounds/music_world.ogg")
@@ -175,6 +178,9 @@ func _build_coop_props(i: int, o: Vector2, s: Vector2) -> void:
 	kt.tween_property(ks, "position:y", ks.position.y - 8.0, 0.8).set_trans(Tween.TRANS_SINE)
 	kt.tween_property(ks, "position:y", ks.position.y, 0.8).set_trans(Tween.TRANS_SINE)
 	_keys[i] = {"node": ks, "collected": false}
+
+	# Coffre partagé (chambre 3) : posé par chaque poste au même endroit, l'hôte valide l'ouverture.
+	_chests.add(o + Vector2(s.x * 0.74, s.y * 0.72), posmod(NetManager.session_seed + i * 7, 4) == 0)
 
 ## Levier de la salle `room` (k-ième) : sa couleur/rune est celle de la herse qu'il ouvre ailleurs.
 func _make_lever(center: Vector2, room: int, k: int) -> Dictionary:
@@ -575,7 +581,10 @@ func _process(_delta: float) -> void:
 				if multiplayer.is_server(): request_pull_lever(r, k)
 				else: rpc_id(1, "request_pull_lever", r, k)
 				return
-	# 2) Sinon : porter / déposer un allié à terre.
+	# 2) Un coffre à portée.
+	if _chests.try_open(me):
+		return
+	# 3) Sinon : porter / déposer un allié à terre.
 	var my_id := multiplayer.get_unique_id()
 	if me.carrying != 0:
 		_send_carry(my_id, 0)                       # déposer

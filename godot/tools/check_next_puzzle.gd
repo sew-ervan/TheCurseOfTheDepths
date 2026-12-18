@@ -98,6 +98,12 @@ func _run_host(nm, stage) -> void:
 	await _wait(func(): return stage._room3d._pz_gates[0].position.y < -1.5, 4.0)
 	_check("herse ouverte -> enfoncée dans le sol en 3D (y=%.2f)" % stage._room3d._pz_gates[0].position.y,
 		stage._room3d._pz_gates[0].position.y < -1.5 and stage._room3d._pz_gates[1].position.y > -0.01)
+	# Coffre de SA salle, rendu seul ; l'ouvrir profite aussi à l'invité, dans une autre salle.
+	var ch: Dictionary = w._chests.list[0]
+	_check("un coffre par salle, seul celui de la salle affichée est rendu", w._chests.list.size() == 2 \
+		and stage._room3d._props.has("k_%d" % ch.node.get_instance_id()) and not stage._room3d._props.has("k_%d" % w._chests.list[1].node.get_instance_id()))
+	w._local_player().global_position = ch.pos + Vector2(0, 60)
+	_check("hôte : coffre ouvert", w._chests.try_open(w._local_player()) and ch.opened)
 	w.net_collect_key.rpc(0)
 	await process_frame
 	await process_frame
@@ -128,6 +134,9 @@ func _run_client(nm, stage) -> void:
 	await _wait(lever_on, 10.0)
 	_check("client : levier tiré (RPC) -> bras basculé + lampe pleine (couleur de paire)", lever_on.call())
 	_check("client : l'autre levier reste relevé", stage._room3d._pz_levers[1].get_node("arm").rotation.z > 0.4)
+	await _wait(func(): return w._chests.list[0].opened, 8.0)
+	_check("client : coffre de la salle de l'hôte ouvert, butin reçu ici (%d or)" % w._local_player().gold, w._chests.list[0].opened and w._local_player().gold >= 10)
+	_check("client : les coffres sont aux mêmes places, le sien reste fermé", w._chests.list.size() == 2 and not w._chests.list[1].opened)
 	var gold0: int = get_root().get_node("GameData").meta_gold
 	await _boss_phase(w, stage)
 	await _check_prize(gold0)
