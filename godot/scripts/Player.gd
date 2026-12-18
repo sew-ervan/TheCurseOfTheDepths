@@ -1561,25 +1561,6 @@ func net_set_carrying(tid: int) -> void:
 	carrying = tid
 
 ## Relique offerte par l'hôte (salle trésor/défi/maudite en coop). Piloté par l'hôte.
-## Équipement trouvé en coop : l'hôte déclenche, le propriétaire tire SA pièce (qu'il n'a pas encore).
-@rpc("any_peer", "reliable")
-func net_find_gear() -> void:
-	if not _from_host():
-		return
-	var g: Dictionary = ARS.pick(ARS.pool(weapons, shields, GameData.ngplus_tier(), GameData.current_world()))
-	if g.is_empty():
-		return
-	var txt := ""
-	if g.kind == "weapon":
-		set_weapon_type(int(g.id))
-		txt = GameData.weapon_name(g.id)
-	else:
-		obtain_shield(int(g.id))
-		txt = GameData.shield_name(g.id)
-	GameData.play_sfx("sfx_powerup", -2.0)
-	GameData.spawn_floating_text(get_parent(), global_position + Vector2(0, -50), "✦ " + txt,
-		GameData.rarity_color(ARS.rarity(int(g.id), g.kind == "shield")), 26)
-
 @rpc("any_peer", "reliable")
 func net_grant_relic(id: String) -> void:
 	if not _from_host():

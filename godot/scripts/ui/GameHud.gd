@@ -704,12 +704,16 @@ func _draw_alert() -> void:
 	var a := clampf(_alert_t / 0.4, 0.0, 1.0) * clampf((2.0 - _alert_t) / 0.15, 0.0, 1.0)
 	var y := size.y * 0.27
 	# texte seul + ornements courts : pas de bandeau plein écran (il masquait le boss en NEXT)
-	var tw := _font.get_string_size(_alert_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * s)).x
+	var fsz := 30.0 * s
+	var tw := _font.get_string_size(_alert_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fsz)).x
+	if tw > size.x * 0.56:                 # phrase longue (butin d'un coffre) : réduite, sinon elle couvre la colonne de gauche
+		fsz *= size.x * 0.56 / tw
+		tw = size.x * 0.56
 	var lc := Color(_alert_col.r, _alert_col.g, _alert_col.b, 0.7 * a)
 	draw_line(Vector2(size.x * 0.5 - tw * 0.5 - 60 * s, y - 9 * s), Vector2(size.x * 0.5 - tw * 0.5 - 12 * s, y - 9 * s), lc, 2.0)
 	draw_line(Vector2(size.x * 0.5 + tw * 0.5 + 12 * s, y - 9 * s), Vector2(size.x * 0.5 + tw * 0.5 + 60 * s, y - 9 * s), lc, 2.0)
 	var pop := 1.0 + 0.2 * clampf(1.0 - (2.0 - _alert_t) / 0.2, 0.0, 1.0)   # apparition « frappée »
-	_text(Vector2(0, y + 2 * s), _alert_text, int(30 * s * pop), Color(_alert_col.r, _alert_col.g, _alert_col.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, 6)
+	_text(Vector2(0, y + 2 * s), _alert_text, int(fsz * pop), Color(_alert_col.r, _alert_col.g, _alert_col.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, 6)
 
 # ------------------------------------------------------------------ icônes vectorielles (originales)
 func _icon(kind: String, c: Vector2, r: float, a := 1.0) -> void:

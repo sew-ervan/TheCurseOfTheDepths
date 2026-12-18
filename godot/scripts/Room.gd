@@ -23,6 +23,7 @@ var _door_armed := false           # front montant : n'ouvre qu'en ENTRANT dans 
 # Butin & interactifs (nœuds créés en code, collision manuelle comme le reste).
 var _pickups: Array = []           # [{node, kind, value}]  kind = "gold"/"heal"/"key"
 var _crates: Array = []            # [{rect, node, hp}]
+const CHEST_LOOT := preload("res://scripts/ChestLoot.gd")
 var _chests: Array = []            # [{rect, node, opened}]
 var _has_merchant := false
 var _glass := false                # événement « Fil du rasoir » : + dégâts ennemis / + or
@@ -597,16 +598,9 @@ func _spawn_crate() -> void:
 	var node := _spawn_sprite(tex_path, pos, 1.6)
 	_crates.append({"pos": pos, "node": node})
 
-## Sprite de coffre : le PNG contient 2 frames (fermé | ouvert) → on n'affiche que la
-## frame fermée, et on passe à la frame ouverte à l'ouverture.
+## Sprite de coffre posé dans la salle (dessin commun au solo et à la coop : ChestLoot).
 func _make_chest_sprite(pos: Vector2, rare: bool = false) -> Sprite2D:
-	var spr := Sprite2D.new()
-	# Coffre dessiné : bois (commun) ou couvercle doré (rare). 2 frames (fermé | ouvert).
-	spr.texture = load("res://assets/textures/chest_gold.png" if rare else "res://assets/textures/chest.png")
-	spr.hframes = 2
-	spr.frame = 0                   # 0 = fermé, 1 = ouvert
-	spr.position = pos
-	spr.scale = Vector2(2.6, 2.6)
+	var spr: Sprite2D = CHEST_LOOT.sprite(pos, rare)
 	add_child(spr)
 	return spr
 

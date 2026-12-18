@@ -69,6 +69,8 @@ var _inventory_layer: CanvasLayer
 var _post_layer: CanvasLayer          # couche de post-traitement (shaders)
 var _fog_layer: CanvasLayer           # couche de brume volumétrique (shaders)
 
+var _chests: Node2D                   # coffres partagés de la salle courante (CoopChests)
+
 signal session_ended
 
 func _ready() -> void:
@@ -93,6 +95,8 @@ func _ready() -> void:
 	if GameData.high_particles:
 		add_child(GameData.build_ambient_particles(_world_idx))   # ambiance vivante par biome
 	GameData.play_music(GameData.biome_music(GameData.current_world()), "res://assets/sounds/music_world.ogg")
+	_chests = preload("res://scripts/coop/CoopChests.gd").attach(self)
+	_chests.looted.connect(_toast)
 	$MultiplayerSpawner.spawn_function = _make_player
 	$EnemySpawner.spawn_function = _make_enemy
 	$ProjectileSpawner.spawn_function = _make_projectile
@@ -413,6 +417,10 @@ func _process(delta: float) -> void:
 		for p in get_tree().get_nodes_in_group("players"):
 			if not p.is_downed:
 				boss_hazard(p.global_position, 105.0, 1.1, 8 + 3 * _world_idx, Color(1.0, 0.45, 0.15))
+	if not _won and not _ending and Input.is_action_just_pressed("interact"):
+		var me := _local_player()
+		if me != null and not me.is_downed:
+			_chests.try_open(me)
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t <= 0.0 and _toast_label:
@@ -557,6 +565,7 @@ func net_setup_room(gx: int, gy: int) -> void:
 	_room_hp = -1
 	_door_armed = {}                  # chaque porte se ré-arme quand l'équipe s'en est éloignée
 	# Nettoie piliers + portes précédents.
+	_chests.clear()                   # comme en solo : un coffre laissé derrière soi est perdu
 	for p in _pillars:
 		if is_instance_valid(p): p.queue_free()
 	_pillars.clear()
@@ -635,6 +644,9 @@ func _host_populate_room(entered_dir: int) -> void:
 		WorldGenerator.RoomType.TREASURE, WorldGenerator.RoomType.DEVIL_DEAL:
 			if not already:
 				_grant_team_relic()
+				if _room_type == WorldGenerator.RoomType.TREASURE:
+					for k in randi_range(1, 2):
+						_place_chest()
 			room["cleared"] = true
 			_finish_room(false)
 		WorldGenerator.RoomType.SHOP:
@@ -656,6 +668,8 @@ func _host_populate_room(entered_dir: int) -> void:
 				var el_bonus := 0.15 if _room_type == WorldGenerator.RoomType.CURSED else 0.0
 				_room_reward = _room_type != WorldGenerator.RoomType.NORMAL   # défi/maudit récompensent
 				_spawn_wave(extra, el_bonus)
+				if _room_type == WorldGenerator.RoomType.NORMAL and randf() < 0.25:
+					_place_chest()
 				_room_populated = true
 
 ## Marque la salle comme terminée : ouvre les portes (sauf salle de boss active) + repos éventuel.
@@ -670,15 +684,30 @@ func _finish_room(combat: bool) -> void:
 			_to_owner(p, "net_heal", [35])       # repos d'équipe après un combat
 		if _room_reward:
 			_grant_team_relic()
+			# Coffres de récompense au centre, comme en solo : un pour le défi, deux pour la salle maudite.
+			var n := 2 if _room_type == WorldGenerator.RoomType.CURSED else 1
+			for k in n:
+				_chests.net_add.rpc(Vector2(GameData.ROOM_SIZE.x * 0.5 + (k - (n - 1) * 0.5) * 200.0, GameData.ROOM_SIZE.y * 0.5), false)
 		if _room_event != "":                    # récompense/pacte de l'événement de salle
 			_apply_event_reward(_room_event)
 			_room_event = ""
 
+## Hôte : pose un coffre au hasard dans la salle, à l'écart des piliers, des portes et des autres coffres.
+func _place_chest() -> void:
+	var s := GameData.ROOM_SIZE
+	var pos := s * 0.5
+	for k in 30:
+		pos = Vector2(randf_range(250, s.x - 250), randf_range(250, s.y - 250))
+		var free := true
+		for pl in _pillars:
+			free = free and pos.distance_to(pl.position) > 130.0
+		for c in _chests.list:
+			free = free and pos.distance_to(c.pos) > 200.0
+		if free:
+			break
+	_chests.net_add.rpc(pos, randf() < 0.25)      # un sur quatre est doré, comme en solo
+
 func _grant_team_relic() -> void:
-	# Salle au trésor, défi… : chaque joueur a aussi une chance de trouver une pièce d'équipement.
-	if randf() < 0.45:
-		for p in get_tree().get_nodes_in_group("players"):
-			_to_owner(p, "net_find_gear", [])
 	var id := GameData.random_relic()
 	for p in get_tree().get_nodes_in_group("players"):
 		_to_owner(p, "net_grant_relic", [id])

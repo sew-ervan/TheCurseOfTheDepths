@@ -1209,45 +1209,21 @@ func _devil_pact() -> void:
 	_toast(GameData.L("devil_done"))
 	_refresh_hud()
 
+const CHEST_LOOT := preload("res://scripts/ChestLoot.gd")   # tirage commun au solo et à la coop
 func _open_chest(info: Dictionary = {}) -> void:
-	GameData.meta_add("chests_opened")                      # succès exploration
-	_player.add_gold(randi_range(10, 30))
-	if info.get("rare", false):
-		GameData.meta_add("gold_chests_opened")
-		_player.add_gold(randi_range(10, 20))              # coffre rare : butin un peu meilleur
-	var r := randi() % 100
-	if r < 45:                                   # relique passive (build)
-		var relic := GameData.random_relic(_player.relics, _player.capped_relics())
-		_player.grant_relic(relic)
-		_relic_popup(relic)
-	elif r < 72:
-		# Arme ou bouclier PAS ENCORE possédé ; si on a tout, une relique à la place.
-		if not _give_gear():
-			var rel := GameData.random_relic(_player.relics, _player.capped_relics())
-			_player.grant_relic(rel)
-			_relic_popup(rel)
-	elif r < 90:
-		var it: int = [Player.ActiveItem.MEDKIT, Player.ActiveItem.SHIELD, Player.ActiveItem.OVERDRIVE, Player.ActiveItem.BLINK][randi() % 4]
-		_player.set_active_item(it)
-		_toast(GameData.L("chest_item"))
+	var loot: Dictionary = CHEST_LOOT.give(_player, info.get("rare", false))
+	if loot.kind == "relic":
+		_relic_popup(loot.id)
 	else:
-		_player.heal(20)
-		_toast(GameData.L("chest_gold_heal"))
+		_toast(CHEST_LOOT.text(loot))
 	_refresh_hud()
 
 ## Pièce d'équipement tirée au sort selon la boucle et le monde (cf. Arsenal). Faux si tout est déjà là.
 func _give_gear() -> bool:
-	var g: Dictionary = Player.ARS.pick(Player.ARS.pool(_player.weapons, _player.shields, GameData.ngplus_tier(), GameData.current_world()))
+	var g: Dictionary = CHEST_LOOT.gear(_player)
 	if g.is_empty():
 		return false
-	if g.kind == "weapon":
-		_player.set_weapon_type(int(g.id))
-		_toast("%s (%s · %s)  —  %s" % [GameData.L("chest_weapon"), GameData.weapon_name(g.id), GameData.rarity_name(Player.ARS.rarity(g.id)),
-			GameData.L("weapon_hint") % GameData.prompt_key("weapon_next")])
-	else:
-		_player.obtain_shield(int(g.id))
-		_toast("%s%s (%s)  —  %s" % [GameData.L("chest_shield"), GameData.shield_name(g.id), GameData.rarity_name(Player.ARS.rarity(g.id, true)), GameData.prompt_key("block")])
-	GameData.play_sfx("sfx_powerup", -2.0)
+	_toast(CHEST_LOOT.text(g))
 	return true
 
 # ------------------------------------------------------------------ boutique
