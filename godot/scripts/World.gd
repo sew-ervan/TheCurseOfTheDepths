@@ -70,6 +70,7 @@ func _ready() -> void:
 	# (BUG « monde vide », corrigé : le bloc des présages avait été inséré ENTRE ce `if` et son `else`,
 	# qui était devenu le `else` du présage -> avec un présage actif (40 % des runs neuves) AUCUNE
 	# salle n'était chargée, et une reprise de run était renvoyée en salle (0, 0).)
+	_gold_base = _player.gold        # équipement conservé : cet or a été versé à la victoire précédente
 	if not GameData.pending_run.is_empty():
 		_apply_run(GameData.pending_run)
 		GameData.pending_run = {}
@@ -255,6 +256,7 @@ func _apply_run(d: Dictionary) -> void:
 		r.visited = key in visited
 	_player.health = d.get("player_hp", _player.health)
 	_player.gold = d.get("player_gold", 0)
+	_gold_base = int(d.get("gold_base", 0))      # absent des anciennes sauvegardes : rien n'est retiré au joueur
 	_player.keys = d.get("player_keys", 0)
 	var lo: Dictionary = GameData.loadout_from_run(d)     # valeurs bornées (sauvegarde modifiée à la main)
 	for x in lo.get("weapons", []):
@@ -287,6 +289,8 @@ func _save_run() -> void:
 		var e := _entry_save.duplicate()
 		e.erase("at")
 		e["player_hp"] = mini(int(e["player_hp"]), _player.health)
+		e["player_revive"] = _player._revive_ready        # consommée en plein combat : quitter ne la rend pas
+		e["player_revive_used"] = _player.revive_used
 		GameData.save_run(e)
 		return
 	var cleared: Array = []
@@ -303,6 +307,7 @@ func _save_run() -> void:
 		"gen": 1 if _gen.legacy_boss else 2,      # version de la génération (reprise : même carte)
 		"grid_x": _grid.x, "grid_y": _grid.y,
 		"cleared": cleared, "visited": visited,
+		"gold_base": _gold_base, "player_hp_bonus": _player.hp_bonus, "player_revive_used": _player.revive_used,
 		"player_hp": _player.health, "player_gold": _player.gold, "player_keys": _player.keys,
 		"player_weapon": _player.weapon_type, "player_weapons": _player.weapons.duplicate(),
 		"player_shields": _player.shields.duplicate(), "player_shield": _player.shield_id, "player_item": _player.active_item,
@@ -612,8 +617,11 @@ func _update_objective() -> void:
 			else:
 				_obj_label.text += "\n★ " + GameData.L("daily_obj_hud") % [ds.get("name", ""), int(ds.get("cur", 0)), int(ds.get("target", 1))]
 
+## Or à verser au campement : seulement ce qui a été gagné depuis l'arrivée dans ce monde. L'or porté
+## suit le joueur d'un monde à l'autre ; le verser en entier à chaque victoire le comptait plusieurs fois.
 func get_run_gold() -> int:
-	return _player.gold if (_player and is_instance_valid(_player)) else 0
+	return maxi(0, _player.gold - _gold_base) if (_player and is_instance_valid(_player)) else 0
+var _gold_base := 0              # or déjà versé lors des mondes précédents
 
 ## Raccourcis de test (DEV, build debug + GameData.dev_run seulement) : équipe le joueur selon
 ## le profil et, si demandé, le place directement à l'entrée de la salle du boss (les autres
@@ -908,6 +916,21 @@ func _process(_delta: float) -> void:
 						_b.boss_say.connect(_boss_say)
 
 ## Inventaire (TAB) : panneau récapitulatif du stuff du joueur ; met le jeu en pause.
+## Ferme le panneau ouvert le plus au-dessus ; vrai s'il y en avait un (Échap / Retour lui reviennent).
+func close_overlay() -> bool:
+	if _dlg_layer != null and is_instance_valid(_dlg_layer):
+		return true                  # dialogue en cours : il s'avance, il ne se met pas en pause
+	if _shop_open and is_instance_valid(_shop_close):
+		_shop_close.pressed.emit()
+		return true
+	if _inventory_layer != null and is_instance_valid(_inventory_layer):
+		_toggle_inventory()
+		return true
+	if _map_layer != null and is_instance_valid(_map_layer):
+		_toggle_map()
+		return true
+	return false
+
 func _toggle_inventory() -> void:
 	if _inventory_layer and is_instance_valid(_inventory_layer):
 		_inventory_layer.queue_free()
@@ -1180,9 +1203,7 @@ func _relic_popup(id: String) -> void:
 	tw.tween_callback(layer.queue_free)
 
 func _devil_pact() -> void:
-	_player.max_health = maxi(20, _player.max_health - 20)
-	if _player.health > _player.max_health:
-		_player.health = _player.max_health
+	_player.add_max_health(-20)
 	_player.grant_relic(GameData.random_relic(_player.relics, _player.capped_relics()))
 	_player.grant_relic(GameData.random_relic(_player.relics, _player.capped_relics()))
 	_toast(GameData.L("devil_done"))
@@ -1230,12 +1251,13 @@ func _give_gear() -> bool:
 	return true
 
 # ------------------------------------------------------------------ boutique
+var _shop_close: Button
 func _open_shop() -> void:
 	_shop_open = true
 	get_tree().paused = true
 	var items := [
 		{"label": GameData.L("shop_full_heal"), "cost": 30, "tip": GameData.L("shop_full_heal"), "cb": func(): _player.heal(9999)},
-		{"label": GameData.L("shop_maxhp"), "cost": 55, "tip": GameData.L("shop_maxhp"), "cb": func(): _player.max_health += 30; _player.heal(30)},
+		{"label": GameData.L("shop_maxhp"), "cost": 55, "tip": GameData.L("shop_maxhp"), "cb": func(): _player.add_max_health(30); _player.heal(30)},
 		{"label": GameData.L("shop_weapon") + GameData.L("wpn_shotgun"), "cost": 60, "wpn": Player.Weapon.SHOTGUN, "tip": GameData.weapon_desc(Player.Weapon.SHOTGUN), "cb": func(): _player.set_weapon_type(Player.Weapon.SHOTGUN)},
 		{"label": GameData.L("shop_weapon") + GameData.L("wpn_laser"), "cost": 60, "wpn": Player.Weapon.LASER, "tip": GameData.weapon_desc(Player.Weapon.LASER), "cb": func(): _player.set_weapon_type(Player.Weapon.LASER)},
 		{"label": GameData.L("shop_weapon") + GameData.L("wpn_boomerang"), "cost": 55, "wpn": Player.Weapon.BOOMERANG, "tip": GameData.weapon_desc(Player.Weapon.BOOMERANG), "cb": func(): _player.set_weapon_type(Player.Weapon.BOOMERANG)},
@@ -1311,6 +1333,7 @@ func _open_shop() -> void:
 		evs.append(ev)
 	var sc := Shortcut.new()
 	sc.events = evs
+	_shop_close = panel.close
 	panel.close.shortcut = sc
 	panel.close.shortcut_in_tooltip = false
 	panel.close.pressed.connect(func():
@@ -1327,8 +1350,9 @@ func _fx_hazard() -> void:
 		return
 	var pos: Vector2 = _player.global_position
 	var dmg := 8 + 3 * GameData.current_world()
+	var room := _room                # changer de salle avant l'explosion y échappe (mêmes coordonnées partout)
 	GameData.spawn_hazard_telegraph(_room, pos, 105.0, 1.1, Color(1.0, 0.45, 0.15))
 	get_tree().create_timer(1.1).timeout.connect(func() -> void:
-		if _player != null and is_instance_valid(_player) and not _player.is_invincible() \
+		if room == _room and _player != null and is_instance_valid(_player) and not _player.is_invincible() \
 				and GameData.rfx.active() and _player.global_position.distance_to(pos) <= 105.0:
 			_player.take_damage(dmg, Vector2.ZERO, _player.HIT_ZONE))

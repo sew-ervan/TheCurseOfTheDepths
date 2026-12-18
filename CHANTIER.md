@@ -49,6 +49,17 @@ concept d'origine, ou si sa structure empêche de bonnes animations. Même alors
 | OG (monde 7), temps GPU | 0,07 ms | 0,09 ms | 0,27 ms | 0,28 ms |
 | OG (monde 7), mémoire vidéo | 68 Mo | 74 Mo | 134 Mo | 134 Mo |
 
+Mesures refaites le 2026-12-18, mondes 2, 4 et 7 (GPU, triangles, mémoire vidéo ; même PC) :
+
+| NEXT | Faible | Moyen | Élevé | Ultra |
+|---|---|---|---|---|
+| Monde 2 | 0,20 ms, 237 k, 92 Mo | 0,50 ms, 571 k, 158 Mo | 1,31 ms, 1,5 M, 307 Mo | 2,81 ms, 9,9 M, 554 Mo |
+| Monde 4 | 0,21 ms, 183 k, 92 Mo | 0,57 ms, 734 k, 175 Mo | 1,53 ms, 2,1 M, 329 Mo | 3,35 ms, 14,7 M, 563 Mo |
+| Monde 7 | 0,18 ms, 87 k, 81 Mo | 0,50 ms, 608 k, 169 Mo | 1,28 ms, 1,4 M, 312 Mo | 2,81 ms, 9,5 M, 562 Mo |
+
+Image complète : 0,75 à 1,02 ms en OG, 1,46 à 3,82 ms en NEXT (cible 16,6). Ce PC est puissant : ces chiffres ne disent
+rien d'une machine modeste.
+
 En OG, Ultra ne se distingue d'Élevé que par les particules, les ombres adoucies, plus de tirs lumineux et les ennemis
 d'élite qui éclairent le sol : au repos, les mesures sont presque égales.
 

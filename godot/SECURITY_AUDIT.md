@@ -98,9 +98,21 @@ Un type ou un index invalide utilisé pour indexer un tableau planterait le jeu.
 `tools/secscan` signale désormais toute lecture directe d'un `ConfigFile` et tout `str_to_var` dans le code du jeu
 (outils exclus) ; vérifié sur un fichier témoin (2 alertes, code de sortie 1), puis 0 sur le dépôt.
 
-**Reste ouvert** : `DiscordPresence` lance l'exécutable désigné par `discord.cfg` (`helper_path`). Un fichier local
-modifié peut donc lancer un programme : hors du modèle de menace (accès disque déjà acquis), à restreindre au
-dossier du jeu si le fichier devient partageable. `test_anticheat.gd` efface le `security.log` réel du joueur.
+### Deuxième passe (même jour)
+| # | Système | Faille | Gravité | Conséquence | Correction | Test |
+|---|---|---|---|---|---|---|
+| 7 | `DiscordPresence` | l'exécutable lancé venait tel quel de `discord.cfg` (`helper_path`) | Moyen (accès local requis) | un fichier modifié lançait n'importe quel programme | accepté seulement si le nom du fichier est celui du pont fourni | `check_discord` (non-régression) |
+| 8 | Journal `security.log` | écriture sans limite de débit | Faible | un client bavard remplissait le disque de l'hôte | 60 lignes par minute | `test_anticheat` |
+| 9 | Service d'amis, persistance | les jetons n'étaient pas enregistrés : **tous les comptes perdus au redémarrage** | Élevé (disponibilité) | identités inutilisables | jetons dans le fichier (`0o600`), écriture atomique, fichier illisible gardé en `.bad` | `main_test.go` |
+| 10 | Service d'amis, blocage | une demande restait possible dans l'autre sens ; codes inconnus acceptés | Moyen | un joueur bloqué gardait un lien | demandes retirées dans les deux sens, code inconnu refusé | `main_test.go` |
+| 11 | Service d'amis, mémoire | noms, textes, relations et comptes sans borne | Moyen (déni de service) | | 24 et 64 caractères, 200 relations, 20 000 comptes | `main_test.go` |
+
+**Correction de la correction 6** : jugée à chaque synchro, la zone de mêlée signalait tout joueur honnête au repos
+(journal noyé) et déplaçait un coup suivi d'une esquive. Elle n'est plus jugée qu'au départ d'un coup, puis reste en
+place (`Player._net_sync`). Test écrit d'abord : 4 échecs avant, `FAILS: 0` après.
+
+La restriction 7 ne porte que sur le **nom** du fichier : un programme renommé comme le pont, sur une machine déjà
+compromise, reste lançable. `test_anticheat.gd` n'écrit plus dans le journal réel du joueur. `go test -race` non lancé.
 
 ## Chemins de crash vérifiés (OK)
 

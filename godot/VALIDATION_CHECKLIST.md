@@ -238,3 +238,12 @@ Réglages › Vidéo › Rendu = NEXT, puis Qualité 3D = Haute, sauf mention co
 - [ ] Succès débloqué : la notification arrive à droite, sous la mini-carte, sans gêner.
 - [ ] « Esquive totale » (succès caché) : au cycle maudit, nettoyer une salle de combat sans être touché la débloque, en solo et en coop ; être touché une fois l’empêche pour cette salle.
 - [ ] Téléphone : Retour, éditeur de commandes, mini-carte, une partie entière en OG, puis NEXT (chaleur, mémoire, fluidité).
+
+## Audit du 2026-12-18 — à jouer
+- [ ] Passer trois mondes d'affilée : l'or ajouté au campement correspond à l'or gagné dans chaque monde, pas au total porté.
+- [ ] Acheter des PV max au marchand, finir le monde : ils sont encore là au suivant, et après « Reprendre ».
+- [ ] Amulette de renaissance utilisée : elle ne resservira pas au monde suivant.
+- [ ] Commencer une partie, jouer le défi du jour, revenir : la partie normale est intacte ; défi fini, il n'est plus proposé.
+- [ ] Échap, ou Retour sur téléphone, avec l'inventaire, la carte, la boutique ou la forge ouverte : le panneau se ferme, sans pause.
+- [ ] Mage, début de partie : moins punitif, sans devenir la classe évidente.
+- [ ] Forge : la progression permanente, plus lente pour qui va loin, reste satisfaisante.

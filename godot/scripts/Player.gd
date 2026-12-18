@@ -94,6 +94,8 @@ var _shield_spr: Sprite2D
 var _shake_amp := 0.0                 # secousses d'écran (réglage gameplay)
 var _footprint_t := 0.0               # cadence des traces de pas (réglage gameplay)
 var _revive_ready := false            # déblocage « Amulette de renaissance » (solo, 1×/run)
+var revive_used := false              # consommée dans CETTE descente : suit le joueur d'un monde à l'autre
+var hp_bonus := 0                     # PV max achetés ou cédés (marchand, pacte) : conservés comme les reliques
 var _familiar: Sprite2D               # déblocage « Familier » : allié qui frappe les ennemis
 var _familiar_cd := 0.0
 var _familiar_t := 0.0
@@ -330,6 +332,11 @@ func _apply_unlocks() -> void:
 		if int(l.get("item", 0)) != 0:
 			set_active_item(int(l.get("item", 0)))
 		bombs = maxi(bombs, int(l.get("bombs", bombs)))
+		if not _coop:
+			add_max_health(int(l.get("hp_bonus", 0)))
+			health = max_health
+			revive_used = bool(l.get("revive_used", false))
+			_revive_ready = _revive_ready and not revive_used
 		gold = int(l.get("gold", 0))
 	# « Familier » : petit allié qui flotte autour du joueur et frappe les ennemis.
 	if GameData.is_unlocked("familiar"):
@@ -359,34 +366,10 @@ func _apply_class_stats() -> void:
 	player_class = GameData.selected_class
 	if _coop and NetManager.peers.has(_net_id):
 		player_class = NetManager.peers[_net_id].get("class", player_class)
-	# Rééquilibrage (2026-07) : survivabilité réduite pour que le jeu reste exigeant.
-	# Les textures de classe sont désormais colorées à la source -> tint runtime = BLANC.
-	match player_class:
-		GameData.PlayerClass.KNIGHT:
-			# Polyvalent robuste (débutant), mais plus le tank quasi-invincible d'avant.
-			max_health = 185; damage = 23.0; speed = 165.0; max_armor = 15; crit_chance = 5
-			has_ranged = false
-		GameData.PlayerClass.ASSASSIN:
-			# Canon de verre mobile : esquive, gros crit, très fragile.
-			max_health = 70; damage = 15.0; speed = 250.0; max_armor = 4; crit_chance = 22
-			has_ranged = false
-		GameData.PlayerClass.MAGE:
-			# Le plus fragile : distance native, aucune armure. (PV 52->58 ; dégâts 19->21 :
-			# sim moteur + outil Go concordent -> DPS et survie les plus bas, léger coup de pouce.)
-			max_health = 60; damage = 24.0; speed = 200.0; max_armor = 0; crit_chance = 10
-			has_ranged = true
-		GameData.PlayerClass.BERSERKER:
-			# Bruiser agressif : gros dégâts + régén. (Dégâts 30->27 : équilibrage, outil Go.)
-			max_health = 140; damage = 27.0; speed = 190.0; max_armor = 7; crit_chance = 15
-			has_ranged = false
-		GameData.PlayerClass.RANGER:
-			# Archer mobile : volée rapide, peu robuste.
-			max_health = 82; damage = 16.0; speed = 220.0; max_armor = 4; crit_chance = 18
-			has_ranged = true
-		GameData.PlayerClass.PALADIN:
-			# Tank sacré : résistant + régén légère, lent, dégâts moyens (plus increvable).
-			max_health = 170; damage = 21.0; speed = 172.0; max_armor = 14; crit_chance = 8
-			has_ranged = false
+	# Les textures de classe sont colorées à la source -> tint runtime = BLANC.
+	var cs: Dictionary = GameData.CLASS_STATS[clampi(player_class, 0, GameData.CLASS_STATS.size() - 1)]
+	max_health = cs.hp; damage = cs.dmg; speed = cs.spd; max_armor = cs.arm; crit_chance = cs.crit
+	has_ranged = cs.ranged
 	_class_ranged = has_ranged
 	# Le Guerrier commence TOUJOURS avec son écu ; changer de classe au campement le lui retire.
 	shields = []
@@ -903,7 +886,14 @@ func _net_sync(pos: Vector2, facing: bool, frame: int, attacking: bool, aid: int
 		if NetManager.net_budget(_net_id, "swing_log", 1.0, 1.0):
 			GameData.sec_log("swing_flood", _net_id, "cadence de coups dépassée")
 	if host:
-		mrect = _ac_melee_rect(pos, mrect)
+		# La zone ne se juge qu'au DÉPART du coup, puis reste en place : au repos elle est vide ou périmée, et
+		# une esquive pendant le coup en éloigne le joueur. Sinon tout joueur honnête passait pour un tricheur.
+		if aid == attack_id:
+			mrect = melee_rect
+		elif attacking:
+			mrect = _ac_melee_rect(pos, mrect)
+		else:
+			mrect = Rect2()
 	is_attacking = attacking
 	attack_id = aid
 	melee_rect = mrect
@@ -1256,7 +1246,15 @@ func capped_relics() -> Array:
 ## Équipement de la descente, tel qu'il passe au monde suivant (solo et coop).
 func loadout() -> Dictionary:
 	return {"relics": relics.duplicate(), "weapon": weapon_type, "weapons": weapons.duplicate(),
-		"shields": shields.duplicate(), "shield": shield_id, "item": active_item, "bombs": bombs, "gold": gold}
+		"shields": shields.duplicate(), "shield": shield_id, "item": active_item, "bombs": bombs, "gold": gold,
+		"hp_bonus": hp_bonus, "revive_used": revive_used}
+
+## Change les PV max de façon DURABLE (jusqu'à la fin de la descente), sans descendre sous 20.
+func add_max_health(n: int) -> void:
+	var before := max_health
+	max_health = maxi(20, max_health + n)
+	hp_bonus += max_health - before
+	health = mini(health, max_health)
 
 func grant_relic(id: String, restore := false) -> void:
 	relics.append(id)
@@ -1457,6 +1455,7 @@ func take_damage(dmg: int, knockback: Vector2, kind: int = HIT_DIRECT, from_cent
 		elif _revive_ready:
 			# Déblocage « Amulette de renaissance » : une résurrection par run (solo).
 			_revive_ready = false
+			revive_used = true
 			health = int(max_health * 0.5)
 			_invincible_t = 2.0
 			shake(16.0)

@@ -4,8 +4,8 @@ extends SceneTree
 ## et crit inclus. Contrairement à l'outil Go (analytique, passifs estimés), ce sont des valeurs
 ## MESURÉES sur le moteur. La survie (EHP) reste une ESTIMATION (PV + armure), clairement notée.
 ## Objectif : confronter les tendances de l'outil Go aux formules réelles et repérer les écarts.
-const N_MELEE := 4000
-const N_SHOTS := 600
+const N_MELEE := 3000
+const N_SHOTS := 400
 const STD_ENEMY_HP := 60.0     # ennemi de référence (milieu de partie)
 const STD_BOSS_HP := 600.0     # boss de référence (Roi Liche, monde 2)
 
@@ -16,25 +16,29 @@ func _initialize() -> void:
 	var classes := [gd.PlayerClass.KNIGHT, gd.PlayerClass.ASSASSIN, gd.PlayerClass.MAGE,
 		gd.PlayerClass.BERSERKER, gd.PlayerClass.RANGER, gd.PlayerClass.PALADIN]
 	print("=== SIMULATION d'équilibrage (valeurs MESURÉES en moteur) ===")
-	print("%-10s %7s %7s %7s %7s %8s" % ["Classe", "DPS", "DPS-bas", "EHP~", "TTK- en", "TTK-boss"])
-	var dps_list := []
-	var rows := []
-	for i in classes.size():
-		var r := await _measure(classes[i])
-		dps_list.append(r.dps)
-		rows.append(r)
-		print("%-10s %7.0f %7.0f %7.0f %7.1f %8.1f" % [names[i], r.dps, r.dps_low, r.ehp,
-			STD_ENEMY_HP / maxf(1.0, r.dps), STD_BOSS_HP / maxf(1.0, r.dps)])
-	# Médiane de DPS mesuré + écarts.
-	var sorted := dps_list.duplicate(); sorted.sort()
-	var med: float = sorted[sorted.size() / 2]
-	print("\nMédiane DPS mesuré : %.0f" % med)
-	for i in names.size():
-		var dev: float = (float(dps_list[i]) / med - 1.0) * 100.0
-		var tag := "OK"
-		if dev > 35: tag = "⚠ DPS très élevé"
-		elif dev < -35: tag = "⚠ DPS très faible"
-		print("  %-10s écart DPS %+6.0f%%  %s" % [names[i], dev, tag])
+	for level in 3:
+		load("res://tools/sim_profile.gd").apply(gd, level)
+		seed(7)
+		print("\n--- profil %s" % load("res://tools/sim_profile.gd").NAMES[level])
+		print("%-10s %7s %7s %7s %7s %8s" % ["Classe", "DPS", "DPS-bas", "EHP~", "TTK- en", "TTK-boss"])
+		var dps_list := []
+		var rows := []
+		for i in classes.size():
+			var r := await _measure(classes[i])
+			dps_list.append(r.dps)
+			rows.append(r)
+			print("%-10s %7.0f %7.0f %7.0f %7.1f %8.1f" % [names[i], r.dps, r.dps_low, r.ehp,
+				STD_ENEMY_HP / maxf(1.0, r.dps), STD_BOSS_HP / maxf(1.0, r.dps)])
+		# Médiane de DPS mesuré + écarts.
+		var sorted := dps_list.duplicate(); sorted.sort()
+		var med: float = sorted[sorted.size() / 2]
+		print("\nMédiane DPS mesuré : %.0f" % med)
+		for i in names.size():
+			var dev: float = (float(dps_list[i]) / med - 1.0) * 100.0
+			var tag := "OK"
+			if dev > 35: tag = "⚠ DPS très élevé"
+			elif dev < -35: tag = "⚠ DPS très faible"
+			print("  %-10s écart DPS %+6.0f%%  %s" % [names[i], dev, tag])
 	print("\nNB : DPS = MESURÉ (attack/shoot réels, crit+passifs). EHP~ = ESTIMÉ (PV + armure*5),")
 	print("    hors régén/garde/esquive. Aucune de ces valeurs n'est un test JOUÉ réel.")
 	quit()

@@ -106,24 +106,37 @@ func class_char_set(idx: int) -> String:
 
 # Explications détaillées par classe (affichées au campement près des statues).
 const CLASS_DESC_FR := [
-	"GUERRIER — Le pilier\nPV 185 · Dégâts 22 · Armure 15 · Vitesse 165\nMêlée équilibrée, résistant. Idéal pour débuter : pardonne les erreurs.\nPassif « Garde » : dégâts subis réduits (-35 %) sous 40 % de PV.\n+ Encaisse bien   − Lent, ni distance ni esquive",
-	"ASSASSIN — La lame véloce\nPV 70 · Dégâts 15 · Crit 22% · Vitesse 250\nSeule classe avec ESQUIVE (Espace). Très rapide, gros critiques, mais fragile.\nPassif « Frappe de l'ombre » : la 1re attaque après un dash est CRITIQUE.\n+ Mobilité & burst critique   − PV faibles, punitif",
-	"MAGE — Le canon de verre\nPV 52 · Dégâts 19 · Vitesse 200 · À DISTANCE\nAttaque à distance dès le départ. Contrôle l'espace mais s'effondre au contact.\nPassif « Canalisation » : chaque 4e projectile est un critique garanti.\n+ Distance native   − Le plus fragile, aucune armure",
-	"BERSERKER — La brute\nPV 140 · Dégâts 30 · Armure 7 · Vitesse 190 · RÉGÉN\nMeilleurs dégâts de mêlée + régénération passive. Ultra-agressif.\nPassif « Rage » : plus tes PV sont bas, plus tu frappes fort (jusqu'à +50 %).\n+ Dégâts & soin passif   − Ni distance ni esquive",
-	"RÔDEUR — L'archer mobile\nPV 82 · Dégâts 16 · Crit 18% · Vitesse 220 · À DISTANCE\nTire une volée de 3 flèches à cadence rapide. Rapide et polyvalent.\n+ Cadence & mobilité   − PV modestes",
-	"PALADIN — Le rempart sacré\nPV 170 · Dégâts 20 · Armure 14 · Vitesse 172 · RÉGÉN\nTank par excellence : grosse vie, armure ET régénération. Lent mais tenace.\nPassif « Lumière » : soin à chaque élimination.\n+ Survie maximale   − Lent, dégâts moyens",
+	"GUERRIER — Le pilier\nPV {hp} · Dégâts {dmg} · Armure {arm} · Vitesse {spd}\nMêlée équilibrée, résistant. Idéal pour débuter : pardonne les erreurs.\nPassif « Garde » : dégâts subis réduits (-35 %) sous 40 % de PV.\n+ Encaisse bien   − Lent, ni distance ni esquive",
+	"ASSASSIN — La lame véloce\nPV {hp} · Dégâts {dmg} · Crit {crit}% · Vitesse {spd}\nSeule classe avec ESQUIVE (Espace). Très rapide, gros critiques, mais fragile.\nPassif « Frappe de l'ombre » : la 1re attaque après un dash est CRITIQUE.\n+ Mobilité & burst critique   − PV faibles, punitif",
+	"MAGE — Le canon de verre\nPV {hp} · Dégâts {dmg} · Vitesse {spd} · À DISTANCE\nAttaque à distance dès le départ. Contrôle l'espace mais s'effondre au contact.\nPassif « Canalisation » : chaque 4e projectile est un critique garanti.\n+ Distance native   − Le plus fragile, aucune armure",
+	"BERSERKER — La brute\nPV {hp} · Dégâts {dmg} · Armure {arm} · Vitesse {spd} · RÉGÉN\nMeilleurs dégâts de mêlée + régénération passive. Ultra-agressif.\nPassif « Rage » : plus tes PV sont bas, plus tu frappes fort (jusqu'à +50 %).\n+ Dégâts & soin passif   − Ni distance ni esquive",
+	"RÔDEUR — L'archer mobile\nPV {hp} · Dégâts {dmg} · Crit {crit}% · Vitesse {spd} · À DISTANCE\nTire une volée de 3 flèches à cadence rapide. Rapide et polyvalent.\n+ Cadence & mobilité   − PV modestes",
+	"PALADIN — Le rempart sacré\nPV {hp} · Dégâts {dmg} · Armure {arm} · Vitesse {spd} · RÉGÉN\nTank par excellence : grosse vie, armure ET régénération. Lent mais tenace.\nPassif « Lumière » : soin à chaque élimination.\n+ Survie maximale   − Lent, dégâts moyens",
 ]
 const CLASS_DESC_EN := [
-	"KNIGHT — The Pillar\nHP 185 · DMG 22 · Armor 15 · Speed 165\nBalanced melee, tough. Great for beginners: forgives mistakes.\nPassive 'Guard': incoming damage reduced (-35%) below 40% HP.\n+ Soaks damage well   − Slow, no ranged or dash",
-	"ASSASSIN — The Swift Blade\nHP 70 · DMG 15 · Crit 22% · Speed 250\nOnly class with DASH (Space). Very fast, high crit, but fragile.\nPassive 'Shadow Strike': first attack after a dash is a CRIT.\n+ Mobility & crit burst   − Low HP, punishing",
-	"MAGE — The Glass Cannon\nHP 52 · DMG 19 · Speed 200 · RANGED\nRanged from the start. Controls space but collapses on contact.\nPassive 'Channel': every 4th projectile is a guaranteed crit.\n+ Native ranged   − Frailest, no armor",
-	"BERSERKER — The Brute\nHP 140 · DMG 30 · Armor 7 · Speed 190 · REGEN\nHighest melee damage + passive regen. Ultra-aggressive.\nPassive 'Rage': the lower your HP, the harder you hit (up to +50%).\n+ Damage & self-heal   − No ranged or dash",
-	"RANGER — The Mobile Archer\nHP 82 · DMG 16 · Crit 18% · Speed 220 · RANGED\nFires a fast 3-arrow volley. Fast and versatile.\n+ Fire rate & mobility   − Modest HP",
-	"PALADIN — The Holy Bulwark\nHP 170 · DMG 20 · Armor 14 · Speed 172 · REGEN\nThe ultimate tank: big HP, armor AND regen. Slow but resilient.\nPassive 'Light': heal on every kill.\n+ Maximum survival   − Slow, average damage",
+	"KNIGHT — The Pillar\nHP {hp} · DMG {dmg} · Armor {arm} · Speed {spd}\nBalanced melee, tough. Great for beginners: forgives mistakes.\nPassive 'Guard': incoming damage reduced (-35%) below 40% HP.\n+ Soaks damage well   − Slow, no ranged or dash",
+	"ASSASSIN — The Swift Blade\nHP {hp} · DMG {dmg} · Crit {crit}% · Speed {spd}\nOnly class with DASH (Space). Very fast, high crit, but fragile.\nPassive 'Shadow Strike': first attack after a dash is a CRIT.\n+ Mobility & crit burst   − Low HP, punishing",
+	"MAGE — The Glass Cannon\nHP {hp} · DMG {dmg} · Speed {spd} · RANGED\nRanged from the start. Controls space but collapses on contact.\nPassive 'Channel': every 4th projectile is a guaranteed crit.\n+ Native ranged   − Frailest, no armor",
+	"BERSERKER — The Brute\nHP {hp} · DMG {dmg} · Armor {arm} · Speed {spd} · REGEN\nHighest melee damage + passive regen. Ultra-aggressive.\nPassive 'Rage': the lower your HP, the harder you hit (up to +50%).\n+ Damage & self-heal   − No ranged or dash",
+	"RANGER — The Mobile Archer\nHP {hp} · DMG {dmg} · Crit {crit}% · Speed {spd} · RANGED\nFires a fast 3-arrow volley. Fast and versatile.\n+ Fire rate & mobility   − Modest HP",
+	"PALADIN — The Holy Bulwark\nHP {hp} · DMG {dmg} · Armor {arm} · Speed {spd} · REGEN\nThe ultimate tank: big HP, armor AND regen. Slow but resilient.\nPassive 'Light': heal on every kill.\n+ Maximum survival   − Slow, average damage",
 ]
+## Statistiques de BASE des classes : SOURCE UNIQUE, lue par Player._apply_class_stats et par les
+## fiches du campement (elles affichaient encore les valeurs d'avant les rééquilibrages).
+const CLASS_STATS := [
+	{"hp": 185, "dmg": 23.0, "spd": 165.0, "arm": 15, "crit": 5, "ranged": false},    # Guerrier : polyvalent robuste
+	{"hp": 70, "dmg": 15.0, "spd": 250.0, "arm": 4, "crit": 22, "ranged": false},     # Assassin : esquive, gros critiques, fragile
+	{"hp": 70, "dmg": 28.0, "spd": 200.0, "arm": 0, "crit": 10, "ranged": true},      # Mage : distance native, aucune armure (60 PV / 24 avant, cf. BALANCE.md)
+	{"hp": 140, "dmg": 27.0, "spd": 190.0, "arm": 7, "crit": 15, "ranged": false},    # Berserker : gros dégâts et régénération
+	{"hp": 82, "dmg": 16.0, "spd": 220.0, "arm": 4, "crit": 18, "ranged": true},      # Rôdeur : volée rapide, peu robuste
+	{"hp": 170, "dmg": 21.0, "spd": 172.0, "arm": 14, "crit": 8, "ranged": false},    # Paladin : résistant, régénération légère
+]
+
 func class_desc(idx: int) -> String:
 	var arr := CLASS_DESC_EN if language == Language.EN else CLASS_DESC_FR
-	return arr[clampi(idx, 0, arr.size() - 1)]
+	var st: Dictionary = CLASS_STATS[clampi(idx, 0, CLASS_STATS.size() - 1)]
+	var num := {"hp": st.hp, "dmg": int(st.dmg), "spd": int(st.spd), "arm": st.arm, "crit": st.crit}
+	return String(arr[clampi(idx, 0, arr.size() - 1)]).format(num)
 
 # --- Dimensions d'une salle (reprises du C++ : murs à 40..1560 x 40..1160) ---
 const ROOM_SIZE := Vector2(1600, 1216)
@@ -404,6 +417,18 @@ var run_seed: int = 0
 const SETTINGS_PATH := "user://settings.cfg"
 const META_PATH := "user://meta.cfg"
 const RUN_PATH := "user://run.cfg"
+const DAILY_RUN_PATH := "user://run_daily.cfg"   # défi du jour : il remplaçait la partie normale en cours
+var run_slot_daily := false                      # emplacement de la descente en cours (fixé à son départ)
+func run_path(daily := run_slot_daily) -> String:
+	return DAILY_RUN_PATH if daily else RUN_PATH
+
+## Monde suivant. Au plafond (50 boucles, borne des sauvegardes et du réseau) on reste dans la dernière
+## boucle en gardant l'ordre des mondes : sans lui, la reprise ramenait à un autre monde que l'affiché.
+const MAX_LOOP := WORLD_COUNT * 50
+func advance_loop() -> void:
+	loop_count += 1
+	if loop_count > MAX_LOOP:
+		loop_count -= WORLD_COUNT
 
 # Rempli par Main avant d'instancier World pour reprendre une partie en cours.
 var pending_run: Dictionary = {}
@@ -422,6 +447,7 @@ func clear_loadout() -> void:
 func start_new_run(tier := 0) -> void:
 	loop_count = clampi(tier, 0, unlocked_tier()) * WORLD_COUNT
 	nightmare_mode = false
+	run_slot_daily = daily_mode
 	clear_loadout()
 
 ## Stuff à restaurer depuis une sauvegarde de run (reprise). Données DURCIES (fichier modifiable) :
@@ -457,6 +483,8 @@ func loadout_from_run(d: Dictionary) -> Dictionary:
 		"weapon": clampi(int(d.get("player_weapon", 0)), 0, WEAPON_IDS.size() - 1),
 		"item": clampi(int(d.get("player_item", 0)), 0, 4),   # Player.ActiveItem : NONE..BLINK
 		"gold": maxi(0, int(d.get("player_gold", 0))),
+		"hp_bonus": RUN_SAVE._int(d, "player_hp_bonus", 0, -2000, 2000),
+		"revive_used": str(d.get("player_revive_used", false)) == "true",
 	}
 
 # --- Statistiques de la descente courante (écran de fin de run) ---
@@ -574,9 +602,15 @@ var _sec_peer_strikes: Dictionary = {} # peer -> score de suspicion cumulé (jam
 ## LIMITE DE STOCKAGE (jamais de croissance disque non bornée). 1 fichier courant + 1 archive
 ## -> ~512 KiB au total maximum. N'écrit AUCUNE donnée personnelle ni secret (type d'événement,
 ## id de peer numérique, détail technique uniquement).
-const SEC_FILE := "user://security.log"
-const SEC_FILE_PREV := "user://security.log.1"
+var sec_file := "user://security.log"          # les tests le placent dans un dossier temporaire
+func sec_file_prev() -> String:
+	return sec_file + ".1"
 const SEC_FILE_MAX := 256 * 1024   # 256 KiB par fichier -> ~512 KiB avec l'archive
+## Au plus tant de lignes par minute sur disque : chaque ligne ouvre le fichier, et un client modifié
+## pouvait en provoquer des milliers par seconde chez l'hôte. Les compteurs en mémoire restent complets.
+const SEC_LINES_PER_MIN := 60
+var _sec_window := -1
+var _sec_lines := 0
 
 ## Enregistre un événement de sécurité. `peer` = id réseau concerné (0 = local/inconnu).
 ## N'applique AUCUNE sanction : simple trace exploitable pour analyse.
@@ -588,6 +622,12 @@ func sec_log(ev: String, peer: int = 0, detail: String = "") -> void:
 	_sec_counts[ev] = int(_sec_counts.get(ev, 0)) + 1
 	if peer > 1:                                   # les clients (>1) accumulent un score de suspicion
 		_sec_peer_strikes[peer] = int(_sec_peer_strikes.get(peer, 0)) + 1
+	if t / 60 != _sec_window:
+		_sec_window = t / 60
+		_sec_lines = 0
+	_sec_lines += 1
+	if _sec_lines > SEC_LINES_PER_MIN:
+		return
 	_sec_write_disk(t, ev, peer, detail)
 	if OS.is_debug_build() or ("--secdebug" in OS.get_cmdline_args()):
 		print("[SEC] ev=%s peer=%d %s" % [ev, peer, detail])
@@ -595,28 +635,28 @@ func sec_log(ev: String, peer: int = 0, detail: String = "") -> void:
 ## Ajoute une ligne au journal disque, avec rotation si le fichier courant dépasse la limite.
 ## Robuste : tout échec d'I/O est ignoré (le journal mémoire reste la source primaire).
 func _sec_write_disk(t: int, ev: String, peer: int, detail: String) -> void:
+	if sandbox and sec_file.begins_with("user://"):
+		return      # script outil : le vrai journal du joueur n'est jamais touché
 	# `detail` est déjà technique (nombres) mais on retire tabulations/sauts de ligne par sûreté.
 	var safe := detail.replace("\t", " ").replace("\n", " ").substr(0, 200)
 	var line := "%d\t%s\tpeer=%d\t%s\n" % [t, ev, peer, safe]
 	# Rotation : si le fichier courant atteint la limite, il devient l'archive (écrase l'ancienne).
-	if FileAccess.file_exists(SEC_FILE):
-		var fr := FileAccess.open(SEC_FILE, FileAccess.READ)
+	if FileAccess.file_exists(sec_file):
+		var fr := FileAccess.open(sec_file, FileAccess.READ)
 		if fr != null:
 			var sz := fr.get_length()
 			fr.close()
 			if sz >= SEC_FILE_MAX:
-				var da := DirAccess.open("user://")
-				if da != null:
-					if da.file_exists("security.log.1"):
-						da.remove("security.log.1")
-					da.rename("security.log", "security.log.1")
+				if FileAccess.file_exists(sec_file_prev()):
+					DirAccess.remove_absolute(sec_file_prev())
+				DirAccess.rename_absolute(sec_file, sec_file_prev())
 	var f: FileAccess
-	if FileAccess.file_exists(SEC_FILE):
-		f = FileAccess.open(SEC_FILE, FileAccess.READ_WRITE)
+	if FileAccess.file_exists(sec_file):
+		f = FileAccess.open(sec_file, FileAccess.READ_WRITE)
 		if f != null:
 			f.seek_end()
 	else:
-		f = FileAccess.open(SEC_FILE, FileAccess.WRITE)
+		f = FileAccess.open(sec_file, FileAccess.WRITE)
 	if f != null:
 		f.store_string(line)
 		f.close()
@@ -3475,6 +3515,7 @@ const STRINGS := {
 	"loop_locked": {"fr": "verrouillée, terminez la boucle précédente", "en": "locked, finish the previous loop"},
 	"loop_start": {"fr": "Commencer ici", "en": "Start here"},
 	"loop_lbl": {"fr": "Boucle", "en": "Loop"},
+	"resume_daily": {"fr": "Reprendre le défi du jour : %s", "en": "Resume daily run: %s"},
 	"resume_solo": {"fr": "Reprendre (solo) : %s", "en": "Resume (solo): %s"},
 	"run_broken": {"fr": "Sauvegarde de partie illisible : mise de côté", "en": "Unreadable run save: set aside"},
 	"coop_continue": {"fr": "Reprendre la descente : %s", "en": "Continue the descent: %s"},
@@ -4059,11 +4100,11 @@ func save_run(d: Dictionary) -> void:
 	last_run_saved = d
 	if dev_run or sandbox:
 		return   # raccourcis de test : ne remplace pas la run réelle reprenable
-	if not RUN_SAVE.write(RUN_PATH, d):
+	if not RUN_SAVE.write(run_path(), d):
 		push_warning("Partie en cours non enregistrée (écriture refusée) : la précédente est conservée")
 
-func load_run() -> Dictionary:
-	return RUN_SAVE.read(RUN_PATH)
+func load_run(daily := false) -> Dictionary:
+	return RUN_SAVE.read(run_path(daily))
 
 ## Vrai seulement si une partie est RÉELLEMENT reprenable (un fichier présent mais illisible ne suffit pas).
 func has_run() -> bool:
@@ -4171,7 +4212,7 @@ func tier_lines(t: int) -> Array:
 func clear_run() -> void:
 	if dev_run or sandbox:
 		return   # raccourcis de test : n'efface pas la run réelle reprenable
-	RUN_SAVE.clear(RUN_PATH)
+	RUN_SAVE.clear(run_path())
 
 # ------------------------------------------------------------------ raccourcis de test (DEV)
 ## Raccourcis de validation en jeu (accès direct monde / boss / NG+ / Reflet) — BUILD DEBUG

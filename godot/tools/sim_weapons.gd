@@ -8,6 +8,8 @@ const NAMES := ["BASIC", "SHOTGUN", "LASER", "BOOMERANG", "PIERCER"]
 func _initialize() -> void:
 	await process_frame
 	var gd = get_root().get_node("GameData")
+	load("res://tools/sim_profile.gd").apply(gd, 0)      # sans la progression réelle de la machine
+	seed(7)
 	gd.selected_class = gd.PlayerClass.MAGE
 	var scene := load("res://scenes/Player.tscn")
 	print("=== SIM DPS par arme (Mage, point-blank, valeurs mesurées) ===")

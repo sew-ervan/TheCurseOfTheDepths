@@ -459,6 +459,13 @@ func _open_forge() -> void:
 	_forge_select_cat(0)
 	_forge_cat_btns[0].grab_focus()
 
+## Retour / Échap reviennent à la forge tant qu'elle est ouverte.
+func close_overlay() -> bool:
+	if _forge_open:
+		_close_forge()
+		return true
+	return false
+
 func _close_forge() -> void:
 	if _forge_layer and is_instance_valid(_forge_layer):
 		_forge_layer.queue_free()

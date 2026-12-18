@@ -483,6 +483,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_map()
 		get_viewport().set_input_as_handled()
 
+## Ferme le panneau ouvert le plus au-dessus ; vrai s'il y en avait un (Échap / Retour lui reviennent).
+func close_overlay() -> bool:
+	if _inventory_layer != null and is_instance_valid(_inventory_layer):
+		_toggle_inventory()
+		return true
+	if _map_layer != null and is_instance_valid(_map_layer):
+		_toggle_map()
+		return true
+	return false
+
 func _toggle_inventory() -> void:
 	if _inventory_layer and is_instance_valid(_inventory_layer):
 		_inventory_layer.queue_free()

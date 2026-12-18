@@ -91,10 +91,58 @@ rapide – la plus lente) :
 | Le Créateur (8 400 × 3) | 143–273 s | 61–117 s |
 | L'Ombre Primordiale (10 800 × 3) | 170–315 s | 73–147 s |
 
-**Constats, non corrigés (à trancher avec l'utilisateur, voir HANDOFF)** :
-- Écart entre classes : 1,7 à 1,85 (équipement courant), jusqu'à 2 (max). Le Mage est la classe la plus lente
-  en équipement courant (DPS mesuré 137 contre 200 au Rôdeur, `sim_balance`) **et** la plus fragile (PV effectifs
-  estimés 280 contre 322) : le Rôdeur, autre classe à distance, le domine sur les deux axes. En équipement max, le
-  Mage passe deuxième : son écart vient du début de partie.
-- Monde 7 en équipement courant : 3 à 5 minutes pour le seul boss. Plus long que la cible implicite de la refonte
-  (« 138–265 s ») ; à confirmer en jeu avant toute baisse de PV.
+*(Tableau calculé avant le réglage du Mage ci-dessous ; il était déjà sur profils fixes, donc reproductible.)*
+
+### Mage : 60 → 70 PV, 24 → 28 dégâts (appliqué)
+Les chiffres « 137 contre 200 » et « 280 contre 322 » publiés ici le même jour étaient **faux** : `sim_balance` et
+`sim_weapons` lisaient la progression réelle de la machine, dont une relique de départ tirée au hasard. Les outils
+passent désormais par `tools/sim_profile.gd` (débutant : rien ; intermédiaire : améliorations 4, maîtrise 2 ;
+expert : améliorations 10, maîtrise 5, rune de puissance).
+
+| Mesure (Normal, solo) | Avant | Après | Repère |
+|---|---|---|---|
+| DPS débutant | 60 | 70 | Rôdeur 77, Guerrier 59 |
+| PV effectifs débutant (PV + armure × 5) | 60 | 70 | Assassin 90, Rôdeur 102 |
+| Roi Gobelin, sans bonus | 76 s | 66 s | Guerrier 65, Paladin 68, Rôdeur 51 |
+| L'Ombre Primordiale, équipement courant | 315 s | 288 s | Guerrier 286, Paladin 297 |
+| L'Ombre Primordiale, équipement max | 86 s | 84 s | Rôdeur 73, Assassin 102 |
+
+Raison : il était à la fois le plus lent contre le premier boss et le plus fragile, sans aucune armure. Il reste le
+plus fragile des six ; l'effet s'efface en équipement max, où il était déjà deuxième.
+
+### Classes, trois profils (DPS mesuré en moteur, à bout portant)
+| Classe | Débutant | Intermédiaire | Expert |
+|---|---|---|---|
+| Guerrier | 59 | 107 | 210 |
+| Assassin | 88 | 187 | 356 |
+| Mage | 70 | 131 | 301 |
+| Berserker (PV bas) | 76 (101) | 130 (175) | 252 (338) |
+| Rôdeur | 77 | 174 | 403 |
+| Paladin | 56 | 104 | 201 |
+
+À bout portant, les trois flèches du Rôdeur touchent toutes : son chiffre est un maximum. **Non corrigé** : il reste
+la classe la plus rapide contre les boss en équipement max (73 s contre 147 s au Paladin). À confirmer en jeu.
+
+### Armes (Mage débutant avant réglage, à bout portant)
+Base ×1,00 · fusil à pompe ×1,94 · laser ×1,68 · perceur ×1,08 · boomerang ×0,82. Le fusil perd son avance dès que la
+gerbe s'ouvre ; le boomerang rebondit sur les murs, ce que la mesure à bout portant ne compte pas. Aucun réglage changé.
+
+### Or et progression permanente
+**Défaut corrigé** : l'or porté était reversé en entier au campement à chaque monde, donc compté jusqu'à sept fois.
+Seul l'or gagné dans le monde l'est désormais. `tools/sim_economy.gd` (trois descentes par monde, salles réelles, tout
+est vaincu et ramassé, rien n'est dépensé) donne par monde : 301, 437, 588, 658, 945, 908, 1 039.
+Coûts : déblocages 1 510 ; les cinq améliorations au niveau 5 : 3 825 ; au niveau 10 : 14 025.
+
+| Descente jusqu'au | Or versé (avant) | Déblocages | Niveau 5 partout | Niveau 10 partout |
+|---|---|---|---|---|
+| monde 1 | 301 (301) | 5,0 descentes | 12,7 | 46,6 |
+| monde 3 | 1 326 (2 365) | 1,1 (0,6) | 2,9 (1,6) | 10,6 (5,9) |
+| monde 7 | 4 876 (15 991) | 0,3 (0,1) | 0,8 (0,2) | 2,9 (0,9) |
+
+Rien ne change pour un débutant. Un joueur qui finit la boucle payait presque **toute** la forge en une descente ; il lui en
+faut trois. Prix inchangés : à revoir seulement si la progression paraît trop lente en jeu.
+
+**Constats, non corrigés (à trancher avec l'utilisateur)** :
+- Écart entre classes contre les boss : jusqu'à ×2 en équipement max (Rôdeur, Paladin).
+- Monde 7 en équipement courant : 3 à 5 minutes pour le seul boss ; à confirmer en jeu avant toute baisse de PV.
+- Coop « énigmes » : aucune récompense d'or à la victoire, alors que le « donjon partagé » donne 40 + 15 × monde.

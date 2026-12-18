@@ -5,27 +5,18 @@ Mis à jour le **2026-12-18**. État réel uniquement ; règles durables dans [`
 
 ## D. Prochaine étape exacte
 
-### 00. Audit global (demandé le 2026-12-18, sur plusieurs sessions) : EN COURS
-Sept volets ; rapport final en sections A à G (Bugs, Sécurité, Équilibrage, Fonctionnement, Performance,
-Propositions, État global). Ne pas implémenter de fonctionnalité nouvelle ni de gros changement de conception
-sans les présenter d'abord à l'utilisateur. Notes de la session : dossier de notes partagé, `audit-session1.md`.
-- [x] **1. Compréhension** : `HANDOFF`, `CLAUDE.md`, `BALANCE`, `SECURITY_AUDIT` lus ; architecture inchangée.
-- [x] **3. Sécurité, première passe** (`godot/SECURITY_AUDIT.md`, « Audit du 2026-12-18 ») : exécution de code par un code
-  de transfert ou une sauvegarde piégés (**critique**, corrigée par `scripts/SafeCfg.gd`), `meta.cfg` écrit d'un seul
-  bloc avec copie `.prev`, lectures typées, débit des tirs et des coups en coop, zone de mêlée bornée, règle `secscan`.
-  Reste : relire `server/friends/main.go` (dernier audit ancien) et `helper_path` de `DiscordPresence`.
-- [~] **4. Équilibrage** : `tools/sim_bosshp.gd` corrigé (formes multiples), tableau recalculé dans `BALANCE.md`.
-  **Prochaine action** : étudier l'écart Mage / Rôdeur (`sim_balance` : DPS 137 contre 200, PV effectifs 280 contre
-  322), proposer une correction chiffrée ; ne pas toucher aux PV de boss sans retour de jeu.
-- [ ] **2. Bugs** : campagne approfondie (reprise, menus, transitions, inventaire, mort/victoire/NG+, actions répétées,
-  changement de scène pendant un `await`). Lecture ciblée de `Main.gd` (`_resume_from`, `_save_stage`, navigation),
-  `World.gd`, `Player.gd`, puis un test par bug. La batterie des 74 tests est verte.
-  Piste : `Main.gd` incrémente `loop_count` sans plafond, `RunSave` borne `loop` à 350 (50 boucles).
-- **Binaires de `dist/` antérieurs à la correction critique** (`a91c86b`, puis contournement de `SafeCfg` fermé) : à recompiler (Windows, Linux, APK code 10)
-  avant toute diffusion, même en Wi-Fi local.
-- **Ne pas relancer `tools/test_anticheat.gd` avant de l'avoir corrigé** : il efface le vrai `security.log` du joueur (lancé
-  plusieurs fois le 2026-12-18). Le faire écrire dans un dossier temporaire.
-- [ ] **5. Fonctionnement d'ensemble**, **6. Performance** (`bench_gfx` Élevé et Ultra jamais mesurés), **7. Propositions**.
+### 00. Audit global (2026-12-18) : sept volets traités
+Résultats : `godot/SECURITY_AUDIT.md`, `godot/BALANCE.md`, mesures dans `CHANTIER.md`, propositions classées dans
+`godot/ROADMAP.md` (« Audit global »). **Prochaine action** : l'utilisateur choisit parmi les propositions et joue la partie
+« Audit du 2026-12-18 » de `godot/VALIDATION_CHECKLIST.md`. Ne rien implémenter de ces propositions sans son accord.
+- Défauts corrigés (`2dafab2`) : or reversé à chaque monde ; PV max achetés et amulette perdus ou réarmés d'un monde à
+  l'autre ; défi du jour qui écrasait la partie normale ; Retour et Échap sur un panneau ouvert ; combat relancé sous le
+  dialogue du Reflet ; compteur de boucle sans plafond ; fiches de classe périmées ; service d'amis (comptes perdus).
+- Nouveaux outils : `test_run_integrity`, `test_monkey` (actions au hasard, graine et nombre en arguments), `sim_economy`,
+  `sim_profile` (profils fixes : ne plus jamais mesurer avec la progression réelle de la machine), `main_test.go`.
+- `test_anticheat` peut être relancé : il n'écrit plus dans le vrai `security.log`.
+- Pas couvert : relecture ligne à ligne de `Boss.gd`, `Room.gd`, `Hub.gd` et des deux mondes coop (couverts par les tests
+  et les actions au hasard seulement) ; coop sur deux machines ; téléphone ; PC modeste ; `check_cursor` non relancé.
 
 **Chantier en cours : [`CHANTIER.md`](CHANTIER.md)**, à lire juste après ce fichier. Lots 1 à 5 codés et testés (🟡) ;
 lot 8 (transformation artistique de NEXT) : premier passage de ses neuf étapes codé et testé (🟡).
@@ -99,14 +90,14 @@ bout, pas terminé**.
 **Architecture** : armes et boucliers sont définis une seule fois dans `Arsenal.gd`. Les formes de boss ajoutent leurs
 pièces par `NextBosses.evolve()`, puis `NextKit.bake()` ; les pièces déjà cuites portent la marque `keep`.
 
-**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-16 depuis `86b4eef` (étapes A, C
-et B incluses), **version 0.9.0**, APK `version/code` 9, même signature.
-Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est publié. Archives de `dist/packages/` (zips Windows et Linux, APK, `SHA256SUMS.txt`) refaites le même jour
-par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses scripts y sont en 0755.
+**Binaires** : `dist/` du dossier principal, Windows, Linux et APK debug recompilés le 2026-12-18 depuis le code de l'audit,
+**version 0.9.0**, APK `version/code` 10. Démarrage vérifié sous Windows, sans interface ; APK jamais installé. Rien n'est
+publié. Archives de `dist/packages/` refaites le même jour par `packaging/make_packages.sh`. **Les binaires plus anciens
+contiennent la faille critique des sauvegardes : ne pas les diffuser.**
 
 ## B. Bugs, pistes et tests
 
-**Bugs** : aucun connu. Corrigés le 2026-12-18 : six failles (`godot/SECURITY_AUDIT.md`), outil `sim_bosshp` (formes).
+**Bugs** : aucun connu. Corrigés le 2026-12-18 : onze failles (`godot/SECURITY_AUDIT.md`) et les défauts listés en D.00.
 
 **Pistes qui n'ont pas marché, à ne pas refaire**
 - Compter sur `CPUParticles2D.finished` pour libérer un effet : jamais émis quand le monde 2D est masqué.
@@ -131,6 +122,9 @@ par `packaging/make_packages.sh` depuis ces binaires ; le binaire Linux et ses s
 **Résultats des tests**
 | Quand, sur quel code | Résultat |
 |---|---|
+| 2026-12-18, fin d'audit (Mage compris) : batterie de 70 tests hors réseau, `test_friends` avec le service local, `check_nav` en fenêtre hors écran ; `test_monkey` (81 mondes battus, boucle 17, plus deux graines après le réglage du Mage) ; tests Go | `FAILS: 0` ou verdict positif |
+| 2026-12-18, sept lancements à deux processus (`test_coop_net`, `check_next_coop`, `check_next_puzzle`, `test_coop_drop` × 4), sur le code final ; plus aucun faux signalement de triche dans les journaux | `FAILS: 0` des deux côtés |
+| 2026-12-18, `bench_gfx` (mondes 2, 4, 7, quatre profils), `bench_memory` Ultra : OG stable sur près de deux tours (183 Mo) ; NEXT stable aussi (monde 4 : 616 puis 620 Mo, pic 652 Mo) | OK |
 | 2026-12-18, audit sécurité : `test_save_safety` (nouveau ; son témoin exécute bien le code piégé, la voie du jeu le refuse), `test_anticheat` (13 vérifications nouvelles), `check_{compile,transfer,discord,launch_flow}`, `test_{launch,bugpass,menuflow,coherence,class}` ; à deux processus `test_coop_net`, `check_next_coop`, `check_next_puzzle`, `test_coop_drop` (quatre scénarios) ; `secscan` (règle nouvelle vérifiée sur un témoin), `go vet` des deux services | `FAILS: 0` ; `shared_client_leave` d'abord à 2 échecs (port 24565 encore tenu par le test précédent), 0 relancé seul |
 | 2026-12-16, binaires et archives refaits depuis `86b4eef` (APK code 9) : trois exports sans erreur, exe démarré sans interface, copies identiques dans le `dist/` principal, droits du zip Linux lus, `sha256sum -c` | OK |
 | 2026-12-15, étape B sur `ac08bd1` : 68 tests à un processus (`check_*`, `test_*`, sans fenêtre), `check_nav` en fenêtre hors écran, et à deux processus `test_coop_net`, `test_coop_drop` (quatre scénarios), `check_next_coop`, `check_next_puzzle` | `FAILS: 0`, sauf `test_{bossdlg,omen,daily_obj}` (verdict positif) et `test_friends` (ligne suivante) |
@@ -187,7 +181,7 @@ déterministe par graine, libération des écrans du menu (`Main.gd`).
 
 ## E. État Git
 
-- Branche de travail : `claude/curse-depths-resume-926b82`. `main` et `mission-systemes` suivent `origin`.
+- Branche de travail : `claude/interesting-austin-166358`. `main` et `mission-systemes` suivent `origin`.
 - Derniers commits fonctionnels : `5e9e053` (souris, bouclier), `f5073ba` (boucles NG+, reprise), `cfcdba8` (profils), `fbd336a`
   (mobile), puis le lot NEXT du 2026-12-13. Binaires : voir plus haut.
 - Worktree : seuls des `.uid` ne sont pas suivis. Aucun stash, aucun conflit.

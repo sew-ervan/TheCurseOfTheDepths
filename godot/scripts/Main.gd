@@ -209,7 +209,7 @@ func _notification(what: int) -> void:
 			if not GameData.is_mobile():
 				return
 			if _state == State.PLAYING and not NetManager.active:
-				if not (_ui and is_instance_valid(_ui)):
+				if not (_ui and is_instance_valid(_ui)) and not get_tree().paused:   # déjà figé par un panneau ouvert
 					_toggle_pause()
 				_save_now()
 			GameData.save_settings()
@@ -365,6 +365,9 @@ func _show_menu() -> void:
 	var run := GameData.load_run()
 	if not run.is_empty():
 		opts.append({"text": GameData.L("resume_solo") % GameData.run_summary(run), "cb": _resume_run})
+	var daily := GameData.load_run(true)          # le défi du jour a son propre emplacement
+	if not daily.is_empty():
+		opts.append({"text": GameData.L("resume_daily") % GameData.class_display(int(daily.get("class", 0))), "cb": _resume_run.bind(true)})
 	opts.append({"text": GameData.L("play"), "cb": func(): _nav_goto(_show_cat_play)})
 	opts.append({"text": GameData.L("cat_progress"), "cb": func(): _nav_goto(_show_cat_progress)})
 	opts.append({"text": GameData.L("cat_options"), "cb": func(): _nav_goto(_show_cat_options)})
@@ -586,8 +589,9 @@ func _start_dungeon() -> void:
 	GameData.pending_run = {}
 	_launch_world("Donjon SOLO")
 
-func _resume_run() -> void:
-	_resume_from(GameData.load_run())
+func _resume_run(daily := false) -> void:
+	GameData.run_slot_daily = daily
+	_resume_from(GameData.load_run(daily))
 
 ## Applique une sauvegarde de run (séparé de la lecture disque : testable sans toucher run.cfg).
 func _resume_from(d: Dictionary) -> void:
@@ -696,7 +700,7 @@ func _on_completed() -> void:
 	var lines := _run_stat_lines()
 	# #11 (approfondi) : état du cycle-malédiction AVANT l'incrément (sinon le palier bascule).
 	var was_curse: bool = GameData.is_curse_cycle()
-	GameData.loop_count += 1
+	GameData.advance_loop()
 	GameData.register_loop_reached()      # boucle terminée = boucle suivante débloquée, même en quittant ici
 	_save_stage("reflet" if end_of_loop else "camp")
 	if end_of_loop:
@@ -832,6 +836,7 @@ func _end_daily(title: String, bg: Color) -> void:
 	var is_record := GameData.record_daily(score)
 	GameData.unlock_achievement("daily_warrior")
 	GameData.check_achievements()
+	GameData.clear_run()               # réussi ou perdu, il est terminé : sinon « Reprendre » le rejouait sans fin
 	GameData.daily_mode = false
 	GameData.daily_mods = []
 	var lines := _run_stat_lines()
@@ -890,6 +895,7 @@ func _show_daily_briefing() -> void:
 	var c := GameData.daily_config()
 	if c.is_empty():
 		# Catalogue absent : repli sur l'ancien comportement (hub + classe libre).
+		GameData.start_new_run()
 		_start_hub(GameData.Difficulty.MEDIUM)
 		return
 	_clear_ui()
@@ -1490,6 +1496,11 @@ func _toggle_pause() -> void:
 		_nav_back()
 		return
 	if _state != State.PLAYING and _state != State.HUB:
+		return
+	# Panneau du monde ouvert (inventaire, carte, boutique, forge, dialogue) : c'est LUI qui se ferme. Le
+	# Retour d'Android n'active pas les raccourcis de boutons : la pause s'empilait, puis « Reprendre »
+	# relançait le combat sous le panneau.
+	if _current != null and is_instance_valid(_current) and _current.has_method("close_overlay") and _current.close_overlay():
 		return
 	# Coop : on ne fige PAS l'arbre (pause locale = désync réseau). Le jeu continue
 	# de tourner sous le menu (standard des jeux coop). Solo : vraie pause de l'arbre.

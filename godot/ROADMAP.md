@@ -25,12 +25,25 @@ JAMAIS « validé en jeu » tant que le user n'a pas joué (cf. `VALIDATION_CHEC
 | Publication itch.io | ⛔ | — | identifiants butler (user) | — |
 | Mise en vente | ⛔ | — | confirmation des licences tierces (user) | — |
 
-## 🔎 Audit global (2026-12-18, en cours sur plusieurs sessions)
-- [x] Sécurité, première passe : exécution de code par code de transfert ou sauvegarde piégés corrigée
-  (`scripts/SafeCfg.gd`), `meta.cfg` écrit d'un seul bloc, débit et zones des tirs et coups coop bornés. Détail et
-  tests : `SECURITY_AUDIT.md`. Automatisé réussi ; rien de joué.
-- [x] `tools/sim_bosshp.gd` corrigé (formes multiples) ; durées recalculées dans `BALANCE.md` (estimations).
-- [ ] Bugs, fonctionnement d'ensemble, performance Élevé/Ultra, propositions : voir `HANDOFF.md`, section D.
+## 🔎 Audit global (2026-12-18)
+- [x] Sécurité : onze failles corrigées, dont une critique (`SECURITY_AUDIT.md`).
+- [x] Bugs et scénarios croisés : or, équipement, défi du jour, Retour, dialogue du Reflet (`HANDOFF.md`, D.00).
+- [x] Équilibrage : Mage, économie, simulations sur profils fixes (`BALANCE.md`).
+- [x] Performance : quatre profils mesurés dans les deux rendus, mémoire en Ultra (`CHANTIER.md`).
+- 🟡 Tout est vérifié automatiquement ; rien n'a été joué.
+
+### Propositions (aucune commencée, accord de l'utilisateur requis)
+| Priorité | Problème | Proposition | Bénéfice | Systèmes | Difficulté | Risque |
+|---|---|---|---|---|---|---|
+| **Indispensable** | Aucune partie complète jouée depuis la refonte | Séance de jeu guidée par la checklist, notes par monde | vrais chiffres de rythme et de difficulté | aucun | faible | aucun |
+| **Indispensable** | APK jamais lancé sur un téléphone, NEXT jamais vu sur un PC modeste | Essai réel, puis réglage des profils Faible et Moyen | jeu jouable hors du PC de développement | `GfxProfile`, mobile | faible | aucun |
+| **Indispensable** (avant vente) | Licences tierces non confirmées | Confirmer `godot/legal/` | vente possible | légal | faible | bloque la vente |
+| Forte valeur | Coop « énigmes » : aucune récompense d'or | Même prime que le donjon partagé (40 + 15 × monde) | mode aussi utile que l'autre | `CoopWorld`, économie | faible | progression un peu plus rapide |
+| Forte valeur | Boss du monde 7 : 3 à 5 min en équipement courant | Selon le jeu : baisser les PV par forme, ou allonger les ouvertures | fin de boucle moins longue | `Boss`, `GameData` | moyenne | boss trop faible en équipement max |
+| Forte valeur | Écart ×2 entre Rôdeur et Paladin contre les boss, équipement max | Rendement décroissant de la volée à bout portant | choix de classe plus libre | `Player`, `Projectile` | moyenne | Rôdeur moins grisant |
+| Forte valeur | Coop : pas de coffres d'armes comme en solo | Coffres d'armes partagés, tirage par l'hôte | butin aussi riche qu'en solo | `SharedWorld`, réseau | élevée | synchronisation |
+| Optionnelle | NEXT Ultra : 10 à 15 M de triangles | Ombres des feux limitées aux plus proches | Ultra ouvert à plus de cartes | `GfxProfile`, `NextStage` | moyenne | ombres moins riches |
+| Optionnelle | Jetons d'amis permanents, service sans TLS | Renouvellement du jeton, guide de mise en ligne | service exposable sur Internet | `server/friends` | moyenne | comptes à migrer |
 
 ## 🎨 Chantier du 2026-12-13 : combat, graphismes, NG+, mobile, refonte de NEXT
 Détail, mesures, fiches et défauts restants : [`../CHANTIER.md`](../CHANTIER.md).
